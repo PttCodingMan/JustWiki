@@ -77,6 +77,21 @@ For safety, webhook URLs can't point at private-network or localhost addresses.
 JustWiki uses SQLite in WAL mode. When copying the database file on the server, stop the service first or copy `just-wiki.db-wal` along with it. **Download Backup** in the UI handles this for you.
 :::
 
+## Import from other tools
+
+Admin → **Import from Markdown** takes a `.zip` (or a single `.md`) and lets you choose which page to import it under.
+
+Supported sources:
+
+| Source | What gets converted |
+| --- | --- |
+| **Markdown folder** (GitHub, MkDocs, Docusaurus…) | Folders → parent pages (`index.md` / `README.md` become the folder page), relative `.md` links → wikilinks, images and attachments → media library, common HTML → Markdown, `:::note`-style admonitions |
+| **Obsidian vault** (auto-detected via `.obsidian/`) | `[[notes]]`, aliases, `![[images]]`, `![[note]]` embeds, `> [!note]` callouts, `#tags`, `%%comments%%`, line breaks per the vault's Strict line breaks setting |
+| **HackMD / HedgeDoc** | First H1 as title, `###### tags:`, `:::success` / `:::spoiler`, `{%youtube %}`-style embeds, `[TOC]` |
+| **Wiki.js 2.x** (a Local File System or Git storage folder, auto-detected) | Page paths → hierarchy, `title` / `tags` metadata, absolute links and `/uploads` images, locale folders, `{.is-info}` callouts, visual-editor `.html` pages converted to Markdown, `diagram` blocks → SVG images |
+
+Links whose target isn't in the upload are kept as text and listed in the import report. Pages are created as the importing admin without notifications; original authors, timestamps and history are not carried over.
+
 ## Site export
 
 **Export Static Site (.zip)** turns the whole wiki into a static HTML site you can unzip and read offline in a browser — good for archiving or handing over.

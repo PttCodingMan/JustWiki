@@ -33,7 +33,7 @@ JustWiki 是一套輕量、自架式的小團隊 Wiki。以 Markdown 為核心�
 - [[zh-ai|AI 問答]] — 以 wiki 為知識來源的問答助理
 
 **維運**
-- [[zh-admin|管理員指南]] — 網站設定、使用者、Webhook、備份、匯出
+- [[zh-admin|管理員指南]] — 網站設定、使用者、Webhook、備份、匯入與匯出
 - [[zh-developer|開發者指南]] — 技術堆疊、本地開發、API
 
 :::info
