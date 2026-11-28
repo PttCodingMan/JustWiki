@@ -32,7 +32,7 @@ JustWiki is a lightweight, self-hosted wiki for small teams. It is Markdown-firs
 - [[en-ai|AI Chat]] — a Q&A assistant grounded in your wiki
 
 **Operations**
-- [[en-admin|Admin Guide]] — site settings, users, webhooks, backups, export
+- [[en-admin|Admin Guide]] — site settings, users, webhooks, backups, import and export
 - [[en-developer|Developer Guide]] — tech stack, local development, API
 
 :::info
