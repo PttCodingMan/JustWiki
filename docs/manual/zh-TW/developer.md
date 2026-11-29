@@ -141,6 +141,8 @@ claude mcp add --transport http justwiki https://wiki.example.com/mcp \
 
 透過 MCP 讀取頁面不會計入瀏覽次數。
 
+repo 裡的 `skills/justwiki/` 是給 AI agent 的 skill，教 Claude Code 正確使用這些工具（連結寫法、安全編輯、標籤／刪除／還原改用 REST）。複製到 `~/.claude/skills/` 即可啟用。
+
 ## 這個 demo 站怎麼做的
 
 這個網站是把真正的前端以 demo 模式建置（`VITE_DEMO=true`），再由 `backend/scripts/build_static_demo.py` 啟動一個暫時的 JustWiki、匯入 `docs/manual/` 的 Markdown、把介面會呼叫的每個讀取 API 回應存成 JSON。前端改從這些 JSON 讀資料，所以能放在 GitHub Pages 這種純靜態主機上，每次 push 到 main 都會自動更新。

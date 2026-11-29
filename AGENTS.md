@@ -298,15 +298,19 @@ Admin-only hard delete: `DELETE /api/trash/{slug}`.
 
 ### 8. Revert to an old version
 
+Like an edit, a revert needs the page's current `version` as `base_version`;
+without it you get HTTP 400 (`base_version_required`), and a stale one gets 409.
+
 ```bash
 curl -sS -b cookies.txt http://localhost:8000/api/pages/3f9a1c2e/versions
 curl -sS -b cookies.txt -X POST \
-  http://localhost:8000/api/pages/3f9a1c2e/revert/2
+  http://localhost:8000/api/pages/3f9a1c2e/revert/2 \
+  -H 'Content-Type: application/json' \
+  -d '{"base_version": 7}'
 ```
 
 Reverting snapshots the current content into a new version first, then writes
-the old content back and bumps `version` — a subsequent concurrent editor
-will get a 409 as expected.
+the old content back and bumps `version`.
 
 ## Markdown conventions
 
