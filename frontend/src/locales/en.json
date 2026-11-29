@@ -675,6 +675,11 @@
     "expires": "Expires",
     "expiresDays": "{{count}} days",
     "expiresNever": "Never",
+    "scope": "Access",
+    "scopeOption": {
+      "write": "Read & write",
+      "read": "Read only"
+    },
     "creating": "Creating...",
     "newToken": "New Token",
     "viewerNotice": "Your account is read-only, so creating tokens is disabled.",
@@ -685,6 +690,7 @@
     "col": {
       "name": "Name",
       "prefix": "Prefix",
+      "scope": "Access",
       "lastUsed": "Last used",
       "expires": "Expires",
       "status": "Status"

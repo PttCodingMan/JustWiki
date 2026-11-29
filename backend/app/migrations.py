@@ -327,6 +327,18 @@ async def _m016_acl_manage_permission(db: aiosqlite.Connection) -> None:
     )
 
 
+async def _m017_api_token_scope(db: aiosqlite.Connection) -> None:
+    """Add `scope` to api_tokens: 'read' tokens may only make safe requests.
+
+    Every existing token was a full-power token, so they default to 'write'.
+    """
+    if not await _column_exists(db, "api_tokens", "scope"):
+        await db.execute(
+            "ALTER TABLE api_tokens ADD COLUMN scope TEXT NOT NULL DEFAULT 'write' "
+            "CHECK (scope IN ('read', 'write'))"
+        )
+
+
 MIGRATIONS: list[Migration] = [
     (1, "user_profile_columns", _m001_user_profile_columns),
     (2, "user_soft_delete", _m002_user_soft_delete),
@@ -344,6 +356,7 @@ MIGRATIONS: list[Migration] = [
     (14, "hex_page_slugs", _m014_hex_page_slugs),
     (15, "user_session_security", _m015_user_session_security),
     (16, "acl_manage_permission", _m016_acl_manage_permission),
+    (17, "api_token_scope", _m017_api_token_scope),
 ]
 
 

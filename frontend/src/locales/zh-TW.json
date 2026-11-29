@@ -673,6 +673,11 @@
     "expires": "到期",
     "expiresDays": "{{count}} 天",
     "expiresNever": "永不過期",
+    "scope": "權限",
+    "scopeOption": {
+      "write": "讀寫",
+      "read": "唯讀"
+    },
     "creating": "建立中…",
     "newToken": "新增金鑰",
     "viewerNotice": "你的帳號為唯讀，無法建立金鑰。",
@@ -683,6 +688,7 @@
     "col": {
       "name": "名稱",
       "prefix": "前綴",
+      "scope": "權限",
       "lastUsed": "最後使用",
       "expires": "到期",
       "status": "狀態"

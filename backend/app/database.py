@@ -54,7 +54,8 @@ CREATE TABLE IF NOT EXISTS api_tokens (
     expires_at  TIMESTAMP,
     revoked_at  TIMESTAMP,
     last_used   TIMESTAMP,
-    created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    scope       TEXT NOT NULL DEFAULT 'write' CHECK (scope IN ('read', 'write'))
 );
 
 CREATE INDEX IF NOT EXISTS idx_api_tokens_user ON api_tokens(user_id);

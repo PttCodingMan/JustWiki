@@ -32,8 +32,8 @@ async def _mcp_running():
     await task
 
 
-async def _api_token(client: AsyncClient) -> str:
-    r = await client.post("/api/auth/tokens", json={"name": "mcp"})
+async def _api_token(client: AsyncClient, scope: str = "write") -> str:
+    r = await client.post("/api/auth/tokens", json={"name": "mcp", "scope": scope})
     assert r.status_code == 201
     return r.json()["token"]
 
@@ -129,7 +129,10 @@ async def test_tools_list_offers_read_tools(auth_client):
         r = await _rpc(mc, "tools/list")
     assert r.status_code == 200, r.text
     names = {t["name"] for t in r.json()["result"]["tools"]}
-    assert {"search_pages", "read_page", "list_child_pages", "get_backlinks"} <= names
+    assert {
+        "search_pages", "read_page", "list_child_pages", "get_backlinks",
+        "create_page", "update_page", "edit_page",
+    } <= names
 
 
 @pytest.mark.asyncio
@@ -241,3 +244,207 @@ async def test_get_backlinks_lists_pages_linking_here(auth_client):
 
     pages = result["structuredContent"]["pages"]
     assert [p["slug"] for p in pages] == [source["slug"]]
+
+
+def _error_text(result: dict) -> str:
+    assert result.get("isError") is True, result
+    return result["content"][0]["text"]
+
+
+@pytest.mark.asyncio
+async def test_read_scoped_token_cannot_use_write_tools(auth_client):
+    page = await _create_page(auth_client, "Read only", "body")
+    token = await _api_token(auth_client, scope="read")
+    async with _mcp_client(token) as mc:
+        read = await _call_tool(mc, "read_page", {"slug": page["slug"]})
+        created = await _call_tool(mc, "create_page", {"title": "Nope"})
+        updated = await _call_tool(
+            mc, "update_page",
+            {"slug": page["slug"], "base_version": page["version"], "content_md": "x"},
+        )
+
+    assert not read.get("isError")
+    assert "read-only" in _error_text(created)
+    assert "read-only" in _error_text(updated)
+    got = (await auth_client.get(f"/api/pages/{page['slug']}")).json()
+    assert got["content_md"] == "body"
+
+
+@pytest.mark.asyncio
+async def test_create_page_under_a_parent(auth_client):
+    parent = await _create_page(auth_client, "Handbook")
+    token = await _api_token(auth_client)
+    async with _mcp_client(token) as mc:
+        result = await _call_tool(
+            mc, "create_page",
+            {"title": "Onboarding", "content_md": "Welcome", "parent_slug": parent["slug"]},
+        )
+
+    assert not result.get("isError"), result
+    created = result["structuredContent"]
+    assert created["title"] == "Onboarding"
+    assert created["version"] == 1
+    got = (await auth_client.get(f"/api/pages/{created['slug']}")).json()
+    assert got["content_md"] == "Welcome"
+    assert got["parent_id"] == parent["id"]
+
+
+@pytest.mark.asyncio
+async def test_create_page_at_top_level(auth_client):
+    token = await _api_token(auth_client)
+    async with _mcp_client(token) as mc:
+        result = await _call_tool(mc, "create_page", {"title": "Loose"})
+    got = (await auth_client.get(f"/api/pages/{result['structuredContent']['slug']}")).json()
+    assert got["parent_id"] is None
+
+
+@pytest.mark.asyncio
+async def test_create_page_under_a_parent_without_write_access_fails(auth_client, db):
+    async with await _other_user_client(db, "mcp_create_owner") as owner:
+        parent = await _create_page(owner, "Owner space")
+    owner_id = (await db.execute_fetchall(
+        "SELECT id FROM users WHERE username = 'mcp_create_owner'"))[0]["id"]
+    await _restrict_to(db, parent["id"], owner_id)
+
+    token = await _api_token(auth_client)
+    async with _mcp_client(token) as mc:
+        result = await _call_tool(
+            mc, "create_page", {"title": "Intruder", "parent_slug": parent["slug"]}
+        )
+    _error_text(result)
+    rows = await db.execute_fetchall("SELECT id FROM pages WHERE title = 'Intruder'")
+    assert rows == []
+
+
+@pytest.mark.asyncio
+async def test_update_page_replaces_content_and_bumps_version(auth_client):
+    page = await _create_page(auth_client, "Draft", "old body")
+    token = await _api_token(auth_client)
+    async with _mcp_client(token) as mc:
+        result = await _call_tool(
+            mc, "update_page",
+            {"slug": page["slug"], "base_version": page["version"],
+             "title": "Final", "content_md": "new body"},
+        )
+
+    assert not result.get("isError"), result
+    assert result["structuredContent"]["version"] == page["version"] + 1
+    got = (await auth_client.get(f"/api/pages/{page['slug']}")).json()
+    assert (got["title"], got["content_md"]) == ("Final", "new body")
+    saved = (await auth_client.get(f"/api/pages/{page['slug']}/versions/1")).json()
+    assert saved["content_md"] == "old body"
+
+
+@pytest.mark.asyncio
+async def test_update_page_with_stale_version_is_rejected(auth_client):
+    page = await _create_page(auth_client, "Contended", "v1")
+    r = await auth_client.put(
+        f"/api/pages/{page['slug']}", json={"content_md": "v2", "base_version": page["version"]}
+    )
+    assert r.status_code == 200
+    token = await _api_token(auth_client)
+    async with _mcp_client(token) as mc:
+        result = await _call_tool(
+            mc, "update_page",
+            {"slug": page["slug"], "base_version": page["version"], "content_md": "clobber"},
+        )
+
+    text = _error_text(result)
+    assert "modified by someone else" in text
+    assert f"current version is {page['version'] + 1}" in text
+    got = (await auth_client.get(f"/api/pages/{page['slug']}")).json()
+    assert got["content_md"] == "v2"
+
+
+@pytest.mark.asyncio
+async def test_update_page_needs_title_or_content(auth_client):
+    page = await _create_page(auth_client, "Untouched", "x")
+    token = await _api_token(auth_client)
+    async with _mcp_client(token) as mc:
+        result = await _call_tool(
+            mc, "update_page", {"slug": page["slug"], "base_version": page["version"]}
+        )
+    _error_text(result)
+
+
+@pytest.mark.asyncio
+async def test_update_page_without_write_access_fails(auth_client, db):
+    async with await _other_user_client(db, "mcp_update_owner") as owner:
+        page = await _create_page(owner, "Owned", "mine")
+    owner_id = (await db.execute_fetchall(
+        "SELECT id FROM users WHERE username = 'mcp_update_owner'"))[0]["id"]
+    me_id = (await db.execute_fetchall(
+        "SELECT id FROM users WHERE username = 'testuser'"))[0]["id"]
+    await _restrict_to(db, page["id"], owner_id)
+    await db.execute(
+        "INSERT INTO page_acl (page_id, principal_type, principal_id, permission) VALUES (?, 'user', ?, 'read')",
+        (page["id"], me_id),
+    )
+    await db.commit()
+    from app.services.acl import invalidate_readable_cache
+    invalidate_readable_cache()
+
+    token = await _api_token(auth_client)
+    async with _mcp_client(token) as mc:
+        result = await _call_tool(
+            mc, "update_page",
+            {"slug": page["slug"], "base_version": page["version"], "content_md": "hijack"},
+        )
+    assert "write permission" in _error_text(result)
+
+
+@pytest.mark.asyncio
+async def test_edit_page_replaces_a_unique_snippet(auth_client):
+    page = await _create_page(auth_client, "Runbook", "1. stop\n2. deploy\n3. start")
+    token = await _api_token(auth_client)
+    async with _mcp_client(token) as mc:
+        result = await _call_tool(
+            mc, "edit_page",
+            {"slug": page["slug"], "base_version": page["version"],
+             "old_text": "2. deploy", "new_text": "2. migrate\n3. deploy"},
+        )
+
+    assert not result.get("isError"), result
+    assert result["structuredContent"]["version"] == page["version"] + 1
+    got = (await auth_client.get(f"/api/pages/{page['slug']}")).json()
+    assert got["content_md"] == "1. stop\n2. migrate\n3. deploy\n3. start"
+
+
+@pytest.mark.asyncio
+async def test_edit_page_rejects_missing_or_ambiguous_snippet(auth_client):
+    page = await _create_page(auth_client, "Repeats", "todo\ntodo")
+    token = await _api_token(auth_client)
+    async with _mcp_client(token) as mc:
+        missing = await _call_tool(
+            mc, "edit_page",
+            {"slug": page["slug"], "base_version": page["version"],
+             "old_text": "absent", "new_text": "x"},
+        )
+        ambiguous = await _call_tool(
+            mc, "edit_page",
+            {"slug": page["slug"], "base_version": page["version"],
+             "old_text": "todo", "new_text": "done"},
+        )
+
+    assert "not found" in _error_text(missing)
+    assert "2 times" in _error_text(ambiguous)
+    got = (await auth_client.get(f"/api/pages/{page['slug']}")).json()
+    assert got["content_md"] == "todo\ntodo"
+
+
+@pytest.mark.asyncio
+async def test_edit_page_with_stale_version_is_rejected(auth_client):
+    page = await _create_page(auth_client, "Race", "alpha beta")
+    await auth_client.put(
+        f"/api/pages/{page['slug']}", json={"content_md": "alpha gamma", "base_version": page["version"]}
+    )
+    token = await _api_token(auth_client)
+    async with _mcp_client(token) as mc:
+        result = await _call_tool(
+            mc, "edit_page",
+            {"slug": page["slug"], "base_version": page["version"],
+             "old_text": "alpha", "new_text": "omega"},
+        )
+    assert "modified by someone else" in _error_text(result)
+    got = (await auth_client.get(f"/api/pages/{page['slug']}")).json()
+    assert got["content_md"] == "alpha gamma"
