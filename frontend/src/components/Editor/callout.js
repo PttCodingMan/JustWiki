@@ -32,10 +32,11 @@ export function findCallouts(blocks) {
   return found
 }
 
-function buildDecorations(doc) {
+export function buildDecorations(doc) {
   const blocks = []
   doc.forEach((node, offset) => {
-    blocks.push({ node, pos: offset, text: node.isTextblock ? node.textContent : '' })
+    // 只看段落：程式碼區塊、標題裡示範 `:::tip` 語法的文字不是 callout
+    blocks.push({ node, pos: offset, text: node.type.name === 'paragraph' ? node.textContent : '' })
   })
   const decorations = []
   for (const { type, start, end } of findCallouts(blocks.map((b) => b.text))) {
