@@ -67,6 +67,7 @@ async def test_m009_adds_page_type_to_legacy_db():
                 "CREATE TABLE comments (id INTEGER PRIMARY KEY, content TEXT)",
                 "CREATE TABLE activity_log (id INTEGER PRIMARY KEY, target_type TEXT, target_id INTEGER, metadata TEXT)",
                 "CREATE TABLE notifications (id INTEGER PRIMARY KEY, page_id INTEGER, metadata TEXT)",
+                "CREATE TABLE api_tokens (id INTEGER PRIMARY KEY, user_id INTEGER)",
             ):
                 await db.execute(stub)
             cursor = await db.execute(

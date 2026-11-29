@@ -174,7 +174,7 @@ async def _resolve_api_token(token: str) -> dict | None:
     """
     db = await get_db()
     rows = await db.execute_fetchall(
-        """SELECT t.id, t.expires_at, t.revoked_at,
+        """SELECT t.id, t.expires_at, t.revoked_at, t.scope,
                   u.id AS user_id, u.username, u.role, u.display_name, u.email,
                   u.deleted_at, u.is_active
            FROM api_tokens t
@@ -214,6 +214,7 @@ async def _resolve_api_token(token: str) -> dict | None:
         "role": row["role"],
         "display_name": row["display_name"],
         "email": row["email"],
+        "token_scope": row["scope"],
     }
 
 
@@ -263,9 +264,17 @@ async def resolve_request_credentials(request: Request) -> dict | None:
     return user
 
 
+_SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+
+
 async def get_current_user(request: Request):
     user = await resolve_request_credentials(request)
     if user is not None:
+        if user.get("token_scope") == "read" and request.method not in _SAFE_METHODS:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="This API token is read-only",
+            )
         return user
     # When ANONYMOUS_READ is on, fall through to a synthetic guest viewer
     # rather than 401. ACL caps viewers at `read` and write/admin endpoints

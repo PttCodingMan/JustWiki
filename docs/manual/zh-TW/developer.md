@@ -73,6 +73,8 @@ JustWiki/
 
 在 **個人檔案 → API 金鑰** 建立個人金鑰（`jwk_` 開頭），可設定到期天數或永不過期。金鑰明文只在建立當下顯示一次，權限等同你本人，不用時請撤銷。viewer 帳號不能建立金鑰。
 
+建立時可選 **讀寫** 或 **唯讀**。唯讀金鑰只能發 `GET` 等讀取請求，任何修改都會回 **403**；只是要讓 AI 工具查資料時，建議用唯讀金鑰。
+
 請求時放在 `Authorization` 標頭：
 
 ```bash
@@ -123,7 +125,7 @@ claude mcp add --transport http justwiki https://wiki.example.com/mcp \
 
 其他客戶端在 MCP 設定裡填入網址 `https://wiki.example.com/mcp`，並加上同樣的 `Authorization` 標頭。目前只支援能自訂標頭的客戶端，還不支援 OAuth 登入。
 
-提供的工具（目前都是唯讀）：
+提供的工具：
 
 | 工具 | 說明 |
 |------|------|
@@ -131,6 +133,11 @@ claude mcp add --transport http justwiki https://wiki.example.com/mcp \
 | `read_page` | 讀取頁面的 Markdown 內容與版本號 |
 | `list_child_pages` | 列出某頁的子頁面；不給 slug 則列出最上層頁面 |
 | `get_backlinks` | 列出連到某頁的頁面 |
+| `create_page` | 建立頁面，可指定父頁面 |
+| `update_page` | 取代頁面的標題或整份內容 |
+| `edit_page` | 把頁面中唯一出現的一段文字換成新文字 |
+
+後三個寫入工具需要讀寫金鑰。`update_page` 與 `edit_page` 要帶讀取時的版本號 `base_version`，期間頁面被別人改過就會拒絕，和 REST API 的樂觀鎖相同。每次修改都會留下版本歷史，也會照常通知訂閱者。
 
 透過 MCP 讀取頁面不會計入瀏覽次數。
 

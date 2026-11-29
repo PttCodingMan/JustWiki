@@ -673,6 +673,11 @@
     "expires": "有効期限",
     "expiresDays": "{{count}} 日",
     "expiresNever": "無期限",
+    "scope": "権限",
+    "scopeOption": {
+      "write": "読み書き",
+      "read": "読み取り専用"
+    },
     "creating": "作成中…",
     "newToken": "新しいトークン",
     "viewerNotice": "アカウントは読み取り専用のため、トークンを作成できません。",
@@ -683,6 +688,7 @@
     "col": {
       "name": "名前",
       "prefix": "プレフィックス",
+      "scope": "権限",
       "lastUsed": "最終使用",
       "expires": "有効期限",
       "status": "状態"

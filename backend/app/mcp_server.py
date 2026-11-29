@@ -1,8 +1,9 @@
 """MCP endpoint at /mcp: exposes the wiki to AI agents over Streamable HTTP.
 
 Clients authenticate with a personal API token (`Authorization: Bearer
-jwk_…`); every tool runs as the token's owner, through the same ACL and
-query services the REST API uses.
+jwk_…`); every tool runs as the token's owner, through the same ACL, query
+and write services the REST API uses. Write tools also need a write-scoped
+token.
 """
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -10,6 +11,7 @@ from typing import Annotated
 
 from fastapi import HTTPException
 from mcp.server.mcpserver import Context, MCPServer
+from mcp_types import ToolAnnotations
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
 from pydantic import BaseModel, Field
@@ -20,8 +22,9 @@ from starlette.types import Receive, Scope, Send
 from app import __version__
 from app.auth import API_TOKEN_PREFIX, resolve_request_credentials
 from app.database import get_db, request_db_context
+from app.schemas import PageCreate, PageUpdate
 from app.services.acl import load_page_access
-from app.services import page_queries
+from app.services import page_queries, page_writes
 from app.services.search import search_readable_pages, snippet_text
 
 MCP_PATH = "/mcp"
@@ -34,7 +37,9 @@ mcp = MCPServer(
         "JustWiki is a team wiki of Markdown pages arranged in a tree. Pages are "
         "addressed by slug; [[slug]] in page content links to another page. Use "
         "search_pages to find pages, read_page for full content, and "
-        "list_child_pages / get_backlinks to navigate."
+        "list_child_pages / get_backlinks to navigate. To change a page, read it "
+        "first and pass its version as base_version to update_page or edit_page; "
+        "if someone else saved in between, read it again and reapply the change."
     ),
 )
 
@@ -66,6 +71,13 @@ class PageContent(PageRef):
     author_name: str | None
 
 
+class SavedPage(PageRef):
+    version: int
+
+
+_READ_ONLY = ToolAnnotations(read_only_hint=True)
+
+
 def _current_user(ctx: Context) -> dict:
     return getattr(ctx.request_context.request.state, _USER_STATE_KEY)
 
@@ -78,14 +90,33 @@ async def _tool_scope(ctx: Context) -> AsyncIterator[tuple[object, dict]]:
         try:
             yield await get_db(), _current_user(ctx)
         except HTTPException as exc:
-            raise ToolError(str(exc.detail)) from exc
+            detail = exc.detail
+            if isinstance(detail, dict) and detail.get("error") == "conflict":
+                raise _conflict(detail["current_version"]) from exc
+            raise ToolError(str(detail)) from exc
+
+
+def _conflict(current_version: int) -> ToolError:
+    return ToolError(
+        "This page was modified by someone else since your base_version. "
+        f"The current version is {current_version}; read the page again and retry."
+    )
+
+
+def _require_write_scope(user: dict) -> None:
+    if user.get("token_scope") != "write":
+        raise ToolError("This API token is read-only; create a token with write scope to edit pages")
+
+
+def _saved(page: dict) -> SavedPage:
+    return SavedPage(slug=page["slug"], title=page["title"], version=page["version"])
 
 
 def _page_refs(rows: list[dict]) -> PageList:
     return PageList(pages=[PageRef(slug=r["slug"], title=r["title"]) for r in rows])
 
 
-@mcp.tool()
+@mcp.tool(annotations=_READ_ONLY)
 async def search_pages(
     query: str,
     ctx: Context,
@@ -109,7 +140,7 @@ async def search_pages(
     )
 
 
-@mcp.tool()
+@mcp.tool(annotations=_READ_ONLY)
 async def read_page(slug: str, ctx: Context) -> PageContent:
     """Full Markdown content of a page, with its current version number."""
     async with _tool_scope(ctx) as (db, user):
@@ -126,7 +157,7 @@ async def read_page(slug: str, ctx: Context) -> PageContent:
     )
 
 
-@mcp.tool()
+@mcp.tool(annotations=_READ_ONLY)
 async def list_child_pages(ctx: Context, slug: str | None = None) -> PageList:
     """Direct children of the page `slug`; omit `slug` to list the top-level
     pages of the wiki."""
@@ -138,14 +169,94 @@ async def list_child_pages(ctx: Context, slug: str | None = None) -> PageList:
     return _page_refs(rows)
 
 
-
-@mcp.tool()
+@mcp.tool(annotations=_READ_ONLY)
 async def get_backlinks(slug: str, ctx: Context) -> PageList:
     """Pages whose content links to the page `slug`."""
     async with _tool_scope(ctx) as (db, user):
         page_id = (await load_page_access(db, user, slug, "read")).page["id"]
         rows = await page_queries.list_backlinks(db, user, page_id)
     return _page_refs(rows)
+
+
+@mcp.tool(annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False))
+async def create_page(
+    title: Annotated[str, Field(min_length=1)],
+    ctx: Context,
+    content_md: str = "",
+    parent_slug: str | None = None,
+) -> SavedPage:
+    """Create a Markdown page, under the page `parent_slug` or at the top level.
+    Returns the new page's slug and version."""
+    async with _tool_scope(ctx) as (db, user):
+        _require_write_scope(user)
+        parent_id = None
+        if parent_slug is not None:
+            parent_id = (await load_page_access(db, user, parent_slug, "read")).page["id"]
+        page = await page_writes.create_page(
+            db, user, PageCreate(title=title, content_md=content_md, parent_id=parent_id)
+        )
+    return _saved(page)
+
+
+@mcp.tool()
+async def update_page(
+    slug: str,
+    base_version: int,
+    ctx: Context,
+    title: Annotated[str, Field(min_length=1)] | None = None,
+    content_md: str | None = None,
+) -> SavedPage:
+    """Replace a page's title and/or entire Markdown content. `base_version` is
+    the version you read; the update is rejected if the page changed since.
+    For a small change to a long page, prefer edit_page."""
+    changes = {k: v for k, v in (("title", title), ("content_md", content_md)) if v is not None}
+    if not changes:
+        raise ToolError("Give title, content_md or both")
+    async with _tool_scope(ctx) as (db, user):
+        _require_write_scope(user)
+        access = await load_page_access(db, user, slug, "write")
+        page = await page_writes.update_page(
+            db, access, PageUpdate(base_version=base_version, **changes)
+        )
+    return _saved(page)
+
+
+@mcp.tool()
+async def edit_page(
+    slug: str,
+    base_version: int,
+    old_text: Annotated[str, Field(min_length=1)],
+    new_text: str,
+    ctx: Context,
+) -> SavedPage:
+    """Replace one exact occurrence of `old_text` in a page's Markdown with
+    `new_text`. `old_text` must match exactly once; include surrounding text
+    to make it unique. `base_version` is the version you read; the edit is
+    rejected if the page changed since."""
+    async with _tool_scope(ctx) as (db, user):
+        _require_write_scope(user)
+        access = await load_page_access(db, user, slug, "write")
+        current = access.page
+        # Checked before matching old_text: against a newer version a missing
+        # match would hide the real problem, a stale read.
+        if base_version != current["version"]:
+            raise _conflict(current["version"])
+        occurrences = current["content_md"].count(old_text)
+        if occurrences == 0:
+            raise ToolError("old_text was not found in the page")
+        if occurrences > 1:
+            raise ToolError(
+                f"old_text appears {occurrences} times; include more surrounding text so it matches once"
+            )
+        page = await page_writes.update_page(
+            db,
+            access,
+            PageUpdate(
+                base_version=base_version,
+                content_md=current["content_md"].replace(old_text, new_text, 1),
+            ),
+        )
+    return _saved(page)
 
 
 async def _unauthorized(scope: Scope, receive: Receive, send: Send) -> None:

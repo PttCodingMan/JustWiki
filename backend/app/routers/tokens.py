@@ -1,8 +1,8 @@
 """Personal API token management.
 
 Endpoints let the authenticated user list, create, and revoke their own
-tokens. Tokens inherit the owner's role and ACLs — there is no finer-grained
-scoping. Plaintext is shown **once** on creation and never stored; only the
+tokens. Tokens inherit the owner's role and ACLs; a `read` scope further
+limits a token to safe (GET/HEAD/OPTIONS) requests and read-only MCP tools. Plaintext is shown **once** on creation and never stored; only the
 SHA-256 hash lives in the DB. A revoked token keeps its row so that the
 audit trail (and any `last_used` timestamp) survives.
 
@@ -12,7 +12,7 @@ either. Revoking and listing stay available to every authenticated user.
 
 import secrets
 from datetime import datetime, timedelta, timezone
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -50,6 +50,7 @@ class TokenCreate(BaseModel):
         le=_MAX_EXPIRES_DAYS,
         description="0 = never expires",
     )
+    scope: Literal["read", "write"] = "write"
 
 
 class TokenResponse(BaseModel):
@@ -60,6 +61,7 @@ class TokenResponse(BaseModel):
     last_used: Optional[str] = None
     expires_at: Optional[str] = None
     revoked_at: Optional[str] = None
+    scope: Literal["read", "write"]
 
 
 class TokenCreateResponse(TokenResponse):
@@ -82,7 +84,7 @@ async def list_tokens(user=Depends(get_current_user)):
     """List the caller's own tokens (plaintext is not included)."""
     db = await get_db()
     rows = await db.execute_fetchall(
-        """SELECT id, name, prefix, created_at, last_used, expires_at, revoked_at
+        """SELECT id, name, prefix, created_at, last_used, expires_at, revoked_at, scope
            FROM api_tokens
            WHERE user_id = ?
            ORDER BY revoked_at IS NOT NULL, created_at DESC""",
@@ -125,18 +127,18 @@ async def create_token(
     db = await get_db()
     async with write_transaction(db):
         cursor = await db.execute(
-            """INSERT INTO api_tokens (user_id, name, token_hash, prefix, expires_at)
-               VALUES (?, ?, ?, ?, ?)""",
-            (user["id"], body.name, hash_api_token(plaintext), prefix, expires_at),
+            """INSERT INTO api_tokens (user_id, name, token_hash, prefix, expires_at, scope)
+               VALUES (?, ?, ?, ?, ?, ?)""",
+            (user["id"], body.name, hash_api_token(plaintext), prefix, expires_at, body.scope),
         )
         token_id = cursor.lastrowid
         await log_activity(
             db, user["id"], "created", "api_token", token_id,
-            {"name": body.name, "expires_at": expires_at},
+            {"name": body.name, "expires_at": expires_at, "scope": body.scope},
         )
 
     rows = await db.execute_fetchall(
-        """SELECT id, name, prefix, created_at, last_used, expires_at, revoked_at
+        """SELECT id, name, prefix, created_at, last_used, expires_at, revoked_at, scope
            FROM api_tokens WHERE id = ?""",
         (token_id,),
     )
