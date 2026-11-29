@@ -449,3 +449,18 @@ describe('stripBrTags', () => {
     expect(stripBrTags('<br />\nx')).toBe('  \nx')
   })
 })
+
+describe('renderMarkdown autolinks', () => {
+  it('leaves product names that look like domains as plain text', () => {
+    const html = renderMarkdown('## Draw.io Diagrams\n\nWe use Draw.io and Node.js.')
+    expect(html).not.toContain('<a')
+    expect(html).toContain('Draw.io Diagrams')
+  })
+
+  it('still links full URLs, www addresses and email addresses', () => {
+    const html = renderMarkdown('See https://example.com, www.example.org or ops@example.com')
+    expect(html).toContain('href="https://example.com"')
+    expect(html).toContain('href="http://www.example.org"')
+    expect(html).toContain('href="mailto:ops@example.com"')
+  })
+})

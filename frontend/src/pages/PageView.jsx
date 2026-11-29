@@ -547,28 +547,33 @@ export default function PageView() {
     <div className="max-w-[90rem] mx-auto lg:grid lg:grid-cols-[minmax(0,1fr)_14rem] lg:gap-14 xl:gap-20">
       <article className="min-w-0 w-full animate-enter">
         <header className="mb-10 sm:mb-12">
-          {/* Breadcrumbs */}
-          <nav aria-label="Breadcrumb" className="flex items-center flex-wrap gap-x-1.5 gap-y-1 text-[13px] text-text-tertiary mb-5 min-h-5">
-            <Link to="/" className="hover:text-text transition-colors" aria-label={siteName}>
-              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
-                <path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" />
-              </svg>
-            </Link>
-            {ancestors.map((a) => (
-              <React.Fragment key={a.id}>
-                <span aria-hidden="true" className="opacity-60">/</span>
-                <Link to={`/page/${a.slug}`} className="hover:text-text transition-colors truncate max-w-[14rem]">{a.title}</Link>
-              </React.Fragment>
-            ))}
-            {page.is_public && (
-              <span
-                title={t('pageView.publicTitle')}
-                className="stamp-label ml-1.5"
-              >
-                {t('pageView.publicLabel').replace(/^\P{L}+/u, '')}
-              </span>
-            )}
-          </nav>
+          {/* Breadcrumbs. 手機上把編輯、收藏、更多放在同一列，正文才能早一點出現 */}
+          <div className="flex items-start justify-between gap-3 mb-5">
+            <nav aria-label="Breadcrumb" className="flex items-center flex-wrap gap-x-1.5 gap-y-1 text-[13px] text-text-tertiary min-h-5 min-w-0 max-lg:pt-2">
+              <Link to="/" className="hover:text-text transition-colors" aria-label={siteName}>
+                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+                  <path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" />
+                </svg>
+              </Link>
+              {ancestors.map((a) => (
+                <React.Fragment key={a.id}>
+                  <span aria-hidden="true" className="opacity-60">/</span>
+                  <Link to={`/page/${a.slug}`} className="hover:text-text transition-colors truncate max-w-[14rem]">{a.title}</Link>
+                </React.Fragment>
+              ))}
+              {page.is_public && (
+                <span
+                  title={t('pageView.publicTitle')}
+                  className="stamp-label ml-1.5"
+                >
+                  {t('pageView.publicLabel').replace(/^\P{L}+/u, '')}
+                </span>
+              )}
+            </nav>
+            <div className="lg:hidden no-print shrink-0">
+              {renderActions('inline')}
+            </div>
+          </div>
 
           <h1 className="font-display text-[2.6rem] sm:text-[3.6rem] leading-[1.02] tracking-[-0.025em] text-text text-balance break-words">
             {page.title}
@@ -644,11 +649,6 @@ export default function PageView() {
               ))}
             </div>
           )}
-
-          {/* Mobile: inline actions under the title. Desktop uses the right-rail dock. */}
-          <div className="mt-6 lg:hidden no-print">
-            {renderActions('inline')}
-          </div>
         </header>
 
         {page.page_type === 'mindmap' ? (

@@ -231,3 +231,14 @@ async def test_search_snippet_shows_readable_text_not_markdown_syntax(auth_clien
         "Deploy guide Note: read the <mark>checklist</mark> and diagram first. "
         "Run make deploy on the staging host Never skip the backups"
     )
+
+
+@pytest.mark.asyncio
+async def test_search_snippet_separates_list_items(auth_client):
+    await auth_client.post("/api/pages", json={
+        "title": "Feature map",
+        "content_md": "- Editing\n  - Markdown\n  - Slash commands\n- Search\n",
+    })
+    response = await auth_client.get("/api/search", params={"q": "Markdown"})
+    snippet = next(r["snippet"] for r in response.json()["results"] if r["title"] == "Feature map")
+    assert snippet == "Editing · <mark>Markdown</mark> · Slash commands · Search"

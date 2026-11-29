@@ -978,6 +978,30 @@ code, samp, pre,
   color: color-mix(in oklab, var(--callout-hue) 35%, white);
 }
 
+/* Callouts while editing: the same ink line as the viewer, with the
+   `:::type` / `:::` markers shown as a small tape label and a faint tail so
+   the Markdown stays visible and editable. */
+.milkdown .editor .callout-block {
+  border-left: 2px solid var(--callout-hue);
+  padding-left: 1.2em;
+  margin-top: 0;
+  margin-bottom: 0;
+}
+.milkdown .editor .callout-block-first { margin-top: 1.4em; }
+.milkdown .editor .callout-block-last { margin-bottom: 1.4em; }
+.milkdown .editor .callout-marker {
+  font-family: var(--font-mono);
+  font-size: 0.78em;
+  font-weight: 600;
+  padding: 0.1em 0.5em;
+  background: color-mix(in oklab, var(--callout-hue) 20%, var(--color-surface));
+  color: color-mix(in oklab, var(--callout-hue) 55%, var(--color-text));
+}
+.milkdown .editor .callout-marker-close {
+  background: none;
+  color: var(--color-text-tertiary);
+}
+
 /* Slash command menu */
 .slash-menu {
   background: var(--color-surface);
@@ -1853,10 +1877,11 @@ mark {
   border-color: var(--color-hairline);
   margin: 0.3rem 0.4rem;
 }
+/* 手機版按鈕列在麵包屑右側，選單往左展開才不會超出螢幕 */
 .page-actions-menu-inline {
-  left: 0;
-  right: auto;
-  transform-origin: top left;
+  left: auto;
+  right: 0;
+  transform-origin: top right;
   top: calc(100% + 0.5rem);
 }
 .page-actions-menu-dock {

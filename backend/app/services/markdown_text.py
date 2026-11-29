@@ -62,13 +62,36 @@ def _inline_text(token) -> str:
     return "".join(parts)
 
 
+# 清單項目（心智圖頁面整頁都是）各自是一個詞組，只用空白接起來會讀成一長串字
+_LIST_ITEM_SEPARATOR = " · "
+
+
 def markdown_to_plain(text: str) -> str:
     """Readable text of a page: markup removed, link and image labels kept,
-    whitespace collapsed to single spaces."""
-    parts = []
+    whitespace collapsed to single spaces, and consecutive list items
+    separated by a middle dot."""
+    out = []
+    list_depth = 0
+    previous_was_item = False
     for token in _parser.parse(text or ""):
+        if token.type == "list_item_open":
+            list_depth += 1
+            continue
+        if token.type == "list_item_close":
+            list_depth -= 1
+            continue
         if token.type == "inline":
-            parts.append(_inline_text(token))
+            part = _inline_text(token)
         elif token.type in ("fence", "code_block"):
-            parts.append(token.content)
-    return " ".join(" ".join(parts).split())
+            part = token.content
+        else:
+            continue
+        words = " ".join(part.split())
+        if not words:
+            continue
+        is_item = list_depth > 0
+        if out:
+            out.append(_LIST_ITEM_SEPARATOR if previous_was_item and is_item else " ")
+        out.append(words)
+        previous_was_item = is_item
+    return "".join(out)
