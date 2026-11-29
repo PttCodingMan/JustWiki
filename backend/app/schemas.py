@@ -1,5 +1,5 @@
-from pydantic import BaseModel
-from typing import Literal
+from pydantic import BaseModel, Field
+from typing import Annotated, Literal
 
 
 # ── Page types ──
@@ -10,6 +10,8 @@ PageType = Literal["document", "mindmap"]
 # Mindmap layout strategy. Author-chosen, persisted on the page row. NULL is
 # treated as 'lr' by the frontend so existing rows render unchanged.
 MindmapLayout = Literal["lr", "rl", "radial"]
+
+PageTitle = Annotated[str, Field(pattern=r"\S")]
 
 
 # ── Auth ──
@@ -29,7 +31,7 @@ class UserResponse(BaseModel):
 
 # ── Pages ──
 class PageCreate(BaseModel):
-    title: str
+    title: PageTitle
     content_md: str = ""
     parent_id: int | None = None
     sort_order: int = 0
@@ -39,7 +41,7 @@ class PageCreate(BaseModel):
 
 
 class PageUpdate(BaseModel):
-    title: str | None = None
+    title: PageTitle | None = None
     content_md: str | None = None
     parent_id: int | None = None
     sort_order: int | None = None

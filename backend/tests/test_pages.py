@@ -221,3 +221,20 @@ async def test_search_includes_page_type(auth_client):
     mm = next((r for r in results if r["slug"] == slug), None)
     assert mm is not None
     assert mm["page_type"] == "mindmap"
+
+
+@pytest.mark.asyncio
+async def test_create_rejects_blank_title(auth_client):
+    response = await auth_client.post("/api/pages", json={"title": "   ", "content_md": "x"})
+    assert response.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_update_rejects_blank_title(auth_client):
+    created = await auth_client.post("/api/pages", json={"title": "Keep Me"})
+    slug = created.json()["slug"]
+
+    response = await auth_client.put(f"/api/pages/{slug}", json={"title": " \t", "base_version": 1})
+
+    assert response.status_code == 422
+    assert (await auth_client.get(f"/api/pages/{slug}")).json()["title"] == "Keep Me"
