@@ -165,8 +165,12 @@ export function wrapText(text, maxW = LAYOUT.MAX_TEXT_W, font = LAYOUT.FONT) {
   return lines
 }
 
-export function _resetMeasureCacheForTests() {
+export function clearMeasureCache() {
   measureCache.clear()
+}
+
+export function _resetMeasureCacheForTests() {
+  clearMeasureCache()
   measureCtx = null
   measureCtxTried = false
 }

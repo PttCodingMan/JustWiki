@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { render, screen, fireEvent, cleanup } from '@testing-library/react'
+import { render, screen, fireEvent, cleanup, act } from '@testing-library/react'
 import MindmapView from './MindmapView'
 import useMindmapTheme from '../store/useMindmapTheme'
+import { _resetMeasureCacheForTests } from '../lib/mindmapLayout'
 
 beforeEach(() => {
   cleanup()
@@ -74,6 +75,49 @@ describe('MindmapView', () => {
       expect(nodes.getAttribute('font-family')).toBe('"Test Hand", serif')
     } finally {
       document.documentElement.style.removeProperty('--font-display')
+    }
+  })
+
+  it('keeps the display font while glyphs for new text are still loading', () => {
+    document.documentElement.style.setProperty('--font-display', '"Test Hand", serif')
+    const fonts = new EventTarget()
+    fonts.check = () => false
+    fonts.load = () => new Promise(() => {})
+    document.fonts = fonts
+    try {
+      const { container } = render(<MindmapView content={`# R\n\n## 新字\n`} title="" />)
+      const nodes = container.querySelector('.mindmap-nodes')
+      expect(nodes.getAttribute('font-family')).toBe('"Test Hand", serif')
+    } finally {
+      delete document.fonts
+      document.documentElement.style.removeProperty('--font-display')
+    }
+  })
+
+  it('re-measures nodes once the web font finishes loading', async () => {
+    let fontLoaded = false
+    const original = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = () => ({
+      font: '',
+      measureText: (text) => ({ width: text.length * (fontLoaded ? 20 : 8) }),
+    })
+    _resetMeasureCacheForTests()
+    let finishLoading
+    document.fonts = {
+      check: () => fontLoaded,
+      load: () => new Promise((resolve) => (finishLoading = resolve)),
+    }
+    try {
+      const { container } = render(<MindmapView content={`# Root\n\n## A\n`} title="" />)
+      const before = Number(container.querySelector('svg[role="img"] rect').getAttribute('width'))
+      fontLoaded = true
+      await act(async () => finishLoading([]))
+      const after = Number(container.querySelector('svg[role="img"] rect').getAttribute('width'))
+      expect(after - before).toBe(4 * (20 - 8))
+    } finally {
+      delete document.fonts
+      HTMLCanvasElement.prototype.getContext = original
+      _resetMeasureCacheForTests()
     }
   })
 

@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { renderMindmap, MindmapParseError } from '../lib/mindmap'
-import { layoutMindmap, LAYOUT } from '../lib/mindmapLayout'
+import { layoutMindmap, LAYOUT, clearMeasureCache } from '../lib/mindmapLayout'
 import useMindmapTheme, { mindmapThemes } from '../store/useMindmapTheme'
 import useTheme from '../store/useTheme'
 
@@ -44,29 +44,27 @@ function collectText(node) {
   return node.text + node.children.map(collectText).join('')
 }
 
-// 網頁字型還沒載完時 canvas 量到的是備用字型的寬度，排出來的框會裝不下字；
-// 載完之前先用系統字型排版與繪製，兩者才會一致
-function useLoadedFont(family, text) {
-  const font = `${LAYOUT.FONT_SIZE}px ${family}`
-  const key = `${font}\n${text}`
-  const [loadedKey, setLoadedKey] = useState(null)
-  const ready = !document.fonts || loadedKey === key || document.fonts.check(font, text)
-
+// 網頁字型（手寫體依 unicode-range 拆成很多子集）載完前，canvas 量到的是備用字型的寬度；
+// 主動載入這張圖用到的字，載完就清掉量測快取重排一次，框才會貼合文字。
+// 不改成「載完前先用系統字型」：編輯時打出新子集的字會讓整張圖在兩種字型間閃一下。
+// 不靠 FontFaceSet 的 loadingdone 事件：WebKit 不會觸發它
+function useFontLoadVersion(family, text) {
+  const [version, setVersion] = useState(0)
   useEffect(() => {
-    if (ready) return
-    let cancelled = false
-    document.fonts
+    const fonts = document.fonts
+    const font = `${LAYOUT.FONT_SIZE}px ${family}`
+    if (!fonts || fonts.check(font, text)) return
+    // 不在 cleanup 取消：邊打字邊載入時，前一批載完也得清快取重排，
+    // 否則載入中量到的舊寬度會留在快取裡
+    fonts
       .load(font, text)
       .catch(() => {})
       .then(() => {
-        if (!cancelled) setLoadedKey(key)
+        clearMeasureCache()
+        setVersion((v) => v + 1)
       })
-    return () => {
-      cancelled = true
-    }
-  }, [ready, font, text, key])
-
-  return ready ? family : LAYOUT.FONT_FAMILY
+  }, [family, text])
+  return version
 }
 
 function ThemeDropdown({ value, onChange }) {
@@ -173,14 +171,16 @@ function MindmapView({ content, title, layout: layoutStrategy }) {
   }, [content, title])
 
   const allText = useMemo(() => (parsed.tree ? collectText(parsed.tree) : ''), [parsed.tree])
-  const fontFamily = useLoadedFont(displayFont, allText)
+  const fontLoadVersion = useFontLoadVersion(displayFont, allText)
 
   const layout = useMemo(
     () =>
       parsed.tree
-        ? layoutMindmap(parsed.tree, { layout: layoutStrategy || 'lr', fontFamily })
+        ? layoutMindmap(parsed.tree, { layout: layoutStrategy || 'lr', fontFamily: displayFont })
         : null,
-    [parsed.tree, layoutStrategy, fontFamily],
+    // fontLoadVersion 只是重排的觸發條件：字型載完後快取已清空，要重新量
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [parsed.tree, layoutStrategy, displayFont, fontLoadVersion],
   )
 
   useEffect(() => {
@@ -225,7 +225,7 @@ function MindmapView({ content, title, layout: layoutStrategy }) {
             <path key={e.id} d={e.d} />
           ))}
         </g>
-        <g className="mindmap-nodes" fontFamily={fontFamily} fontSize={LAYOUT.FONT_SIZE}>
+        <g className="mindmap-nodes" fontFamily={displayFont} fontSize={LAYOUT.FONT_SIZE}>
           {layout.nodes.map((n) => {
             const s = levelStyle(palette, n.depth)
             const hasImage = !!n.image
