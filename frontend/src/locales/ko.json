@@ -511,12 +511,16 @@
     "stats": "페이지 {{pages}}개 · 링크 {{links}}개",
     "emptyTitle": "시각화할 페이지가 없습니다",
     "emptyHint": "[[wikilink]]가 포함된 페이지를 만들어 지식 그래프를 구성하세요",
-    "selectedLabel": "선택된 페이지",
     "connections_one": "연결 {{count}}개",
     "connections_other": "연결 {{count}}개",
     "goToPage": "페이지로 이동",
     "close": "닫기",
-    "webglUnavailable": "WebGL을 사용할 수 없습니다 — 2D 보기로 표시 중"
+    "view": "보기",
+    "viewPaper": "종이",
+    "viewGalaxy": "은하",
+    "hintPaper": "드래그해서 이동하고, 스크롤로 확대·축소하고, 페이지를 클릭하면 링크를 볼 수 있습니다.",
+    "hintGalaxy": "드래그로 회전, 오른쪽 드래그로 이동, 스크롤로 확대·축소.",
+    "webglUnavailable": "3D 은하 보기는 WebGL이 필요하지만 이 브라우저에서는 사용할 수 없습니다."
   },
   "publicView": {
     "loading": "불러오는 중…",
@@ -528,6 +532,12 @@
   },
   "pageEdit": {
     "titlePlaceholder": "페이지 제목",
+    "titleLabel": "제목",
+    "toolbar": "편집 도구 모음",
+    "status": {
+      "unsaved": "저장하지 않은 변경 사항이 있습니다",
+      "clean": "아직 변경 사항이 없습니다"
+    },
     "publicWarning": "이 페이지는 공개되어 있습니다. 모든 편집은 누구나 볼 수 있습니다.",
     "shortcutHint": "Ctrl+S로 저장 · /로 명령 입력",
     "draft": {
@@ -738,20 +748,25 @@
   },
   "activity": {
     "title": "최근 변경",
-    "totalPages": "전체 페이지",
-    "users": "사용자",
-    "totalActivities": "전체 활동",
-    "mostViews": "최다 조회",
-    "popularPages": "인기 페이지",
-    "timeline": "타임라인",
+    "popularPages": "많이 읽은 페이지",
     "noActivity": "아직 활동이 없습니다",
     "system": "시스템",
-    "actions": {
-      "created": "만들었습니다",
-      "updated": "업데이트했습니다",
-      "deleted": "삭제했습니다",
-      "verified": "확인했습니다",
-      "imported": "가져옴"
+    "events": {
+      "created": "<user/> 님이 <page/>을(를) 만들었습니다",
+      "updated": "<user/> 님이 <page/>을(를) 편집했습니다",
+      "deleted": "<user/> 님이 <page/>을(를) 삭제했습니다",
+      "restored": "<user/> 님이 휴지통에서 <page/>을(를) 복원했습니다",
+      "reverted": "<user/> 님이 <page/>을(를) 이전 버전으로 되돌렸습니다",
+      "commented": "<user/> 님이 <page/>에 댓글을 남겼습니다",
+      "imported": "<user/> 님이 <page/>을(를) 가져왔습니다",
+      "verified": "<user/> 님이 <page/>을(를) 검토 완료로 표시했습니다",
+      "made_public": "<user/> 님이 <page/>을(를) 공개했습니다",
+      "made_private": "<user/> 님이 <page/>을(를) 비공개로 전환했습니다",
+      "acl_updated": "<user/> 님이 <page/>의 접근 권한을 변경했습니다",
+      "acl_cleared": "<user/> 님이 <page/>의 접근 제한을 해제했습니다",
+      "member_added": "<user/> 님이 <page/> 그룹에 멤버를 추가했습니다",
+      "member_removed": "<user/> 님이 <page/> 그룹에서 멤버를 제거했습니다",
+      "other": "<user/> 님: {{action}} <page/>"
     }
   },
   "userProfile": {
@@ -807,7 +822,7 @@
     "deleteForever": "영구 삭제"
   },
   "searchResults": {
-    "title": "검색: \"{{q}}\"",
+    "heading": "검색",
     "resultCount_one": "{{count}}개 결과",
     "resultCount_other": "{{count}}개 결과",
     "all": "전체",

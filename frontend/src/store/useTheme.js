@@ -4,12 +4,12 @@ export const themes = {
   journal: {
     name: 'Journal',
     dark: false,
-    preview: ['#f4efe6', '#fbf8f3', '#8c4a2f', '#bcc8a8'],
+    preview: ['#f4f2ec', '#fcfbf8', '#24406b', '#c9d3b6'],
   },
   lamplight: {
     name: 'Lamplight',
     dark: true,
-    preview: ['#1f1b18', '#27221e', '#e0a878', '#7f8f70'],
+    preview: ['#1b1a18', '#232220', '#a9bfde', '#4b5741'],
   },
   light: {
     name: 'Light',
@@ -90,6 +90,8 @@ function applyTheme(themeId) {
   const root = document.documentElement
   root.setAttribute('data-theme', themeId)
   root.classList.toggle('dark', theme.dark)
+  // public/theme-init.js 在 React 載入前讀這個值，才能不靠主題清單就套上 .dark
+  safeSet('theme-dark', theme.dark ? '1' : '0')
 }
 
 // Some privacy modes (Safari in private browsing, sandboxed iframes) throw on

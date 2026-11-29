@@ -88,7 +88,7 @@ export default function MindmapLayoutSelect({ value, onChange }) {
       </button>
       {open && (
         <div className="absolute right-0 top-full mt-1 z-20 bg-surface border border-border rounded-xl shadow-lg p-1.5 min-w-[180px]">
-          <div className="text-xs font-semibold text-text-secondary uppercase tracking-wider px-2 py-1">
+          <div className="text-xs font-semibold text-text-secondary px-2 py-1">
             {t('mindmap.layout.label')}
           </div>
           {LAYOUT_OPTIONS.map((id) => (

@@ -39,12 +39,6 @@ export function planetParams(node) {
   }
 }
 
-// CSS hue → hex for the 2D renderer (keeps 2D/3D visually consistent).
-export function planetColor(node) {
-  const { hue } = planetParams(node)
-  return `hsl(${Math.round(hue * 360)}, 65%, 55%)`
-}
-
 // Ashima 3D simplex noise (Ian McEwan / Ashima Arts, MIT). Returns snoise(v)
 // in [-1, 1]. Used on object-space position so continents "stick" to the
 // sphere regardless of world placement.

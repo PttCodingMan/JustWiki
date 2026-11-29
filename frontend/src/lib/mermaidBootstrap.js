@@ -16,7 +16,7 @@ let lastThemeKey = null
 
 function themeKey() {
   const root = document.documentElement
-  return `${root.getAttribute('data-theme')}|${root.classList.contains('dark')}`
+  return `${root.getAttribute('data-theme')}|${root.classList.contains('dark')}|${root.getAttribute('data-font')}`
 }
 
 // Mermaid's `base` theme is the only one that takes custom colours. Every

@@ -57,7 +57,7 @@ export default function Trash() {
   }
 
   return (
-    <div className="max-w-4xl mx-auto">
+    <div className="max-w-4xl">
       <div className="flex items-center justify-between mb-4">
         <h1 className="page-title">{t('trash.title')}</h1>
         <button
@@ -82,15 +82,12 @@ export default function Trash() {
       {loading ? (
         <div className="text-text-secondary">{t('common.loading')}</div>
       ) : items.length === 0 ? (
-        <div className="text-center py-12 text-text-secondary bg-surface rounded-2xl border border-hairline shadow-xs">
-          <div className="text-4xl mb-2">🗑</div>
-          <div>{t('trash.empty')}</div>
-        </div>
+        <p className="py-16 border-t border-border text-text-secondary">{t('trash.empty')}</p>
       ) : (
         <div className="bg-surface rounded-2xl shadow-sm border border-hairline overflow-hidden">
           <table className="w-full">
             <thead className="border-b border-border bg-surface-hover">
-              <tr className="text-left text-xs font-semibold text-text-secondary uppercase tracking-wider">
+              <tr className="text-left text-xs font-semibold text-text-secondary">
                 <th className="px-4 py-3">{t('trash.col.title')}</th>
                 <th className="px-4 py-3">{t('trash.col.author')}</th>
                 <th className="px-4 py-3">{t('trash.col.deleted')}</th>
@@ -102,7 +99,6 @@ export default function Trash() {
                 <tr key={item.id} className="text-sm">
                   <td className="px-4 py-3">
                     <div className="font-medium text-text">{item.title}</div>
-                    <div className="text-xs text-text-secondary">/{item.slug}</div>
                   </td>
                   <td className="px-4 py-3 text-text-secondary">
                     {item.author_name ? (

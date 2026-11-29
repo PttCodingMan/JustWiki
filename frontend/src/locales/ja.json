@@ -511,12 +511,16 @@
     "stats": "{{pages}} ページ · {{links}} リンク",
     "emptyTitle": "可視化できるページがありません",
     "emptyHint": "[[wikilink]] を含むページを作成してナレッジグラフを構築しましょう",
-    "selectedLabel": "選択中のページ",
     "connections_one": "{{count}} 件の接続",
     "connections_other": "{{count}} 件の接続",
     "goToPage": "ページへ移動",
     "close": "閉じる",
-    "webglUnavailable": "WebGL が使えないため、2D 表示にしています"
+    "view": "表示",
+    "viewPaper": "紙面",
+    "viewGalaxy": "銀河",
+    "hintPaper": "ドラッグで移動、スクロールでズーム、ページをクリックするとリンクを確認できます。",
+    "hintGalaxy": "ドラッグで回転、右ドラッグで移動、スクロールでズーム。",
+    "webglUnavailable": "3D の銀河表示には WebGL が必要ですが、このブラウザでは使えません。"
   },
   "publicView": {
     "loading": "読み込み中…",
@@ -528,6 +532,12 @@
   },
   "pageEdit": {
     "titlePlaceholder": "ページタイトル",
+    "titleLabel": "タイトル",
+    "toolbar": "編集ツールバー",
+    "status": {
+      "unsaved": "未保存の変更があります",
+      "clean": "変更はまだありません"
+    },
     "publicWarning": "このページは公開されています。編集内容は誰でも閲覧できます。",
     "shortcutHint": "Ctrl+S で保存 · / でコマンド",
     "draft": {
@@ -738,20 +748,25 @@
   },
   "activity": {
     "title": "最近の変更",
-    "totalPages": "総ページ数",
-    "users": "ユーザー",
-    "totalActivities": "総アクティビティ",
-    "mostViews": "最多ビュー",
-    "popularPages": "人気のページ",
-    "timeline": "タイムライン",
+    "popularPages": "よく読まれているページ",
     "noActivity": "アクティビティはまだありません",
     "system": "システム",
-    "actions": {
-      "created": "作成しました",
-      "updated": "更新しました",
-      "deleted": "削除しました",
-      "verified": "確認しました",
-      "imported": "インポートしました"
+    "events": {
+      "created": "<user/> が <page/> を作成しました",
+      "updated": "<user/> が <page/> を編集しました",
+      "deleted": "<user/> が <page/> を削除しました",
+      "restored": "<user/> が <page/> をゴミ箱から復元しました",
+      "reverted": "<user/> が <page/> を以前のバージョンに戻しました",
+      "commented": "<user/> が <page/> にコメントしました",
+      "imported": "<user/> が <page/> をインポートしました",
+      "verified": "<user/> が <page/> をレビュー済みにしました",
+      "made_public": "<user/> が <page/> を公開しました",
+      "made_private": "<user/> が <page/> を非公開にしました",
+      "acl_updated": "<user/> が <page/> のアクセス権を変更しました",
+      "acl_cleared": "<user/> が <page/> のアクセス制限を解除しました",
+      "member_added": "<user/> がグループ <page/> にメンバーを追加しました",
+      "member_removed": "<user/> がグループ <page/> からメンバーを外しました",
+      "other": "<user/>: {{action}} <page/>"
     }
   },
   "userProfile": {
@@ -807,7 +822,7 @@
     "deleteForever": "完全に削除"
   },
   "searchResults": {
-    "title": "検索：「{{q}}」",
+    "heading": "検索",
     "resultCount_one": "{{count}} 件の結果",
     "resultCount_other": "{{count}} 件の結果",
     "all": "すべて",

@@ -2,17 +2,10 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import api from '../api/client'
-import { buildPlanetObject, buildStarObject, planetColor, planetParams } from '../lib/planet'
-import {
-  buildStarfield,
-  createSpace2D,
-  disposeStarfield,
-  drawLinkGlow2D,
-  drawNode2D,
-  drawSpace2D,
-  makeBloomPass,
-  paintNodePointer2D,
-} from '../lib/galaxy'
+import useTheme from '../store/useTheme'
+import { buildPlanetObject, buildStarObject } from '../lib/planet'
+import { buildStarfield, disposeStarfield, makeBloomPass } from '../lib/galaxy'
+import { drawInkNode, paintInkPointer, readInk, withAlpha } from '../lib/inkGraph'
 
 const ForceGraph3D = lazy(() => import('react-force-graph-3d'))
 const ForceGraph2D = lazy(() => import('react-force-graph-2d'))
@@ -36,14 +29,19 @@ export default function GraphView() {
   const webglSupported = useMemo(() => detectWebGL(), [])
   const [graphData, setGraphData] = useState(null)
   const [loading, setLoading] = useState(true)
-  // If WebGL is unavailable, default to 2D so the user never sees a broken
-  // 3D canvas.
-  const [mode, setMode] = useState(() => (webglSupported ? '3d' : '2d'))
-  // Galaxy mode: starfield + bloom + dark scene. Only meaningful in 3D and
-  // when WebGL is available, so we gate it behind both.
-  const [galaxy, setGalaxy] = useState(true)
+  // Paper (2D ink on the notebook page) is the default view; the 3D galaxy
+  // needs WebGL, so without it the view control isn't offered at all.
+  const [view, setView] = useState('paper')
   const [selectedNode, setSelectedNode] = useState(null)
   const [size, setSize] = useState({ width: 800, height: 600 })
+  const theme = useTheme((s) => s.theme)
+  // 畫布不吃 CSS 變數，得把顏色值傳進去；主題切換後重新讀一次
+  const [ink, setInk] = useState(readInk)
+  useEffect(() => {
+    setInk(readInk())
+  }, [theme])
+  const galaxy = view === 'galaxy' && webglSupported
+  const fittedRef = useRef(false)
 
   useEffect(() => {
     api
@@ -60,7 +58,7 @@ export default function GraphView() {
     if (!containerRef.current) return
     const el = containerRef.current
     const update = () => {
-      setSize({ width: el.clientWidth, height: 600 })
+      setSize({ width: el.clientWidth, height: el.clientHeight })
     }
     update()
     const ro = new ResizeObserver(update)
@@ -73,7 +71,7 @@ export default function GraphView() {
   // after the Suspense-lazy component mounts, so retry briefly until the
   // controls handle is available.
   useEffect(() => {
-    if (mode !== '3d' || !graphData) return
+    if (!galaxy || !graphData) return
     let cancelled = false
     const apply = () => {
       if (cancelled) return
@@ -91,7 +89,7 @@ export default function GraphView() {
     return () => {
       cancelled = true
     }
-  }, [mode, graphData])
+  }, [galaxy, graphData])
 
   // Pre-compute link counts so nodes with more connections can be rendered
   // larger. react-force-graph mutates the arrays we hand it — replacing
@@ -130,10 +128,10 @@ export default function GraphView() {
       type: l.type,
     }))
     return { nodes, links }
-    // `mode` is a real dep here even though it isn't read: switching renderers
-    // requires fresh, un-mutated data (see comment above).
+    // `galaxy` is a real dep here even though it isn't read: switching
+    // renderers requires fresh, un-mutated data (see comment above).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [graphData, mode])
+  }, [graphData, galaxy])
 
   // Spread the simulation out: default d3-force settings cluster nodes tight
   // enough that the star/planet meshes overlap their neighbours. We push
@@ -151,6 +149,19 @@ export default function GraphView() {
       }
       const charge = g.d3Force('charge')
       if (charge && charge.strength) charge.strength(-260)
+      // 沒有連線的頁面只受斥力，會一路被推出畫面外；加一點朝中心的引力把它們留在附近
+      if (!g.d3Force('gravity')) {
+        let nodes = []
+        const gravity = (alpha) => {
+          for (const n of nodes) {
+            n.vx -= (n.x || 0) * 0.05 * alpha
+            n.vy -= (n.y || 0) * 0.05 * alpha
+            if (n.z != null) n.vz -= n.z * 0.05 * alpha
+          }
+        }
+        gravity.initialize = (all) => { nodes = all }
+        g.d3Force('gravity', gravity)
+      }
       const link = g.d3Force('link')
       if (link && link.distance) {
         // Hierarchy edges shorter so children visibly orbit their star;
@@ -175,13 +186,13 @@ export default function GraphView() {
       cancelled = true
       if (timer) clearTimeout(timer)
     }
-  }, [graphData, mode])
+  }, [graphData, galaxy])
 
-  // Galaxy mode: install starfield + bloom on the active 3D scene/composer.
+  // Galaxy view: install starfield + bloom on the active 3D scene/composer.
   // We hook in via the ref instead of replacing ForceGraph3D's renderer so we
   // don't fight the library's own RAF loop.
   useEffect(() => {
-    if (mode !== '3d' || !graphData || !galaxy) return
+    if (!galaxy || !graphData) return
     let cancelled = false
     let starfield = null
     let bloomPass = null
@@ -227,13 +238,13 @@ export default function GraphView() {
     }
     // size intentionally omitted — bloom pass auto-resizes via composer.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, graphData, galaxy])
+  }, [graphData, galaxy])
 
   const handleNodeClick = (node) => {
     setSelectedNode(node)
     const g = graphRef.current
     if (!g) return
-    if (mode === '3d') {
+    if (galaxy) {
       // Move the camera to a point offset along the vector from origin to
       // node, so we end up looking at the node from a sensible distance
       // instead of clipping through it.
@@ -251,163 +262,154 @@ export default function GraphView() {
     }
   }
 
-  const colorFor = (node) => planetColor(node)
-  const sizeFor = (node) => 1 + planetParams(node).radius * 2
   const buildNodeObject = (node) =>
     node.isStar ? buildStarObject(node) : buildPlanetObject(node)
-  const linkColorFor = (link) =>
+  const galaxyLinkColor = (link) =>
     link.type === 'hierarchy' ? 'rgba(255, 196, 120, 0.7)' : 'rgba(140, 200, 255, 0.45)'
-  const linkWidthFor = (link) => (link.type === 'hierarchy' ? 1.2 : 0.4)
-
-  // Stable starfield + nebula geometry for the 2D galaxy view. Generated once
-  // so the field doesn't reshuffle on every frame; it's also independent of
-  // the graph data, so toggling pages doesn't disturb the background.
-  const space2D = useMemo(() => createSpace2D(), [])
+  // 紙面上：父子關係是鉛筆實線，頁面間的 wikilink 是墨水虛線加箭頭
+  const inkLinkColor = (link) =>
+    link.type === 'hierarchy' ? withAlpha(ink.muted, 0.55) : withAlpha(ink.ink, 0.6)
+  const linkWidthFor = (link) => (link.type === 'hierarchy' ? 1.2 : 0.8)
   const selectedId = selectedNode?.id
-  const drawNode2DCb = (node, ctx, globalScale) =>
-    drawNode2D(node, ctx, globalScale, node.id === selectedId)
-  const renderFramePre2D = (ctx, globalScale) => drawSpace2D(ctx, space2D, globalScale)
+  // 小型 wiki 一律寫出所有標題；頁面多到會擠成一團時才依縮放程度決定
+  const labelAll = (enrichedData?.nodes.length ?? 0) <= 60
+  const drawNode = (node, ctx, globalScale) =>
+    drawInkNode(node, ctx, globalScale, ink, { selected: node.id === selectedId, labelAll })
+  // 第一次排版停下來時把所有頁面框進畫面；之後使用者拖曳造成的重排不再自動縮放
+  const fitOnce = () => {
+    if (fittedRef.current) return
+    fittedRef.current = true
+    graphRef.current?.zoomToFit(400, 56)
+  }
 
   if (loading) return <div className="text-text-secondary">{t('common.loading')}</div>
 
   const hasData = graphData && graphData.nodes.length > 0
+  const views = [
+    { id: 'paper', label: t('graph.viewPaper') },
+    { id: 'galaxy', label: t('graph.viewGalaxy') },
+  ]
 
   return (
-    <div className="max-w-6xl mx-auto">
-      <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
-        <h1 className="page-title">{t('graph.title')}</h1>
-        <div className="flex items-center gap-3">
-          <div className="text-sm text-text-secondary">
+    <div className="max-w-6xl">
+      <div className="flex items-end justify-between mb-6 flex-wrap gap-x-6 gap-y-3">
+        <div>
+          <h1 className="page-title">{t('graph.title')}</h1>
+          <p className="mt-3 text-sm text-text-secondary tabular-nums">
             {t('graph.stats', { pages: graphData?.nodes?.length || 0, links: graphData?.links?.length || 0 })}
-          </div>
-          {hasData && (mode === '2d' || webglSupported) && (
-            <button
-              type="button"
-              onClick={() => setGalaxy((v) => !v)}
-              className={`px-3 py-1 text-sm rounded-md border border-border ${galaxy ? 'bg-primary text-white' : 'bg-surface text-text-secondary hover:bg-surface-hover'}`}
-              title={t('graph.galaxyHint', { defaultValue: 'Toggle galaxy mode' })}
-            >
-              {t('graph.galaxy', { defaultValue: 'Galaxy' })}
-            </button>
-          )}
-          {hasData && webglSupported && (
-            <div className="inline-flex rounded-md border border-border overflow-hidden text-sm">
-              <button
-                type="button"
-                onClick={() => setMode('2d')}
-                className={`px-3 py-1 ${mode === '2d' ? 'bg-primary text-white' : 'bg-surface text-text-secondary hover:bg-surface-hover'}`}
-              >
-                2D
-              </button>
-              <button
-                type="button"
-                onClick={() => setMode('3d')}
-                className={`px-3 py-1 ${mode === '3d' ? 'bg-primary text-white' : 'bg-surface text-text-secondary hover:bg-surface-hover'}`}
-              >
-                3D
-              </button>
-            </div>
-          )}
+          </p>
         </div>
+        {hasData && webglSupported && (
+          <div role="group" aria-label={t('graph.view')} className="segmented">
+            {views.map((v) => (
+              <button
+                key={v.id}
+                type="button"
+                aria-pressed={view === v.id}
+                onClick={() => {
+                  setSelectedNode(null)
+                  fittedRef.current = false
+                  setView(v.id)
+                }}
+              >
+                {v.label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {!hasData ? (
-        <div className="text-center py-16 text-text-secondary">
-          <p className="text-lg mb-2">{t('graph.emptyTitle')}</p>
-          <p className="text-sm">{t('graph.emptyHint')}</p>
+        <div className="py-20 border-t border-border">
+          <p className="font-display text-3xl text-text mb-3">{t('graph.emptyTitle')}</p>
+          <p className="text-text-secondary">{t('graph.emptyHint')}</p>
         </div>
       ) : (
-        <div className="relative bg-surface rounded-2xl shadow-sm border border-hairline overflow-hidden">
-          <div ref={containerRef} className="w-full" style={{ height: 600 }}>
-            <Suspense
-              fallback={
-                <div className="flex items-center justify-center h-full text-text-secondary">
-                  {t('common.loadingGraph')}
+        <>
+          <div
+            className={`relative overflow-hidden rounded-xl border border-border ${galaxy ? '' : 'paper'}`}
+            style={{ height: 'max(26rem, calc(100vh - 17rem))' }}
+          >
+            <div ref={containerRef} className="absolute inset-0">
+              <Suspense
+                fallback={
+                  <div className="flex items-center justify-center h-full text-text-secondary">
+                    {t('common.loadingGraph')}
+                  </div>
+                }
+              >
+                {galaxy ? (
+                  <ForceGraph3D
+                    key="fg-3d"
+                    ref={graphRef}
+                    graphData={enrichedData}
+                    width={size.width}
+                    height={size.height}
+                    backgroundColor="#04060d"
+                    showNavInfo={false}
+                    nodeLabel="title"
+                    nodeThreeObject={buildNodeObject}
+                    nodeThreeObjectExtend={false}
+                    linkColor={galaxyLinkColor}
+                    linkWidth={linkWidthFor}
+                    linkOpacity={0.6}
+                    linkDirectionalArrowLength={(l) => (l.type === 'hierarchy' ? 0 : 3)}
+                    linkDirectionalArrowRelPos={1}
+                    onNodeClick={handleNodeClick}
+                    onBackgroundClick={() => setSelectedNode(null)}
+                  />
+                ) : (
+                  <ForceGraph2D
+                    key="fg-2d"
+                    ref={graphRef}
+                    graphData={enrichedData}
+                    width={size.width}
+                    height={size.height}
+                    backgroundColor="rgba(0,0,0,0)"
+                    nodeLabel=""
+                    nodeCanvasObject={drawNode}
+                    nodeCanvasObjectMode={() => 'replace'}
+                    nodePointerAreaPaint={paintInkPointer}
+                    linkColor={inkLinkColor}
+                    linkWidth={linkWidthFor}
+                    linkLineDash={(l) => (l.type === 'hierarchy' ? null : [3, 2])}
+                    linkDirectionalArrowLength={(l) => (l.type === 'hierarchy' ? 0 : 3.5)}
+                    linkDirectionalArrowRelPos={1}
+                    onNodeClick={handleNodeClick}
+                    onBackgroundClick={() => setSelectedNode(null)}
+                    onEngineStop={fitOnce}
+                  />
+                )}
+              </Suspense>
+            </div>
+
+            {selectedNode && (
+              <div className="menu-surface absolute top-4 right-4 w-64 p-4">
+                <div className="font-semibold text-text break-words">{selectedNode.title}</div>
+                <div className="text-sm text-text-secondary mt-1">
+                  {t('graph.connections', { count: selectedNode.linkCount || 0 })}
                 </div>
-              }
-            >
-              {mode === '3d' && webglSupported ? (
-                <ForceGraph3D
-                  key="fg-3d"
-                  ref={graphRef}
-                  graphData={enrichedData}
-                  width={size.width}
-                  height={size.height}
-                  backgroundColor={galaxy ? '#04060d' : 'rgba(0,0,0,0)'}
-                  nodeLabel="title"
-                  nodeThreeObject={buildNodeObject}
-                  nodeThreeObjectExtend={false}
-                  linkColor={linkColorFor}
-                  linkWidth={linkWidthFor}
-                  linkOpacity={0.6}
-                  linkDirectionalArrowLength={(l) => (l.type === 'hierarchy' ? 0 : 3)}
-                  linkDirectionalArrowRelPos={1}
-                  onNodeClick={handleNodeClick}
-                  onBackgroundClick={() => setSelectedNode(null)}
-                />
-              ) : (
-                <ForceGraph2D
-                  key="fg-2d"
-                  ref={graphRef}
-                  graphData={enrichedData}
-                  width={size.width}
-                  height={size.height}
-                  backgroundColor={galaxy ? '#04060d' : 'rgba(0,0,0,0)'}
-                  nodeLabel="title"
-                  nodeRelSize={4}
-                  nodeVal={sizeFor}
-                  nodeColor={colorFor}
-                  nodeCanvasObject={galaxy ? drawNode2DCb : undefined}
-                  nodeCanvasObjectMode={galaxy ? () => 'replace' : undefined}
-                  nodePointerAreaPaint={galaxy ? paintNodePointer2D : undefined}
-                  linkColor={linkColorFor}
-                  linkWidth={linkWidthFor}
-                  linkCanvasObject={galaxy ? drawLinkGlow2D : undefined}
-                  linkCanvasObjectMode={galaxy ? () => 'before' : undefined}
-                  linkDirectionalArrowLength={(l) => (l.type === 'hierarchy' ? 0 : 4)}
-                  linkDirectionalArrowRelPos={1}
-                  onRenderFramePre={galaxy ? renderFramePre2D : undefined}
-                  onNodeClick={handleNodeClick}
-                  onBackgroundClick={() => setSelectedNode(null)}
-                />
-              )}
-            </Suspense>
+                <div className="flex gap-2 mt-4">
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/page/${selectedNode.slug}`)}
+                    className="btn-primary flex-1"
+                  >
+                    {t('graph.goToPage')}
+                  </button>
+                  <button type="button" onClick={() => setSelectedNode(null)} className="btn-quiet">
+                    {t('graph.close')}
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
-          {selectedNode && (
-            <div className="absolute top-4 right-4 w-64 bg-surface border border-border rounded-lg shadow-lg p-4">
-              <div className="text-xs uppercase tracking-wide text-text-secondary mb-1">
-                {t('graph.selectedLabel')}
-              </div>
-              <div className="font-semibold text-text break-words">{selectedNode.title}</div>
-              <div className="text-xs text-text-secondary mt-1">
-                {t('graph.connections', { count: selectedNode.linkCount || 0 })}
-              </div>
-              <div className="flex gap-2 mt-3">
-                <button
-                  type="button"
-                  onClick={() => navigate(`/page/${selectedNode.slug}`)}
-                  className="flex-1 px-3 py-1.5 text-sm bg-primary text-white rounded hover:opacity-90"
-                >
-                  {t('graph.goToPage')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSelectedNode(null)}
-                  className="px-3 py-1.5 text-sm text-text-secondary hover:text-text"
-                >
-                  {t('graph.close')}
-                </button>
-              </div>
-            </div>
-          )}
-
-          {!webglSupported && (
-            <div className="absolute bottom-3 left-3 text-xs text-text-secondary bg-surface/80 border border-border rounded px-2 py-1">
-              {t('graph.webglUnavailable')}
-            </div>
-          )}
-        </div>
+          <p className="mt-3 text-sm text-text-secondary">
+            {galaxy ? t('graph.hintGalaxy') : t('graph.hintPaper')}
+            {!webglSupported && <> {t('graph.webglUnavailable')}</>}
+          </p>
+        </>
       )}
     </div>
   )

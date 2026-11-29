@@ -28,7 +28,7 @@ function LoginNote({ title, subtitle, compact = false }) {
   return (
     <div className={`login-note${compact ? ' login-note-compact' : ''}`}>
       <span className="login-tape" aria-hidden="true" />
-      <time className="login-stamp" dateTime={stamp.iso}>{stamp.label}</time>
+      <time className="login-stamp" dateTime={stamp.iso} aria-hidden="true">{stamp.label}</time>
       <h1 className="login-title">{title}</h1>
       {subtitle && <p className="login-subtitle">{subtitle}</p>}
     </div>
@@ -106,12 +106,12 @@ export default function Login() {
   return (
     <div className="min-h-screen grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] bg-bg">
       {/* Brand panel */}
-      <section className="login-hero paper relative hidden lg:flex flex-col justify-center p-12 xl:p-20">
+      <section className="paper spread-left relative hidden lg:flex flex-col justify-center p-12 xl:p-20">
         <LoginNote title={loginTitle} subtitle={loginSubtitle} />
       </section>
 
       {/* Form panel */}
-      <section className="relative flex flex-col justify-center px-6 py-12 sm:px-12 bg-surface lg:border-l lg:border-border">
+      <section className="spread-right relative flex flex-col justify-start lg:justify-center px-6 py-12 sm:px-12 bg-surface">
         <div className="w-full max-w-[22rem] mx-auto">
           <div className="lg:hidden paper -mx-6 sm:-mx-12 -mt-12 mb-10 px-6 sm:px-12 pt-14 pb-10 border-b border-border">
             <LoginNote title={loginTitle} subtitle={loginSubtitle} compact />

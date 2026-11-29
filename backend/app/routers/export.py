@@ -14,12 +14,11 @@ from markdown_it import MarkdownIt
 from mdit_py_plugins.container import container_plugin
 from mdit_py_plugins.tasklists import tasklists_plugin
 
-from app.services.markdown_text import wikilink_rule
-
 from app.auth import require_admin
 from app.config import settings
 from app.database import get_db
 from app.services.acl import PageAccess, page_dep
+from app.services.markdown_text import wikilink_rule
 
 
 # Matches `src="/api/media/<name>"` (optionally with a scheme+host prefix or

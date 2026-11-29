@@ -1126,7 +1126,7 @@ function GroupsSection() {
                 {isOpen && (
                   <div className="px-4 py-3 space-y-3">
                     <div>
-                      <div className="text-xs font-semibold text-text-secondary uppercase tracking-wider mb-2">{t('admin.groups.membersHeading')}</div>
+                      <div className="text-xs font-semibold text-text-secondary mb-2">{t('admin.groups.membersHeading')}</div>
                       {members.length === 0 ? (
                         <p className="text-sm text-text-secondary">{t('admin.groups.noMembers')}</p>
                       ) : (
@@ -1149,7 +1149,7 @@ function GroupsSection() {
                       )}
                     </div>
                     <div>
-                      <div className="text-xs font-semibold text-text-secondary uppercase tracking-wider mb-2">{t('admin.groups.addMember')}</div>
+                      <div className="text-xs font-semibold text-text-secondary mb-2">{t('admin.groups.addMember')}</div>
                       <input
                         type="text"
                         placeholder={t('admin.groups.searchUsers')}
@@ -1824,7 +1824,7 @@ export default function Admin() {
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
+    <div className="max-w-4xl space-y-6">
       <h1 className="page-title">{t('admin.title')}</h1>
       <SiteSettingsSection />
       <UsersSection />

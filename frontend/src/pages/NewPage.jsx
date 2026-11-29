@@ -200,7 +200,7 @@ export default function NewPage() {
 
   if (showTemplates) {
     return (
-      <div className="max-w-3xl mx-auto animate-enter">
+      <div className="max-w-3xl animate-enter">
         <h1 className="font-display text-[2.6rem] sm:text-[3.6rem] leading-[1.02] tracking-[-0.025em] text-text mb-8">{t('newPage.title')}</h1>
         {parentHint}
 
@@ -270,7 +270,7 @@ export default function NewPage() {
   }
 
   return (
-    <div className="max-w-[72rem] mx-auto animate-enter">
+    <div className="max-w-[56rem] animate-enter">
       {parentHint}
       <div className="flex items-center justify-between gap-4 mb-2">
         <input
@@ -283,14 +283,14 @@ export default function NewPage() {
               editorRef.current?.focus()
             }
           }}
-          className="font-display text-[2.4rem] sm:text-[3.2rem] leading-[1.05] tracking-[-0.025em] text-text bg-transparent border-none outline-none flex-1 mr-4 min-w-0 placeholder:text-text-tertiary/70"
+          className="title-field font-display text-[2.4rem] sm:text-[3.2rem] leading-[1.05] tracking-[-0.025em] text-text flex-1 mr-4 min-w-0 placeholder:text-text-tertiary/70"
           placeholder={t('newPage.titlePlaceholder')}
           autoFocus
         />
         <div className="flex gap-2">
           <button
             onClick={handleCancel}
-            className="h-9 px-3.5 text-[13px] font-medium text-text-secondary rounded-[10px] hover:bg-surface-hover hover:text-text transition-colors"
+            className="btn-quiet"
           >
             {t('newPage.cancel')}
           </button>

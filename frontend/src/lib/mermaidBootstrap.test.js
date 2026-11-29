@@ -59,4 +59,14 @@ describe('ensureMermaid', () => {
     ensureMermaid()
     expect(mermaid.initialize).not.toHaveBeenCalled()
   })
+
+  it('re-initialises when the reading font changes', () => {
+    applyPalette('paper', paper)
+    document.documentElement.setAttribute('data-font', 'sans')
+    ensureMermaid()
+    mermaid.initialize.mockClear()
+    document.documentElement.setAttribute('data-font', 'plex')
+    ensureMermaid()
+    expect(mermaid.initialize).toHaveBeenCalled()
+  })
 })

@@ -10,15 +10,20 @@ import useTags from '../store/useTags'
 // escape path can't reach dangerouslySetInnerHTML with arbitrary HTML.
 const SNIPPET_SANITIZE_CONFIG = { ALLOWED_TAGS: ['mark'], ALLOWED_ATTR: [] }
 
-
 export default function SearchResults() {
   const { t } = useTranslation()
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const q = searchParams.get('q') || ''
   const tag = searchParams.get('tag') || ''
   const { results, total, loading, search } = useSearch()
   const { allTags, fetchAllTags } = useTags()
   const [selectedTag, setSelectedTag] = useState(tag)
+  const [draft, setDraft] = useState(q)
+
+  // 從導覽列或 Ctrl+K 再次搜尋時網址會變，輸入框要跟著換成新的關鍵字
+  useEffect(() => {
+    setDraft(q)
+  }, [q])
 
   useEffect(() => {
     fetchAllTags()
@@ -28,13 +33,32 @@ export default function SearchResults() {
     if (q) search(q, selectedTag || null)
   }, [q, selectedTag, search])
 
+  const submit = (e) => {
+    e.preventDefault()
+    const next = draft.trim()
+    if (!next || next === q) return
+    setSearchParams(selectedTag ? { q: next, tag: selectedTag } : { q: next })
+  }
+
   return (
     <div className="max-w-4xl">
-      <h1 className="page-title mb-2">
-        {t('searchResults.title', { q })}
-      </h1>
-      <p className="text-sm text-text-secondary mb-8">
-        {t('searchResults.resultCount', { count: total })}
+      <h1 className="sr-only">{t('searchResults.heading')}</h1>
+      <form role="search" onSubmit={submit} className="search-hero">
+        <svg className="search-hero-icon" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-3.5-3.5" />
+        </svg>
+        <input
+          type="search"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          aria-label={t('searchResults.heading')}
+          placeholder={t('searchModal.placeholder')}
+          className="search-hero-input"
+        />
+      </form>
+      <p className="text-sm text-text-secondary mt-3 mb-8" aria-live="polite">
+        {loading ? t('searchResults.searching') : t('searchResults.resultCount', { count: total })}
       </p>
 
       {/* Tag filter */}
