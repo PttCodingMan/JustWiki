@@ -10,9 +10,6 @@ import useTags from '../store/useTags'
 // escape path can't reach dangerouslySetInnerHTML with arbitrary HTML.
 const SNIPPET_SANITIZE_CONFIG = { ALLOWED_TAGS: ['mark'], ALLOWED_ATTR: [] }
 
-// Keep this list in sync with backend `PageType`. Unknown types fall back to
-// the document icon so a client ahead of / behind the server still renders.
-const TYPE_ICONS = { document: '📄', mindmap: '🧠' }
 
 export default function SearchResults() {
   const { t } = useTranslation()
@@ -32,11 +29,11 @@ export default function SearchResults() {
   }, [q, selectedTag, search])
 
   return (
-    <div className="max-w-4xl mx-auto">
+    <div className="max-w-4xl">
       <h1 className="page-title mb-2">
         {t('searchResults.title', { q })}
       </h1>
-      <p className="text-sm text-text-tertiary mb-8">
+      <p className="text-sm text-text-secondary mb-8">
         {t('searchResults.resultCount', { count: total })}
       </p>
 
@@ -66,35 +63,39 @@ export default function SearchResults() {
       )}
 
       {loading ? (
-        <div className="space-y-3" aria-busy="true" aria-label={t('searchResults.searching')}>{[0, 1, 2].map((i) => <div key={i} className="skeleton h-24 rounded-2xl" />)}</div>
+        <div className="space-y-3" aria-busy="true" aria-label={t('searchResults.searching')}>{[0, 1, 2].map((i) => <div key={i} className="skeleton h-24 rounded-lg" />)}</div>
       ) : results.length === 0 ? (
         <div className="text-center py-20 font-display text-2xl text-text-secondary">
           {t('searchResults.noResults', { q })}
         </div>
       ) : (
-        <div className="space-y-3">
+        <ol className="border-t border-border">
           {results.map((r) => (
-            <Link
-              key={r.id}
-              to={`/page/${r.slug}`}
-              className="group block bg-surface rounded-2xl shadow-xs border border-hairline px-6 py-5 hover:border-primary/35 hover:shadow-lg hover:-translate-y-px transition-all duration-300"
-            >
-              <div className="flex items-center gap-2 font-semibold text-[17px] tracking-tight text-text group-hover:text-primary transition-colors">
-                <span className="text-base" aria-hidden="true">{TYPE_ICONS[r.page_type] ?? TYPE_ICONS.document}</span>
-                {r.title}
-              </div>
-              <div
-                className="text-sm leading-relaxed text-text-secondary mt-1.5 line-clamp-2"
-                dangerouslySetInnerHTML={{
-                  __html: DOMPurify.sanitize(r.snippet || '', SNIPPET_SANITIZE_CONFIG),
-                }}
-              />
-              <div className="text-xs text-text-tertiary mt-3 font-mono">
-                /{r.slug} &middot; {t('common.views', { count: r.view_count })} &middot; {new Date(r.updated_at).toLocaleDateString()}
-              </div>
-            </Link>
+            <li key={r.id} className="border-b border-border">
+              <Link
+                to={`/page/${r.slug}`}
+                className="group block py-5 sm:px-3 sm:-mx-3 rounded-lg hover:bg-surface transition-colors"
+              >
+                <div className="flex items-baseline gap-3">
+                  <span className="font-semibold text-[17px] text-text group-hover:text-primary transition-colors">{r.title}</span>
+                  {r.page_type === 'mindmap' && (
+                    <span className="shrink-0 text-xs text-text-secondary">{t('searchResults.mindmap')}</span>
+                  )}
+                </div>
+                <div
+                  className="text-[15px] leading-relaxed text-text-secondary mt-1.5 line-clamp-2"
+                  dangerouslySetInnerHTML={{
+                    __html: DOMPurify.sanitize(r.snippet || '', SNIPPET_SANITIZE_CONFIG),
+                  }}
+                />
+                <div className="flex gap-4 text-xs text-text-secondary mt-2.5 tabular-nums">
+                  <span>{t('common.views', { count: r.view_count })}</span>
+                  <time dateTime={r.updated_at}>{new Date(r.updated_at).toLocaleDateString()}</time>
+                </div>
+              </Link>
+            </li>
           ))}
-        </div>
+        </ol>
       )}
     </div>
   )

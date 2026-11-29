@@ -344,7 +344,7 @@ export default function PageEdit() {
   }
 
   return (
-    <div className={showPreview ? 'edit-split-root' : 'max-w-[72rem] mx-auto'}>
+    <div className={showPreview ? 'edit-split-root' : 'max-w-[56rem]'}>
       <div className="mb-2">
         <input
           type="text"

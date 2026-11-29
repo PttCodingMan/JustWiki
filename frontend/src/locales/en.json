@@ -69,6 +69,8 @@
   "theme": {
     "title": "Theme",
     "change": "Change theme",
+    "journal": "Journal",
+    "lamplight": "Lamplight",
     "light": "Light",
     "dark": "Dark",
     "lavender": "Lavender",
@@ -481,7 +483,6 @@
   },
   "toc": {
     "title": "On this page",
-    "empty": "No headings yet.",
     "label": "Table of contents"
   },
   "searchModal": {
@@ -813,7 +814,8 @@
     "resultCount_other": "{{count}} results found",
     "all": "All",
     "searching": "Searching...",
-    "noResults": "No results found for \"{{q}}\""
+    "noResults": "No results found for \"{{q}}\"",
+    "mindmap": "Mind map"
   },
   "dashboard": {
     "title": "Dashboard",

@@ -16,6 +16,25 @@ function safeRedirect(raw) {
   return raw
 }
 
+function todayStamp() {
+  const d = new Date()
+  const pad = (n) => String(n).padStart(2, '0')
+  return { iso: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, label: `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())}` }
+}
+
+// The site title on a notebook card, taped down and stamped with today's date.
+function LoginNote({ title, subtitle, compact = false }) {
+  const stamp = todayStamp()
+  return (
+    <div className={`login-note${compact ? ' login-note-compact' : ''}`}>
+      <span className="login-tape" aria-hidden="true" />
+      <time className="login-stamp" dateTime={stamp.iso}>{stamp.label}</time>
+      <h1 className="login-title">{title}</h1>
+      {subtitle && <p className="login-subtitle">{subtitle}</p>}
+    </div>
+  )
+}
+
 const SSO_ERROR_CODES = new Set([
   'not_invited',
   'domain_not_allowed',
@@ -54,7 +73,6 @@ export default function Login() {
   const { login } = useAuth()
   const loginTitle = useSettings((s) => s.login_title)
   const loginSubtitle = useSettings((s) => s.login_subtitle)
-  const siteName = useSettings((s) => s.site_name)
   const navigate = useNavigate()
 
   useEffect(() => {
@@ -83,74 +101,23 @@ export default function Login() {
   }
 
   const inputClass =
-    'w-full h-11 px-3.5 rounded-xl border border-border bg-surface text-text text-[15px] shadow-xs outline-none transition-[border-color,box-shadow] duration-200 placeholder:text-text-tertiary hover:border-text-tertiary/50 focus:border-primary focus:ring-4 focus:ring-primary/15'
+    'w-full h-11 px-3.5 rounded-lg border border-border bg-surface text-text text-[15px] outline-none transition-[border-color,box-shadow] duration-200 placeholder:text-text-tertiary hover:border-text-tertiary/50 focus:border-primary focus:ring-4 focus:ring-primary/15'
 
   return (
     <div className="min-h-screen grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] bg-bg">
       {/* Brand panel */}
-      <section className="login-hero relative hidden lg:flex flex-col justify-between overflow-hidden p-12 xl:p-16 border-r border-hairline">
-        <div className="login-aurora" aria-hidden="true">
-          <span /><span /><span />
-        </div>
-        <div className="login-grid" aria-hidden="true" />
-
-        <div className="relative flex items-center gap-2.5 animate-enter">
-          <img src={`${import.meta.env.BASE_URL}favicon.png`} alt="" className="h-8 w-8" />
-          <span className="font-display text-2xl text-text">{siteName}</span>
-        </div>
-
-        <div className="relative max-w-xl">
-          <h1 className="font-display text-text text-[clamp(3.5rem,6.4vw,6.5rem)] leading-[0.95] tracking-[-0.03em] animate-enter [animation-delay:80ms] text-balance">
-            {loginTitle}
-          </h1>
-          {loginSubtitle && (
-            <p className="mt-6 text-lg text-text-secondary max-w-md leading-relaxed animate-enter [animation-delay:160ms]">
-              {loginSubtitle}
-            </p>
-          )}
-        </div>
-
-        {/* Decorative floating page preview */}
-        <div className="relative h-44 animate-enter [animation-delay:240ms]" aria-hidden="true">
-          <div className="login-card login-card-back">
-            <div className="h-2 w-24 rounded-full bg-text/10" />
-            <div className="mt-4 space-y-2">
-              <div className="h-1.5 w-full rounded-full bg-text/8" />
-              <div className="h-1.5 w-4/5 rounded-full bg-text/8" />
-            </div>
-          </div>
-          <div className="login-card login-card-front">
-            <div className="flex items-center gap-2.5">
-              <span className="font-mono text-xs font-semibold text-primary">#</span>
-              <div className="h-2.5 w-32 rounded-full bg-text/20" />
-            </div>
-            <div className="mt-4 space-y-2">
-              <div className="h-1.5 w-full rounded-full bg-text/10" />
-              <div className="h-1.5 w-11/12 rounded-full bg-text/10" />
-              <div className="flex items-center gap-2">
-                <div className="h-1.5 w-1/4 rounded-full bg-text/10" />
-                <span className="px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-primary-soft text-sidebar-active-text">[[wikilink]]</span>
-                <div className="h-1.5 flex-1 rounded-full bg-text/10" />
-              </div>
-              <div className="h-1.5 w-3/5 rounded-full bg-text/10" />
-            </div>
-          </div>
-        </div>
+      <section className="login-hero paper relative hidden lg:flex flex-col justify-center p-12 xl:p-20">
+        <LoginNote title={loginTitle} subtitle={loginSubtitle} />
       </section>
 
       {/* Form panel */}
-      <section className="relative isolate overflow-hidden flex flex-col items-center justify-center px-6 py-12">
-        <div className="login-aurora lg:hidden !opacity-35" aria-hidden="true">
-          <span /><span /><span />
-        </div>
-        <div className="w-full max-w-[22rem] animate-enter">
-          <div className="lg:hidden flex flex-col items-center text-center mb-10">
-            <img src={`${import.meta.env.BASE_URL}favicon.png`} alt="" className="h-12 w-12 mb-4" />
-            <h1 className="font-display text-5xl text-text leading-none tracking-tight">{loginTitle}</h1>
-            {loginSubtitle && <p className="text-text-secondary mt-3 text-sm">{loginSubtitle}</p>}
+      <section className="relative flex flex-col justify-center px-6 py-12 sm:px-12 bg-surface lg:border-l lg:border-border">
+        <div className="w-full max-w-[22rem] mx-auto">
+          <div className="lg:hidden paper -mx-6 sm:-mx-12 -mt-12 mb-10 px-6 sm:px-12 pt-14 pb-10 border-b border-border">
+            <LoginNote title={loginTitle} subtitle={loginSubtitle} compact />
           </div>
 
-          <h2 className="hidden lg:block font-display text-[2.75rem] leading-none tracking-tight text-text mb-8">
+          <h2 className="hidden lg:block font-display text-[2rem] leading-none text-text mb-8">
             {t('common.logIn')}
           </h2>
 
@@ -183,11 +150,8 @@ export default function Login() {
                 className={inputClass}
               />
             </div>
-            <button type="submit" className="btn-primary group w-full !h-11 !text-[15px] !rounded-xl mt-2">
+            <button type="submit" className="btn-primary w-full !h-11 !text-[15px] mt-2">
               {t('common.logIn')}
-              <svg className="w-4 h-4 transition-transform duration-300 group-hover:translate-x-0.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
-                <path d="M5 12h14M13 6l6 6-6 6" />
-              </svg>
             </button>
           </form>
 
@@ -203,7 +167,7 @@ export default function Login() {
                   <a
                     key={p.id}
                     href={ssoHref(p.id)}
-                    className="flex items-center justify-center gap-2 w-full h-11 border border-border bg-surface rounded-xl text-sm font-medium text-text shadow-xs hover:bg-surface-hover hover:border-text-tertiary/50 transition-colors"
+                    className="flex items-center justify-center gap-2 w-full h-11 border border-border bg-surface rounded-lg text-sm font-medium text-text hover:bg-surface-hover hover:border-text-tertiary/50 transition-colors"
                   >
                     {t('common.continueWith', { provider: p.name })}
                   </a>
@@ -212,7 +176,7 @@ export default function Login() {
             </>
           )}
         </div>
-        <AppFooter className="absolute bottom-6 inset-x-0" />
+        <AppFooter className="lg:absolute lg:bottom-6 lg:inset-x-0 mt-16 lg:mt-0" />
       </section>
     </div>
   )

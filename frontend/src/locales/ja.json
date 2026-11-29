@@ -68,6 +68,8 @@
   "theme": {
     "title": "テーマ",
     "change": "テーマを変更",
+    "journal": "手帳",
+    "lamplight": "ランプ",
     "light": "ライト",
     "dark": "ダーク",
     "lavender": "ラベンダー",
@@ -479,7 +481,6 @@
   },
   "toc": {
     "title": "このページの目次",
-    "empty": "見出しはまだありません。",
     "label": "目次"
   },
   "searchModal": {
@@ -811,7 +812,8 @@
     "resultCount_other": "{{count}} 件の結果",
     "all": "すべて",
     "searching": "検索中…",
-    "noResults": "「{{q}}」の結果は見つかりませんでした"
+    "noResults": "「{{q}}」の結果は見つかりませんでした",
+    "mindmap": "マインドマップ"
   },
   "dashboard": {
     "title": "ダッシュボード",

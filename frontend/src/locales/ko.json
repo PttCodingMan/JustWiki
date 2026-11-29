@@ -68,6 +68,8 @@
   "theme": {
     "title": "테마",
     "change": "테마 변경",
+    "journal": "다이어리",
+    "lamplight": "램프",
     "light": "라이트",
     "dark": "다크",
     "lavender": "라벤더",
@@ -479,7 +481,6 @@
   },
   "toc": {
     "title": "이 페이지에서",
-    "empty": "아직 제목이 없습니다.",
     "label": "목차"
   },
   "searchModal": {
@@ -811,7 +812,8 @@
     "resultCount_other": "{{count}}개 결과",
     "all": "전체",
     "searching": "검색 중…",
-    "noResults": "\"{{q}}\"에 대한 결과가 없습니다"
+    "noResults": "\"{{q}}\"에 대한 결과가 없습니다",
+    "mindmap": "마인드맵"
   },
   "dashboard": {
     "title": "대시보드",

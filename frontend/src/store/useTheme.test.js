@@ -2,10 +2,20 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import useTheme from './useTheme'
 
+function mockSystemDarkPreference(prefersDark) {
+  window.matchMedia.mockImplementation((query) => ({
+    matches: prefersDark && query === '(prefers-color-scheme: dark)',
+    media: query,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }))
+}
+
 describe('useTheme Store', () => {
   beforeEach(() => {
     localStorage.clear()
     vi.clearAllMocks()
+    mockSystemDarkPreference(false)
     
     // Reset document element
     document.documentElement.removeAttribute('data-theme')
@@ -13,8 +23,34 @@ describe('useTheme Store', () => {
     document.documentElement.classList.remove('dark')
   })
 
-  it('should initialize with sand theme by default', () => {
+  it('should initialize with the journal theme by default', () => {
     const { result } = renderHook(() => useTheme())
+    act(() => {
+      result.current.init()
+    })
+    expect(result.current.theme).toBe('journal')
+    expect(result.current.dark).toBe(false)
+    expect(document.documentElement.getAttribute('data-theme')).toBe('journal')
+  })
+
+  it('should follow a dark system preference when no theme is saved', () => {
+    mockSystemDarkPreference(true)
+    const { result } = renderHook(() => useTheme())
+    act(() => {
+      result.current.init()
+    })
+    expect(result.current.theme).toBe('lamplight')
+    expect(result.current.dark).toBe(true)
+    expect(document.documentElement.classList.contains('dark')).toBe(true)
+  })
+
+  it('should keep a saved light theme even when the system prefers dark', () => {
+    localStorage.setItem('theme', 'sand')
+    mockSystemDarkPreference(true)
+    const { result } = renderHook(() => useTheme())
+    act(() => {
+      result.current.init()
+    })
     expect(result.current.theme).toBe('sand')
   })
 
@@ -58,7 +94,7 @@ describe('useTheme Store', () => {
     expect(document.documentElement.classList.contains('dark')).toBe(false)
   })
 
-  it('should fallback to sand theme on init if saved theme is invalid', () => {
+  it('should fall back to the journal theme on init if saved theme is invalid', () => {
     localStorage.setItem('theme', 'invalid-theme')
     const { result } = renderHook(() => useTheme())
     
@@ -66,8 +102,8 @@ describe('useTheme Store', () => {
       result.current.init()
     })
 
-    expect(result.current.theme).toBe('sand')
-    expect(document.documentElement.getAttribute('data-theme')).toBe('sand')
+    expect(result.current.theme).toBe('journal')
+    expect(document.documentElement.getAttribute('data-theme')).toBe('journal')
   })
 
   it('should default to the sans font on init', () => {

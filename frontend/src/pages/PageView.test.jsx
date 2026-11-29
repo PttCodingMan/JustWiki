@@ -227,3 +227,26 @@ describe('PageView — Copy Markdown / Download .md', () => {
     createSpy.mockRestore()
   })
 })
+
+describe('PageView — breadcrumb', () => {
+  beforeEach(() => {
+    currentPage = {
+      id: 1,
+      slug: 'Xk3p9QaZ',
+      title: 'Deploy guide',
+      content_md: 'body',
+      view_count: 0,
+      updated_at: '2026-04-01T00:00:00Z',
+      author_name: 'Alice',
+      version: 1,
+      is_public: false,
+      effective_permission: 'admin',
+    }
+  })
+
+  it('does not show the page\'s random slug to readers', async () => {
+    renderAt('Xk3p9QaZ')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Deploy guide' })).toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).not.toHaveTextContent('Xk3p9QaZ')
+  })
+})

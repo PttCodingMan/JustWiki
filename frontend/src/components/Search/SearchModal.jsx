@@ -134,10 +134,7 @@ export default function SearchModal({ isOpen, onClose }) {
                 </svg>
               </span>
               <span className="min-w-0 flex-1">
-                <span className="flex items-center gap-2">
-                  <span className="font-medium text-text text-sm truncate">{r.title}</span>
-                  <span className="font-mono text-[11px] text-text-tertiary truncate">/{r.slug}</span>
-                </span>
+                <span className="block font-medium text-text text-sm truncate">{r.title}</span>
                 <span
                   className="block text-[13px] leading-relaxed text-text-secondary mt-0.5 line-clamp-2"
                   dangerouslySetInnerHTML={{

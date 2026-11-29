@@ -1,6 +1,16 @@
 import { create } from 'zustand'
 
 export const themes = {
+  journal: {
+    name: 'Journal',
+    dark: false,
+    preview: ['#f4efe6', '#fbf8f3', '#8c4a2f', '#bcc8a8'],
+  },
+  lamplight: {
+    name: 'Lamplight',
+    dark: true,
+    preview: ['#1f1b18', '#27221e', '#e0a878', '#7f8f70'],
+  },
   light: {
     name: 'Light',
     dark: false,
@@ -58,13 +68,25 @@ export const fonts = {
 }
 
 const DEFAULT_FONT = 'sans'
+const DEFAULT_LIGHT_THEME = 'journal'
+const DEFAULT_DARK_THEME = 'lamplight'
+
+function systemPrefersDark() {
+  return typeof window !== 'undefined'
+    && typeof window.matchMedia === 'function'
+    && window.matchMedia('(prefers-color-scheme: dark)').matches
+}
+
+function defaultTheme() {
+  return systemPrefersDark() ? DEFAULT_DARK_THEME : DEFAULT_LIGHT_THEME
+}
 
 function applyFont(fontId) {
   document.documentElement.setAttribute('data-font', fontId)
 }
 
 function applyTheme(themeId) {
-  const theme = themes[themeId] || themes.sand
+  const theme = themes[themeId] || themes[DEFAULT_LIGHT_THEME]
   const root = document.documentElement
   root.setAttribute('data-theme', themeId)
   root.classList.toggle('dark', theme.dark)
@@ -91,7 +113,7 @@ function safeSet(key, value) {
 }
 
 const useTheme = create((set) => ({
-  theme: safeGet('theme') || 'sand',
+  theme: safeGet('theme') || DEFAULT_LIGHT_THEME,
   dark: false,
   font: safeGet('font') || DEFAULT_FONT,
 
@@ -110,7 +132,7 @@ const useTheme = create((set) => ({
 
   init: () => {
     const saved = safeGet('theme')
-    const themeId = saved && themes[saved] ? saved : 'sand'
+    const themeId = saved && themes[saved] ? saved : defaultTheme()
     const savedFont = safeGet('font')
     const fontId = savedFont && fonts[savedFont] ? savedFont : DEFAULT_FONT
     applyTheme(themeId)

@@ -12,29 +12,48 @@ import elkLayouts from '@mermaid-js/layout-elk'
 
 mermaid.registerLayoutLoaders(elkLayouts)
 
-let lastTheme = null
+let lastThemeKey = null
 
-function currentTheme() {
-  return typeof document !== 'undefined' &&
-    document.documentElement.classList.contains('dark')
-    ? 'dark'
-    : 'default'
+function themeKey() {
+  const root = document.documentElement
+  return `${root.getAttribute('data-theme')}|${root.classList.contains('dark')}`
+}
+
+// Mermaid's `base` theme is the only one that takes custom colours. Every
+// wiki theme declares these variables as plain hex, which is what Mermaid's
+// colour maths can parse (it can't read color-mix()).
+function themeVariables() {
+  const style = getComputedStyle(document.documentElement)
+  const read = (name) => style.getPropertyValue(name).trim()
+  return {
+    darkMode: document.documentElement.classList.contains('dark'),
+    background: read('--color-surface'),
+    primaryColor: read('--color-primary-soft'),
+    primaryBorderColor: read('--color-primary'),
+    primaryTextColor: read('--color-text'),
+    secondaryColor: read('--color-bg'),
+    tertiaryColor: read('--color-surface'),
+    lineColor: read('--color-text-secondary'),
+    textColor: read('--color-text'),
+    fontFamily: getComputedStyle(document.body).fontFamily,
+  }
 }
 
 /**
- * Idempotent init. Safe to call on every render: the underlying `initialize`
- * is cheap when the config hasn't changed, and we short-circuit when the
- * theme is the same as the previous call.
+ * Idempotent init. Safe to call on every render: we short-circuit when the
+ * wiki theme is the same as the previous call.
  */
 export function ensureMermaid() {
-  const theme = currentTheme()
-  if (theme === lastTheme) return mermaid
+  if (typeof document === 'undefined') return mermaid
+  const key = themeKey()
+  if (key === lastThemeKey) return mermaid
   mermaid.initialize({
     startOnLoad: false,
-    theme,
+    theme: 'base',
+    themeVariables: themeVariables(),
     securityLevel: 'strict',
   })
-  lastTheme = theme
+  lastThemeKey = key
   return mermaid
 }
 

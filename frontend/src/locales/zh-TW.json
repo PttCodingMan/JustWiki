@@ -68,6 +68,8 @@
   "theme": {
     "title": "主題",
     "change": "切換主題",
+    "journal": "手帳",
+    "lamplight": "夜燈",
     "light": "明亮",
     "dark": "深色",
     "lavender": "薰衣草",
@@ -479,7 +481,6 @@
   },
   "toc": {
     "title": "本頁目錄",
-    "empty": "尚無標題。",
     "label": "目錄"
   },
   "searchModal": {
@@ -806,12 +807,13 @@
     "deleteForever": "永久刪除"
   },
   "searchResults": {
-    "title": "搜尋：「{{q}}」",
+    "title": "搜尋「{{q}}」",
     "resultCount_one": "找到 {{count}} 筆結果",
     "resultCount_other": "找到 {{count}} 筆結果",
     "all": "全部",
     "searching": "搜尋中…",
-    "noResults": "找不到「{{q}}」的結果"
+    "noResults": "找不到「{{q}}」的結果",
+    "mindmap": "心智圖"
   },
   "dashboard": {
     "title": "儀表板",

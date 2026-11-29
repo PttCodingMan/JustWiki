@@ -48,8 +48,7 @@ function UserMenu({ user, onLogout }) {
         className="ml-1 w-9 h-9 rounded-full flex items-center justify-center transition-transform duration-200 hover:scale-105 active:scale-95"
       >
         <span
-          className="w-8 h-8 rounded-full flex items-center justify-center text-[13px] font-semibold text-primary-text shadow-sm ring-2 ring-surface"
-          style={{ background: 'linear-gradient(135deg, var(--color-primary), color-mix(in oklab, var(--color-primary) 55%, var(--color-accent)))' }}
+          className="w-8 h-8 rounded-full flex items-center justify-center text-[13px] font-semibold text-primary-text bg-primary"
           aria-hidden="true"
         >
           {initial}
@@ -57,16 +56,23 @@ function UserMenu({ user, onLogout }) {
       </button>
       {open && (
         <div role="menu" className="menu-surface absolute right-0 top-full mt-2 z-50 w-56">
-          <div className="px-3 pt-2 pb-2.5">
-            <div className="text-sm font-semibold text-text truncate">{name}</div>
-            {user?.username && name !== user.username && (
-              <div className="text-xs text-text-secondary truncate">@{user.username}</div>
-            )}
-            {user?.role && (
-              <div className="mt-1.5 inline-flex text-[10px] font-semibold uppercase tracking-[0.08em] px-1.5 py-0.5 rounded-md bg-primary-soft text-sidebar-active-text">
-                {user.role}
-              </div>
-            )}
+          <div className="flex items-start justify-between gap-2 px-3 pt-2 pb-2.5">
+            <div className="min-w-0">
+              <div className="text-sm font-semibold text-text truncate">{name}</div>
+              {user?.username && name !== user.username && (
+                <div className="text-xs text-text-secondary truncate">@{user.username}</div>
+              )}
+              {user?.role && (
+                <div className="mt-1.5 inline-flex text-[11px] font-semibold px-1.5 py-0.5 rounded-md bg-primary-soft text-sidebar-active-text">
+                  {user.role}
+                </div>
+              )}
+            </div>
+            {/* 手機版導覽列放不下主題與語言切換，收進這裡 */}
+            <div className="sm:hidden flex shrink-0 -mr-1.5">
+              <ThemeSwitcher />
+              <LanguageSwitcher />
+            </div>
           </div>
           <div className="menu-sep" />
           <Link role="menuitem" to="/profile" onClick={() => setOpen(false)} className="menu-item">
@@ -103,6 +109,7 @@ export default function Layout({ children }) {
   const [searchOpen, setSearchOpen] = useState(false)
 
   const isGuest = !!user?.anonymous
+  const showUserMenu = !IS_DEMO && !isGuest
 
   useEffect(() => {
     fetchTree()
@@ -189,7 +196,7 @@ export default function Layout({ children }) {
         {!isGuest && (
           <button
             onClick={() => guardedNavigate('/new')}
-            className="btn-primary max-sm:w-9 max-sm:px-0 mx-1"
+            className="btn-quiet max-sm:w-9 max-sm:px-0 mx-1"
             title={t('nav.newPage')}
             aria-label={t('nav.newPage')}
           >
@@ -200,8 +207,10 @@ export default function Layout({ children }) {
           </button>
         )}
         {!isGuest && <NotificationBell />}
-        <ThemeSwitcher />
-        <LanguageSwitcher />
+        <div className={`flex items-center gap-1 ${showUserMenu ? 'max-sm:hidden' : ''}`}>
+          <ThemeSwitcher />
+          <LanguageSwitcher />
+        </div>
         {IS_DEMO ? (
           // The static demo has no backend to sign in to.
           <a
@@ -238,7 +247,7 @@ export default function Layout({ children }) {
         >
           <Sidebar />
         </div>
-        <main className="flex-1 overflow-auto bg-bg px-4 py-6 sm:px-8 sm:py-10">
+        <main className="paper flex-1 overflow-auto px-4 py-6 sm:px-8 sm:py-10">
           {/* Opacity-only route transition: a transform here would turn this
               wrapper into the containing block for position:fixed children
               (FABs, floating bars) while the animation runs. */}
