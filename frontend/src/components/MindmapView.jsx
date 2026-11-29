@@ -1,8 +1,9 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { renderMindmap, MindmapParseError } from '../lib/mindmap'
-import { layoutMindmap, LAYOUT } from '../lib/mindmapLayout'
+import { layoutMindmap, LAYOUT, clearMeasureCache } from '../lib/mindmapLayout'
 import useMindmapTheme, { mindmapThemes } from '../store/useMindmapTheme'
+import useTheme from '../store/useTheme'
 
 /**
  * XMind-style left-to-right mindmap renderer.
@@ -19,6 +20,8 @@ import useMindmapTheme, { mindmapThemes } from '../store/useMindmapTheme'
  * palettes override node fill/stroke/text with their own color scale.
  */
 
+const MIN_READABLE_SCALE = 10 / LAYOUT.FONT_SIZE
+
 function levelStyle(palette, depth) {
   if (palette.useWikiTheme) {
     const n = Math.min(depth, 4)
@@ -31,6 +34,39 @@ function levelStyle(palette, depth) {
   const levels = palette.levels
   const idx = Math.min(depth, levels.length - 1)
   return levels[idx]
+}
+
+// 節點文字跟維基標題用同一套字型（手帳主題是手寫體）；閱讀字型偏好也會換掉它
+function readDisplayFont() {
+  const family = getComputedStyle(document.documentElement).getPropertyValue('--font-display').trim()
+  return family || LAYOUT.FONT_FAMILY
+}
+
+function collectText(node) {
+  return node.text + node.children.map(collectText).join('')
+}
+
+// 網頁字型（手寫體依 unicode-range 拆成很多子集）載完前，canvas 量到的是備用字型的寬度；
+// 主動載入這張圖用到的字，載完就清掉量測快取重排一次，框才會貼合文字。
+// 不改成「載完前先用系統字型」：編輯時打出新子集的字會讓整張圖在兩種字型間閃一下。
+// 不靠 FontFaceSet 的 loadingdone 事件：WebKit 不會觸發它
+function useFontLoadVersion(family, text) {
+  const [version, setVersion] = useState(0)
+  useEffect(() => {
+    const fonts = document.fonts
+    const font = `${LAYOUT.FONT_SIZE}px ${family}`
+    if (!fonts || fonts.check(font, text)) return
+    // 不在 cleanup 取消：邊打字邊載入時，前一批載完也得清快取重排，
+    // 否則載入中量到的舊寬度會留在快取裡
+    fonts
+      .load(font, text)
+      .catch(() => {})
+      .then(() => {
+        clearMeasureCache()
+        setVersion((v) => v + 1)
+      })
+  }, [family, text])
+  return version
 }
 
 function ThemeDropdown({ value, onChange }) {
@@ -119,6 +155,12 @@ function ThemeDropdown({ value, onChange }) {
 function MindmapView({ content, title, layout: layoutStrategy }) {
   const mindmapTheme = useMindmapTheme((s) => s.theme)
   const setMindmapTheme = useMindmapTheme((s) => s.setTheme)
+  const wikiTheme = useTheme((s) => s.theme)
+  const readingFont = useTheme((s) => s.font)
+  const [displayFont, setDisplayFont] = useState(readDisplayFont)
+  useEffect(() => {
+    setDisplayFont(readDisplayFont())
+  }, [wikiTheme, readingFont])
   const [zoomed, setZoomed] = useState(null)
 
   const parsed = useMemo(() => {
@@ -130,10 +172,30 @@ function MindmapView({ content, title, layout: layoutStrategy }) {
     }
   }, [content, title])
 
+  const allText = useMemo(() => (parsed.tree ? collectText(parsed.tree) : ''), [parsed.tree])
+  const fontLoadVersion = useFontLoadVersion(displayFont, allText)
+
   const layout = useMemo(
-    () => (parsed.tree ? layoutMindmap(parsed.tree, { layout: layoutStrategy || 'lr' }) : null),
-    [parsed.tree, layoutStrategy],
+    () =>
+      parsed.tree
+        ? layoutMindmap(parsed.tree, { layout: layoutStrategy || 'lr', fontFamily: displayFont })
+        : null,
+    // fontLoadVersion 只是重排的觸發條件：字型載完後快取已清空，要重新量
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [parsed.tree, layoutStrategy, displayFont, fontLoadVersion],
   )
+
+  // 圖比容器寬時，一開始就把根節點捲到中間：放射狀的根在正中央，停在最左邊會看不到。
+  // 只在第一次排好與換版面時捲；編輯時每打一個字都會重排，不能把讀者捲走
+  const scrollRef = useRef(null)
+  const hasLayout = layout !== null
+  useLayoutEffect(() => {
+    const el = scrollRef.current
+    if (!el) return
+    const scale = el.firstElementChild.getBoundingClientRect().width / layout.viewBox[2]
+    el.scrollLeft = layout.nodes[0].x * scale - el.clientWidth / 2
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasLayout, layoutStrategy])
 
   useEffect(() => {
     if (!zoomed) return
@@ -164,92 +226,100 @@ function MindmapView({ content, title, layout: layoutStrategy }) {
       <div className="flex justify-end mb-3">
         <ThemeDropdown value={mindmapTheme} onChange={setMindmapTheme} />
       </div>
-      <svg
-        role="img"
-        aria-label={title ? `Mindmap: ${title}` : 'Mindmap'}
-        viewBox={layout.viewBox.join(' ')}
-        width={layout.viewBox[2]}
-        height={layout.viewBox[3]}
-        style={{ display: 'block', maxWidth: '100%', height: 'auto' }}
-      >
-        <g className="mindmap-edges" fill="none" stroke={edgeStroke} strokeWidth="1.5">
-          {layout.edges.map((e) => (
-            <path key={e.id} d={e.d} />
-          ))}
-        </g>
-        <g className="mindmap-nodes" fontFamily={LAYOUT.FONT_FAMILY} fontSize={LAYOUT.FONT_SIZE}>
-          {layout.nodes.map((n) => {
-            const s = levelStyle(palette, n.depth)
-            const hasImage = !!n.image
-            const lines = n.lines && n.lines.length > 0 ? n.lines : n.text ? [n.text] : []
-            const hasText = lines.length > 0
-            // Layout image + text within the node's local frame (origin = rect
-            // center). Image-and-text: a left-anchored block centered in the
-            // rect, image on the left. Image-only: image centered. Text-only:
-            // text centered (matches the legacy behavior).
-            let imgX = 0
-            let textX = 0
-            if (hasImage && hasText) {
-              const contentW = LAYOUT.IMG_SIZE + LAYOUT.IMG_GAP + n.textW
-              imgX = -contentW / 2
-              textX = imgX + LAYOUT.IMG_SIZE + LAYOUT.IMG_GAP + n.textW / 2
-            } else if (hasImage) {
-              imgX = -LAYOUT.IMG_SIZE / 2
-            }
-            return (
-              <g key={n.id} transform={`translate(${n.x},${n.y})`}>
-                <rect
-                  x={-n.w / 2}
-                  y={-n.h / 2}
-                  width={n.w}
-                  height={n.h}
-                  rx="6"
-                  ry="6"
-                  fill={s.fill}
-                  stroke={s.stroke}
-                  strokeWidth="1.5"
-                />
-                {hasImage && (
-                  <image
-                    href={n.image.src}
-                    x={imgX}
-                    y={-LAYOUT.IMG_SIZE / 2}
-                    width={LAYOUT.IMG_SIZE}
-                    height={LAYOUT.IMG_SIZE}
-                    preserveAspectRatio="xMidYMid meet"
-                    style={{ cursor: 'zoom-in' }}
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      setZoomed(n.image)
-                    }}
-                  >
-                    {n.image.alt ? <title>{n.image.alt}</title> : null}
-                  </image>
-                )}
-                {hasText && (
-                  <text
-                    x={textX}
-                    y="0"
-                    fill={s.text}
-                    textAnchor="middle"
-                    dominantBaseline="central"
-                  >
-                    {lines.map((line, i) => (
-                      <tspan
-                        key={i}
-                        x={textX}
-                        dy={i === 0 ? -((lines.length - 1) * LAYOUT.LINE_H) / 2 : LAYOUT.LINE_H}
-                      >
-                        {line}
-                      </tspan>
-                    ))}
-                  </text>
-                )}
-              </g>
-            )
-          })}
-        </g>
-      </svg>
+      {/* 縮到容器寬度時字最小約 10px，再小就看不清楚；比這更寬的圖改成左右捲動 */}
+      <div className="overflow-x-auto" ref={scrollRef}>
+        <svg
+          role="img"
+          aria-label={title ? `Mindmap: ${title}` : 'Mindmap'}
+          viewBox={layout.viewBox.join(' ')}
+          width={layout.viewBox[2]}
+          height={layout.viewBox[3]}
+          style={{
+            display: 'block',
+            maxWidth: '100%',
+            minWidth: layout.viewBox[2] * MIN_READABLE_SCALE,
+            height: 'auto',
+          }}
+        >
+          <g className="mindmap-edges" fill="none" stroke={edgeStroke} strokeWidth="1.5">
+            {layout.edges.map((e) => (
+              <path key={e.id} d={e.d} />
+            ))}
+          </g>
+          <g className="mindmap-nodes" fontFamily={displayFont} fontSize={LAYOUT.FONT_SIZE}>
+            {layout.nodes.map((n) => {
+              const s = levelStyle(palette, n.depth)
+              const hasImage = !!n.image
+              const lines = n.lines && n.lines.length > 0 ? n.lines : n.text ? [n.text] : []
+              const hasText = lines.length > 0
+              // Layout image + text within the node's local frame (origin = rect
+              // center). Image-and-text: a left-anchored block centered in the
+              // rect, image on the left. Image-only: image centered. Text-only:
+              // text centered (matches the legacy behavior).
+              let imgX = 0
+              let textX = 0
+              if (hasImage && hasText) {
+                const contentW = LAYOUT.IMG_SIZE + LAYOUT.IMG_GAP + n.textW
+                imgX = -contentW / 2
+                textX = imgX + LAYOUT.IMG_SIZE + LAYOUT.IMG_GAP + n.textW / 2
+              } else if (hasImage) {
+                imgX = -LAYOUT.IMG_SIZE / 2
+              }
+              return (
+                <g key={n.id} transform={`translate(${n.x},${n.y})`}>
+                  <rect
+                    x={-n.w / 2}
+                    y={-n.h / 2}
+                    width={n.w}
+                    height={n.h}
+                    rx="6"
+                    ry="6"
+                    fill={s.fill}
+                    stroke={s.stroke}
+                    strokeWidth="1.5"
+                  />
+                  {hasImage && (
+                    <image
+                      href={n.image.src}
+                      x={imgX}
+                      y={-LAYOUT.IMG_SIZE / 2}
+                      width={LAYOUT.IMG_SIZE}
+                      height={LAYOUT.IMG_SIZE}
+                      preserveAspectRatio="xMidYMid meet"
+                      style={{ cursor: 'zoom-in' }}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setZoomed(n.image)
+                      }}
+                    >
+                      {n.image.alt ? <title>{n.image.alt}</title> : null}
+                    </image>
+                  )}
+                  {hasText && (
+                    <text
+                      x={textX}
+                      y="0"
+                      fill={s.text}
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                    >
+                      {lines.map((line, i) => (
+                        <tspan
+                          key={i}
+                          x={textX}
+                          dy={i === 0 ? -((lines.length - 1) * LAYOUT.LINE_H) / 2 : LAYOUT.LINE_H}
+                        >
+                          {line}
+                        </tspan>
+                      ))}
+                    </text>
+                  )}
+                </g>
+              )
+            })}
+          </g>
+        </svg>
+      </div>
       {zoomed && (
         <div
           className="image-lightbox-overlay"

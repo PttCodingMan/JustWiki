@@ -12,8 +12,8 @@ import { create } from 'zustand'
  */
 export const mindmapThemes = {
   classic: {
-    name: 'Classic (follow wiki theme)',
-    preview: ['#7ea7d8', '#eef4fb', '#ffffff', '#f2f6fa'],
+    name: 'Follow wiki theme',
+    preview: ['var(--color-primary)', 'var(--marker)', 'var(--color-surface)', 'var(--color-border)'],
     useWikiTheme: true,
   },
   colorful: {
