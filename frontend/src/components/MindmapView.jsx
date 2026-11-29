@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { renderMindmap, MindmapParseError } from '../lib/mindmap'
 import { layoutMindmap, LAYOUT, clearMeasureCache } from '../lib/mindmapLayout'
@@ -19,6 +19,8 @@ import useTheme from '../store/useTheme'
  * at the top-right of the diagram. `classic` defers to the wiki theme; other
  * palettes override node fill/stroke/text with their own color scale.
  */
+
+const MIN_READABLE_SCALE = 10 / LAYOUT.FONT_SIZE
 
 function levelStyle(palette, depth) {
   if (palette.useWikiTheme) {
@@ -183,6 +185,18 @@ function MindmapView({ content, title, layout: layoutStrategy }) {
     [parsed.tree, layoutStrategy, displayFont, fontLoadVersion],
   )
 
+  // 圖比容器寬時，一開始就把根節點捲到中間：放射狀的根在正中央，停在最左邊會看不到。
+  // 只在第一次排好與換版面時捲；編輯時每打一個字都會重排，不能把讀者捲走
+  const scrollRef = useRef(null)
+  const hasLayout = layout !== null
+  useLayoutEffect(() => {
+    const el = scrollRef.current
+    if (!el) return
+    const scale = el.firstElementChild.getBoundingClientRect().width / layout.viewBox[2]
+    el.scrollLeft = layout.nodes[0].x * scale - el.clientWidth / 2
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasLayout, layoutStrategy])
+
   useEffect(() => {
     if (!zoomed) return
     const onKey = (e) => {
@@ -212,92 +226,100 @@ function MindmapView({ content, title, layout: layoutStrategy }) {
       <div className="flex justify-end mb-3">
         <ThemeDropdown value={mindmapTheme} onChange={setMindmapTheme} />
       </div>
-      <svg
-        role="img"
-        aria-label={title ? `Mindmap: ${title}` : 'Mindmap'}
-        viewBox={layout.viewBox.join(' ')}
-        width={layout.viewBox[2]}
-        height={layout.viewBox[3]}
-        style={{ display: 'block', maxWidth: '100%', height: 'auto' }}
-      >
-        <g className="mindmap-edges" fill="none" stroke={edgeStroke} strokeWidth="1.5">
-          {layout.edges.map((e) => (
-            <path key={e.id} d={e.d} />
-          ))}
-        </g>
-        <g className="mindmap-nodes" fontFamily={displayFont} fontSize={LAYOUT.FONT_SIZE}>
-          {layout.nodes.map((n) => {
-            const s = levelStyle(palette, n.depth)
-            const hasImage = !!n.image
-            const lines = n.lines && n.lines.length > 0 ? n.lines : n.text ? [n.text] : []
-            const hasText = lines.length > 0
-            // Layout image + text within the node's local frame (origin = rect
-            // center). Image-and-text: a left-anchored block centered in the
-            // rect, image on the left. Image-only: image centered. Text-only:
-            // text centered (matches the legacy behavior).
-            let imgX = 0
-            let textX = 0
-            if (hasImage && hasText) {
-              const contentW = LAYOUT.IMG_SIZE + LAYOUT.IMG_GAP + n.textW
-              imgX = -contentW / 2
-              textX = imgX + LAYOUT.IMG_SIZE + LAYOUT.IMG_GAP + n.textW / 2
-            } else if (hasImage) {
-              imgX = -LAYOUT.IMG_SIZE / 2
-            }
-            return (
-              <g key={n.id} transform={`translate(${n.x},${n.y})`}>
-                <rect
-                  x={-n.w / 2}
-                  y={-n.h / 2}
-                  width={n.w}
-                  height={n.h}
-                  rx="6"
-                  ry="6"
-                  fill={s.fill}
-                  stroke={s.stroke}
-                  strokeWidth="1.5"
-                />
-                {hasImage && (
-                  <image
-                    href={n.image.src}
-                    x={imgX}
-                    y={-LAYOUT.IMG_SIZE / 2}
-                    width={LAYOUT.IMG_SIZE}
-                    height={LAYOUT.IMG_SIZE}
-                    preserveAspectRatio="xMidYMid meet"
-                    style={{ cursor: 'zoom-in' }}
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      setZoomed(n.image)
-                    }}
-                  >
-                    {n.image.alt ? <title>{n.image.alt}</title> : null}
-                  </image>
-                )}
-                {hasText && (
-                  <text
-                    x={textX}
-                    y="0"
-                    fill={s.text}
-                    textAnchor="middle"
-                    dominantBaseline="central"
-                  >
-                    {lines.map((line, i) => (
-                      <tspan
-                        key={i}
-                        x={textX}
-                        dy={i === 0 ? -((lines.length - 1) * LAYOUT.LINE_H) / 2 : LAYOUT.LINE_H}
-                      >
-                        {line}
-                      </tspan>
-                    ))}
-                  </text>
-                )}
-              </g>
-            )
-          })}
-        </g>
-      </svg>
+      {/* 縮到容器寬度時字最小約 10px，再小就看不清楚；比這更寬的圖改成左右捲動 */}
+      <div className="overflow-x-auto" ref={scrollRef}>
+        <svg
+          role="img"
+          aria-label={title ? `Mindmap: ${title}` : 'Mindmap'}
+          viewBox={layout.viewBox.join(' ')}
+          width={layout.viewBox[2]}
+          height={layout.viewBox[3]}
+          style={{
+            display: 'block',
+            maxWidth: '100%',
+            minWidth: layout.viewBox[2] * MIN_READABLE_SCALE,
+            height: 'auto',
+          }}
+        >
+          <g className="mindmap-edges" fill="none" stroke={edgeStroke} strokeWidth="1.5">
+            {layout.edges.map((e) => (
+              <path key={e.id} d={e.d} />
+            ))}
+          </g>
+          <g className="mindmap-nodes" fontFamily={displayFont} fontSize={LAYOUT.FONT_SIZE}>
+            {layout.nodes.map((n) => {
+              const s = levelStyle(palette, n.depth)
+              const hasImage = !!n.image
+              const lines = n.lines && n.lines.length > 0 ? n.lines : n.text ? [n.text] : []
+              const hasText = lines.length > 0
+              // Layout image + text within the node's local frame (origin = rect
+              // center). Image-and-text: a left-anchored block centered in the
+              // rect, image on the left. Image-only: image centered. Text-only:
+              // text centered (matches the legacy behavior).
+              let imgX = 0
+              let textX = 0
+              if (hasImage && hasText) {
+                const contentW = LAYOUT.IMG_SIZE + LAYOUT.IMG_GAP + n.textW
+                imgX = -contentW / 2
+                textX = imgX + LAYOUT.IMG_SIZE + LAYOUT.IMG_GAP + n.textW / 2
+              } else if (hasImage) {
+                imgX = -LAYOUT.IMG_SIZE / 2
+              }
+              return (
+                <g key={n.id} transform={`translate(${n.x},${n.y})`}>
+                  <rect
+                    x={-n.w / 2}
+                    y={-n.h / 2}
+                    width={n.w}
+                    height={n.h}
+                    rx="6"
+                    ry="6"
+                    fill={s.fill}
+                    stroke={s.stroke}
+                    strokeWidth="1.5"
+                  />
+                  {hasImage && (
+                    <image
+                      href={n.image.src}
+                      x={imgX}
+                      y={-LAYOUT.IMG_SIZE / 2}
+                      width={LAYOUT.IMG_SIZE}
+                      height={LAYOUT.IMG_SIZE}
+                      preserveAspectRatio="xMidYMid meet"
+                      style={{ cursor: 'zoom-in' }}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setZoomed(n.image)
+                      }}
+                    >
+                      {n.image.alt ? <title>{n.image.alt}</title> : null}
+                    </image>
+                  )}
+                  {hasText && (
+                    <text
+                      x={textX}
+                      y="0"
+                      fill={s.text}
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                    >
+                      {lines.map((line, i) => (
+                        <tspan
+                          key={i}
+                          x={textX}
+                          dy={i === 0 ? -((lines.length - 1) * LAYOUT.LINE_H) / 2 : LAYOUT.LINE_H}
+                        >
+                          {line}
+                        </tspan>
+                      ))}
+                    </text>
+                  )}
+                </g>
+              )
+            })}
+          </g>
+        </svg>
+      </div>
       {zoomed && (
         <div
           className="image-lightbox-overlay"

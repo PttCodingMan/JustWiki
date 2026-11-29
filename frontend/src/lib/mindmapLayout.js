@@ -17,7 +17,8 @@
  *     descendants in the angular slice that points outward from the
  *     grandparent, so deep subtrees form their own little starbursts instead
  *     of every depth collapsing onto a shared ring. Angle budget per child
- *     is allocated by leaf count and clamped at MIN_ANGLE.
+ *     follows the tangential room its leaves need in the direction they
+ *     land, clamped at MIN_ANGLE.
  *
  * `viewBox` is computed from the union bbox of all node rects after layout
  * runs, then translated to (0,0) — every strategy goes through the same
@@ -428,44 +429,55 @@ function measureRadial(node, font) {
   node.textW = dims.textW
   node.rectW = dims.rectW
   node.rectH = dims.rectH
-  node._leaves = node.children.length === 0 ? 1 : 0
-  for (const c of node.children) {
-    measureRadial(c, font)
-    node._leaves += c._leaves
-  }
+  for (const c of node.children) measureRadial(c, font)
+  // Equalize child heights per parent for visual flush, same rule as LR/RL.
+  equalizeChildHeights(node.children)
+  const isLeaf = node.children.length === 0
+  node._leaves = isLeaf ? 1 : node.children.reduce((s, c) => s + c._leaves, 0)
+  node._leafW = isLeaf ? node.rectW : node.children.reduce((s, c) => s + c._leafW, 0)
+  node._leafH = isLeaf ? node.rectH : node.children.reduce((s, c) => s + c._leafH, 0)
+}
+
+// 子樹的葉節點沿切線方向排開時需要的總長度：朝左右展開時葉節點上下疊，佔的是高度；
+// 朝上下展開時葉節點左右排，佔的是寬度
+function tangentialDemand(node, angle) {
+  return (
+    node._leafW * Math.abs(Math.sin(angle)) +
+    node._leafH * Math.abs(Math.cos(angle)) +
+    node._leaves * LAYOUT.GAP_Y
+  )
 }
 
 /**
- * Allocate `totalSlice` radians among `children`, weighted by leaf count
+ * Allocate `totalSlice` radians among `children` in proportion to `weights`
  * with a MIN_ANGLE floor per child. If MIN_ANGLE × children overflows the
  * parent's slice we proportionally scale back rather than letting subtrees
  * walk across the whole ring — readability suffers below the floor, but
  * silent overlap with neighboring subtrees is the worse outcome.
  */
-function allocateAngleSlices(children, totalSlice) {
-  const totalLeaves = children.reduce((s, c) => s + c._leaves, 0)
+function allocateAngleSlices(children, totalSlice, weights) {
+  const totalWeight = weights.reduce((s, w) => s + w, 0)
   const minAngle = LAYOUT.MIN_ANGLE
-  const natural = children.map((c) =>
-    totalLeaves > 0 ? (c._leaves / totalLeaves) * totalSlice : totalSlice / children.length,
+  const natural = weights.map((w) =>
+    totalWeight > 0 ? (w / totalWeight) * totalSlice : totalSlice / children.length,
   )
 
   let usedByClamped = 0
-  let unclampedLeaves = 0
+  let unclampedWeight = 0
   const final = natural.map((q, i) => {
     if (q < minAngle) {
       usedByClamped += minAngle
       return minAngle
     }
-    unclampedLeaves += children[i]._leaves
+    unclampedWeight += weights[i]
     return null
   })
   const remaining = Math.max(0, totalSlice - usedByClamped)
   for (let i = 0; i < final.length; i++) {
     if (final[i] !== null) continue
-    const c = children[i]
     final[i] =
-      unclampedLeaves > 0
-        ? (c._leaves / unclampedLeaves) * remaining
+      unclampedWeight > 0
+        ? (weights[i] / unclampedWeight) * remaining
         : remaining / children.length
   }
 
@@ -477,35 +489,63 @@ function allocateAngleSlices(children, totalSlice) {
   return final
 }
 
+function sliceCenters(outwardAngle, sectorWidth, slices) {
+  let cursor = outwardAngle - sectorWidth / 2
+  return slices.map((slice) => {
+    const center = cursor + slice / 2
+    cursor += slice
+    return center
+  })
+}
+
+// 子樹需要的切線長度取決於它落在哪個方向，方向又取決於分配到的角度，
+// 所以從葉節點數的分配開始，用需求重新分配幾輪讓兩者收斂
+const DEMAND_PASSES = 4
+
+function allocateSlicesByDemand(children, outwardAngle, sectorWidth) {
+  let slices = allocateAngleSlices(children, sectorWidth, children.map((c) => c._leaves))
+  for (let pass = 0; pass < DEMAND_PASSES; pass++) {
+    const angles = sliceCenters(outwardAngle, sectorWidth, slices)
+    const demands = children.map((c, i) => tangentialDemand(c, angles[i]))
+    slices = allocateAngleSlices(children, sectorWidth, demands)
+  }
+  return slices
+}
+
 /**
  * Distance from a parent's center to a child's center along the radial
- * direction.
+ * direction `angle`.
  *
  * Two constraints, take the larger:
  *
- *   - Radial clearance: the parent's outer radius + RING_GAP + the child's
- *     outer radius, so the child never visually clips the parent at any
- *     angle (we use the half-diagonal as a worst-case outer radius).
+ *   - Radial clearance: the parent's and the child's half-extent along
+ *     `angle` plus RING_GAP, so the child never clips the parent. A box's
+ *     extent along a direction is `w·|cos| + h·|sin|`: labels are much
+ *     wider than tall, so a child above its parent sits far closer than
+ *     one beside it.
  *   - Chord clearance: when the child has many siblings packed into a
  *     narrow wedge, an angularly-adjacent sibling sits at angular distance
  *     ≈ `sliceAngle` from this child. The chord between two centers at
- *     radius `d`, separated by angle `s`, is `2·d·sin(s/2)`. We need that
- *     chord to span at least the child's width plus a gap, otherwise
- *     siblings collide tangentially. Solving for `d` gives the formula
- *     below — narrow slices push the whole sibling fan outward.
+ *     radius `d`, separated by angle `s`, is `2·d·sin(s/2)`. That chord runs
+ *     tangentially, so it must span the child's extent across `angle`
+ *     (`w·|sin| + h·|cos|`) plus a gap, otherwise siblings collide.
+ *     Solving for `d` gives the formula below — narrow slices push the
+ *     whole sibling fan outward.
  *
  * The chord branch is skipped for `sliceAngle ≥ π` (the parent has only
  * one child and gets the full hemisphere — there is no neighboring sibling
  * to collide with) to avoid a divide-by-zero at `sin(π/2) = 1`/`sin(π)=0`
  * and because the radial constraint already dominates in that case.
  */
-function radialChildDistance(parent, child, sliceAngle) {
-  const parentR = Math.hypot(parent.rectW, parent.rectH) / 2
-  const childR = Math.hypot(child.rectW, child.rectH) / 2
+function radialChildDistance(parent, child, angle, sliceAngle) {
+  const cos = Math.abs(Math.cos(angle))
+  const sin = Math.abs(Math.sin(angle))
+  const parentR = (parent.rectW * cos + parent.rectH * sin) / 2
+  const childR = (child.rectW * cos + child.rectH * sin) / 2
   const baseDist = parentR + LAYOUT.RING_GAP + childR
   const half = sliceAngle / 2
   if (half <= 0 || half >= Math.PI / 2) return baseDist
-  const minChord = child.rectW + LAYOUT.RING_GAP
+  const minChord = child.rectW * sin + child.rectH * cos + LAYOUT.GAP_Y
   const chordDist = minChord / 2 / Math.sin(half)
   return Math.max(baseDist, chordDist)
 }
@@ -524,19 +564,18 @@ function radialChildDistance(parent, child, sliceAngle) {
 function placeRadialSubtree(node, outwardAngle, sectorWidth) {
   if (node.children.length === 0) return
 
-  const slices = allocateAngleSlices(node.children, sectorWidth)
-  let cursor = outwardAngle - sectorWidth / 2
+  const slices = allocateSlicesByDemand(node.children, outwardAngle, sectorWidth)
+  const angles = sliceCenters(outwardAngle, sectorWidth, slices)
   for (let i = 0; i < node.children.length; i++) {
     const child = node.children[i]
     const slice = slices[i]
-    const angle = cursor + slice / 2
-    const dist = radialChildDistance(node, child, slice)
+    const angle = angles[i]
+    const dist = radialChildDistance(node, child, angle, slice)
     child.x = node.x + dist * Math.cos(angle)
     child.y = node.y + dist * Math.sin(angle)
     child.angle = angle
     child.r = dist
     placeRadialSubtree(child, angle, slice)
-    cursor += slice
   }
 }
 
@@ -545,8 +584,6 @@ function layoutRadial(tree, font) {
   const flat = []
   annotate(root, 0, null, flat, { n: 0 })
   measureRadial(root, font)
-  // Equalize child heights per parent for visual flush, same rule as LR/RL.
-  for (const n of flat) equalizeChildHeights(n.children)
 
   // Root anchors the world origin; its `angle`/`r` carry no geometric
   // meaning, but the renderer expects the fields to exist on every node.

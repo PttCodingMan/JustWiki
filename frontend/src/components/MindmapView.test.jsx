@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { render, screen, fireEvent, cleanup, act } from '@testing-library/react'
 import MindmapView from './MindmapView'
 import useMindmapTheme from '../store/useMindmapTheme'
@@ -118,6 +118,32 @@ describe('MindmapView', () => {
       delete document.fonts
       HTMLCanvasElement.prototype.getContext = original
       _resetMeasureCacheForTests()
+    }
+  })
+
+  it('never shrinks labels below a readable size when fitting a wide map', () => {
+    const { container } = render(<MindmapView content={`# Root\n\n## A\n\n## B\n`} title="" />)
+    const svg = container.querySelector('svg[role="img"]')
+    const naturalWidth = Number(svg.getAttribute('viewBox').split(' ')[2])
+    const fontPx = Number(container.querySelector('.mindmap-nodes').getAttribute('font-size'))
+    const smallestScale = parseFloat(svg.style.minWidth) / naturalWidth
+    expect(fontPx * smallestScale).toBeGreaterThanOrEqual(10)
+  })
+
+  it('opens a map wider than its container scrolled to the root', () => {
+    const containerWidth = 400
+    const renderedSvgWidth = 1000
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(containerWidth)
+    vi.spyOn(SVGElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: renderedSvgWidth })
+    try {
+      const md = `# Root\n\n## A\n\n## B\n\n## C\n\n## D\n`
+      const { container } = render(<MindmapView content={md} title="" layout="radial" />)
+      const svg = container.querySelector('svg[role="img"]')
+      const scale = renderedSvgWidth / Number(svg.getAttribute('viewBox').split(' ')[2])
+      const rootX = Number(/translate\(([-\d.]+),/.exec(svg.querySelector('.mindmap-nodes > g').getAttribute('transform'))[1])
+      expect(svg.parentElement.scrollLeft).toBeCloseTo(rootX * scale - containerWidth / 2, 0)
+    } finally {
+      vi.restoreAllMocks()
     }
   })
 
