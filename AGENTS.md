@@ -5,6 +5,26 @@ REST API. Everything below is drawn from the live handlers under
 `backend/app/routers/` — if behaviour ever diverges from this doc, trust the
 code and update the doc.
 
+## Prefer MCP when your client supports it
+
+JustWiki also serves [MCP](https://modelcontextprotocol.io/) (Streamable
+HTTP) at `/mcp`. It accepts only personal API tokens (`jwk_…`, not session
+JWTs), and the write tools need a token with `write` scope. The tools are
+`search_pages`, `read_page`, `list_child_pages`, `get_backlinks`,
+`create_page`, `update_page` and `edit_page`; reading through MCP does not
+bump view counts.
+
+```bash
+claude mcp add --transport http justwiki http://localhost:8000/mcp \
+  --header "Authorization: Bearer $JW_TOKEN"
+```
+
+`skills/justwiki/SKILL.md` is an agent skill for this: search behaviour,
+the safe edit workflow, slug links, error meanings, and which REST calls
+below to fall back on for what MCP lacks (tags, delete, move, versions and
+revert, media). Install it by linking or copying `skills/justwiki/` into
+`~/.claude/skills/`. The rest of this guide covers the REST API.
+
 ## Base URL and transport
 
 - Backend: `http://localhost:8000` in development; whatever host you deploy
@@ -375,4 +395,5 @@ curl -sS "${AUTH[@]}" -X PUT http://localhost:8000/api/pages/5b07d4e1 \
 - `backend/app/schemas.py` — Pydantic request/response models.
 - `backend/app/services/acl.py` — the single source of truth for permission
   resolution; every router calls these helpers.
+- `skills/justwiki/SKILL.md` — agent skill for the MCP server (see above).
 - `CLAUDE.md` — project-wide conventions and the dev workflow.
