@@ -38,6 +38,8 @@ from typing import Literal
 
 from fastapi import Depends, HTTPException
 
+from app.database import fetch_one_or_404, get_db
+
 # SQLite recursive-CTE safety cap: the parent chain should never be this
 # deep in real wikis, but the cap prevents a corrupted cyclic chain from
 # locking the DB. Writes are already cycle-checked in pages.py.
@@ -306,48 +308,53 @@ def page_dep(level: PermLevel):
     if level not in ("read", "write", "manage"):
         raise ValueError(f"page_dep: invalid level {level!r}")
 
-    # Local imports to avoid an at-import-time cycle through app.routers.*
-    # importing this module while it imports them. None of the symbols below
-    # are needed until a request actually fires the dependency, so the cost
-    # of this lookup happens once per process.
+    # Local import to avoid an at-import-time cycle through app.routers.*
+    # importing this module while it imports them.
     from app.auth import get_current_user
-    from app.database import fetch_one_or_404, get_db
 
     async def _dep(slug: str, user=Depends(get_current_user)) -> PageAccess:
-        db = await get_db()
-        page = dict(await fetch_one_or_404(
-            db, "SELECT * FROM pages WHERE slug = ? AND deleted_at IS NULL", (slug,), "Page not found"
-        ))
-
-        perm = await resolve_page_permission(db, user, page["id"])
-        if perm == "none":
-            raise HTTPException(status_code=404, detail="Page not found")
-
-        if level in ("write", "manage"):
-            # Viewer cap fires first so that anonymous (role='viewer') keeps
-            # the existing 403 response. The 401 branch only matters if a
-            # future flow surfaces an anonymous user with a non-viewer role.
-            if (user.get("role") or "editor") == "viewer":
-                raise HTTPException(
-                    status_code=403,
-                    detail="Viewers cannot perform this action",
-                )
-            if user.get("anonymous"):
-                raise HTTPException(status_code=401, detail="Login required")
-            if not has_permission(perm, "write"):
-                raise HTTPException(
-                    status_code=403,
-                    detail="You do not have write permission on this page",
-                )
-            if level == "manage" and not has_permission(perm, "manage"):
-                raise HTTPException(
-                    status_code=403,
-                    detail="Only the page owner or someone with manage permission can do this",
-                )
-
-        return PageAccess(page=page, permission=perm, user=user)
+        return await load_page_access(await get_db(), user, slug, level)
 
     return _dep
+
+
+async def load_page_access(db, user: dict, slug: str, level: PermLevel) -> PageAccess:
+    """Resolve ``slug`` to a live page and enforce ``level`` for ``user``.
+
+    The body of `page_dep`, callable outside a FastAPI dependency (e.g. MCP
+    tools). Raises the same HTTPExceptions the dependency does.
+    """
+    page = dict(await fetch_one_or_404(
+        db, "SELECT * FROM pages WHERE slug = ? AND deleted_at IS NULL", (slug,), "Page not found"
+    ))
+
+    perm = await resolve_page_permission(db, user, page["id"])
+    if perm == "none":
+        raise HTTPException(status_code=404, detail="Page not found")
+
+    if level in ("write", "manage"):
+        # Viewer cap fires first so that anonymous (role='viewer') keeps
+        # the existing 403 response. The 401 branch only matters if a
+        # future flow surfaces an anonymous user with a non-viewer role.
+        if (user.get("role") or "editor") == "viewer":
+            raise HTTPException(
+                status_code=403,
+                detail="Viewers cannot perform this action",
+            )
+        if user.get("anonymous"):
+            raise HTTPException(status_code=401, detail="Login required")
+        if not has_permission(perm, "write"):
+            raise HTTPException(
+                status_code=403,
+                detail="You do not have write permission on this page",
+            )
+        if level == "manage" and not has_permission(perm, "manage"):
+            raise HTTPException(
+                status_code=403,
+                detail="Only the page owner or someone with manage permission can do this",
+            )
+
+    return PageAccess(page=page, permission=perm, user=user)
 
 
 async def can_read_media(db, user: dict, media_id: int) -> bool:

@@ -13,3 +13,4 @@ itsdangerous>=2.2
 ldap3>=2.9
 markdown-it-py[linkify]>=3.0
 mdit-py-plugins>=0.4
+mcp>=2.3

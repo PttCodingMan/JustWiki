@@ -22,6 +22,7 @@ from app.services.wikilink import parse_and_update_backlinks
 from app.services.media_ref import parse_and_update_media_refs
 from app.services.page_slug import new_page_slug
 from app.services.page_review import get_page_review
+from app.services.page_queries import fetch_page_detail, list_backlinks, list_child_pages
 from app.routers.activity import log_activity
 from app.routers.versions import save_version
 from app.services.notifications import (
@@ -350,15 +351,7 @@ async def get_page(slug: str, ctx: PageAccess = Depends(page_dep("read"))):
     db = await get_db()
     user = ctx.user
     permission = ctx.permission
-    rows = await db.execute_fetchall(
-        """SELECT p.*, u.username AS author_username,
-                  CASE WHEN u.display_name IS NOT NULL AND u.display_name != '' THEN u.display_name ELSE u.username END AS author_name
-           FROM pages p
-           LEFT JOIN users u ON u.id = p.created_by
-           WHERE p.id = ?""",
-        (ctx.page["id"],),
-    )
-    page = dict(rows[0])
+    page = await fetch_page_detail(db, ctx.page["id"])
 
     # Increment view count (does not bump the content version), deduplicated
     # so refreshes / tab-switches by the same user don't inflate the count.
@@ -528,37 +521,12 @@ async def update_page(
 
 @router.get("/{slug}/children")
 async def get_children(slug: str, ctx: PageAccess = Depends(page_dep("read"))):
-    db = await get_db()
-    user = ctx.user
-    page_id = ctx.page["id"]
-
-    readable = await list_readable_page_ids(db, user)
-    id_clause, id_params = build_id_clause(readable)
-    children = await db.execute_fetchall(
-        f"SELECT * FROM pages WHERE parent_id = ? AND deleted_at IS NULL AND {id_clause} "
-        f"ORDER BY sort_order, title",
-        [page_id] + id_params,
-    )
-    return [dict(c) for c in children]
+    return await list_child_pages(await get_db(), ctx.user, ctx.page["id"])
 
 
 @router.get("/{slug}/backlinks")
 async def get_backlinks(slug: str, ctx: PageAccess = Depends(page_dep("read"))):
-    db = await get_db()
-    user = ctx.user
-    page_id = ctx.page["id"]
-
-    readable = await list_readable_page_ids(db, user)
-    id_clause, id_params = build_id_clause(readable, column="p.id")
-    backlinks = await db.execute_fetchall(
-        f"""SELECT p.id, p.slug, p.title
-           FROM backlinks b
-           JOIN pages p ON p.id = b.source_page_id
-           WHERE b.target_page_id = ? AND p.deleted_at IS NULL AND {id_clause}
-           ORDER BY p.title""",
-        [page_id] + id_params,
-    )
-    return [dict(b) for b in backlinks]
+    return await list_backlinks(await get_db(), ctx.user, ctx.page["id"])
 
 
 @router.patch("/{slug}/move")

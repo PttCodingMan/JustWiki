@@ -33,7 +33,7 @@ JustWiki is a lightweight, self-hosted wiki for small teams. It is Markdown-firs
 
 **Operations**
 - [[en-admin|Admin Guide]] — site settings, users, webhooks, backups, import and export
-- [[en-developer|Developer Guide]] — tech stack, local development, API
+- [[en-developer|Developer Guide]] — tech stack, local development, API, MCP
 
 :::info
 This guide is itself a set of JustWiki pages, so every syntax it describes renders live. To see the source Markdown, look at `docs/manual/` on GitHub.

@@ -44,7 +44,7 @@ This is a read-only demo of JustWiki: the UI is the real app, and the content is
 ### 維運 · Operations
 
 - [[zh-admin|管理員指南]] · [[en-admin|Admin Guide]] — 網站設定、使用者、備份、匯入與匯出 / site settings, users, backups, import and export
-- [[zh-developer|開發者指南]] · [[en-developer|Developer Guide]] — 技術堆疊、本地開發、API / tech stack, local development, API
+- [[zh-developer|開發者指南]] · [[en-developer|Developer Guide]] — 技術堆疊、本地開發、API、MCP / tech stack, local development, API, MCP
 
 ## 全新安裝的樣子 · What a fresh install looks like
 

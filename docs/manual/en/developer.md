@@ -110,6 +110,30 @@ If someone changed the page in the meantime you get a **409**:
 
 Re-read the latest content, merge, and send again. Omitting `base_version` returns `base_version_required`.
 
+## MCP
+
+JustWiki serves [MCP](https://modelcontextprotocol.io/) (Streamable HTTP) at `/mcp`, so AI tools such as Claude Code or Cursor can search and read the wiki directly. It authenticates with the API tokens above; tools run as the token's owner and only see pages that user can read.
+
+With Claude Code:
+
+```bash
+claude mcp add --transport http justwiki https://wiki.example.com/mcp \
+  --header "Authorization: Bearer jwk_xxxxxxxx"
+```
+
+For other clients, set the MCP server URL to `https://wiki.example.com/mcp` and add the same `Authorization` header. Only clients that can send a custom header are supported for now; OAuth sign-in is not.
+
+Tools (all read-only for now):
+
+| Tool | What it does |
+|------|--------------|
+| `search_pages` | Full-text search; returns pages with a matching snippet |
+| `read_page` | A page's Markdown content and version number |
+| `list_child_pages` | A page's children; without a slug, the top-level pages |
+| `get_backlinks` | Pages that link to a page |
+
+Reading a page through MCP does not count as a view.
+
 ## How this demo is built
 
 This site is the real frontend built in demo mode (`VITE_DEMO=true`). `backend/scripts/build_static_demo.py` boots a throwaway JustWiki, imports the Markdown in `docs/manual/`, and saves the response of every read API the UI calls as JSON. The frontend reads those files instead of a server, so it runs on a static host like GitHub Pages and redeploys on every push to main.
