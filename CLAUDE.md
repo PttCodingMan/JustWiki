@@ -122,7 +122,7 @@ Resolution logic (in `services/acl.py` — routers must use these helpers, never
 
 ## Themes
 
-Multiple built-in themes (light, dark, lavender, forest, etc.) via CSS variables in `frontend/src/index.css`, persisted with Zustand store `useTheme.js`.
+Four built-in themes via CSS variables in `frontend/src/index.css`, persisted with Zustand store `useTheme.js`: Journal (default light) and Lamplight (default dark) are the notebook look; Plain and Plain dark keep the same inks without the handwritten display face and dot grid. `public/theme-init.js` applies the saved theme before the app loads and converts retired theme ids once.
 
 ## Deployment
 

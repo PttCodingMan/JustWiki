@@ -11,50 +11,15 @@ export const themes = {
     dark: true,
     preview: ['#1b1a18', '#232220', '#a9bfde', '#4b5741'],
   },
-  light: {
-    name: 'Light',
+  plain: {
+    name: 'Plain',
     dark: false,
-    preview: ['#ffffff', '#f8fafc', '#2563eb', '#1d4ed8'],
+    preview: ['#f6f6f4', '#ffffff', '#24406b', '#c9d3b6'],
   },
-  dark: {
-    name: 'Dark',
+  'plain-dark': {
+    name: 'Plain dark',
     dark: true,
-    preview: ['#0f172a', '#1e293b', '#3b82f6', '#60a5fa'],
-  },
-  lavender: {
-    name: 'Lavender',
-    dark: false,
-    preview: ['#f2eae0', '#bda6ce', '#9b8ec7', '#b4d3d9'],
-  },
-  forest: {
-    name: 'Forest',
-    dark: true,
-    preview: ['#091413', '#285a48', '#408a71', '#b0e4cc'],
-  },
-  rose: {
-    name: 'Rose',
-    dark: false,
-    preview: ['#fff5f8', '#fbc3c1', '#faacbf', '#fe81d4'],
-  },
-  ocean: {
-    name: 'Ocean',
-    dark: true,
-    preview: ['#1a3263', '#547792', '#efd2b0', '#ffc570'],
-  },
-  sand: {
-    name: 'Sand',
-    dark: false,
-    preview: ['#f3e4c9', '#babf94', '#bfa28c', '#a98b76'],
-  },
-  sunset: {
-    name: 'Sunset',
-    dark: true,
-    preview: ['#1a1410', '#c44a3a', '#d97a2b', '#f2d479'],
-  },
-  nord: {
-    name: 'Nord',
-    dark: true,
-    preview: ['#021a54', '#0d1a3a', '#ff85bb', '#ffcee3'],
+    preview: ['#18191b', '#202124', '#a9bfde', '#4b5741'],
   },
 }
 

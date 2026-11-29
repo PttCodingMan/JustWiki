@@ -45,25 +45,25 @@ describe('useTheme Store', () => {
   })
 
   it('should keep a saved light theme even when the system prefers dark', () => {
-    localStorage.setItem('theme', 'sand')
+    localStorage.setItem('theme', 'plain')
     mockSystemDarkPreference(true)
     const { result } = renderHook(() => useTheme())
     act(() => {
       result.current.init()
     })
-    expect(result.current.theme).toBe('sand')
+    expect(result.current.theme).toBe('plain')
   })
 
   it('should initialize with saved theme from localStorage', () => {
-    localStorage.setItem('theme', 'dark')
+    localStorage.setItem('theme', 'lamplight')
     const { result } = renderHook(() => useTheme())
     // We need to call init because the store might have been created already in another test
     act(() => {
       result.current.init()
     })
-    expect(result.current.theme).toBe('dark')
+    expect(result.current.theme).toBe('lamplight')
     expect(result.current.dark).toBe(true)
-    expect(document.documentElement.getAttribute('data-theme')).toBe('dark')
+    expect(document.documentElement.getAttribute('data-theme')).toBe('lamplight')
     expect(document.documentElement.classList.contains('dark')).toBe(true)
   })
 
@@ -71,13 +71,13 @@ describe('useTheme Store', () => {
     const { result } = renderHook(() => useTheme())
     
     act(() => {
-      result.current.setTheme('forest')
+      result.current.setTheme('plain-dark')
     })
 
-    expect(result.current.theme).toBe('forest')
+    expect(result.current.theme).toBe('plain-dark')
     expect(result.current.dark).toBe(true)
-    expect(localStorage.getItem('theme')).toBe('forest')
-    expect(document.documentElement.getAttribute('data-theme')).toBe('forest')
+    expect(localStorage.getItem('theme')).toBe('plain-dark')
+    expect(document.documentElement.getAttribute('data-theme')).toBe('plain-dark')
     expect(document.documentElement.classList.contains('dark')).toBe(true)
   })
 
@@ -85,12 +85,12 @@ describe('useTheme Store', () => {
     const { result } = renderHook(() => useTheme())
     
     act(() => {
-      result.current.setTheme('lavender')
+      result.current.setTheme('plain')
     })
 
-    expect(result.current.theme).toBe('lavender')
+    expect(result.current.theme).toBe('plain')
     expect(result.current.dark).toBe(false)
-    expect(document.documentElement.getAttribute('data-theme')).toBe('lavender')
+    expect(document.documentElement.getAttribute('data-theme')).toBe('plain')
     expect(document.documentElement.classList.contains('dark')).toBe(false)
   })
 

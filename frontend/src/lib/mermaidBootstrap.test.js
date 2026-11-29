@@ -30,7 +30,7 @@ describe('ensureMermaid', () => {
   })
 
   it('draws diagrams in the active wiki theme colours', () => {
-    applyPalette('paper', paper)
+    applyPalette('journal', paper)
     ensureMermaid()
     const config = mermaid.initialize.mock.calls.at(-1)[0]
     expect(config.theme).toBe('base')
@@ -44,16 +44,16 @@ describe('ensureMermaid', () => {
   })
 
   it('re-initialises when switching between two themes of the same brightness', () => {
-    applyPalette('paper', paper)
+    applyPalette('journal', paper)
     ensureMermaid()
-    applyPalette('sand', { ...paper, '--color-primary': '#8f6d55' })
+    applyPalette('plain', { ...paper, '--color-primary': '#8f6d55' })
     ensureMermaid()
     const config = mermaid.initialize.mock.calls.at(-1)[0]
     expect(config.themeVariables.primaryBorderColor).toBe('#8f6d55')
   })
 
   it('does not re-initialise when the theme has not changed', () => {
-    applyPalette('forest', paper)
+    applyPalette('lamplight', paper)
     ensureMermaid()
     mermaid.initialize.mockClear()
     ensureMermaid()
@@ -61,7 +61,7 @@ describe('ensureMermaid', () => {
   })
 
   it('re-initialises when the reading font changes', () => {
-    applyPalette('paper', paper)
+    applyPalette('journal', paper)
     document.documentElement.setAttribute('data-font', 'sans')
     ensureMermaid()
     mermaid.initialize.mockClear()

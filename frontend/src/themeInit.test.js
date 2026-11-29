@@ -39,12 +39,12 @@ describe('pre-paint theme script', () => {
 
   it('paints a previously chosen dark theme as dark before React loads', () => {
     const { result } = renderHook(() => useTheme())
-    act(() => result.current.setTheme('forest'))
+    act(() => result.current.setTheme('plain-dark'))
     resetDocument()
 
     runPrePaintScript()
 
-    expect(document.documentElement.getAttribute('data-theme')).toBe('forest')
+    expect(document.documentElement.getAttribute('data-theme')).toBe('plain-dark')
     expect(document.documentElement.classList.contains('dark')).toBe(true)
   })
 
@@ -52,5 +52,22 @@ describe('pre-paint theme script', () => {
     localStorage.setItem('font', 'plex')
     runPrePaintScript()
     expect(document.documentElement.getAttribute('data-font')).toBe('plex')
+  })
+
+  it('moves a retired light theme to Plain and keeps it as the saved choice', () => {
+    localStorage.setItem('theme', 'sand')
+    runPrePaintScript()
+    expect(document.documentElement.getAttribute('data-theme')).toBe('plain')
+    expect(document.documentElement.classList.contains('dark')).toBe(false)
+    expect(localStorage.getItem('theme')).toBe('plain')
+  })
+
+  it('moves a retired dark theme to Plain dark', () => {
+    localStorage.setItem('theme', 'nord')
+    runPrePaintScript()
+    expect(document.documentElement.getAttribute('data-theme')).toBe('plain-dark')
+    expect(document.documentElement.classList.contains('dark')).toBe(true)
+    expect(localStorage.getItem('theme')).toBe('plain-dark')
+    expect(localStorage.getItem('theme-dark')).toBe('1')
   })
 })
