@@ -66,6 +66,24 @@ describe('MindmapView', () => {
     expect(firstRect.getAttribute('fill')).toBe('var(--mindmap-lv0-fill)')
   })
 
+  it('draws node labels in the wiki theme display font', () => {
+    document.documentElement.style.setProperty('--font-display', '"Test Hand", serif')
+    try {
+      const { container } = render(<MindmapView content={`# R\n\n## A\n`} title="" />)
+      const nodes = container.querySelector('.mindmap-nodes')
+      expect(nodes.getAttribute('font-family')).toBe('"Test Hand", serif')
+    } finally {
+      document.documentElement.style.removeProperty('--font-display')
+    }
+  })
+
+  it('previews the classic palette in the wiki theme colours', () => {
+    render(<MindmapView content={`# R\n\n## A\n`} title="" />)
+    const trigger = screen.getByRole('button', { name: /mindmap theme/i })
+    const swatch = trigger.querySelector('span > span')
+    expect(swatch.style.background).toBe('var(--color-primary)')
+  })
+
   it('renders an SVG <image> for nodes with a same-origin image', () => {
     const md = `# Root\n\n## ![logo](/api/media/abc.png) Branded\n## Plain\n`
     const { container } = render(<MindmapView content={md} title="" />)

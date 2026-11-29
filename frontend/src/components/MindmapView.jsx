@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { renderMindmap, MindmapParseError } from '../lib/mindmap'
 import { layoutMindmap, LAYOUT } from '../lib/mindmapLayout'
 import useMindmapTheme, { mindmapThemes } from '../store/useMindmapTheme'
+import useTheme from '../store/useTheme'
 
 /**
  * XMind-style left-to-right mindmap renderer.
@@ -31,6 +32,41 @@ function levelStyle(palette, depth) {
   const levels = palette.levels
   const idx = Math.min(depth, levels.length - 1)
   return levels[idx]
+}
+
+// 節點文字跟維基標題用同一套字型（手帳主題是手寫體）；閱讀字型偏好也會換掉它
+function readDisplayFont() {
+  const family = getComputedStyle(document.documentElement).getPropertyValue('--font-display').trim()
+  return family || LAYOUT.FONT_FAMILY
+}
+
+function collectText(node) {
+  return node.text + node.children.map(collectText).join('')
+}
+
+// 網頁字型還沒載完時 canvas 量到的是備用字型的寬度，排出來的框會裝不下字；
+// 載完之前先用系統字型排版與繪製，兩者才會一致
+function useLoadedFont(family, text) {
+  const font = `${LAYOUT.FONT_SIZE}px ${family}`
+  const key = `${font}\n${text}`
+  const [loadedKey, setLoadedKey] = useState(null)
+  const ready = !document.fonts || loadedKey === key || document.fonts.check(font, text)
+
+  useEffect(() => {
+    if (ready) return
+    let cancelled = false
+    document.fonts
+      .load(font, text)
+      .catch(() => {})
+      .then(() => {
+        if (!cancelled) setLoadedKey(key)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [ready, font, text, key])
+
+  return ready ? family : LAYOUT.FONT_FAMILY
 }
 
 function ThemeDropdown({ value, onChange }) {
@@ -119,6 +155,12 @@ function ThemeDropdown({ value, onChange }) {
 function MindmapView({ content, title, layout: layoutStrategy }) {
   const mindmapTheme = useMindmapTheme((s) => s.theme)
   const setMindmapTheme = useMindmapTheme((s) => s.setTheme)
+  const wikiTheme = useTheme((s) => s.theme)
+  const readingFont = useTheme((s) => s.font)
+  const [displayFont, setDisplayFont] = useState(readDisplayFont)
+  useEffect(() => {
+    setDisplayFont(readDisplayFont())
+  }, [wikiTheme, readingFont])
   const [zoomed, setZoomed] = useState(null)
 
   const parsed = useMemo(() => {
@@ -130,9 +172,15 @@ function MindmapView({ content, title, layout: layoutStrategy }) {
     }
   }, [content, title])
 
+  const allText = useMemo(() => (parsed.tree ? collectText(parsed.tree) : ''), [parsed.tree])
+  const fontFamily = useLoadedFont(displayFont, allText)
+
   const layout = useMemo(
-    () => (parsed.tree ? layoutMindmap(parsed.tree, { layout: layoutStrategy || 'lr' }) : null),
-    [parsed.tree, layoutStrategy],
+    () =>
+      parsed.tree
+        ? layoutMindmap(parsed.tree, { layout: layoutStrategy || 'lr', fontFamily })
+        : null,
+    [parsed.tree, layoutStrategy, fontFamily],
   )
 
   useEffect(() => {
@@ -177,7 +225,7 @@ function MindmapView({ content, title, layout: layoutStrategy }) {
             <path key={e.id} d={e.d} />
           ))}
         </g>
-        <g className="mindmap-nodes" fontFamily={LAYOUT.FONT_FAMILY} fontSize={LAYOUT.FONT_SIZE}>
+        <g className="mindmap-nodes" fontFamily={fontFamily} fontSize={LAYOUT.FONT_SIZE}>
           {layout.nodes.map((n) => {
             const s = levelStyle(palette, n.depth)
             const hasImage = !!n.image

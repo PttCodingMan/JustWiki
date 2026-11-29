@@ -35,6 +35,26 @@ describe('measureText (jsdom fallback)', () => {
   })
 })
 
+describe('layoutMindmap font', () => {
+  it('sizes nodes with the font they will be drawn in', () => {
+    const original = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = () => ({
+      font: '',
+      measureText(text) {
+        return { width: text.length * (this.font.includes('Wide Hand') ? 20 : 8) }
+      },
+    })
+    try {
+      const tree = leaf('Root')
+      const narrow = layoutMindmap(tree, { fontFamily: 'Narrow Sans' }).nodes[0]
+      const wide = layoutMindmap(tree, { fontFamily: 'Wide Hand' }).nodes[0]
+      expect(wide.w - narrow.w).toBe(4 * (20 - 8))
+    } finally {
+      HTMLCanvasElement.prototype.getContext = original
+    }
+  })
+})
+
 describe('buildEdgePath', () => {
   it('degenerates to a straight line when y matches', () => {
     expect(buildEdgePath(0, 10, 50, 10, 6)).toBe('M0,10 L50,10')

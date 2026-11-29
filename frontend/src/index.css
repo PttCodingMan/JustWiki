@@ -2114,14 +2114,15 @@ mark {
  * these CSS variables; the other palettes in `useMindmapTheme.js` paint
  * inline colors directly and do not read these vars.
  *
- * lv0 is the root (primary), lv1 uses the soft-primary tint, lv2..lv4
- * fade through surface / surface-hover for visual depth. */
+ * lv0 is the root, filled with the theme's ink; lv1 sits on the sage marker
+ * that also highlights wikilinks; lv2..lv4 are paper cards fading through
+ * surface / surface-hover. Edges are drawn in diluted ink like the graph. */
 :root {
   --mindmap-lv0-fill: var(--color-primary);
   --mindmap-lv0-stroke: var(--color-primary);
   --mindmap-lv0-text: var(--color-primary-text);
-  --mindmap-lv1-fill: var(--color-primary-soft);
-  --mindmap-lv1-stroke: var(--color-accent);
+  --mindmap-lv1-fill: var(--marker);
+  --mindmap-lv1-stroke: var(--marker);
   --mindmap-lv1-text: var(--color-text);
   --mindmap-lv2-fill: var(--color-surface);
   --mindmap-lv2-stroke: var(--color-border);
@@ -2132,7 +2133,8 @@ mark {
   --mindmap-lv4-fill: var(--color-surface-hover);
   --mindmap-lv4-stroke: var(--color-border);
   --mindmap-lv4-text: var(--color-text-secondary);
-  --mindmap-edge: var(--color-border);
+  /* 混進紙色而不用透明度：同一條主幹上重疊的路徑才不會疊出深淺不一的線段 */
+  --mindmap-edge: color-mix(in oklab, var(--color-primary) 45%, var(--color-surface));
 }
 
 /* 夜間主題下的大張點陣圖會刺眼，稍微壓暗；滑過時恢復原貌 */

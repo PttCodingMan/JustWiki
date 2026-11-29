@@ -79,7 +79,6 @@ function getMeasureCtx() {
     const canvas = document.createElement('canvas')
     const ctx = canvas.getContext && canvas.getContext('2d')
     if (!ctx || typeof ctx.measureText !== 'function') return null
-    ctx.font = LAYOUT.FONT
     measureCtx = ctx
     return ctx
   } catch {
@@ -108,26 +107,28 @@ function fallbackTextWidth(text) {
   return w
 }
 
-export function measureText(text) {
+export function measureText(text, font = LAYOUT.FONT) {
   if (!text) return 0
-  const cached = measureCache.get(text)
+  const key = `${font}\n${text}`
+  const cached = measureCache.get(key)
   if (cached !== undefined) return cached
   const ctx = getMeasureCtx()
   let width
   if (ctx) {
+    ctx.font = font
     const measured = ctx.measureText(text).width
     width = measured > 0 ? measured : fallbackTextWidth(text)
   } else {
     width = fallbackTextWidth(text)
   }
   if (measureCache.size >= LAYOUT.MEASURE_CACHE_MAX) measureCache.clear()
-  measureCache.set(text, width)
+  measureCache.set(key, width)
   return width
 }
 
-function sumWidth(text) {
+function sumWidth(text, font) {
   let w = 0
-  for (const ch of text) w += measureText(ch)
+  for (const ch of text) w += measureText(ch, font)
   return w
 }
 
@@ -138,14 +139,14 @@ function sumWidth(text) {
  * ponytail: a single word longer than maxW overflows its line rather than
  * being hyphenated — add mid-word breaking if that ever shows up for real.
  */
-export function wrapText(text, maxW = LAYOUT.MAX_TEXT_W) {
+export function wrapText(text, maxW = LAYOUT.MAX_TEXT_W, font = LAYOUT.FONT) {
   if (!text) return []
-  if (measureText(text) <= maxW) return [text]
+  if (measureText(text, font) <= maxW) return [text]
   const lines = []
   let line = ''
   let w = 0
   for (const ch of text) {
-    const cw = measureText(ch)
+    const cw = measureText(ch, font)
     if (line && w + cw > maxW) {
       const sp = line.lastIndexOf(' ')
       if (sp > 0 && !isWideChar(ch.charCodeAt(0))) {
@@ -155,7 +156,7 @@ export function wrapText(text, maxW = LAYOUT.MAX_TEXT_W) {
         lines.push(line)
         line = ''
       }
-      w = sumWidth(line)
+      w = sumWidth(line, font)
     }
     line += ch
     w += cw
@@ -232,9 +233,9 @@ export function buildRadialEdge(from, to, origin = { x: 0, y: 0 }) {
 // Shared helpers
 // -----------------------------------------------------------------------------
 
-function naturalContentDims(node) {
-  const lines = wrapText(node.text || '')
-  const textW = lines.length > 0 ? Math.ceil(Math.max(...lines.map(measureText))) : 0
+function naturalContentDims(node, font) {
+  const lines = wrapText(node.text || '', LAYOUT.MAX_TEXT_W, font)
+  const textW = lines.length > 0 ? Math.ceil(Math.max(...lines.map((l) => measureText(l, font)))) : 0
   const textH = lines.length * LAYOUT.LINE_H
   const hasImage = !!node.image
   let inner = textW
@@ -276,13 +277,13 @@ function cloneTree(node) {
   }
 }
 
-function measureRectsAndEqualizeChildHeights(node) {
-  const dims = naturalContentDims(node)
+function measureRectsAndEqualizeChildHeights(node, font) {
+  const dims = naturalContentDims(node, font)
   node.lines = dims.lines
   node.textW = dims.textW
   node.rectW = dims.rectW
   node.rectH = dims.rectH
-  for (const c of node.children) measureRectsAndEqualizeChildHeights(c)
+  for (const c of node.children) measureRectsAndEqualizeChildHeights(c, font)
   equalizeChildHeights(node.children)
   node.subtreeH =
     node.children.length === 0
@@ -336,12 +337,12 @@ function positionY(node, topY) {
  * center so the root ends up on the right. Returns nodes / edges with
  * coordinates already in viewBox space (origin at (0,0)).
  */
-function layoutOrthogonal(tree, { dir = 'lr' } = {}) {
+function layoutOrthogonal(tree, { dir = 'lr', font } = {}) {
   const root = cloneTree(tree)
   const flat = []
   annotate(root, 0, null, flat, { n: 0 })
 
-  measureRectsAndEqualizeChildHeights(root)
+  measureRectsAndEqualizeChildHeights(root, font)
   positionY(root, LAYOUT.PAD_T)
 
   // Per-depth width equalization.
@@ -417,15 +418,15 @@ function layoutOrthogonal(tree, { dir = 'lr' } = {}) {
 // Radial layout (subtree-local / "Gource-style")
 // -----------------------------------------------------------------------------
 
-function measureRadial(node) {
-  const dims = naturalContentDims(node)
+function measureRadial(node, font) {
+  const dims = naturalContentDims(node, font)
   node.lines = dims.lines
   node.textW = dims.textW
   node.rectW = dims.rectW
   node.rectH = dims.rectH
   node._leaves = node.children.length === 0 ? 1 : 0
   for (const c of node.children) {
-    measureRadial(c)
+    measureRadial(c, font)
     node._leaves += c._leaves
   }
 }
@@ -535,11 +536,11 @@ function placeRadialSubtree(node, outwardAngle, sectorWidth) {
   }
 }
 
-function layoutRadial(tree) {
+function layoutRadial(tree, font) {
   const root = cloneTree(tree)
   const flat = []
   annotate(root, 0, null, flat, { n: 0 })
-  measureRadial(root)
+  measureRadial(root, font)
   // Equalize child heights per parent for visual flush, same rule as LR/RL.
   for (const n of flat) equalizeChildHeights(n.children)
 
@@ -615,6 +616,8 @@ const KNOWN_LAYOUTS = new Set(['lr', 'rl', 'radial'])
  */
 export function layoutMindmap(tree, options = {}) {
   const layout = KNOWN_LAYOUTS.has(options.layout) ? options.layout : 'lr'
-  if (layout === 'radial') return layoutRadial(tree)
-  return layoutOrthogonal(tree, { dir: layout })
+  // 節點寬度要用實際繪製的字型量，否則換成手寫字型後文字會超出框
+  const font = `${FONT_SIZE}px ${options.fontFamily || FONT_FAMILY}`
+  if (layout === 'radial') return layoutRadial(tree, font)
+  return layoutOrthogonal(tree, { dir: layout, font })
 }
