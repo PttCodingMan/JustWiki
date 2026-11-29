@@ -13,6 +13,7 @@ import SearchModal from '../Search/SearchModal'
 import NotificationBell from './NotificationBell'
 import ThemeSwitcher from '../ThemeSwitcher'
 import LanguageSwitcher from '../LanguageSwitcher'
+import BrandMark from '../BrandMark'
 import { IS_DEMO } from '../../lib/demoApi'
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || '')
@@ -152,9 +153,7 @@ export default function Layout({ children }) {
           </svg>
         </button>
         <Link to="/" aria-label={siteName} className="group flex items-center gap-2 pl-1 pr-2 min-w-0">
-          <img
-            src={`${import.meta.env.BASE_URL}favicon.png`}
-            alt=""
+          <BrandMark
             className="h-7 w-7 shrink-0 transition-transform duration-500 group-hover:-rotate-12 group-hover:scale-110"
             style={{ transitionTimingFunction: 'var(--ease-spring)' }}
           />
