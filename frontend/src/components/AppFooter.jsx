@@ -9,9 +9,8 @@ const APP_VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '0.0
 export default function AppFooter({ className = '' }) {
   const { t } = useTranslation()
   return (
-    <div className={`flex items-center justify-center gap-2 text-xs text-text-secondary ${className}`}>
+    <div className={`flex items-center justify-center gap-4 text-xs text-text-secondary ${className}`}>
       <span>JustWiki v{APP_VERSION}</span>
-      <span aria-hidden="true">·</span>
       <a
         href={REPO_URL}
         target="_blank"

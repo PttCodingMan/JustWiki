@@ -158,7 +158,7 @@ export default function Comments({ slug }) {
 
   return (
     <section className="pt-10 border-t border-hairline">
-      <h3 className="font-display text-[2rem] leading-none tracking-tight text-text mb-6">
+      <h3 className="text-base font-semibold text-text mb-4">
         {total > 0 ? t('comments.titleCount', { count: total }) : t('comments.title')}
       </h3>
 

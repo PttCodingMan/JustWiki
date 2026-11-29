@@ -1,125 +1,136 @@
-import { useEffect } from 'react'
+import { useEffect, useId } from 'react'
 import { Link } from 'react-router-dom'
-import { useTranslation } from 'react-i18next'
+import { Trans, useTranslation } from 'react-i18next'
 import useActivity from '../store/useActivity'
 
-const ACTION_COLORS = {
-  created: 'text-emerald-700 bg-emerald-500/12 dark:text-emerald-300',
-  updated: 'text-sky-700 bg-sky-500/12 dark:text-sky-300',
-  deleted: 'text-red-700 bg-red-500/12 dark:text-red-300',
+function dayKey(date) {
+  return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`
+}
+
+// Newest first, as the API returns them; consecutive events on the same local
+// day share one heading, like entries under a date in a diary.
+function groupByDay(activities) {
+  const days = []
+  for (const a of activities) {
+    const date = new Date(a.created_at)
+    const key = dayKey(date)
+    const last = days[days.length - 1]
+    if (last?.key === key) last.events.push(a)
+    else days.push({ key, date, events: [a] })
+  }
+  return days
+}
+
+function daysAgo(date) {
+  const startOf = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+  return Math.round((startOf(new Date()) - startOf(date)) / 86_400_000)
+}
+
+function DayHeading({ id, date, lang }) {
+  const ago = daysAgo(date)
+  const sameYear = date.getFullYear() === new Date().getFullYear()
+  const dateLabel = date.toLocaleDateString(lang, { month: 'long', day: 'numeric', year: sameYear ? undefined : 'numeric' })
+  const weekday = date.toLocaleDateString(lang, { weekday: 'long' })
+  // 今天、昨天用相對說法，其餘只寫星期；文字來自 Intl，不需要另外翻譯
+  const relative = ago >= 0 && ago <= 1
+    ? new Intl.RelativeTimeFormat(lang, { numeric: 'auto' }).format(-ago, 'day')
+    : weekday
+  return (
+    <h2 id={id} className="activity-day">
+      <span className="activity-day-date">{dateLabel}</span>
+      <span className="activity-day-note">{relative}</span>
+    </h2>
+  )
+}
+
+function EventSentence({ event }) {
+  const { t, i18n } = useTranslation()
+  const meta = event.metadata || {}
+  const actor = event.username ? (
+    <Link to={`/u/${encodeURIComponent(event.username)}`} className="font-medium text-text hover:underline">
+      {event.display_name || event.username}
+    </Link>
+  ) : (
+    <span className="font-medium text-text">{t('activity.system')}</span>
+  )
+  const targetName = meta.title || meta.name || meta.slug || `${event.target_type} #${event.target_id}`
+  const target = event.target_type === 'page' && meta.slug && event.action !== 'deleted' ? (
+    <Link to={`/page/${meta.slug}`} className="ink-link">{targetName}</Link>
+  ) : (
+    <span className="font-medium text-text">{targetName}</span>
+  )
+  const key = `activity.events.${event.action}`
+  return (
+    <Trans
+      i18nKey={i18n.exists(key) ? key : 'activity.events.other'}
+      values={{ action: event.action.replaceAll('_', ' ') }}
+      components={{ user: actor, page: target }}
+    />
+  )
+}
+
+function Day({ day, lang }) {
+  const headingId = useId()
+  return (
+    <section aria-labelledby={headingId} className="activity-day-block">
+      <DayHeading id={headingId} date={day.date} lang={lang} />
+      <ol>
+        {day.events.map((a) => (
+          <li key={a.id} className="activity-entry">
+            <time dateTime={a.created_at} className="activity-time">
+              {new Date(a.created_at).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' })}
+            </time>
+            <p className="text-text-secondary"><EventSentence event={a} /></p>
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
 }
 
 export default function Activity() {
-  const { t } = useTranslation()
-  const { activities, stats, total, loading, fetchActivity, fetchStats } = useActivity()
+  const { t, i18n } = useTranslation()
+  const { activities, stats, loading, fetchActivity, fetchStats } = useActivity()
+  const lang = i18n.resolvedLanguage || undefined
 
   useEffect(() => {
     fetchActivity()
     fetchStats(true)
   }, [])
 
-  const actionLabel = (action) => {
-    const key = `activity.actions.${action}`
-    const translated = t(key)
-    return translated === key ? action : translated
-  }
+  const popular = stats?.top_viewed?.slice(0, 5) ?? []
 
   return (
-    <div className="max-w-4xl mx-auto">
+    <div className="max-w-5xl">
       <h1 className="page-title mb-10">{t('activity.title')}</h1>
 
-      {/* Stats cards */}
-      {stats && (
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-14">
-          <div className="bg-surface rounded-2xl border border-hairline shadow-xs p-5">
-            <div className="font-display text-[2.5rem] leading-none text-text tabular-nums">{stats.total_pages}</div>
-            <div className="eyebrow mt-3">{t('activity.totalPages')}</div>
-          </div>
-          <div className="bg-surface rounded-2xl border border-hairline shadow-xs p-5">
-            <div className="font-display text-[2.5rem] leading-none text-text tabular-nums">{stats.total_users}</div>
-            <div className="eyebrow mt-3">{t('activity.users')}</div>
-          </div>
-          <div className="bg-surface rounded-2xl border border-hairline shadow-xs p-5">
-            <div className="font-display text-[2.5rem] leading-none text-text tabular-nums">{total}</div>
-            <div className="eyebrow mt-3">{t('activity.totalActivities')}</div>
-          </div>
-          <div className="bg-surface rounded-2xl border border-hairline shadow-xs p-5">
-            <div className="font-display text-[2.5rem] leading-none text-text tabular-nums">
-              {stats.top_viewed?.[0]?.view_count || 0}
-            </div>
-            <div className="eyebrow mt-3">{t('activity.mostViews')}</div>
-          </div>
+      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_15rem] lg:gap-16">
+        <div className="min-w-0">
+          {loading ? (
+            <div className="space-y-4">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton h-10" />)}</div>
+          ) : activities.length === 0 ? (
+            <p className="text-text-secondary py-8">{t('activity.noActivity')}</p>
+          ) : (
+            groupByDay(activities).map((day) => <Day key={day.key} day={day} lang={lang} />)
+          )}
         </div>
-      )}
 
-      {/* Popular pages */}
-      {stats?.top_viewed?.length > 0 && (
-        <div className="mb-8">
-          <h2 className="section-title mb-4">{t('activity.popularPages')}</h2>
-          <div className="bg-surface rounded-2xl border border-hairline shadow-xs divide-y divide-hairline overflow-hidden">
-            {stats.top_viewed.slice(0, 5).map((p, i) => (
-              <Link
-                key={p.id}
-                to={`/page/${p.slug}`}
-                className="group flex items-center gap-4 px-5 py-3.5 hover:bg-surface-hover transition-colors"
-              >
-                <span className="font-display text-xl w-6 text-text-tertiary group-hover:text-primary transition-colors tabular-nums">{i + 1}</span>
-                <span className="flex-1 text-sm font-medium text-text truncate">{p.title}</span>
-                <span className="text-xs text-text-tertiary tabular-nums">{t('common.views', { count: p.view_count })}</span>
-              </Link>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Activity timeline */}
-      <h2 className="section-title mt-14 mb-6">{t('activity.timeline')}</h2>
-      {loading ? (
-        <div className="space-y-4">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton h-10" />)}</div>
-      ) : activities.length === 0 ? (
-        <p className="text-text-secondary text-center py-8">{t('activity.noActivity')}</p>
-      ) : (
-        <ol className="relative ml-1.5 border-l border-border">
-          {activities.map((a) => {
-            const color = ACTION_COLORS[a.action] || 'text-text-secondary bg-surface-hover'
-            const text = actionLabel(a.action)
-            const meta = a.metadata || {}
-            return (
-              <li key={a.id} className="relative pl-7 pb-6 last:pb-0 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                <span className="absolute -left-[5px] top-[0.45rem] w-[9px] h-[9px] rounded-full bg-bg ring-2 ring-primary/60" aria-hidden="true" />
-                <span className={`text-[11px] px-2 py-0.5 rounded-full font-semibold uppercase tracking-[0.06em] ${color}`}>
-                  {text}
-                </span>
-                <div className="flex-1 min-w-0 basis-60">
-                  {a.username ? (
-                    <Link
-                      to={`/u/${encodeURIComponent(a.username)}`}
-                      className="text-sm font-medium text-text hover:underline"
-                    >
-                      {a.display_name || a.username}
-                    </Link>
-                  ) : (
-                    <span className="text-sm font-medium text-text">{t('activity.system')}</span>
-                  )}
-                  <span className="text-sm text-text-secondary">
-                    {' '}{text}{' '}
-                    {meta.slug && a.action !== 'deleted' ? (
-                      <Link to={`/page/${meta.slug}`} className="text-primary hover:underline">
-                        {meta.title || meta.slug}
-                      </Link>
-                    ) : (
-                      <span className="text-text-secondary">{meta.title || `${a.target_type} #${a.target_id}`}</span>
-                    )}
-                  </span>
-                </div>
-                <time dateTime={a.created_at} className="text-xs text-text-tertiary shrink-0 tabular-nums">
-                  {new Date(a.created_at).toLocaleString()}
-                </time>
-              </li>
-            )
-          })}
-        </ol>
-      )}
+        {popular.length > 0 && (
+          <aside className="mt-14 lg:mt-0">
+            <h2 className="eyebrow mb-3">{t('activity.popularPages')}</h2>
+            <ol className="border-t border-border">
+              {popular.map((p) => (
+                <li key={p.id} className="border-b border-border">
+                  <Link to={`/page/${p.slug}`} className="flex items-baseline justify-between gap-3 py-2.5 group">
+                    <span className="text-sm text-text truncate group-hover:text-primary transition-colors">{p.title}</span>
+                    <span className="text-xs text-text-secondary tabular-nums shrink-0">{t('common.views', { count: p.view_count })}</span>
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          </aside>
+        )}
+      </div>
     </div>
   )
 }

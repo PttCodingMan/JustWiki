@@ -37,12 +37,12 @@ function StorageBar({ storage }) {
     return (
       <div className="mt-3">
         <div className="flex h-3 rounded overflow-hidden bg-surface-hover">
-          <div style={{ width: `${dbPct}%`, background: '#8b5cf6' }} title={t('dashboard.legend.dbTitle', { size: formatBytes(db) })} />
-          <div style={{ width: `${mediaPct}%`, background: '#3b82f6' }} title={t('dashboard.legend.mediaTitle', { size: formatBytes(media) })} />
+          <div style={{ width: `${dbPct}%`, background: 'var(--color-primary)' }} title={t('dashboard.legend.dbTitle', { size: formatBytes(db) })} />
+          <div style={{ width: `${mediaPct}%`, background: 'var(--marker-ink)' }} title={t('dashboard.legend.mediaTitle', { size: formatBytes(media) })} />
         </div>
         <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-text-secondary">
-          <LegendDot color="#8b5cf6" label={t('dashboard.legend.db', { size: formatBytes(db) })} />
-          <LegendDot color="#3b82f6" label={t('dashboard.legend.media', { size: formatBytes(media) })} />
+          <LegendDot color="var(--color-primary)" label={t('dashboard.legend.db', { size: formatBytes(db) })} />
+          <LegendDot color="var(--marker-ink)" label={t('dashboard.legend.media', { size: formatBytes(media) })} />
           <span className="italic">{t('dashboard.diskTotalUnavailable')}</span>
         </div>
       </div>
@@ -58,15 +58,15 @@ function StorageBar({ storage }) {
   return (
     <div className="mt-3">
       <div className="flex h-3 rounded overflow-hidden bg-surface-hover">
-        <div style={{ width: `${dbPct}%`, background: '#8b5cf6' }} title={t('dashboard.legend.dbTitle', { size: formatBytes(db) })} />
-        <div style={{ width: `${mediaPct}%`, background: '#3b82f6' }} title={t('dashboard.legend.mediaTitle', { size: formatBytes(media) })} />
-        <div style={{ width: `${otherPct}%`, background: '#9ca3af' }} title={t('dashboard.legend.otherTitle', { size: formatBytes(otherUsed) })} />
+        <div style={{ width: `${dbPct}%`, background: 'var(--color-primary)' }} title={t('dashboard.legend.dbTitle', { size: formatBytes(db) })} />
+        <div style={{ width: `${mediaPct}%`, background: 'var(--marker-ink)' }} title={t('dashboard.legend.mediaTitle', { size: formatBytes(media) })} />
+        <div style={{ width: `${otherPct}%`, background: 'color-mix(in oklab, var(--color-text) 30%, var(--color-bg))' }} title={t('dashboard.legend.otherTitle', { size: formatBytes(otherUsed) })} />
         <div style={{ width: `${freePct}%`, background: 'transparent' }} title={t('dashboard.legend.freeTitle', { size: formatBytes(total - used) })} />
       </div>
       <div className="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-1 text-xs text-text-secondary">
-        <LegendDot color="#8b5cf6" label={t('dashboard.legend.db', { size: formatBytes(db) })} />
-        <LegendDot color="#3b82f6" label={t('dashboard.legend.media', { size: formatBytes(media) })} />
-        <LegendDot color="#9ca3af" label={t('dashboard.legend.other', { size: formatBytes(otherUsed) })} />
+        <LegendDot color="var(--color-primary)" label={t('dashboard.legend.db', { size: formatBytes(db) })} />
+        <LegendDot color="var(--marker-ink)" label={t('dashboard.legend.media', { size: formatBytes(media) })} />
+        <LegendDot color="color-mix(in oklab, var(--color-text) 30%, var(--color-bg))" label={t('dashboard.legend.other', { size: formatBytes(otherUsed) })} />
         <LegendDot color="transparent" border label={t('dashboard.legend.free', { size: formatBytes(total - used) })} />
       </div>
     </div>
@@ -151,7 +151,7 @@ export default function Dashboard() {
     : null
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6">
+    <div className="max-w-5xl space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="page-title">{t('dashboard.title')}</h1>
         <button

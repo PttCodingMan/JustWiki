@@ -11,7 +11,7 @@ const fontPreviewFamily = {
 }
 
 function applyThemePreview(themeId) {
-  const t = themes[themeId] || themes.light
+  const t = themes[themeId] || themes.journal
   document.documentElement.setAttribute('data-theme', themeId)
   document.documentElement.classList.toggle('dark', t.dark)
 }

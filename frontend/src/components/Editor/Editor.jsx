@@ -14,6 +14,7 @@ import { wikilink } from './wikilink'
 import { linkInputRule } from './linkInputRule'
 import { mention } from './mention'
 import { math, mathBlockSchema } from './math'
+import { calloutDecorations } from './callout'
 import { tableTooltip } from './tableTooltip'
 import { tablePasteExpand } from './tablePasteExpand'
 import { isStrayPostCompositionEnter, NO_COMPOSITION } from './imeGuard'
@@ -908,6 +909,7 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
         .use(commonmark)
         .use(gfm)
         .use(math)
+        .use(calloutDecorations)
         .use(changePlugin)
         .use(clipboard)
         .use(history)

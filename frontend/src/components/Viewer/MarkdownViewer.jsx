@@ -6,6 +6,8 @@ import 'katex/dist/katex.min.css'
 import { escapeHtml, renderMarkdown } from '../../lib/markdown'
 import { ensureMermaid } from '../../lib/mermaidBootstrap'
 import { sanitizeDiagramSvg } from '../../lib/diagramSvg'
+import { highlightCodeElement } from '../../lib/codeHighlight'
+import useTheme from '../../store/useTheme'
 import api from '../../api/client'
 
 // Single DOMPurify config shared between the top-level sanitize and the
@@ -141,6 +143,7 @@ export default function MarkdownViewer({
     const root = containerRef.current
     if (!root) return
     root.querySelectorAll('pre:not(.mermaid-error) > code').forEach((code) => {
+      highlightCodeElement(code).catch((err) => console.warn('Code highlighting failed:', err))
       const pre = code.parentElement
       const existing = pre.parentElement?.classList.contains('code-block') && pre.parentElement.querySelector('.code-copy')
       if (existing) {
@@ -384,6 +387,19 @@ export default function MarkdownViewer({
   useEffect(() => {
     renderMermaidIn(containerRef.current)
   }, [html, renderMermaidIn])
+
+  // Mermaid bakes the theme's colours into the SVG, so a theme switch has to
+  // redraw every diagram already on the page (transcluded ones included).
+  const theme = useTheme((s) => s.theme)
+  const drawnThemeRef = useRef(theme)
+  useEffect(() => {
+    if (drawnThemeRef.current === theme) return
+    drawnThemeRef.current = theme
+    const root = containerRef.current
+    if (!root) return
+    root.querySelectorAll('[data-mermaid-rendered]').forEach((el) => el.removeAttribute('data-mermaid-rendered'))
+    renderMermaidIn(root)
+  }, [theme, renderMermaidIn])
 
   // Top-level Draw.io pass — transcluded subtrees are handled by the
   // loadTransclusionsIn recursion.

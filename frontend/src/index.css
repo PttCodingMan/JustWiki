@@ -26,7 +26,8 @@
   --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue",
     "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", "Hiragino Sans",
     "Noto Sans CJK TC", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
-  --font-display: var(--font-sans);
+  /* 標題用霞鶩文楷：鋼筆手寫的手帳感，且中英文由同一套字型繪製，混排時不會一半手寫一半黑體 */
+  --font-display: "LXGW WenKai TC", "Klee", "Kaiti TC", "DFKai-SB", serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco,
     Consolas, "Liberation Mono", "Courier New", monospace;
 
@@ -38,6 +39,11 @@
   --shadow-lg: 0 2px 4px var(--shadow-ink-faint), 0 12px 32px -8px var(--shadow-ink);
   --shadow-xl: 0 4px 8px var(--shadow-ink-faint), 0 24px 64px -16px var(--shadow-ink);
   --shadow-2xl: 0 8px 16px var(--shadow-ink-faint), 0 40px 96px -24px var(--shadow-ink-strong);
+
+  /* 圓角依層級收斂：控制項 8px、紙張 12px，避免所有元素一樣圓 */
+  --radius-xl: 0.625rem;
+  --radius-2xl: 0.75rem;
+  --radius-3xl: 1rem;
 
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
@@ -66,159 +72,113 @@
 
 /* ── Theme Overrides ── */
 
-/* Default Light — already set via @theme */
-
-/* Default Dark */
-[data-theme="dark"] {
-  --color-primary: #3b82f6;
-  --color-primary-hover: #2563eb;
-  --color-primary-soft: #1e3a5f;
+/* Plain — the notebook's quiet edition for teams that want a neutral page:
+   the same blue-black ink, sage link stroke and vermilion stamp, without the
+   handwritten display face or the dot grid. */
+[data-theme="plain"] {
+  --color-primary: #24406b;
+  --color-primary-hover: #1a3154;
+  --color-primary-soft: #e3e8f0;
   --color-primary-text: #ffffff;
-  --color-accent: #60a5fa;
-  --color-sidebar-dark: #1e293b;
-  --color-sidebar-active: #1e3a5f;
-  --color-sidebar-active-text: #60a5fa;
-  --color-bg: #0f172a;
-  --color-surface: #1e293b;
-  --color-surface-hover: #334155;
-  --color-text: #e2e8f0;
-  --color-text-secondary: #94a3b8;
-  --color-border: #334155;
-}
-
-/* Lavender — ColorHunt #9b8ec7, #bda6ce, #b4d3d9, #f2eae0 */
-[data-theme="lavender"] {
-  --color-primary: #7568a8;
-  --color-primary-hover: #635796;
-  --color-primary-soft: #f0eaf8;
-  --color-primary-text: #ffffff;
-  --color-accent: #bda6ce;
-  --color-sidebar: #f2eae0;
-  --color-sidebar-hover: #ece2d6;
-  --color-sidebar-active: #e8ddf0;
-  --color-sidebar-active-text: #6b5b9a;
-  --color-bg: #f5f0ea;
-  --color-surface: #faf7f3;
-  --color-surface-hover: #ede5db;
-  --color-text: #3d3252;
-  --color-text-secondary: #7a6f89;
-  --color-border: #ddd4ca;
-}
-
-/* Forest (dark) — ColorHunt #b0e4cc, #408a71, #285a48, #091413 */
-[data-theme="forest"] {
-  --color-primary: #408a71;
-  --color-primary-hover: #285a48;
-  --color-primary-soft: #0f2b22;
-  --color-primary-text: #ffffff;
-  --color-accent: #b0e4cc;
-  --color-sidebar-dark: #0c1a16;
-  --color-sidebar-active: #143d30;
-  --color-sidebar-active-text: #b0e4cc;
-  --color-bg: #091413;
-  --color-surface: #0f1f1a;
-  --color-surface-hover: #1a3329;
-  --color-text: #c8e6d8;
-  --color-text-secondary: #6b9983;
-  --color-border: #1e3d2e;
-}
-
-/* Rose — ColorHunt #ffeabb, #fbc3c1, #faacbf, #fe81d4 */
-[data-theme="rose"] {
-  --color-primary: #c24d93;
-  --color-primary-hover: #a93f7f;
-  --color-primary-soft: #fff0f7;
-  --color-primary-text: #ffffff;
-  --color-accent: #fe81d4;
-  --color-sidebar: #fff5f8;
-  --color-sidebar-hover: #ffe8f0;
-  --color-sidebar-active: #fde0ee;
-  --color-sidebar-active-text: #b44488;
-  --color-bg: #fef5f8;
+  --color-accent: #8aa0bf;
+  --color-sidebar: #efefec;
+  --color-sidebar-hover: #e6e6e2;
+  --color-sidebar-active: #e1e5ec;
+  --color-sidebar-active-text: #1a3154;
+  --color-bg: #f6f6f4;
   --color-surface: #ffffff;
-  --color-surface-hover: #ffeef3;
-  --color-text: #4a2234;
-  --color-text-secondary: #9e6d7f;
-  --color-border: #f5d5de;
+  --color-surface-hover: #ededea;
+  --color-text: #1f2328;
+  --color-text-secondary: #585e68;
+  --color-border: #dedfe2;
+  --color-text-tertiary: color-mix(in oklab, var(--color-text-secondary) 95%, var(--color-bg));
+  --marker: #c9d3b6;
+  --marker-ink: #6f8659;
+  --stamp: #b0362a;
+  --paper-dots: transparent;
+  --font-display: var(--font-sans);
 }
 
-/* Ocean (dark) — ColorHunt #1a3263, #547792, #efd2b0, #ffc570 */
-[data-theme="ocean"] {
-  --color-primary: #ffc570;
-  --color-primary-hover: #f0a030;
-  --color-primary-soft: #1e3870;
-  --color-primary-text: #1a2744;
-  --color-accent: #efd2b0;
-  --color-sidebar-dark: #142347;
-  --color-sidebar-active: #1e3870;
-  --color-sidebar-active-text: #ffc570;
-  --color-bg: #0f1a38;
-  --color-surface: #162550;
-  --color-surface-hover: #1e3060;
-  --color-text: #d4c7a8;
-  --color-text-secondary: #7d8ca8;
-  --color-border: #253d70;
+/* Plain (dark) */
+[data-theme="plain-dark"] {
+  --color-primary: #a9bfde;
+  --color-primary-hover: #bfd0e8;
+  --color-primary-soft: #24303f;
+  --color-primary-text: #121a26;
+  --color-accent: #c9d6e8;
+  --color-sidebar-dark: #151618;
+  --color-sidebar-active: #24303f;
+  --color-sidebar-active-text: #c9d6e8;
+  --color-bg: #18191b;
+  --color-surface: #202124;
+  --color-surface-hover: #2a2b2f;
+  --color-text: #e6e6e3;
+  --color-text-secondary: #a4a7ad;
+  --color-border: #34363b;
+  --color-text-tertiary: color-mix(in oklab, var(--color-text-secondary) 82%, var(--color-bg));
+  --marker: #4b5741;
+  --marker-ink: #8fa27a;
+  --stamp: #e8846e;
+  --paper-dots: transparent;
+  --font-display: var(--font-sans);
 }
 
-/* Sand — ColorHunt #babf94, #f3e4c9, #bfa28c, #a98b76 */
-[data-theme="sand"] {
-  --color-primary: #8f6d55;
-  --color-primary-hover: #7a5c46;
-  --color-primary-soft: #f5eee5;
+/* Journal — default. A techō spread: off-white notebook paper with a faint
+   dot grid, blue-black fountain-pen ink, a sage washi-tape colour that marks
+   links between pages like a highlighter stroke, and a vermilion seal-ink
+   stamp. */
+[data-theme="journal"] {
+  --color-primary: #24406b;
+  --color-primary-hover: #1a3154;
+  --color-primary-soft: #e3e8f0;
   --color-primary-text: #ffffff;
-  --color-accent: #babf94;
-  --color-sidebar: #f3e4c9;
-  --color-sidebar-hover: #ecdabc;
-  --color-sidebar-active: #e5d4b8;
-  --color-sidebar-active-text: #6b5840;
-  --color-bg: #f7edd8;
-  --color-surface: #fdf8f0;
-  --color-surface-hover: #eee2cc;
-  --color-text: #4a3c2d;
-  --color-text-secondary: #8a7a68;
-  --color-border: #ddd0b8;
+  --color-accent: #8aa0bf;
+  --color-sidebar: #eceae3;
+  --color-sidebar-hover: #e4e1d8;
+  --color-sidebar-active: #dfe4ec;
+  --color-sidebar-active-text: #1a3154;
+  --color-bg: #f4f2ec;
+  --color-surface: #fcfbf8;
+  --color-surface-hover: #ebe8e0;
+  --color-text: #1f2430;
+  --color-text-secondary: #545b68;
+  --color-border: #d9d6cc;
+  /* 第三層文字也要過 WCAG AA（底色與紙張上都 ≥ 4.5:1） */
+  --color-text-tertiary: color-mix(in oklab, var(--color-text-secondary) 95%, var(--color-bg));
+  --marker: #c9d3b6;
+  --marker-ink: #6f8659;
+  --stamp: #b0362a;
+  --paper-dots: color-mix(in oklab, var(--color-text) 13%, transparent);
 }
 
-/* Sunset (dark) — ColorHunt #6faf4f, #f2d479, #d97a2b, #c44a3a */
-[data-theme="sunset"] {
-  --color-primary: #e08638;
-  --color-primary-hover: #c97424;
-  --color-primary-soft: #2d1f10;
-  --color-primary-text: #1a1410;
-  --color-accent: #f2d479;
-  --color-sidebar-dark: #1a1410;
-  --color-sidebar-active: #2d1f10;
-  --color-sidebar-active-text: #f2d479;
-  --color-bg: #1a1410;
-  --color-surface: #241c16;
-  --color-surface-hover: #2e2318;
-  --color-text: #e8d4b8;
-  --color-text-secondary: #9a8268;
-  --color-border: #3a2d20;
-}
-
-/* Nord (dark) — ColorHunt #f5f5f5, #ffcee3, #ff85bb, #021a54 */
-[data-theme="nord"] {
-  --color-primary: #ff85bb;
-  --color-primary-hover: #e06da3;
-  --color-primary-soft: #0d1a3a;
-  --color-primary-text: #021a54;
-  --color-accent: #ffcee3;
-  --color-sidebar-dark: #061240;
-  --color-sidebar-active: #0d1a3a;
-  --color-sidebar-active-text: #ffcee3;
-  --color-bg: #021a54;
-  --color-surface: #0a2260;
-  --color-surface-hover: #132a6a;
-  --color-text: #e8dce5;
-  --color-text-secondary: #8a7d9a;
-  --color-border: #1a3370;
+/* Lamplight (dark) — the same notebook under a desk lamp at night: warm
+   dark paper, the blue-black ink lifted to a pale wash so it reads. */
+[data-theme="lamplight"] {
+  --color-primary: #a9bfde;
+  --color-primary-hover: #bfd0e8;
+  --color-primary-soft: #24303f;
+  --color-primary-text: #121a26;
+  --color-accent: #c9d6e8;
+  --color-sidebar-dark: #161513;
+  --color-sidebar-active: #24303f;
+  --color-sidebar-active-text: #c9d6e8;
+  --color-bg: #1b1a18;
+  --color-surface: #232220;
+  --color-surface-hover: #2c2a27;
+  --color-text: #e8e4dc;
+  --color-text-secondary: #aba59a;
+  --color-border: #383530;
+  --color-text-tertiary: color-mix(in oklab, var(--color-text-secondary) 82%, var(--color-bg));
+  --marker: #4b5741;
+  --marker-ink: #8fa27a;
+  --stamp: #e8846e;
+  --paper-dots: color-mix(in oklab, var(--color-text) 9%, transparent);
 }
 
 /* ── Foundation ──────────────────────────────────────────────────────────
- * Derived tokens: everything below is computed from the nine theme palettes
+ * Derived tokens: everything below is computed from the theme palettes
  * above, so each theme gets coherent tertiary text, hairlines, shadows and
- * code surfaces without hand-tuning 9× the variables. */
+ * code surfaces without hand-tuning every variable. */
 :root {
   --color-glass: color-mix(in oklab, var(--color-surface) 78%, transparent);
   --color-ring: color-mix(in oklab, var(--color-primary) 55%, transparent);
@@ -229,6 +189,19 @@
   --code-bg: color-mix(in oklab, var(--color-text) 92%, var(--color-bg));
   --code-text: color-mix(in oklab, var(--color-bg) 92%, var(--color-text));
   --code-muted: color-mix(in oklab, var(--color-bg) 55%, var(--color-text));
+  /* 程式碼高亮的墨色（src/lib/codeHighlight.js 的 CSS 變數主題）。
+     多數主題的程式碼區塊是深底，這組是深底用的；淺底主題自行覆寫 */
+  --shiki-foreground: var(--code-text);
+  --shiki-background: transparent;
+  --shiki-token-keyword: #a9bfde;
+  --shiki-token-string: #b7cb9c;
+  --shiki-token-string-expression: #b7cb9c;
+  --shiki-token-comment: #8e9097;
+  --shiki-token-constant: #f09a86;
+  --shiki-token-function: #e2c48e;
+  --shiki-token-parameter: #c8d2e2;
+  --shiki-token-punctuation: #a5a7ad;
+  --shiki-token-link: #a9bfde;
   --inline-code-bg: color-mix(in oklab, var(--color-primary) 9%, var(--color-surface));
   --inline-code-text: color-mix(in oklab, var(--color-primary) 45%, var(--color-text));
   --sidebar-width: 264px;
@@ -248,6 +221,28 @@
   --inline-code-bg: color-mix(in oklab, var(--color-primary) 14%, var(--color-surface));
   --inline-code-text: color-mix(in oklab, var(--color-accent) 70%, var(--color-text));
   color-scheme: dark;
+}
+
+/* Light code blocks on the light themes — after :root above so they win.
+   The token inks stay within the notebook's own pens: blue-black, sage,
+   vermilion, sepia and graphite. */
+:is([data-theme="journal"], [data-theme="plain"]) {
+  --code-bg: #ecebe4;
+  --code-text: var(--color-text);
+  --code-muted: var(--color-text-secondary);
+  --shiki-token-keyword: #24406b;
+  --shiki-token-string: #4a6434;
+  --shiki-token-string-expression: #4a6434;
+  --shiki-token-comment: #626775;
+  --shiki-token-constant: #a8382a;
+  --shiki-token-function: #6b4a1e;
+  --shiki-token-parameter: #3b4d6b;
+  --shiki-token-punctuation: #5d6372;
+  --shiki-token-link: #24406b;
+}
+[data-theme="journal"] .markdown-viewer pre {
+  border-radius: 4px;
+  box-shadow: none;
 }
 
 html {
@@ -344,7 +339,7 @@ button:not(:disabled), [role="button"], summary { cursor: pointer; }
 }
 .section-title {
   font-family: var(--font-display);
-  font-weight: 400;
+  font-weight: 700;
   font-size: 1.75rem;
   line-height: 1.1;
   letter-spacing: -0.015em;
@@ -363,13 +358,37 @@ kbd {
   font-feature-settings: "liga", "dlig";
 }
 
-/* Small-caps eyebrow label used for section headings across the chrome */
+/* Notebook paper: the theme's background with its dot grid (transparent
+   dots for themes that don't define one). */
+.paper {
+  background-color: var(--color-bg);
+  background-image: radial-gradient(circle, var(--paper-dots) 1px, transparent 1.25px);
+  background-size: 22px 22px;
+  background-position: 11px 11px;
+  background-attachment: local;
+}
+
+/* Small label inked like a rubber stamp (e.g. "Public"), matching the date
+   stamp on the login card. */
+.stamp-label {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 0.4rem;
+  border: 1.5px solid var(--stamp);
+  border-radius: 3px;
+  color: var(--stamp);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.5;
+  transform: rotate(-3deg);
+}
+
+/* Quiet section label used across the chrome */
 .eyebrow {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  color: var(--color-text-tertiary);
+  color: var(--color-text-secondary);
 }
 
 /* Skeleton shimmer placeholder */
@@ -400,7 +419,7 @@ kbd {
   justify-content: center;
   width: 2.25rem;
   height: 2.25rem;
-  border-radius: 10px;
+  border-radius: 8px;
   color: var(--color-text-secondary);
   transition: background-color 0.18s, color 0.18s, transform 0.18s var(--ease-out-expo);
 }
@@ -416,21 +435,61 @@ kbd {
   gap: 0.4rem;
   height: 2.25rem;
   padding: 0 0.95rem;
-  border-radius: 10px;
+  border-radius: 8px;
   font-size: 0.8125rem;
-  font-weight: 550;
-  letter-spacing: -0.005em;
+  font-weight: 600;
   color: var(--color-primary-text);
   background: var(--color-primary);
-  box-shadow:
-    inset 0 1px 0 color-mix(in oklab, white 22%, transparent),
-    0 1px 2px var(--shadow-ink-soft),
-    0 0 0 1px color-mix(in oklab, var(--color-primary) 80%, black 20%);
   transition: background-color 0.18s, transform 0.18s var(--ease-out-expo), box-shadow 0.18s;
 }
 .btn-primary:hover:not(:disabled) { background: var(--color-primary-hover); }
 .btn-primary:active:not(:disabled) { transform: translateY(1px) scale(0.98); }
 .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* Secondary action — same footprint as .btn-primary, so the page's own
+   primary action (Edit, Save) stays the only filled button on screen. */
+.btn-quiet {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  height: 2.25rem;
+  padding: 0 0.85rem;
+  border-radius: 8px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  transition: background-color 0.18s, border-color 0.18s, transform 0.18s var(--ease-out-expo);
+}
+.btn-quiet:hover { background: var(--color-surface-hover); border-color: var(--color-text-tertiary); }
+.btn-quiet:active { transform: translateY(1px) scale(0.98); }
+
+/* Two or three mutually exclusive views (e.g. Paper / Galaxy). The pressed
+   option is inked in; the rest stay as quiet text on the same strip. */
+.segmented {
+  display: inline-flex;
+  padding: 3px;
+  gap: 2px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+}
+.segmented > button {
+  height: 1.9rem;
+  padding: 0 0.85rem;
+  border-radius: 6px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+  transition: background-color 0.18s, color 0.18s;
+}
+.segmented > button:hover { color: var(--color-text); }
+.segmented > button[aria-pressed="true"] {
+  background: var(--color-primary);
+  color: var(--color-primary-text);
+}
 
 /* Floating menu surface shared by dropdowns */
 .menu-surface {
@@ -463,90 +522,86 @@ kbd {
 .menu-sep { height: 1px; margin: 0.3rem 0.4rem; background: var(--color-hairline); }
 }
 
-/* ── Login hero ── */
-.login-hero {
-  background: color-mix(in oklab, var(--color-surface) 70%, var(--color-bg));
-  isolation: isolate;
+/* ── Login hero ──
+   A notebook card taped onto dot-grid paper and stamped with today's date:
+   the one orchestrated moment in the product. The card settles, the tape
+   presses down, then the stamp lands. */
+.login-note {
+  position: relative;
+  max-width: 34rem;
+  padding: 4rem 3.5rem 3.25rem;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-lg);
+  transform: rotate(-1.5deg);
+  animation: note-settle 0.8s var(--ease-out-expo) backwards;
 }
-.login-aurora {
+.login-note-compact {
+  padding: 2.5rem 1.75rem 2rem;
+  transform: rotate(-1deg);
+  box-shadow: var(--shadow-md);
+}
+.login-tape {
   position: absolute;
-  inset: -20%;
-  z-index: -1;
-  filter: blur(80px) saturate(1.15);
-  opacity: 0.55;
+  top: -0.9rem;
+  left: 2.5rem;
+  width: 7.5rem;
+  height: 1.9rem;
+  background: color-mix(in oklab, var(--marker) 85%, transparent);
+  transform: rotate(-5deg);
+  transform-origin: left center;
+  /* 紙膠帶兩端的鋸齒撕口 */
+  clip-path: polygon(0 8%, 4% 0, 2% 22%, 5% 38%, 1% 55%, 4% 74%, 0 92%, 100% 100%, 97% 82%, 100% 64%, 96% 46%, 100% 30%, 97% 12%, 100% 0);
+  animation: tape-press 0.45s var(--ease-out-expo) 0.45s backwards;
 }
-.login-aurora span {
+.login-stamp {
   position: absolute;
-  border-radius: 9999px;
-  mix-blend-mode: multiply;
-  animation: drift 22s ease-in-out infinite alternate;
+  top: 1.6rem;
+  right: 1.75rem;
+  padding: 0.2rem 0.6rem;
+  border: 1.5px solid var(--stamp);
+  border-radius: 4px;
+  color: var(--stamp);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  font-variant-numeric: tabular-nums;
+  transform: rotate(6deg);
+  opacity: 0.85;
+  animation: stamp-land 0.35s var(--ease-out-expo) 0.8s backwards;
 }
-.dark .login-aurora span { mix-blend-mode: screen; }
-.dark .login-aurora { opacity: 0.4; }
-.login-aurora span:nth-child(1) {
-  width: 55%; height: 55%; left: 5%; top: 10%;
-  background: color-mix(in oklab, var(--color-primary) 55%, transparent);
+.login-title {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(3.5rem, 6vw, 6.5rem);
+  line-height: 1.05;
+  color: var(--color-text);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
 }
-.login-aurora span:nth-child(2) {
-  width: 45%; height: 50%; right: 5%; top: 30%;
-  background: color-mix(in oklab, var(--color-accent) 60%, transparent);
-  animation-duration: 28s;
-  animation-direction: alternate-reverse;
+.login-note-compact .login-title { font-size: clamp(2.5rem, 11vw, 3.25rem); }
+.login-subtitle {
+  margin-top: 1.25rem;
+  font-family: var(--font-display);
+  font-size: 1.375rem;
+  line-height: 1.6;
+  color: var(--color-text-secondary);
 }
-.login-aurora span:nth-child(3) {
-  width: 40%; height: 40%; left: 30%; bottom: 0%;
-  background: color-mix(in oklab, var(--color-primary-soft) 90%, transparent);
-  animation-duration: 18s;
+.login-note-compact .login-subtitle { font-size: 1.125rem; margin-top: 0.75rem; }
+@keyframes note-settle {
+  from { opacity: 0; transform: translateY(16px) rotate(-4deg); }
 }
-@keyframes drift {
-  0% { transform: translate(0, 0) scale(1); }
-  50% { transform: translate(6%, -4%) scale(1.08); }
-  100% { transform: translate(-4%, 5%) scale(0.95); }
+@keyframes tape-press {
+  from { opacity: 0; transform: rotate(-5deg) scaleX(0.6); }
 }
-.login-grid {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background-image:
-    linear-gradient(to right, color-mix(in oklab, var(--color-text) 7%, transparent) 1px, transparent 1px),
-    linear-gradient(to bottom, color-mix(in oklab, var(--color-text) 7%, transparent) 1px, transparent 1px);
-  background-size: 56px 56px;
-  -webkit-mask-image: radial-gradient(ellipse 70% 60% at 40% 45%, black, transparent);
-  mask-image: radial-gradient(ellipse 70% 60% at 40% 45%, black, transparent);
-}
-.login-card {
-  position: absolute;
-  width: 20rem;
-  padding: 1.25rem 1.4rem;
-  border-radius: 18px;
-  background: color-mix(in oklab, var(--color-surface) 88%, transparent);
-  border: 1px solid var(--color-hairline);
-  box-shadow: var(--shadow-2xl);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-  animation: float 7s ease-in-out infinite;
-}
-.login-card-back {
-  left: 7rem;
-  bottom: 4.5rem;
-  transform: rotate(4deg);
-  opacity: 0.7;
-  animation-delay: -3s;
-  --r: 4deg;
-}
-.login-card-front {
-  left: 0;
-  bottom: 0;
-  --r: -2deg;
-}
-@keyframes float {
-  0%, 100% { transform: translateY(0) rotate(var(--r, 0deg)); }
-  50% { transform: translateY(-10px) rotate(var(--r, 0deg)); }
+@keyframes stamp-land {
+  from { opacity: 0; transform: rotate(6deg) scale(1.35); }
 }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
+    /* 不清掉延遲的話，帶 backwards 的進場動畫會先隱形一段時間才突然出現 */
+    animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
@@ -562,6 +617,8 @@ code, samp, pre,
 .markdown-viewer code,
 .markdown-viewer pre {
   font-family: var(--font-mono);
+  /* 程式碼要照原字元顯示，=> 不該被合成 ⇒ */
+  font-variant-ligatures: none;
 }
 
 /* Milkdown editor styles — mirrors the viewer's typography so what you
@@ -607,8 +664,8 @@ code, samp, pre,
 .milkdown .editor h1::before { content: "#"; }
 .milkdown .editor h2 {
   font-family: var(--font-display);
-  font-size: 2em;
-  font-weight: 400;
+  font-size: 1.75em;
+  font-weight: 700;
   letter-spacing: -0.015em;
   margin: 1.5em 0 0.5em;
   padding-top: 0.75em;
@@ -616,6 +673,7 @@ code, samp, pre,
   line-height: 1.15;
 }
 .milkdown .editor h2::before { content: "##"; }
+.milkdown .editor hr + h2 { border-top: 0; padding-top: 0; margin-top: 0; }
 .milkdown .editor h3 {
   font-size: 1.2em;
   font-weight: 650;
@@ -670,10 +728,8 @@ code, samp, pre,
   border-left: 2px solid var(--color-primary);
   padding-left: 1.4em;
   margin: 1.4em 0;
-  font-family: var(--font-display);
-  font-size: 1.3em;
-  font-style: italic;
-  line-height: 1.45;
+  font-size: 1.06em;
+  line-height: 1.7;
   color: color-mix(in oklab, var(--color-text) 82%, var(--color-bg));
 }
 
@@ -762,41 +818,34 @@ code, samp, pre,
   accent-color: var(--color-primary);
 }
 
-/* Callout blocks — each type is a single hue mixed into the active theme's
-   surface, so they sit naturally in all nine palettes (light and dark). */
+/* Callout blocks — each type is a single ink mixed into the active theme's
+   surface, so they sit naturally on light and dark paper alike. */
 .callout {
-  --callout-hue: #3b82f6;
+  --callout-hue: #4a6a94;
+  /* 手帳裡的旁註：左側一道有色墨線，標題是一截同色紙膠帶 */
   position: relative;
-  border: 1px solid color-mix(in oklab, var(--callout-hue) 26%, var(--color-border));
-  background: color-mix(in oklab, var(--callout-hue) 3.5%, var(--color-surface));
-  border-radius: 14px;
-  padding: 0.95em 1.2em 1em 1.35em;
-  margin: 1.5em 0;
-  overflow: hidden;
+  border-left: 2px solid var(--callout-hue);
+  padding: 0.1em 0 0.1em 1.2em;
+  margin: 1.6em 0;
 }
-.callout::before {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 3px;
-  background: var(--callout-hue);
-  opacity: 0.85;
-}
-.callout-info { --callout-hue: #3b82f6; }
-.callout-warning { --callout-hue: #d98a0b; }
-.callout-tip { --callout-hue: #10a36f; }
-.callout-danger { --callout-hue: #e0453a; }
+.callout-info { --callout-hue: #4a6a94; }
+.callout-warning { --callout-hue: #a77a24; }
+.callout-tip { --callout-hue: #5e7f45; }
+.callout-danger { --callout-hue: #b0362a; }
 
 .callout-title {
   display: flex;
   align-items: center;
   gap: 7px;
+  width: fit-content;
   font-weight: 650;
-  font-size: 0.72em;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-  margin-bottom: 0.4em;
-  color: color-mix(in oklab, var(--callout-hue) 78%, var(--color-text));
+  font-size: 0.85em;
+  margin-bottom: 0.55em;
+  padding: 0.15em 0.9em;
+  background: color-mix(in oklab, var(--callout-hue) 20%, var(--color-surface));
+  color: color-mix(in oklab, var(--callout-hue) 55%, var(--color-text));
+  transform: rotate(-1deg);
+  clip-path: polygon(0 10%, 3% 0, 1% 30%, 3% 55%, 0 78%, 2% 100%, 100% 92%, 98% 70%, 100% 48%, 97% 24%, 100% 0);
 }
 .callout-icon {
   display: flex;
@@ -811,11 +860,34 @@ code, samp, pre,
 .callout-body p + p,
 .markdown-viewer .callout-body p + p { margin-top: 0.6em; }
 .markdown-viewer .callout-body > :last-child { margin-bottom: 0; }
-.dark .callout {
-  background: color-mix(in oklab, var(--callout-hue) 10%, var(--color-surface));
-  border-color: color-mix(in oklab, var(--callout-hue) 30%, var(--color-border));
+.dark .callout-title {
+  background: color-mix(in oklab, var(--callout-hue) 30%, var(--color-surface));
+  color: color-mix(in oklab, var(--callout-hue) 35%, white);
 }
-.dark .callout-title { color: color-mix(in oklab, var(--callout-hue) 70%, white); }
+
+/* Callouts while editing: the same ink line as the viewer, with the
+   `:::type` / `:::` markers shown as a small tape label and a faint tail so
+   the Markdown stays visible and editable. */
+.milkdown .editor .callout-block {
+  border-left: 2px solid var(--callout-hue);
+  padding-left: 1.2em;
+  margin-top: 0;
+  margin-bottom: 0;
+}
+.milkdown .editor .callout-block-first { margin-top: 1.4em; }
+.milkdown .editor .callout-block-last { margin-bottom: 1.4em; }
+.milkdown .editor .callout-marker {
+  font-family: var(--font-mono);
+  font-size: 0.78em;
+  font-weight: 600;
+  padding: 0.1em 0.5em;
+  background: color-mix(in oklab, var(--callout-hue) 20%, var(--color-surface));
+  color: color-mix(in oklab, var(--callout-hue) 55%, var(--color-text));
+}
+.milkdown .editor .callout-marker-close {
+  background: none;
+  color: var(--color-text-tertiary);
+}
 
 /* Slash command menu */
 .slash-menu {
@@ -987,20 +1059,22 @@ code, samp, pre,
 
 /* Atomic wikilink node inside the editor (Milkdown) */
 .milkdown a.wikilink-node {
+  /* 與閱讀模式同一種螢光筆畫線，編輯時看到的就是讀者看到的 */
   display: inline-block;
-  padding: 1px 6px;
+  padding: 0 1px;
   margin: 0 1px;
-  border-radius: 4px;
-  background: var(--color-primary-soft);
-  color: var(--color-primary);
-  text-decoration: none;
-  font-size: 0.95em;
+  border-radius: 0;
+  background: linear-gradient(var(--marker), var(--marker)) no-repeat 0 92% / 100% 0.5em;
+  color: var(--color-text);
+  text-decoration: underline 1.5px var(--marker-ink);
+  text-underline-offset: 0.2em;
   border: 1px solid transparent;
   cursor: pointer;
   white-space: nowrap;
+  transition: background-size 0.2s var(--ease-out-expo);
 }
 .milkdown a.wikilink-node:hover {
-  border-color: var(--color-primary);
+  background-size: 100% 1.05em;
 }
 .milkdown a.wikilink-node.wikilink-transclusion {
   background: var(--color-surface-hover);
@@ -1056,14 +1130,15 @@ mark {
 }
 .markdown-viewer h2 {
   font-family: var(--font-display);
-  font-weight: 400;
-  font-size: 2em;
+  font-weight: 700;
+  font-size: 1.75em;
   line-height: 1.15;
   letter-spacing: -0.015em;
-  margin: 1.5em 0 0.5em;
-  padding-top: 0.75em;
+  margin: 1.2em 0 0.5em;
+  padding-top: 0.6em;
   border-top: 1px solid var(--color-hairline);
 }
+.markdown-viewer hr + h2 { border-top: 0; padding-top: 0; margin-top: 0; }
 .markdown-viewer h3 {
   font-size: 1.2em;
   font-weight: 650;
@@ -1078,10 +1153,8 @@ mark {
   margin: 1.6em 0 0.35em;
 }
 .markdown-viewer h5, .markdown-viewer h6 {
-  font-size: 0.78em;
+  font-size: 0.9em;
   font-weight: 650;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--color-text-secondary);
   margin: 1.6em 0 0.3em;
 }
@@ -1111,10 +1184,9 @@ mark {
   margin: 1.6em 0;
   padding: 0.1em 0 0.1em 1.4em;
   border-left: 2px solid var(--color-primary);
-  font-family: var(--font-display);
-  font-size: 1.35em;
-  line-height: 1.45;
-  font-style: italic;
+  /* 不用斜體：中日韓字型沒有斜體字形，瀏覽器只會把字硬拉斜 */
+  font-size: 1.06em;
+  line-height: 1.75;
   color: color-mix(in oklab, var(--color-text) 82%, var(--color-bg));
 }
 .markdown-viewer blockquote p { margin: 0.25em 0; }
@@ -1153,10 +1225,8 @@ mark {
   left: 1.6em;
   z-index: 1;
   font-family: var(--font-mono);
-  font-size: 0.7em;
+  font-size: 0.75em;
   font-weight: 500;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--code-muted);
   pointer-events: none;
 }
@@ -1202,20 +1272,24 @@ mark {
   font-weight: 400;
   font-size: 1em;
 }
+/* Images sit on the page like printed photos: a paper border and a soft
+   drop shadow instead of rounded, borderless cards. */
 .markdown-viewer img {
   max-width: 100%;
-  border-radius: 12px;
+  padding: 0.5rem;
+  background: var(--color-surface);
+  border-radius: 2px;
   cursor: zoom-in;
   box-shadow: var(--shadow-md);
 }
 .markdown-viewer a img { cursor: pointer; }
 .markdown-viewer a {
-  color: color-mix(in oklab, var(--color-primary) 78%, var(--color-text));
+  color: var(--color-primary);
   text-decoration-line: underline;
   text-decoration-thickness: 1px;
   text-decoration-color: color-mix(in oklab, var(--color-primary) 45%, transparent);
   text-underline-offset: 0.22em;
-  transition: text-decoration-color 0.2s, color 0.2s;
+  transition: text-decoration-color 0.2s, color 0.2s, background-color 0.2s;
 }
 .markdown-viewer a:hover {
   color: var(--color-primary-hover);
@@ -1252,10 +1326,7 @@ mark {
 .markdown-viewer th {
   background: color-mix(in oklab, var(--color-text) 3.5%, var(--color-surface));
   font-weight: 600;
-  font-size: 0.82em;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--color-text-secondary);
+  color: var(--color-text);
 }
 .markdown-viewer tbody tr { transition: background-color 0.15s; }
 .markdown-viewer tbody tr:hover { background: color-mix(in oklab, var(--color-primary) 4%, transparent); }
@@ -1263,16 +1334,8 @@ mark {
 .markdown-viewer th[style*="right"], .markdown-viewer td[style*="right"] { text-align: right; }
 .markdown-viewer hr {
   border: none;
+  border-top: 1.5px dashed var(--color-border);
   margin: 2.6em 0;
-  height: 1em;
-  text-align: center;
-  overflow: visible;
-}
-.markdown-viewer hr::after {
-  content: "\2726  \2726  \2726";
-  letter-spacing: 0.6em;
-  font-size: 0.7em;
-  color: var(--color-text-tertiary);
 }
 
 /* Mermaid diagrams */
@@ -1584,12 +1647,6 @@ mark {
 
 /* ── RWD Mobile ── */
 @media (max-width: 640px) {
-  .floating-action-bar {
-    left: 1rem;
-    right: 1rem;
-    bottom: 1rem;
-    justify-content: center;
-  }
   .fab-btn {
     padding: 0.5rem 0.65rem;
     font-size: 0.75rem;
@@ -1597,22 +1654,34 @@ mark {
   .markdown-viewer { font-size: 1rem; }
   .markdown-viewer h1 { font-size: 2.1em; }
   .markdown-viewer h2 { font-size: 1.7em; }
-  .markdown-viewer blockquote { font-size: 1.2em; }
+  .markdown-viewer blockquote { font-size: 1em; }
   .markdown-viewer pre { font-size: 0.8em; border-radius: 12px; }
   .markdown-viewer table { font-size: 0.85em; }
 }
 
-/* Wikilinks — dotted underline distinguishes internal links from external */
-.markdown-viewer a.wikilink {
-  text-decoration-style: dotted;
+/* Wikilinks — a highlighter stroke in the washi-tape colour across the lower
+   half of the words, so links to other pages of this wiki read differently
+   from links that leave it. The thin underline in a darker sage is the cue
+   that doesn't rely on colour alone (WCAG 1.4.1); on hover the stroke
+   sweeps up over the whole word. */
+.markdown-viewer a.wikilink,
+.ink-link {
+  color: var(--color-text);
+  text-decoration-line: underline;
+  text-decoration-color: var(--marker-ink);
   text-decoration-thickness: 1.5px;
-  border-radius: 4px;
+  text-underline-offset: 0.2em;
+  background: linear-gradient(var(--marker), var(--marker)) no-repeat 0 92% / 100% 0.5em;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  transition: background-size 0.25s var(--ease-out-expo);
   cursor: pointer;
 }
-.markdown-viewer a.wikilink:hover {
-  text-decoration-style: solid;
-  background: color-mix(in oklab, var(--color-primary) 9%, transparent);
-  box-shadow: 0 0 0 2px color-mix(in oklab, var(--color-primary) 9%, transparent);
+.markdown-viewer a.wikilink:hover,
+.ink-link:hover {
+  color: var(--color-text);
+  text-decoration-color: var(--marker-ink);
+  background-size: 100% 1.05em;
 }
 
 /* Transclusion */
@@ -1695,10 +1764,11 @@ mark {
   border-color: var(--color-hairline);
   margin: 0.3rem 0.4rem;
 }
+/* 手機版按鈕列在麵包屑右側，選單往左展開才不會超出螢幕 */
 .page-actions-menu-inline {
-  left: 0;
-  right: auto;
-  transform-origin: top left;
+  left: auto;
+  right: 0;
+  transform-origin: top right;
   top: calc(100% + 0.5rem);
 }
 .page-actions-menu-dock {
@@ -1708,24 +1778,56 @@ mark {
   overflow-y: auto;
 }
 
-/* Legacy floating action bar (kept for PageEdit) */
-.floating-action-bar {
-  position: fixed;
-  bottom: 1.5rem;
-  right: 1.5rem;
+/* Editor toolbar: save state on the left, actions on the right, pinned to
+   the top of the scrolling page so Save never covers the text. */
+.edit-toolbar {
+  position: sticky;
+  /* 黏性定位以捲動容器扣掉 padding 的內框為準；抵銷 main 的上內距，才會貼齊頂端 */
+  top: -1.5rem;
+  z-index: 30;
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  background: var(--color-glass);
-  -webkit-backdrop-filter: saturate(1.6) blur(18px);
-  backdrop-filter: saturate(1.6) blur(18px);
-  padding: 0.4rem;
-  border-radius: 14px;
-  border: 1px solid var(--color-hairline);
-  box-shadow: var(--shadow-xl);
-  z-index: 100;
-  animation: var(--animate-enter);
+  gap: 1rem;
+  margin: -0.75rem 0 1.25rem;
+  padding: 0.65rem 0;
+  background: color-mix(in oklab, var(--color-bg) 88%, transparent);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--color-border);
 }
+@media (min-width: 640px) {
+  .edit-toolbar { top: -2.5rem; }
+}
+.edit-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8125rem;
+  color: var(--color-text-secondary);
+  white-space: nowrap;
+}
+.edit-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: var(--color-border);
+  transition: background-color 0.2s;
+}
+/* 未儲存時亮起印泥色的一點，和「公開」印章同一種紅 */
+.edit-status-dot.is-dirty { background: var(--stamp); }
+
+/* Page title inputs read as plain headings; a dashed rule on hover and an
+   ink rule while typing show that they can be edited. */
+.title-field {
+  background: transparent;
+  border: 0;
+  border-bottom: 1.5px dashed transparent;
+  padding-bottom: 0.1em;
+  transition: border-color 0.2s;
+}
+.title-field:hover { border-bottom-color: var(--color-border); }
+.title-field:focus { border-bottom-style: solid; border-bottom-color: var(--color-primary); }
+.title-field:focus-visible { outline: none; }
 
 /* Right rail: sticky container for TOC + action dock */
 .page-right-rail {
@@ -1750,11 +1852,9 @@ mark {
   padding: 0.25rem 0 1rem;
 }
 .toc-title {
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.09em;
-  color: var(--color-text-tertiary);
+  color: var(--color-text-secondary);
   margin: 0 0 0.875rem 0;
 }
 .toc-list {
@@ -1790,9 +1890,6 @@ mark {
   color: var(--color-text);
   border-left-color: var(--color-primary);
   font-weight: 550;
-}
-.toc-empty {
-  opacity: 0.6;
 }
 
 /* Layered so Tailwind responsive utilities (lg:hidden) can hide it */
@@ -1968,7 +2065,7 @@ mark {
 .dark .wikilink-menu-item:hover, .dark .wikilink-menu-item.active { background: var(--color-surface-hover); }
 
 /* Search highlight */
-.dark mark { background: color-mix(in oklab, #f5c518 30%, transparent); color: inherit; }
+.dark mark { background: color-mix(in oklab, #f5c518 42%, transparent); color: var(--color-text); box-shadow: none; }
 
 /* Draw.io */
 .dark .drawio-placeholder { background: var(--color-surface); color: var(--color-text-secondary); }
@@ -2036,4 +2133,105 @@ mark {
   --mindmap-lv4-stroke: var(--color-border);
   --mindmap-lv4-text: var(--color-text-secondary);
   --mindmap-edge: var(--color-border);
+}
+
+/* 夜間主題下的大張點陣圖會刺眼，稍微壓暗；滑過時恢復原貌 */
+.dark .markdown-viewer img { filter: brightness(0.85); transition: filter 0.2s; }
+.dark .markdown-viewer img:hover { filter: none; }
+
+/* 夜間的螢光筆收細成貼字底部的一道，避免整塊色帶壓暗文字。
+   顏色要壓過上面 .dark .markdown-viewer a 的連結色，wikilink 一律用內文色 */
+.dark .markdown-viewer a.wikilink,
+.dark .ink-link {
+  color: var(--color-text);
+  background-size: 100% 0.32em;
+}
+.dark .markdown-viewer a.wikilink:hover,
+.dark .ink-link:hover {
+  color: var(--color-text);
+  background-size: 100% 1.05em;
+}
+
+/* Recent changes as a diary: one dated heading per day, entries beneath it
+   with the time in the margin. */
+.activity-day-block + .activity-day-block { margin-top: 2.75rem; }
+.activity-day {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding-bottom: 0.6rem;
+  margin-bottom: 0.5rem;
+  border-bottom: 1.5px dashed var(--color-border);
+}
+.activity-day-date {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.5rem;
+  line-height: 1.2;
+  color: var(--color-text);
+}
+.activity-day-note {
+  font-size: 0.8125rem;
+  color: var(--color-text-secondary);
+}
+.activity-entry {
+  display: grid;
+  grid-template-columns: 3.75rem minmax(0, 1fr);
+  gap: 0 1rem;
+  padding: 0.55rem 0;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+.activity-time {
+  font-size: 0.8125rem;
+  line-height: 1.85;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The search page's query, written large on a ruled line so it can be
+   corrected in place like the heading of a notebook page. The line darkens
+   to the ink colour while typing; that is the focus cue. */
+.search-hero {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding-bottom: 0.35rem;
+  border-bottom: 2px solid var(--color-border);
+  transition: border-color 0.2s;
+}
+.search-hero:focus-within { border-bottom-color: var(--color-primary); }
+.search-hero-icon {
+  width: 1.6rem;
+  height: 1.6rem;
+  flex-shrink: 0;
+  color: var(--color-text-secondary);
+}
+.search-hero-input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 1.4rem + 2vw, 3rem);
+  line-height: 1.25;
+  color: var(--color-text);
+}
+.search-hero-input:focus-visible { outline: none; }
+.search-hero-input::placeholder { color: var(--color-text-tertiary); }
+/* WebKit 的清除鈕會跟著字級放大成一個大 ✕；這裡的字直接選取刪除即可 */
+.search-hero-input { -webkit-appearance: none; appearance: none; }
+.search-hero-input::-webkit-search-cancel-button,
+.search-hero-input::-webkit-search-decoration { display: none; }
+
+/* Login as an open notebook: the two panels are facing pages, and a soft
+   shadow on each side of the binding makes the fold. */
+@media (min-width: 1024px) {
+  .spread-left { box-shadow: inset -28px 0 32px -28px var(--shadow-ink); }
+  .spread-right { box-shadow: inset 28px 0 32px -28px var(--shadow-ink); }
+}
+
+/* 手機上的目錄 FAB 浮在右下角，文末留出空間免得蓋住最後幾行 */
+@media (max-width: 1023px) {
+  .markdown-viewer { padding-bottom: 5rem; }
 }

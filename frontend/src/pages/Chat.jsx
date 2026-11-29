@@ -46,7 +46,7 @@ export default function Chat() {
 
   if (aiStatus && !aiStatus.enabled) {
     return (
-      <div className="max-w-3xl mx-auto py-16 text-center">
+      <div className="max-w-3xl py-16">
         <h1 className="page-title mb-2">{t('chat.disabledTitle')}</h1>
         <p className="text-text-secondary">
           {t('chat.disabledIntro')}{' '}
@@ -59,7 +59,7 @@ export default function Chat() {
   }
 
   return (
-    <div className="max-w-3xl mx-auto h-[calc(100vh-var(--nav-height)-3rem)] sm:h-[calc(100vh-var(--nav-height)-5rem)] flex flex-col">
+    <div className="max-w-3xl h-[calc(100vh-var(--nav-height)-3rem)] sm:h-[calc(100vh-var(--nav-height)-5rem)] flex flex-col">
       <div className="flex items-center justify-between py-4">
         <div>
           <h1 className="page-title">{t('chat.title')}</h1>

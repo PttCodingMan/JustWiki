@@ -219,7 +219,7 @@ function UserProfileFor({ username }) {
 
   if (error === 'not_found') {
     return (
-      <div className="max-w-2xl mx-auto mt-12 text-center">
+      <div className="max-w-2xl mt-12">
         <h1 className="page-title mb-2">{t('userProfile.notFound.title')}</h1>
         <p className="text-text-secondary">{t('userProfile.notFound.body', { username })}</p>
       </div>
@@ -228,7 +228,7 @@ function UserProfileFor({ username }) {
 
   if (error || !profile) {
     return (
-      <div className="max-w-2xl mx-auto mt-12 text-center text-red-600">
+      <div className="max-w-2xl mt-12 text-red-600">
         {t('userProfile.loadFailed')}
       </div>
     )
@@ -243,7 +243,7 @@ function UserProfileFor({ username }) {
     : '—'
 
   return (
-    <div className="max-w-3xl mx-auto space-y-6">
+    <div className="max-w-3xl space-y-6">
       {/* Identity card */}
       <div className="bg-surface rounded-2xl shadow-sm border border-hairline p-6 flex items-center gap-5">
         <div className="w-16 h-16 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xl font-semibold flex-shrink-0">

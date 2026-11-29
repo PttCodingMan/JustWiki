@@ -336,7 +336,7 @@ export default function PageEdit() {
   // on slug as a second guard.)
   if (!page || page.slug !== slug) {
     return (
-      <div className="max-w-[72rem] mx-auto" aria-busy="true" aria-label={t('common.loading')}>
+      <div className="max-w-[56rem]" aria-busy="true" aria-label={t('common.loading')}>
         <div className="skeleton h-12 w-2/3 mb-6 rounded-xl" />
         <div className="skeleton h-[500px] w-full rounded-2xl" />
       </div>
@@ -344,7 +344,41 @@ export default function PageEdit() {
   }
 
   return (
-    <div className={showPreview ? 'edit-split-root' : 'max-w-[72rem] mx-auto'}>
+    <div className={showPreview ? 'edit-split-root' : 'max-w-[56rem]'}>
+      <div role="toolbar" aria-label={t('pageEdit.toolbar')} className="edit-toolbar">
+        <p className="edit-status" aria-live="polite">
+          <span className={`edit-status-dot${dirty ? ' is-dirty' : ''}`} aria-hidden="true" />
+          {saving ? t('pageEdit.saving') : dirty ? t('pageEdit.status.unsaved') : t('pageEdit.status.clean')}
+        </p>
+        <span className="max-md:hidden text-xs text-text-secondary">{t('pageEdit.shortcutHint')}</span>
+        <div className="ml-auto flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowPreview(v => !v)}
+            aria-pressed={showPreview}
+            aria-label={showPreview ? t('pageEdit.hidePreview') : t('pageEdit.showPreview')}
+            title={showPreview ? t('pageEdit.hidePreview') : t('pageEdit.showPreview')}
+            className="btn-quiet !px-0 w-9"
+          >
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <rect x="1" y="2" width="6" height="12" rx="1" stroke="currentColor" strokeWidth="1.5" fill="none"/>
+              <rect x="9" y="2" width="6" height="12" rx="1" stroke="currentColor" strokeWidth="1.5" fill={showPreview ? 'currentColor' : 'none'} fillOpacity="0.15"/>
+            </svg>
+          </button>
+          <button type="button" onClick={handleCancel} className="btn-quiet">
+            {t('pageEdit.cancel')}
+          </button>
+          <button
+            ref={saveBtnRef}
+            type="button"
+            onClick={handleSave}
+            disabled={saving || !title.trim()}
+            className="btn-primary"
+          >
+            {t('pageEdit.save')}
+          </button>
+        </div>
+      </div>
       <div className="mb-2">
         <input
           type="text"
@@ -356,7 +390,8 @@ export default function PageEdit() {
               editorRef.current?.focus()
             }
           }}
-          className="font-display text-[2.4rem] sm:text-[3.2rem] leading-[1.05] tracking-[-0.025em] text-text bg-transparent border-none outline-none w-full placeholder:text-text-tertiary/70"
+          aria-label={t('pageEdit.titleLabel')}
+          className="title-field font-display text-[2.4rem] sm:text-[3.2rem] leading-[1.05] tracking-[-0.025em] text-text w-full placeholder:text-text-tertiary/70"
           placeholder={t('pageEdit.titlePlaceholder')}
         />
       </div>
@@ -426,9 +461,7 @@ export default function PageEdit() {
           </div>
         </div>
       )}
-      <div className="text-xs text-text-tertiary mb-5">{t('pageEdit.shortcutHint')}</div>
-
-      <div className={showPreview ? 'edit-split-panels' : ''}>
+      <div className={`mt-5 ${showPreview ? 'edit-split-panels' : ''}`}>
         {/* Editor panel */}
         <div className={showPreview ? 'edit-split-editor' : ''}>
           <div className="editor-paper bg-surface rounded-2xl shadow-sm border border-hairline min-h-[500px]">
@@ -498,34 +531,6 @@ export default function PageEdit() {
             </div>
           </div>
         )}
-      </div>
-
-      {/* Floating action bar */}
-      <div className="floating-action-bar">
-        <button
-          onClick={() => setShowPreview(v => !v)}
-          className={`fab-btn ${showPreview ? 'fab-btn-active' : 'fab-btn-secondary'}`}
-          title={showPreview ? t('pageEdit.hidePreview') : t('pageEdit.showPreview')}
-        >
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-            <rect x="1" y="2" width="6" height="12" rx="1" stroke="currentColor" strokeWidth="1.5" fill="none"/>
-            <rect x="9" y="2" width="6" height="12" rx="1" stroke="currentColor" strokeWidth="1.5" fill={showPreview ? 'currentColor' : 'none'} fillOpacity="0.15"/>
-          </svg>
-        </button>
-        <button
-          onClick={handleCancel}
-          className="fab-btn fab-btn-secondary"
-        >
-          {t('pageEdit.cancel')}
-        </button>
-        <button
-          ref={saveBtnRef}
-          onClick={handleSave}
-          disabled={saving || !title.trim()}
-          className="fab-btn fab-btn-primary"
-        >
-          {saving ? t('pageEdit.saving') : t('pageEdit.save')}
-        </button>
       </div>
 
       <DrawioModal

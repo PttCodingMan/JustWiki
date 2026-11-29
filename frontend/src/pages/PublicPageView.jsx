@@ -6,6 +6,7 @@ import MarkdownViewer from '../components/Viewer/MarkdownViewer'
 import MindmapView from '../components/MindmapView'
 import TableOfContents from '../components/Viewer/TableOfContents'
 import ThemeSwitcher from '../components/ThemeSwitcher'
+import BrandMark from '../components/BrandMark'
 import TocDrawer from '../components/Viewer/TocDrawer'
 import useSettings from '../store/useSettings'
 
@@ -99,7 +100,7 @@ export default function PublicPageView({ notFound }) {
     <div className="min-h-screen bg-bg text-text flex flex-col">
       <header className="app-nav sticky top-0 z-40 h-14 flex justify-between items-center px-4 sm:px-6 no-print">
         <div className="flex items-center gap-2 min-w-0">
-          <img src={`${import.meta.env.BASE_URL}favicon.png`} alt="" className="h-7 w-7 shrink-0" />
+          <BrandMark className="h-7 w-7 shrink-0" />
           <span className="font-display text-[1.45rem] leading-none text-text truncate translate-y-[1px]">{siteName}</span>
         </div>
         <div className="flex items-center gap-1.5">
@@ -109,26 +110,22 @@ export default function PublicPageView({ notFound }) {
           </Link>
         </div>
       </header>
-      <main className="flex-1 w-full px-4 sm:px-8 py-10 sm:py-14">
-        <div className="max-w-[90rem] mx-auto lg:grid lg:grid-cols-[minmax(0,1fr)_14rem] lg:gap-14 xl:gap-20">
+      <main className="paper flex-1 w-full px-4 sm:px-8 py-10 sm:py-14">
+        <div className="max-w-[76rem] mx-auto lg:grid lg:grid-cols-[minmax(0,1fr)_14rem] lg:gap-14 xl:gap-20">
           <article className="min-w-0 w-full animate-enter">
             <header className="mb-10 sm:mb-12">
               <h1 className="font-display text-[2.6rem] sm:text-[3.6rem] leading-[1.02] tracking-[-0.025em] text-text text-balance break-words">{page.title}</h1>
-              <div className="mt-6 flex items-center flex-wrap gap-x-3 gap-y-2 text-[13px] text-text-secondary">
+              <div className="mt-6 flex items-center flex-wrap gap-x-5 gap-y-2 text-[13px] text-text-secondary">
                 {page.author_name && (
-                  <>
-                    <span className="inline-flex items-center gap-2">
-                      <span
-                        className="w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-semibold text-primary-text"
-                        style={{ background: 'linear-gradient(135deg, var(--color-primary), color-mix(in oklab, var(--color-primary) 55%, var(--color-accent)))' }}
-                        aria-hidden="true"
-                      >
-                        {page.author_name.trim().charAt(0).toUpperCase()}
-                      </span>
-                      <span className="font-medium text-text">{page.author_name}</span>
+                  <span className="inline-flex items-center gap-2">
+                    <span
+                      className="w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-semibold text-primary-text bg-primary"
+                      aria-hidden="true"
+                    >
+                      {page.author_name.trim().charAt(0).toUpperCase()}
                     </span>
-                    <span className="text-text-tertiary" aria-hidden="true">·</span>
-                  </>
+                    <span className="font-medium text-text">{page.author_name}</span>
+                  </span>
                 )}
                 <time dateTime={page.updated_at}>
                   {t('publicView.updated', { date: new Date(page.updated_at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) })}
@@ -163,7 +160,7 @@ export default function PublicPageView({ notFound }) {
         </div>
       </main>
       {footerText && (
-        <footer className="text-center text-xs text-text-tertiary py-8 mt-8 border-t border-hairline">
+        <footer className="text-center text-xs text-text-secondary py-8 mt-8 border-t border-hairline">
           {footerText}
         </footer>
       )}

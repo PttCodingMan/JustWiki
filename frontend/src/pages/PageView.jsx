@@ -547,43 +547,44 @@ export default function PageView() {
     <div className="max-w-[90rem] mx-auto lg:grid lg:grid-cols-[minmax(0,1fr)_14rem] lg:gap-14 xl:gap-20">
       <article className="min-w-0 w-full animate-enter">
         <header className="mb-10 sm:mb-12">
-          {/* Breadcrumbs */}
-          <nav aria-label="Breadcrumb" className="flex items-center flex-wrap gap-x-1.5 gap-y-1 text-[13px] text-text-tertiary mb-5 min-h-5">
-            <Link to="/" className="hover:text-text transition-colors" aria-label={siteName}>
-              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
-                <path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" />
-              </svg>
-            </Link>
-            {ancestors.map((a) => (
-              <React.Fragment key={a.id}>
-                <span aria-hidden="true" className="opacity-60">/</span>
-                <Link to={`/page/${a.slug}`} className="hover:text-text transition-colors truncate max-w-[14rem]">{a.title}</Link>
-              </React.Fragment>
-            ))}
-            <span aria-hidden="true" className="opacity-60">/</span>
-            <span className="font-mono text-[12px] text-text-tertiary truncate max-w-[16rem]">{page.slug}</span>
-            {page.is_public && (
-              <span
-                title={t('pageView.publicTitle')}
-                className="ml-1.5 inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-[0.08em] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 ring-1 ring-emerald-500/25"
-              >
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                {t('pageView.publicLabel').replace(/^\P{L}+/u, '')}
-              </span>
-            )}
-          </nav>
+          {/* Breadcrumbs. 手機上把編輯、收藏、更多放在同一列，正文才能早一點出現 */}
+          <div className="flex items-start justify-between gap-3 mb-5">
+            <nav aria-label="Breadcrumb" className="flex items-center flex-wrap gap-x-1.5 gap-y-1 text-[13px] text-text-tertiary min-h-5 min-w-0 max-lg:pt-2">
+              <Link to="/" className="hover:text-text transition-colors" aria-label={siteName}>
+                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+                  <path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" />
+                </svg>
+              </Link>
+              {ancestors.map((a) => (
+                <React.Fragment key={a.id}>
+                  <span aria-hidden="true" className="opacity-60">/</span>
+                  <Link to={`/page/${a.slug}`} className="hover:text-text transition-colors truncate max-w-[14rem]">{a.title}</Link>
+                </React.Fragment>
+              ))}
+              {page.is_public && (
+                <span
+                  title={t('pageView.publicTitle')}
+                  className="stamp-label ml-1.5"
+                >
+                  {t('pageView.publicLabel').replace(/^\P{L}+/u, '')}
+                </span>
+              )}
+            </nav>
+            <div className="lg:hidden no-print shrink-0">
+              {renderActions('inline')}
+            </div>
+          </div>
 
           <h1 className="font-display text-[2.6rem] sm:text-[3.6rem] leading-[1.02] tracking-[-0.025em] text-text text-balance break-words">
             {page.title}
           </h1>
 
           {/* Meta */}
-          <div className="mt-6 flex items-center flex-wrap gap-x-3 gap-y-2 text-[13px] text-text-secondary">
+          <div className="mt-6 flex items-center flex-wrap gap-x-5 gap-y-2 text-[13px] text-text-secondary">
             {page.author_name && (
               <span className="inline-flex items-center gap-2">
                 <span
-                  className="w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-semibold text-primary-text"
-                  style={{ background: 'linear-gradient(135deg, var(--color-primary), color-mix(in oklab, var(--color-primary) 55%, var(--color-accent)))' }}
+                  className="w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-semibold text-primary-text bg-primary"
                   aria-hidden="true"
                 >
                   {authorInitial}
@@ -597,19 +598,13 @@ export default function PageView() {
                 )}
               </span>
             )}
-            <span className="text-text-tertiary" aria-hidden="true">·</span>
             <time dateTime={page.updated_at} title={updatedDate.toLocaleString()}>
               {t('pageView.updated', { date: updatedDate.toLocaleDateString(i18n.resolvedLanguage || undefined, { year: 'numeric', month: 'short', day: 'numeric' }) })}
             </time>
-            <span className="text-text-tertiary" aria-hidden="true">·</span>
             <span>{t('pageView.readingTime', { count: minutes })}</span>
-            <span className="text-text-tertiary max-sm:hidden" aria-hidden="true">·</span>
             <span className="max-sm:hidden">{t('common.views', { count: page.view_count })}</span>
             {watcherCount > 0 && (
-              <>
-                <span className="text-text-tertiary" aria-hidden="true">·</span>
-                <span>{t('pageView.watchingCount', { count: watcherCount })}</span>
-              </>
+              <span>{t('pageView.watchingCount', { count: watcherCount })}</span>
             )}
           </div>
 
@@ -654,11 +649,6 @@ export default function PageView() {
               ))}
             </div>
           )}
-
-          {/* Mobile: inline actions under the title. Desktop uses the right-rail dock. */}
-          <div className="mt-6 lg:hidden no-print">
-            {renderActions('inline')}
-          </div>
         </header>
 
         {page.page_type === 'mindmap' ? (
@@ -679,20 +669,18 @@ export default function PageView() {
             <h3 className="eyebrow mb-4">
               {t('pageView.linkedFrom', { count: backlinks.length })}
             </h3>
-            <div className="grid sm:grid-cols-2 gap-2">
+            <ul className="grid sm:grid-cols-2 gap-x-8">
               {backlinks.map((bl) => (
-                <Link
-                  key={bl.id}
-                  to={`/page/${bl.slug}`}
-                  className="group flex items-center justify-between gap-3 px-4 py-3 bg-surface rounded-xl border border-hairline shadow-xs hover:border-primary/40 hover:shadow-md transition-all duration-200"
-                >
-                  <span className="text-sm font-medium text-text truncate">{bl.title}</span>
-                  <svg className="w-4 h-4 shrink-0 text-text-tertiary group-hover:text-primary group-hover:translate-x-0.5 transition-all" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
-                    <path d="M5 12h14M13 6l6 6-6 6" />
-                  </svg>
-                </Link>
+                <li key={bl.id} className="border-b border-hairline">
+                  <Link
+                    to={`/page/${bl.slug}`}
+                    className="block py-2.5 text-[15px] text-text underline decoration-primary decoration-2 underline-offset-[0.28em] hover:bg-primary-soft truncate"
+                  >
+                    {bl.title}
+                  </Link>
+                </li>
               ))}
-            </div>
+            </ul>
           </section>
         )}
 

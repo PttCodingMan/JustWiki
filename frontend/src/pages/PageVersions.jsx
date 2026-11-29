@@ -155,7 +155,7 @@ export default function PageVersions() {
   if (loading) return <div className="text-text-secondary">{t('common.loading')}</div>
 
   return (
-    <div className="max-w-5xl mx-auto">
+    <div className="max-w-5xl">
       <div className="flex items-center justify-between mb-6">
         <div className="flex items-center gap-3">
           <button
@@ -183,7 +183,7 @@ export default function PageVersions() {
         <div className="grid grid-cols-[280px_1fr] gap-6">
           {/* Timeline */}
           <div className="space-y-1">
-            <div className="text-xs font-semibold text-text-secondary uppercase tracking-wider mb-3">
+            <div className="text-xs font-semibold text-text-secondary mb-3">
               {t('versions.list', { count: versions.length })}
             </div>
             {versions.map((v) => (

@@ -121,3 +121,21 @@ describe('MarkdownViewer allowExternalImages', () => {
     expect(container.querySelector('.external-image-blocked').textContent).toContain('leak')
   })
 })
+
+describe('MarkdownViewer code blocks', () => {
+  it('colours a fenced code block by token with the theme\'s code inks', async () => {
+    const { container } = renderViewer({ content: '```python\ndef hello():\n    return 1\n```' })
+    await waitFor(() => {
+      const keyword = Array.from(container.querySelectorAll('pre code span'))
+        .find((s) => s.textContent === 'def')
+      expect(keyword?.style.color).toBe('var(--shiki-token-keyword)')
+    }, { timeout: 5000 })
+    expect(container.querySelector('pre code').textContent).toBe('def hello():\n    return 1\n')
+  })
+
+  it('leaves a block in an unknown language as plain text', async () => {
+    const { container } = renderViewer({ content: '```klingon\nqapla <b>\n```' })
+    await waitFor(() => expect(container.querySelector('.code-block')).not.toBeNull())
+    expect(container.querySelector('pre code').innerHTML).toBe('qapla &lt;b&gt;\n')
+  })
+})

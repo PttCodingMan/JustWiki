@@ -69,15 +69,10 @@
   "theme": {
     "title": "Theme",
     "change": "Change theme",
-    "light": "Light",
-    "dark": "Dark",
-    "lavender": "Lavender",
-    "forest": "Forest",
-    "rose": "Rose",
-    "ocean": "Ocean",
-    "sand": "Sand",
-    "sunset": "Sunset",
-    "nord": "Nord",
+    "journal": "Journal",
+    "lamplight": "Lamplight",
+    "plain": "Plain",
+    "plain-dark": "Plain dark",
     "font": "Font",
     "fontMono": "Monospace",
     "fontDefault": "Default"
@@ -481,7 +476,6 @@
   },
   "toc": {
     "title": "On this page",
-    "empty": "No headings yet.",
     "label": "Table of contents"
   },
   "searchModal": {
@@ -512,12 +506,16 @@
     "stats": "{{pages}} pages · {{links}} links",
     "emptyTitle": "No pages to visualize",
     "emptyHint": "Create pages with [[wikilinks]] to build your knowledge graph",
-    "selectedLabel": "Selected page",
     "connections_one": "{{count}} connection",
     "connections_other": "{{count}} connections",
     "goToPage": "Go to page",
     "close": "Close",
-    "webglUnavailable": "WebGL unavailable — showing 2D view"
+    "view": "View",
+    "viewPaper": "Paper",
+    "viewGalaxy": "Galaxy",
+    "hintPaper": "Drag to move around, scroll to zoom, click a page to see its links.",
+    "hintGalaxy": "Drag to rotate, right-drag to pan, scroll to zoom.",
+    "webglUnavailable": "The 3D galaxy needs WebGL, which this browser doesn't have."
   },
   "publicView": {
     "loading": "Loading...",
@@ -529,6 +527,12 @@
   },
   "pageEdit": {
     "titlePlaceholder": "Page title",
+    "titleLabel": "Title",
+    "toolbar": "Editing",
+    "status": {
+      "unsaved": "Unsaved changes",
+      "clean": "No changes yet"
+    },
     "publicWarning": "This page is publicly accessible. Any edit will be visible to the world.",
     "shortcutHint": "Press Ctrl+S to save · Type / for commands",
     "draft": {
@@ -739,20 +743,25 @@
   },
   "activity": {
     "title": "Recent Changes",
-    "totalPages": "Total Pages",
-    "users": "Users",
-    "totalActivities": "Total Activities",
-    "mostViews": "Most Views",
-    "popularPages": "Popular Pages",
-    "timeline": "Timeline",
+    "popularPages": "Most read",
     "noActivity": "No activity yet",
     "system": "system",
-    "actions": {
-      "created": "created",
-      "updated": "updated",
-      "deleted": "deleted",
-      "verified": "verified",
-      "imported": "imported"
+    "events": {
+      "created": "<user/> created <page/>",
+      "updated": "<user/> edited <page/>",
+      "deleted": "<user/> deleted <page/>",
+      "restored": "<user/> restored <page/> from the trash",
+      "reverted": "<user/> reverted <page/> to an earlier version",
+      "commented": "<user/> commented on <page/>",
+      "imported": "<user/> imported <page/>",
+      "verified": "<user/> marked <page/> as reviewed",
+      "made_public": "<user/> made <page/> public",
+      "made_private": "<user/> made <page/> private",
+      "acl_updated": "<user/> changed who can see <page/>",
+      "acl_cleared": "<user/> removed the access rules on <page/>",
+      "member_added": "<user/> added a member to the group <page/>",
+      "member_removed": "<user/> removed a member from the group <page/>",
+      "other": "<user/> {{action}} <page/>"
     }
   },
   "userProfile": {
@@ -808,12 +817,13 @@
     "deleteForever": "Delete forever"
   },
   "searchResults": {
-    "title": "Search: \"{{q}}\"",
+    "heading": "Search",
     "resultCount_one": "{{count}} result found",
     "resultCount_other": "{{count}} results found",
     "all": "All",
     "searching": "Searching...",
-    "noResults": "No results found for \"{{q}}\""
+    "noResults": "No results found for \"{{q}}\"",
+    "mindmap": "Mind map"
   },
   "dashboard": {
     "title": "Dashboard",
