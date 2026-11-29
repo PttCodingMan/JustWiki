@@ -110,6 +110,30 @@ curl -X PUT https://wiki.example.com/api/pages/aB3xK9pQ \
 
 這時請重新讀取最新內容、合併後再送出。沒帶 `base_version` 會回 `base_version_required`。
 
+## MCP
+
+JustWiki 在 `/mcp` 提供 [MCP](https://modelcontextprotocol.io/)（Streamable HTTP），讓 Claude Code、Cursor 等 AI 工具直接搜尋、閱讀 wiki。用上面的 API 金鑰驗證，工具以金鑰擁有者的身分執行，只看得到他有權閱讀的頁面。
+
+以 Claude Code 為例：
+
+```bash
+claude mcp add --transport http justwiki https://wiki.example.com/mcp \
+  --header "Authorization: Bearer jwk_xxxxxxxx"
+```
+
+其他客戶端在 MCP 設定裡填入網址 `https://wiki.example.com/mcp`，並加上同樣的 `Authorization` 標頭。目前只支援能自訂標頭的客戶端，還不支援 OAuth 登入。
+
+提供的工具（目前都是唯讀）：
+
+| 工具 | 說明 |
+|------|------|
+| `search_pages` | 全文搜尋，回傳頁面與命中片段 |
+| `read_page` | 讀取頁面的 Markdown 內容與版本號 |
+| `list_child_pages` | 列出某頁的子頁面；不給 slug 則列出最上層頁面 |
+| `get_backlinks` | 列出連到某頁的頁面 |
+
+透過 MCP 讀取頁面不會計入瀏覽次數。
+
 ## 這個 demo 站怎麼做的
 
 這個網站是把真正的前端以 demo 模式建置（`VITE_DEMO=true`），再由 `backend/scripts/build_static_demo.py` 啟動一個暫時的 JustWiki、匯入 `docs/manual/` 的 Markdown、把介面會呼叫的每個讀取 API 回應存成 JSON。前端改從這些 JSON 讀資料，所以能放在 GitHub Pages 這種純靜態主機上，每次 push 到 main 都會自動更新。
