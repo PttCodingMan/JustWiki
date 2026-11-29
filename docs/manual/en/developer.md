@@ -141,6 +141,8 @@ The three write tools need a read & write token. `update_page` and `edit_page` t
 
 Reading a page through MCP does not count as a view.
 
+The repository's `skills/justwiki/` is an agent skill that teaches Claude Code how to use these tools well (linking, safe edits, REST fallbacks for tags, delete and revert). Copy it to `~/.claude/skills/` to enable it.
+
 ## How this demo is built
 
 This site is the real frontend built in demo mode (`VITE_DEMO=true`). `backend/scripts/build_static_demo.py` boots a throwaway JustWiki, imports the Markdown in `docs/manual/`, and saves the response of every read API the UI calls as JSON. The frontend reads those files instead of a server, so it runs on a static host like GitHub Pages and redeploys on every push to main.
