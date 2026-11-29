@@ -222,7 +222,7 @@ export default function PageEdit() {
   }, [])
 
   const handleSave = useCallback(async () => {
-    if (saving) return
+    if (!title.trim() || saving) return
     setSaving(true)
     setError('')
     setConflict(null)
@@ -521,7 +521,7 @@ export default function PageEdit() {
         <button
           ref={saveBtnRef}
           onClick={handleSave}
-          disabled={saving}
+          disabled={saving || !title.trim()}
           className="fab-btn fab-btn-primary"
         >
           {saving ? t('pageEdit.saving') : t('pageEdit.save')}
