@@ -136,6 +136,15 @@ async def test_tools_list_offers_read_tools(auth_client):
 
 
 @pytest.mark.asyncio
+async def test_get_is_refused_instead_of_opening_an_idle_stream(auth_client):
+    token = await _api_token(auth_client)
+    async with _mcp_client(token) as mc:
+        r = await asyncio.wait_for(mc.get("/mcp", headers={"Accept": "text/event-stream"}), timeout=5)
+    assert r.status_code == 405
+    assert r.headers["allow"] == "POST"
+
+
+@pytest.mark.asyncio
 async def test_search_pages_finds_page_by_content(auth_client):
     page = await _create_page(auth_client, "MCP 部署筆記", "部署前先跑 zebrafinch 檢查")
     token = await _api_token(auth_client)
@@ -296,6 +305,16 @@ async def test_create_page_at_top_level(auth_client):
         result = await _call_tool(mc, "create_page", {"title": "Loose"})
     got = (await auth_client.get(f"/api/pages/{result['structuredContent']['slug']}")).json()
     assert got["parent_id"] is None
+
+
+@pytest.mark.asyncio
+async def test_create_page_with_blank_title_fails(auth_client, db):
+    token = await _api_token(auth_client)
+    async with _mcp_client(token) as mc:
+        result = await _call_tool(mc, "create_page", {"title": "   "})
+    _error_text(result)
+    rows = await db.execute_fetchall("SELECT id FROM pages WHERE title = '   '")
+    assert rows == []
 
 
 @pytest.mark.asyncio

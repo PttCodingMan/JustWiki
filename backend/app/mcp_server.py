@@ -22,7 +22,7 @@ from starlette.types import Receive, Scope, Send
 from app import __version__
 from app.auth import API_TOKEN_PREFIX, resolve_request_credentials
 from app.database import get_db, request_db_context
-from app.schemas import PageCreate, PageUpdate
+from app.schemas import PageCreate, PageTitle, PageUpdate
 from app.services.acl import load_page_access
 from app.services import page_queries, page_writes
 from app.services.search import search_readable_pages, snippet_text
@@ -35,7 +35,8 @@ mcp = MCPServer(
     version=__version__,
     instructions=(
         "JustWiki is a team wiki of Markdown pages arranged in a tree. Pages are "
-        "addressed by slug; [[slug]] in page content links to another page. Use "
+        "addressed by slug; in page content, link to another page with "
+        "[[slug|display text]] (or bare [[slug]]) using its slug, not its title. Use "
         "search_pages to find pages, read_page for full content, and "
         "list_child_pages / get_backlinks to navigate. To change a page, read it "
         "first and pass its version as base_version to update_page or edit_page; "
@@ -180,7 +181,7 @@ async def get_backlinks(slug: str, ctx: Context) -> PageList:
 
 @mcp.tool(annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False))
 async def create_page(
-    title: Annotated[str, Field(min_length=1)],
+    title: PageTitle,
     ctx: Context,
     content_md: str = "",
     parent_slug: str | None = None,
@@ -203,7 +204,7 @@ async def update_page(
     slug: str,
     base_version: int,
     ctx: Context,
-    title: Annotated[str, Field(min_length=1)] | None = None,
+    title: PageTitle | None = None,
     content_md: str | None = None,
 ) -> SavedPage:
     """Replace a page's title and/or entire Markdown content. `base_version` is
@@ -268,6 +269,11 @@ async def _unauthorized(scope: Scope, receive: Receive, send: Send) -> None:
     await response(scope, receive, send)
 
 
+async def _get_not_allowed(scope: Scope, receive: Receive, send: Send) -> None:
+    response = JSONResponse({"detail": "Method Not Allowed"}, status_code=405, headers={"Allow": "POST"})
+    await response(scope, receive, send)
+
+
 class _MCPEndpoint:
     """ASGI app for MCP_PATH: authenticate the API token, then hand over to MCP.
 
@@ -285,6 +291,12 @@ class _MCPEndpoint:
         user = await resolve_request_credentials(request)
         if user is None:
             await _unauthorized(scope, receive, send)
+            return
+        # Stateless: nothing can ever be pushed to a GET stream, yet the SDK
+        # would open one and leave the client waiting on it forever. The MCP
+        # spec lets a server without such a stream answer 405.
+        if request.method == "GET":
+            await _get_not_allowed(scope, receive, send)
             return
         scope.setdefault("state", {})[_USER_STATE_KEY] = user
         await mcp.session_manager.handle_request(scope, receive, send)

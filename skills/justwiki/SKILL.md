@@ -1,0 +1,141 @@
+---
+name: justwiki
+description: Read, search, create and edit pages in a JustWiki team wiki through its MCP server (/mcp), falling back to its REST API for tags, delete, move, version history/revert and media. Use whenever a task involves looking something up in, or writing to, JustWiki.
+---
+
+# JustWiki
+
+JustWiki is a team wiki of Markdown pages arranged in a tree. Its MCP server
+(`<wiki>/mcp`, Streamable HTTP) covers reading and writing page content; a few
+operations exist only in the REST API, which accepts the same API token.
+
+## Setup
+
+- Credentials: a personal API token `jwk_…`, created in the web UI under
+  **Profile → API Tokens**. The MCP endpoint rejects session cookies/JWTs.
+- Token scope: `read` tokens can only call the read tools (write tools return
+  "This API token is read-only…", REST writes return 403). Writing needs a
+  `write` token.
+- Viewer accounts cannot create tokens at all, so they cannot use MCP.
+- Every call runs as the token's owner, with that user's page permissions.
+
+```bash
+claude mcp add --transport http justwiki https://wiki.example.com/mcp \
+  --header "Authorization: Bearer jwk_xxxxxxxx"
+```
+
+Use the URL exactly as `/mcp`; `/mcp/` answers with a redirect.
+
+## Tools
+
+| Tool | Use |
+|---|---|
+| `search_pages(query, limit=10)` | Full-text search over titles and content; returns `slug`, `title`, plain-text `snippet`, and `total` (all matches, not just the returned page) |
+| `read_page(slug)` | Markdown content plus `version` (needed for edits) |
+| `list_child_pages(slug?)` | Direct children; no slug = top level |
+| `get_backlinks(slug)` | Pages linking to or transcluding this page |
+| `create_page(title, content_md?, parent_slug?)` | New page; returns its `slug` and `version` |
+| `edit_page(slug, base_version, old_text, new_text)` | Replace one exact snippet; preferred for changes |
+| `update_page(slug, base_version, title?, content_md?)` | Rename, or replace the whole content |
+
+## Finding pages
+
+- Slugs are opaque, case-sensitive 8-character IDs (`aZ3kQ9xB`). A title is
+  never accepted where a slug is expected, and a wrong-case slug is "not found".
+  Get slugs from `search_pages`, `list_child_pages` or the `create_page` result.
+- Titles are not unique, and the title the user says may differ slightly
+  from the real one (e.g. "部署流程" vs "部署流程 v2"). When several results
+  share a title, tell them apart by content or by parent
+  (`list_child_pages`), or ask the user. Do not pick silently.
+- Search handles CJK and is case-insensitive. Terms match with OR: every
+  extra word widens the results instead of narrowing them, and a long CJK
+  phrase matches any page sharing one 3-character run with it. To narrow,
+  search for the single most specific term. Terms shorter than 3 characters
+  (e.g. a 2-character CJK word) are ignored when the query has a longer term;
+  they are only used, as a substring match, when nothing else matches. Query
+  syntax such as `-term`, `OR` or `*` has no special meaning; use plain words.
+- Results are ordered by relevance (or by most recently updated, in the
+  short-query fallback), not title-first; a page whose body mentions the
+  title can outrank the page itself. Check `title` before using a hit.
+- Search before creating, to avoid duplicating an existing page;
+  `create_page` does not reject duplicate titles.
+
+## Editing safely
+
+1. `read_page` first and keep its `version`.
+2. Prefer `edit_page` for any change smaller than a full rewrite:
+   - `old_text` is matched byte-for-byte, including spaces and `\n`. Copy it
+     from `content_md`, not from memory or a rendered view.
+   - It must occur exactly once. "appears N times" means you need to include
+     more surrounding text; "was not found" means the text differs.
+   - To insert, anchor on the neighbouring line and repeat it in `new_text`
+     (`old_text: "2. 部署\n"` → `new_text: "2. 部署\n2.5 遷移\n"`).
+   - To delete, pass `new_text: ""`.
+3. Each successful write returns the new `version`; pass it as `base_version`
+   to the next edit of the same page without re-reading.
+4. On "This page was modified by someone else since your base_version. The
+   current version is N", someone (often a human in the web UI) saved in
+   between. `read_page` again, reapply your change on the new content, and
+   retry. Never retry with just the new number on top of stale content.
+5. `update_page` with `content_md` replaces the whole page; `content_md: ""`
+   empties it. Use it only for intentional rewrites, built from content you
+   just read.
+6. An edit that changes nothing does not create a new version.
+
+Every write is versioned and notifies watchers, so mistakes are recoverable
+(see revert below), but they are visible to the team.
+
+## Writing Markdown
+
+- Link pages as `[[slug|display text]]`. A link by title (`[[部署流程]]`)
+  does not resolve to a page and records no backlink. To link to a page that
+  does not exist yet, create it first, then use its returned slug.
+- `![[slug]]` transcludes (embeds) another page.
+- Supported extras: GFM task lists `- [ ]`, tables, callouts
+  `:::info|tip|warning|danger … :::`, math `$…$` / `$$…$$`, ```` ```mermaid ````
+  fences. Raw HTML is stripped when rendered.
+- Media: upload through REST (below), then embed `![alt](/api/media/<filename>)`.
+
+## Errors
+
+| Message | Meaning |
+|---|---|
+| `Page not found` | Missing, trashed, **or** you lack read permission; indistinguishable by design |
+| `You do not have write permission on this page` | Readable but ACL-restricted |
+| `You do not have permission to create pages under this parent` | Parent is read-only for you |
+| `This API token is read-only…` | Need a `write`-scope token |
+| Pydantic `validation error` | Argument out of range (`limit` 1–50, empty `title`, …) |
+
+## Beyond MCP: REST with the same token
+
+MCP has no tools for tags, delete, move, version history or media. Do not
+fake these with content edits (e.g. emptying a page instead of deleting it);
+use the REST API with the same token, or tell the user it has to be done in
+the UI.
+
+```bash
+AUTH=(-H "Authorization: Bearer $JW_TOKEN")   # JW_URL=https://wiki.example.com
+
+# Tags (POST creates the tag if missing)
+curl -sS "${AUTH[@]}" -X POST "$JW_URL/api/pages/$SLUG/tags" -H 'Content-Type: application/json' -d '{"name":"ops"}'
+curl -sS "${AUTH[@]}" -X DELETE "$JW_URL/api/pages/$SLUG/tags/ops"
+
+# Soft delete (to trash) and restore; only the creator or an admin may delete
+curl -sS "${AUTH[@]}" -X DELETE "$JW_URL/api/pages/$SLUG"
+curl -sS "${AUTH[@]}" -X POST "$JW_URL/api/trash/$SLUG/restore"
+
+# Move (parent_id is the numeric page id from GET /api/pages/{slug}, not a slug; null = top level)
+curl -sS "${AUTH[@]}" -X PATCH "$JW_URL/api/pages/$SLUG/move" -H 'Content-Type: application/json' -d '{"parent_id":12,"sort_order":0}'
+
+# History: list lists earlier versions only (the current one is the page itself)
+curl -sS "${AUTH[@]}" "$JW_URL/api/pages/$SLUG/versions"
+curl -sS "${AUTH[@]}" "$JW_URL/api/pages/$SLUG/versions/1"
+# Revert needs the page's current version as base_version
+curl -sS "${AUTH[@]}" -X POST "$JW_URL/api/pages/$SLUG/revert/1" -H 'Content-Type: application/json' -d '{"base_version":6}'
+
+# Media upload (20 MB; PNG, JPEG, GIF, WebP, SVG, PDF, text/plain, text/markdown)
+curl -sS "${AUTH[@]}" -X POST "$JW_URL/api/media/upload" -F "file=@diagram.png"
+```
+
+Note that REST `GET /api/pages/{slug}` counts as a page view; MCP
+`read_page` does not. Prefer MCP for reading.

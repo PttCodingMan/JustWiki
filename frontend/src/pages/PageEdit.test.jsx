@@ -1,5 +1,5 @@
 import React from 'react'
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 
@@ -17,7 +17,7 @@ const page = {
 // Stable references: PageEdit's load effect depends on these.
 const pagesStore = {
   getPage: async () => page,
-  updatePage: async () => page,
+  updatePage: vi.fn(async () => ({ ...page, version: 4 })),
   fetchTree: async () => {},
 }
 const authStore = { user: { id: 1, role: 'editor' } }
@@ -40,9 +40,15 @@ function renderEditor() {
     <MemoryRouter initialEntries={[`/page/${page.slug}/edit`]}>
       <Routes>
         <Route path="/page/:slug/edit" element={<PageEdit />} />
+        <Route path="/page/:slug" element={<div>viewing</div>} />
       </Routes>
     </MemoryRouter>,
   )
+}
+
+async function renderWithTitle(title) {
+  renderEditor()
+  fireEvent.change(await screen.findByPlaceholderText('Page title'), { target: { value: title } })
 }
 
 describe('PageEdit toolbar', () => {
@@ -56,5 +62,22 @@ describe('PageEdit toolbar', () => {
     fireEvent.change(screen.getByDisplayValue('Deploy guide'), { target: { value: 'Deploy guide v2' } })
 
     expect(toolbar).toHaveTextContent('Unsaved changes')
+  })
+})
+
+describe('PageEdit blank title', () => {
+  beforeEach(() => {
+    pagesStore.updatePage.mockClear()
+  })
+
+  it('disables Save while the title is blank', async () => {
+    await renderWithTitle('   ')
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+  })
+
+  it('does not save a blank title through the keyboard shortcut', async () => {
+    await renderWithTitle('   ')
+    fireEvent.keyDown(window, { key: 's', ctrlKey: true })
+    expect(pagesStore.updatePage).not.toHaveBeenCalled()
   })
 })
