@@ -3,6 +3,7 @@ import re
 from fastapi import APIRouter, Depends, Query
 from app.auth import get_current_user
 from app.database import get_db
+from app.services.markdown_text import markdown_to_plain
 from app.services.search import search_readable_pages, snippet_text
 
 router = APIRouter(prefix="/api/search", tags=["search"])
@@ -11,7 +12,7 @@ router = APIRouter(prefix="/api/search", tags=["search"])
 def make_snippet(text: str, query: str, max_len: int = 200) -> str:
     """Extract a snippet around the first match and wrap matches in <mark>."""
     query_words = [w for w in query.split() if w]
-    snippet = snippet_text(text, query, max_len)
+    snippet = snippet_text(markdown_to_plain(text), query, max_len)
 
     # Escape first so the snippet is safe to render as HTML, then highlight.
     snippet = html.escape(snippet)

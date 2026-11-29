@@ -11,9 +11,10 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import StreamingResponse, HTMLResponse
 from markdown_it import MarkdownIt
-from markdown_it.rules_inline import StateInline
 from mdit_py_plugins.container import container_plugin
 from mdit_py_plugins.tasklists import tasklists_plugin
+
+from app.services.markdown_text import wikilink_rule
 
 from app.auth import require_admin
 from app.config import settings
@@ -124,33 +125,6 @@ SITE_INDEX_TEMPLATE = """<!DOCTYPE html>
 </html>"""
 
 
-def _wikilink_rule(state: StateInline, silent: bool) -> bool:
-    """Inline rule for ``[[slug]]``, ``[[slug|display]]`` and ``![[slug]]``.
-
-    Mirrors ``wikilinkRule`` in ``frontend/src/lib/markdown.js``. Transclusion
-    can't be resolved in a static file, so ``![[slug]]`` exports as a link.
-    """
-    src, start = state.src, state.pos
-    if src.startswith("![[", start):
-        open_len = 3
-    elif src.startswith("[[", start):
-        open_len = 2
-    else:
-        return False
-    close = src.find("]]", start + open_len)
-    if close == -1:
-        return False
-    inside = src[start + open_len:close]
-    if not inside or "\n" in inside:
-        return False
-    if not silent:
-        slug, sep, display = inside.partition("|")
-        token = state.push("wikilink", "", 0)
-        token.meta = {"slug": slug.strip(), "display": (display if sep else slug).strip()}
-    state.pos = close + 2
-    return True
-
-
 def _render_wikilink(self, tokens, idx, options, env) -> str:
     meta = tokens[idx].meta
     # Same href form as the site index, so links resolve inside the zip.
@@ -178,7 +152,7 @@ def _build_markdown() -> MarkdownIt:
     )
     for kind in ("info", "warning", "tip", "danger"):
         md.use(container_plugin, name=kind, render=_render_callout)
-    md.inline.ruler.before("link", "wikilink", _wikilink_rule)
+    md.inline.ruler.before("link", "wikilink", wikilink_rule)
     md.add_render_rule("wikilink", _render_wikilink)
     return md
 
