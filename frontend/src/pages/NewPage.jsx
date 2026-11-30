@@ -8,7 +8,7 @@ import Editor from '../components/Editor/Editor'
 import { EditorModals, TitleInput } from '../components/Editor/EditorChrome'
 import { Notice } from '../components/ui'
 import useUnsavedWarning, { confirmDiscard } from '../hooks/useUnsavedWarning'
-import { useDrawio, useMediaPicker, useSaveShortcut } from '../hooks/useEditorPage'
+import { useDrawio, useMediaPicker, useMindmapBlock, useSaveShortcut } from '../hooks/useEditorPage'
 import { stripBrTags } from '../lib/markdown'
 import { MINDMAP_TEMPLATE } from '../lib/mindmap'
 
@@ -63,6 +63,7 @@ export default function NewPage() {
 
   const mediaPicker = useMediaPicker(editorRef)
   const drawio = useDrawio(editorRef)
+  const mindmapBlock = useMindmapBlock(editorRef)
 
   useUnsavedWarning(dirty, t('pageEdit.unsavedWarning'))
 
@@ -270,11 +271,12 @@ export default function NewPage() {
           onChange={setContent}
           onDrawioOpen={drawio.onOpen}
           onMediaPickerOpen={mediaPicker.onOpen}
+          onMindmapOpen={mindmapBlock.onOpen}
           onTabOut={handleEditorTabOut}
         />
       </div>
 
-      <EditorModals drawio={drawio} mediaPicker={mediaPicker} />
+      <EditorModals drawio={drawio} mediaPicker={mediaPicker} mindmap={mindmapBlock} />
     </div>
   )
 }

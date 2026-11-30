@@ -93,7 +93,8 @@ Every write is versioned and notifies watchers, so mistakes are recoverable
 - `![[slug]]` transcludes (embeds) another page.
 - Supported extras: GFM task lists `- [ ]`, tables, callouts
   `:::info|tip|warning|danger … :::`, math `$…$` / `$$…$$`, ```` ```mermaid ````
-  fences. Raw HTML is stripped when rendered.
+  fences, and ```` ```mindmap [lr|rl|radial] ```` fences (headings or bullets
+  drawn as a mindmap inside the article). Raw HTML is stripped when rendered.
 - Media: upload through REST (below), then embed `![alt](/api/media/<filename>)`.
 
 ## Errors

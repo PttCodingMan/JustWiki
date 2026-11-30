@@ -1,6 +1,6 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 import { MINDMAP_TEMPLATE } from '../lib/mindmap'
 
@@ -17,6 +17,7 @@ const editor = {
   props: null,
   markdown: undefined,
   insertText: vi.fn(),
+  insertMindmap: vi.fn(),
   focus: vi.fn(),
 }
 const drawio = { props: null }
@@ -34,6 +35,7 @@ vi.mock('../components/Editor/Editor', async () => {
       useImperativeHandle(ref, () => ({
         getMarkdown: () => editor.markdown,
         insertText: editor.insertText,
+        insertMindmap: editor.insertMindmap,
         focus: editor.focus,
       }))
       return <div data-testid="editor">{props.defaultValue}</div>
@@ -104,6 +106,7 @@ beforeEach(() => {
   pagesStore.fetchTree.mockResolvedValue(undefined)
   editor.markdown = undefined
   editor.insertText.mockReset()
+  editor.insertMindmap.mockReset()
   editor.focus.mockReset()
   api.get.mockReset()
   api.post.mockReset()
@@ -326,6 +329,18 @@ describe('NewPage embeds', () => {
     await screen.findByTestId('drawio')
     act(() => drawio.props.onClose())
     await waitFor(() => expect(screen.queryByTestId('drawio')).not.toBeInTheDocument())
+  })
+
+  it('inserts a mindmap block written in the mindmap dialog', async () => {
+    await startBlank()
+    act(() => editor.props.onMindmapOpen())
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Mindmap source' }), {
+      target: { value: '# Plan\n## Build' },
+    })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    expect(editor.insertMindmap).toHaveBeenCalledWith({ content: '# Plan\n## Build', layout: 'lr' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
   it('inserts media picked from the library', async () => {

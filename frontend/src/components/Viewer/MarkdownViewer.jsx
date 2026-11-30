@@ -1,4 +1,5 @@
 import React, { useMemo, useEffect, useLayoutEffect, useRef, useCallback, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import DOMPurify from 'dompurify'
@@ -9,6 +10,7 @@ import { sanitizeDiagramSvg } from '../../lib/diagramSvg'
 import { highlightCodeElement } from '../../lib/codeHighlight'
 import useTheme from '../../store/useTheme'
 import api from '../../api/client'
+import MindmapView from '../MindmapView'
 
 // Single DOMPurify config shared between the top-level sanitize and the
 // transclusion sanitize. Previously the transclusion path used the default
@@ -26,6 +28,8 @@ const MARKDOWN_SANITIZE_CONFIG = {
     'data-mermaid',
     'data-transclude',
     'data-diagram-id',
+    'data-mindmap',
+    'data-mindmap-layout',
     'checked',
     'disabled',
     'type',
@@ -61,9 +65,45 @@ const EMPTY_DIAGRAMS = Object.freeze({})
 // per-path visited check is somehow defeated.
 const MAX_TRANSCLUSION_DEPTH = 5
 
+let nextMindmapKey = 0
+
+// 認領 root 底下還沒掛上的心智圖區塊，交給 render 用 portal 畫成 MindmapView。
+// 只有這頁自己的區塊帶 index（編輯頁靠它對回編輯器裡第幾個心智圖），引用進來的頁面不能從這裡改
+function claimMindmapBlocks(root, { editable }) {
+  const blocks = root.querySelectorAll('[data-mindmap]:not([data-mindmap-mounted])')
+  return Array.from(blocks).map((el, i) => {
+    el.setAttribute('data-mindmap-mounted', '1')
+    el.replaceChildren()
+    return {
+      key: nextMindmapKey++,
+      el,
+      content: decodeURIComponent(el.dataset.mindmap),
+      layout: el.dataset.mindmapLayout,
+      index: editable ? i : null,
+    }
+  })
+}
+
+function MindmapBlock({ content, layout, onEdit }) {
+  const { t } = useTranslation()
+  return (
+    <>
+      {onEdit && (
+        <div className="flex justify-end mb-2">
+          <button type="button" className="btn-quiet text-sm" onClick={onEdit}>
+            {t('mindmap.editBlock')}
+          </button>
+        </div>
+      )}
+      <MindmapView content={content} title="" layout={layout} />
+    </>
+  )
+}
+
 export default function MarkdownViewer({
   content,
   onDiagramClick,
+  onMindmapEdit,
   publicMode = false,
   diagrams = EMPTY_DIAGRAMS,
   onHeadings,
@@ -77,6 +117,7 @@ export default function MarkdownViewer({
   const containerRef = useRef(null)
   const [lightboxSvg, setLightboxSvg] = useState(null)
   const [lightboxImg, setLightboxImg] = useState(null)
+  const [mindmaps, setMindmaps] = useState([])
 
   // React 19 re-applies dangerouslySetInnerHTML on every re-render even when the
   // string is referentially equal, which wipes the Mermaid SVGs and transcluded
@@ -84,7 +125,10 @@ export default function MarkdownViewer({
   // from a layout effect keyed on `html` means it only rewrites when content
   // genuinely changes — so unrelated parent re-renders leave our DOM alone.
   useLayoutEffect(() => {
-    if (containerRef.current) containerRef.current.innerHTML = html
+    const root = containerRef.current
+    if (!root) return
+    root.innerHTML = html
+    setMindmaps(claimMindmapBlocks(root, { editable: true }))
   }, [html])
 
   useEffect(() => {
@@ -337,6 +381,11 @@ export default function MarkdownViewer({
           // would make every viewer's browser call another API endpoint.
           const res = await api.get(`/pages/${encodeURIComponent(slug)}`)
           el.innerHTML = sanitizeMarkdownHtml(renderMarkdown(res.data.content_md || ''))
+          // 內容在請求期間換過時，這個引用區塊已經不在畫面上，不能再把它的心智圖加回去
+          if (containerRef.current?.contains(el)) {
+            const claimed = claimMindmapBlocks(el, { editable: false })
+            if (claimed.length > 0) setMindmaps((prev) => [...prev, ...claimed])
+          }
           const nextVisited = new Set(visited).add(slug)
           await loadTransclusionsIn(el, depth + 1, nextVisited)
           await renderMermaidIn(el)
@@ -397,6 +446,19 @@ export default function MarkdownViewer({
         className="markdown-viewer"
         onClick={handleClick}
       />
+      {mindmaps.map((m) =>
+        createPortal(
+          <MindmapBlock
+            content={m.content}
+            layout={m.layout}
+            onEdit={onMindmapEdit && m.index !== null
+              ? () => onMindmapEdit(m.index, { content: m.content, layout: m.layout })
+              : null}
+          />,
+          m.el,
+          m.key,
+        ),
+      )}
       {lightboxSvg && (
         <div className="drawio-lightbox-overlay" onClick={() => setLightboxSvg(null)}>
           <div

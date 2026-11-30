@@ -135,6 +135,14 @@
     "failedClear": "ACL のクリアに失敗しました"
   },
   "mindmap": {
+    "blockModal": {
+      "insertTitle": "マインドマップを挿入",
+      "editTitle": "マインドマップを編集",
+      "source": "マインドマップの内容",
+      "save": "保存",
+      "cancel": "キャンセル"
+    },
+    "editBlock": "マインドマップを編集",
     "themeLabel": "マインドマップのテーマ",
     "layout": {
       "label": "レイアウト",
@@ -432,6 +440,7 @@
       "callout-tip": { "label": "ヒント", "desc": ":::tip ブロック" },
       "callout-danger": { "label": "危険コールアウト", "desc": ":::danger ブロック" },
       "mermaid": { "label": "Mermaid 図", "desc": "mermaid チャートを挿入" },
+      "mindmap": { "label": "マインドマップ", "desc": "見出しや箇条書きから描くマインドマップを挿入" },
       "math": { "label": "数式", "desc": "KaTeX 数式ブロック" },
       "drawio": { "label": "Draw.io 図", "desc": "Draw.io 埋め込み" },
       "media": { "label": "メディアライブラリ", "desc": "アップロード済みのファイルから選択" }

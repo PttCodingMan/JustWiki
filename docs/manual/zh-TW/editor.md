@@ -21,6 +21,7 @@ JustWiki 的編輯器是所見即所得（WYSIWYG）的 Milkdown，打字時看�
 | `/callout-tip` | 小提示框（`:::tip`） |
 | `/callout-danger` | 危險提示框（`:::danger`） |
 | `/mermaid` | Mermaid 圖表 |
+| `/mindmap` | 心智圖區塊 |
 | `/math` | KaTeX 數學區塊 |
 | `/drawio` | Draw.io 圖表 |
 | `/media` | 從媒體庫挑選已上傳的檔案 |

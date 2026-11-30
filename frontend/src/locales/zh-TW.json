@@ -135,6 +135,14 @@
     "failedClear": "清除權限失敗"
   },
   "mindmap": {
+    "blockModal": {
+      "insertTitle": "插入心智圖",
+      "editTitle": "編輯心智圖",
+      "source": "心智圖內容",
+      "save": "儲存",
+      "cancel": "取消"
+    },
+    "editBlock": "編輯心智圖",
     "themeLabel": "心智圖主題",
     "layout": {
       "label": "佈局",
@@ -432,6 +440,7 @@
       "callout-tip": { "label": "小提示", "desc": ":::tip 區塊" },
       "callout-danger": { "label": "危險提示", "desc": ":::danger 區塊" },
       "mermaid": { "label": "Mermaid 圖表", "desc": "插入 mermaid 圖" },
+      "mindmap": { "label": "心智圖", "desc": "插入由標題或清單畫成的心智圖" },
       "math": { "label": "數學公式", "desc": "KaTeX 數學區塊" },
       "drawio": { "label": "Draw.io 圖表", "desc": "插入 Draw.io 嵌入" },
       "media": { "label": "媒體庫", "desc": "從已上傳檔案中選擇" }

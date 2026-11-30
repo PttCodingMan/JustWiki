@@ -26,6 +26,8 @@
  * SVG renderer.
  */
 
+import { MINDMAP_LAYOUTS } from './mindmapBlock'
+
 const FONT_SIZE = 13
 const FONT_FAMILY = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'
 
@@ -647,7 +649,7 @@ function layoutRadial(tree, font) {
 // Public entry point
 // -----------------------------------------------------------------------------
 
-const KNOWN_LAYOUTS = new Set(['lr', 'rl', 'radial'])
+const KNOWN_LAYOUTS = new Set(MINDMAP_LAYOUTS)
 
 /**
  * Compute layout for a mindmap tree. `options.layout` selects between the

@@ -111,6 +111,8 @@ describe('Editor imperative handle', () => {
     expect(ref.current.getMarkdown()).toBeNull()
     expect(() => ref.current.insertText('y')).not.toThrow()
     expect(() => ref.current.focus()).not.toThrow()
+    expect(() => ref.current.insertMindmap({ content: '# A', layout: 'lr' })).not.toThrow()
+    expect(() => ref.current.updateMindmap(0, { content: '# A', layout: 'lr' })).not.toThrow()
   })
 
   it('exposes getMarkdown, insertText and focus', async () => {
@@ -130,6 +132,26 @@ describe('Editor imperative handle', () => {
     expect(container.querySelector('.mention-user').textContent).toBe('@bob')
     expect(container.querySelector('.math-inline-node')).not.toBeNull()
     expect(container.querySelector('.callout-tip')).not.toBeNull()
+  })
+})
+
+describe('Editor mindmap blocks', () => {
+  it('keeps the layout of an existing mindmap fence when saving', async () => {
+    const { ref } = await mount({ defaultValue: '```mindmap radial\n# Root\n## A\n```' })
+    expect(ref.current.getMarkdown().trim()).toBe('```mindmap radial\n# Root\n## A\n```')
+  })
+
+  it('inserts a mindmap block at the cursor', async () => {
+    const { ref, view } = await mount()
+    setParagraph(view, '')
+    act(() => ref.current.insertMindmap({ content: '# Plan\n## Build', layout: 'rl' }))
+    expect(ref.current.getMarkdown().trim()).toBe('```mindmap rl\n# Plan\n## Build\n```')
+  })
+
+  it('rewrites the mindmap block at the given index', async () => {
+    const { ref } = await mount({ defaultValue: '```mindmap\n# A\n```\n\n```mindmap\n# B\n```' })
+    act(() => ref.current.updateMindmap(1, { content: '# C', layout: 'radial' }))
+    expect(ref.current.getMarkdown().trim()).toBe('```mindmap\n# A\n```\n\n```mindmap radial\n# C\n```')
   })
 })
 
@@ -200,7 +222,7 @@ describe('Editor slash menu', () => {
   it('shows every command for a bare slash and filters by query', async () => {
     const { view } = await mount()
     await openSlash(view)
-    expect(items()).toHaveLength(16)
+    expect(items()).toHaveLength(17)
     expect(items()[0].classList.contains('active')).toBe(true)
     typeAtCursor(view, 'call')
     await waitFor(() => expect(items()).toHaveLength(4))
@@ -309,6 +331,15 @@ describe('Editor slash menu', () => {
     await openSlash(view)
     clickItem('Media Library')
     expect(onMediaPickerOpen).toHaveBeenCalledTimes(1)
+  })
+
+  it('the mindmap item calls its open handler with the slash text cleared', async () => {
+    const onMindmapOpen = vi.fn()
+    const { view } = await mount({ onMindmapOpen })
+    await openSlash(view, 'mindmap')
+    clickItem('Mindmap')
+    expect(onMindmapOpen).toHaveBeenCalledTimes(1)
+    expect(view.state.doc.textContent).toBe('')
   })
 
   it('draw.io and media items are no-ops without handlers', async () => {

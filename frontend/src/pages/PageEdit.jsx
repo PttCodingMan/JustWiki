@@ -12,7 +12,7 @@ import MindmapView from '../components/MindmapView'
 import MindmapLayoutSelect from '../components/MindmapLayoutSelect'
 import { Notice } from '../components/ui'
 import useUnsavedWarning, { confirmDiscard } from '../hooks/useUnsavedWarning'
-import { useDrawio, useMediaPicker, useSaveShortcut } from '../hooks/useEditorPage'
+import { useDrawio, useMediaPicker, useMindmapBlock, useSaveShortcut } from '../hooks/useEditorPage'
 import useDraftAutosave from '../hooks/useDraftAutosave'
 import { clearDraft, loadDraft, pruneDrafts } from '../lib/drafts'
 import { stripBrTags } from '../lib/markdown'
@@ -64,6 +64,7 @@ export default function PageEdit() {
   const mediaPicker = useMediaPicker(editorRef)
   const drawio = useDrawio(editorRef, { pageId: page?.id, content })
   const { diagrams, diagramIds } = drawio
+  const mindmapBlock = useMindmapBlock(editorRef)
 
   useUnsavedWarning(dirty, t('pageEdit.unsavedWarning'))
 
@@ -379,6 +380,7 @@ export default function PageEdit() {
               changeDelay={page?.page_type === 'mindmap' ? MINDMAP_CHANGE_DELAY : undefined}
               onDrawioOpen={drawio.onOpen}
               onMediaPickerOpen={mediaPicker.onOpen}
+              onMindmapOpen={mindmapBlock.onOpen}
               onTabOut={handleEditorTabOut}
               pageSlug={slug}
             />
@@ -432,14 +434,14 @@ export default function PageEdit() {
               {page?.page_type === 'mindmap' ? (
                 <MindmapView content={content} title={title} layout={mindmapLayout} />
               ) : (
-                <MarkdownViewer content={content} />
+                <MarkdownViewer content={content} onMindmapEdit={mindmapBlock.edit} />
               )}
             </div>
           </div>
         )}
       </div>
 
-      <EditorModals drawio={drawio} mediaPicker={mediaPicker} />
+      <EditorModals drawio={drawio} mediaPicker={mediaPicker} mindmap={mindmapBlock} />
     </div>
   )
 }

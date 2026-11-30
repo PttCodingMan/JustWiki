@@ -13,6 +13,7 @@
  *   - Transclusion:     ![[slug]]
  *   - KaTeX:            inline `$...$` and block `$$...$$`
  *   - Mermaid:          ```mermaid code fences
+ *   - Mindmap:          ```mindmap [lr|rl|radial] code fences
  *   - Draw.io embed:    ::drawio[id]
  *   - GFM task lists:   - [ ] / - [x]
  */
@@ -21,6 +22,7 @@ import container from 'markdown-it-container'
 import katex from 'katex'
 
 import { CALLOUT_TITLES } from './calloutTitles'
+import { MINDMAP_FENCE_LANG, mindmapLayoutFromMeta } from './mindmapBlock'
 
 const CALLOUT_ICONS = {
   info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>',
@@ -455,7 +457,7 @@ export function createMarkdown() {
     return `<div class="drawio-embed" data-diagram-id="${id}"><div class="drawio-placeholder">Loading Draw.io diagram #${id}...</div></div>`
   }
 
-  // Mermaid: override fence rendering
+  // Mermaid / mindmap: override fence rendering
   const defaultFence = md.renderer.rules.fence
   md.renderer.rules.fence = (tokens, idx, options, env, self) => {
     const token = tokens[idx]
@@ -463,6 +465,10 @@ export function createMarkdown() {
     const lang = info.split(/\s+/)[0] || ''
     if (lang === 'mermaid') {
       return `<div class="mermaid-block" data-mermaid="${encodeURIComponent(token.content.trim())}"><pre class="mermaid-loading">Loading diagram...</pre></div>`
+    }
+    if (lang === MINDMAP_FENCE_LANG) {
+      const layout = mindmapLayoutFromMeta(info.slice(lang.length))
+      return `<div class="mindmap-block" data-mindmap="${encodeURIComponent(token.content.trim())}" data-mindmap-layout="${layout}"></div>`
     }
     return defaultFence(tokens, idx, options, env, self)
   }

@@ -137,6 +137,14 @@
     "failedClear": "Failed to clear ACL"
   },
   "mindmap": {
+    "blockModal": {
+      "insertTitle": "Insert mindmap",
+      "editTitle": "Edit mindmap",
+      "source": "Mindmap source",
+      "save": "Save",
+      "cancel": "Cancel"
+    },
+    "editBlock": "Edit mindmap",
     "themeLabel": "Mindmap theme",
     "layout": {
       "label": "Layout",
@@ -434,6 +442,7 @@
       "callout-tip": { "label": "Tip Callout", "desc": ":::tip block" },
       "callout-danger": { "label": "Danger Callout", "desc": ":::danger block" },
       "mermaid": { "label": "Mermaid Diagram", "desc": "Insert mermaid chart" },
+      "mindmap": { "label": "Mindmap", "desc": "Insert a mindmap drawn from headings or bullets" },
       "math": { "label": "Math Formula", "desc": "KaTeX math block" },
       "drawio": { "label": "Draw.io Diagram", "desc": "Insert Draw.io embed" },
       "media": { "label": "Media Library", "desc": "Pick from uploaded files" }

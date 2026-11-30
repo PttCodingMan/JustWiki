@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import api from '../api/client'
+import { MINDMAP_TEMPLATE } from '../lib/mindmap'
+import { DEFAULT_MINDMAP_LAYOUT } from '../lib/mindmapBlock'
 
 // Ctrl/Cmd+S calls `onSave` while the page is mounted.
 export function useSaveShortcut(onSave) {
@@ -24,6 +26,23 @@ export function useMediaPicker(editorRef) {
     editorRef.current?.insertText(`\n${snippet}\n`)
   }, [editorRef])
   return { open, onOpen, onClose, onInsert }
+}
+
+// Open state for MindmapBlockModal. `index` is null for a new block, else the
+// position of the ```mindmap block being edited (see Editor.updateMindmap).
+export function useMindmapBlock(editorRef) {
+  const [editing, setEditing] = useState(null) // { index, content, layout } or null
+  const onOpen = useCallback(() => {
+    setEditing({ index: null, content: MINDMAP_TEMPLATE, layout: DEFAULT_MINDMAP_LAYOUT })
+  }, [])
+  const edit = useCallback((index, block) => setEditing({ index, ...block }), [])
+  const onClose = useCallback(() => setEditing(null), [])
+  const onSave = useCallback((block) => {
+    if (editing?.index == null) editorRef.current?.insertMindmap(block)
+    else editorRef.current?.updateMindmap(editing.index, block)
+    setEditing(null)
+  }, [editing, editorRef])
+  return { open: editing !== null, isNew: editing?.index == null, initial: editing, onOpen, edit, onClose, onSave }
 }
 
 // Diagrams referenced by `::drawio[id]` in `content`, each listed once (a

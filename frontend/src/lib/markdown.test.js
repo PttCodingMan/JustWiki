@@ -50,6 +50,19 @@ describe('renderMarkdown', () => {
     expect(html).toContain('graph%20TD')
   })
 
+  it('treats mindmap fence as a mindmap block carrying its source and layout', () => {
+    const html = renderMarkdown('```mindmap radial\n# Root\n## A\n```')
+    expect(html).toContain('class="mindmap-block"')
+    expect(html).toContain(`data-mindmap="${encodeURIComponent('# Root\n## A')}"`)
+    expect(html).toContain('data-mindmap-layout="radial"')
+    expect(html).not.toContain('<pre')
+  })
+
+  it('defaults a mindmap fence without a known layout to lr', () => {
+    expect(renderMarkdown('```mindmap\n- a\n```')).toContain('data-mindmap-layout="lr"')
+    expect(renderMarkdown('```mindmap sideways\n- a\n```')).toContain('data-mindmap-layout="lr"')
+  })
+
   it('renders info/warning/tip/danger callouts', () => {
     const html = renderMarkdown(':::info\nHello\n:::')
     expect(html).toContain('class="callout callout-info"')

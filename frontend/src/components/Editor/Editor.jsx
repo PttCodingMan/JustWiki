@@ -19,6 +19,8 @@ import { tableTooltip } from './tableTooltip'
 import { tablePasteExpand } from './tablePasteExpand'
 import { isStrayPostCompositionEnter, NO_COMPOSITION } from './imeGuard'
 import { createChangeEmitter } from './changeEmitter'
+import { codeBlockWithMeta } from './codeBlockMeta'
+import { insertMindmapBlock, replaceMindmapBlock } from './mindmapBlock'
 
 const SLASH_ITEM_DEFS = [
   { id: 'h1', icon: 'H1' },
@@ -34,6 +36,7 @@ const SLASH_ITEM_DEFS = [
   { id: 'callout-tip', icon: '\u2713' },
   { id: 'callout-danger', icon: '\u2715' },
   { id: 'mermaid', icon: '\u25C7' },
+  { id: 'mindmap', icon: '\u2442' },
   { id: 'math', icon: '\u03A3' },
   { id: 'drawio', icon: '\u25A1' },
   { id: 'media', icon: '\u{1F5BC}' },
@@ -48,7 +51,7 @@ function buildSlashItems(t) {
   }))
 }
 
-function executeSlashCommand(ctx, id, view, drawioHandlerRef, mediaHandlerRef) {
+function executeSlashCommand(ctx, id, view, drawioHandlerRef, mediaHandlerRef, mindmapHandlerRef) {
   const commands = ctx.get(commandsCtx)
   commands.call(clearTextInCurrentBlockCommand.key)
 
@@ -89,6 +92,11 @@ function executeSlashCommand(ctx, id, view, drawioHandlerRef, mediaHandlerRef) {
     return
   }
 
+  if (id === 'mindmap') {
+    if (mindmapHandlerRef?.current) mindmapHandlerRef.current()
+    return
+  }
+
   switch (id) {
     case 'h1':
       commands.call(setBlockTypeCommand.key, { nodeType: headingSchema.type(ctx), attrs: { level: 1 } })
@@ -118,11 +126,12 @@ function executeSlashCommand(ctx, id, view, drawioHandlerRef, mediaHandlerRef) {
 }
 
 class SlashMenuView {
-  constructor(ctx, view, drawioHandlerRef, editorViewRef, mediaHandlerRef, items) {
+  constructor(ctx, view, drawioHandlerRef, editorViewRef, mediaHandlerRef, mindmapHandlerRef, items) {
     this.ctx = ctx
     this.view = view
     this.drawioHandlerRef = drawioHandlerRef
     this.mediaHandlerRef = mediaHandlerRef
+    this.mindmapHandlerRef = mindmapHandlerRef
     this.editorViewRef = editorViewRef
     this.items = items
     editorViewRef.current = view
@@ -187,7 +196,7 @@ class SlashMenuView {
       event.preventDefault()
       const item = this.filteredItems[this.selectedIndex]
       if (item) {
-        executeSlashCommand(this.ctx, item.id, this.view, this.drawioHandlerRef, this.mediaHandlerRef)
+        executeSlashCommand(this.ctx, item.id, this.view, this.drawioHandlerRef, this.mediaHandlerRef, this.mindmapHandlerRef)
         this.provider.hide()
       }
       return true
@@ -218,7 +227,7 @@ class SlashMenuView {
       el.addEventListener('mousedown', (e) => {
         e.preventDefault()
         e.stopPropagation()
-        executeSlashCommand(this.ctx, item.id, this.view, this.drawioHandlerRef, this.mediaHandlerRef)
+        executeSlashCommand(this.ctx, item.id, this.view, this.drawioHandlerRef, this.mediaHandlerRef, this.mindmapHandlerRef)
         this.provider.hide()
       })
       this.content.appendChild(el)
@@ -485,7 +494,7 @@ class MentionMenu extends CursorMenu {
 
 const mentionPluginKey = new PluginKey('mention-autocomplete')
 
-const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeDelay, onDrawioOpen, onMediaPickerOpen, onTabOut, pageSlug = null }, ref) {
+const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeDelay, onDrawioOpen, onMediaPickerOpen, onMindmapOpen, onTabOut, pageSlug = null }, ref) {
   const { t } = useTranslation()
   const editorRef = useRef(null)
   const containerRef = useRef(null)
@@ -493,6 +502,7 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
   const changeDelayRef = useRef(changeDelay)
   const drawioHandlerRef = useRef(onDrawioOpen)
   const mediaHandlerRef = useRef(onMediaPickerOpen)
+  const mindmapHandlerRef = useRef(onMindmapOpen)
   const onTabOutRef = useRef(onTabOut)
   const editorViewRef = useRef(null)
   // The slash menu and wikilink menu both render plain DOM (not React),
@@ -533,6 +543,10 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
   }, [onMediaPickerOpen])
 
   useEffect(() => {
+    mindmapHandlerRef.current = onMindmapOpen || null
+  }, [onMindmapOpen])
+
+  useEffect(() => {
     onTabOutRef.current = onTabOut || null
   }, [onTabOut])
 
@@ -548,6 +562,16 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
       const view = editorViewRef.current
       if (!view) return
       view.focus()
+    },
+    insertMindmap(block) {
+      const view = editorViewRef.current
+      if (!view) return
+      insertMindmapBlock(view, block)
+    },
+    updateMindmap(index, block) {
+      const view = editorViewRef.current
+      if (!view) return
+      replaceMindmapBlock(view, index, block)
     },
     getMarkdown() {
       const editor = editorRef.current
@@ -799,7 +823,7 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
           let slashMenuView = null
           ctx.set(slash.key, {
             view: (editorView) => {
-              slashMenuView = new SlashMenuView(ctx, editorView, drawioHandlerRef, editorViewRef, mediaHandlerRef, slashItemsRef.current)
+              slashMenuView = new SlashMenuView(ctx, editorView, drawioHandlerRef, editorViewRef, mediaHandlerRef, mindmapHandlerRef, slashItemsRef.current)
               return slashMenuView
             },
             props: {
@@ -811,6 +835,7 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
         })
         .use(tablePasteExpand)
         .use(commonmark)
+        .use(codeBlockWithMeta)
         .use(gfm)
         .use(math)
         .use(calloutDecorations)

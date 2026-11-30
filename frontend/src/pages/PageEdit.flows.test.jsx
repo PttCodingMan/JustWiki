@@ -3,7 +3,7 @@
 // by a light mock exposing the same imperative handle and callbacks.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { forwardRef, useImperativeHandle, useEffect } from 'react'
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 
 const h = vi.hoisted(() => ({
@@ -30,6 +30,7 @@ vi.mock('../components/Editor/Editor', () => ({
         <button type="button" onClick={() => props.onChange('changed body')}>edit-body</button>
         <button type="button" onClick={() => props.onDrawioOpen()}>open-drawio</button>
         <button type="button" onClick={() => props.onMediaPickerOpen()}>open-media</button>
+        <button type="button" onClick={() => props.onMindmapOpen()}>open-mindmap</button>
         <button type="button" onClick={() => props.onTabOut()}>tab-out</button>
       </div>
     )
@@ -54,7 +55,14 @@ vi.mock('../components/DrawioModal', () => ({
     ) : null,
 }))
 vi.mock('../components/Viewer/MarkdownViewer', () => ({
-  default: ({ content }) => <div data-testid="md-preview">{content}</div>,
+  default: ({ content, onMindmapEdit }) => (
+    <div data-testid="md-preview">
+      {content}
+      <button type="button" onClick={() => onMindmapEdit(1, { content: '# Second\n## B', layout: 'rl' })}>
+        edit-second-mindmap
+      </button>
+    </div>
+  ),
 }))
 vi.mock('../components/MindmapView', () => ({
   default: ({ content, layout }) => <div data-testid="mindmap" data-layout={layout}>{content}</div>,
@@ -97,7 +105,13 @@ let confirmMock
 beforeEach(() => {
   vi.clearAllMocks()
   h.editorMounts = 0
-  h.editorApi = { getMarkdown: vi.fn(() => null), insertText: vi.fn(), focus: vi.fn() }
+  h.editorApi = {
+    getMarkdown: vi.fn(() => null),
+    insertText: vi.fn(),
+    focus: vi.fn(),
+    insertMindmap: vi.fn(),
+    updateMindmap: vi.fn(),
+  }
   h.pagesStore = {
     getPage: vi.fn(async () => ({ ...basePage })),
     updatePage: vi.fn(async () => ({ ...basePage, version: 4 })),
@@ -498,5 +512,43 @@ describe('PageEdit diagrams and media', () => {
     expect(h.editorApi.insertText).toHaveBeenCalledWith('\n![x](/m.png)\n')
     fireEvent.click(screen.getByText('close-media'))
     expect(screen.queryByTestId('media-picker')).toBeNull()
+  })
+})
+
+describe('PageEdit mindmap blocks', () => {
+  const source = () => screen.getByRole('textbox', { name: 'Mindmap source' })
+
+  it('inserts a new mindmap block from the slash menu', async () => {
+    await ready()
+    fireEvent.click(screen.getByText('open-mindmap'))
+    expect(screen.getByRole('heading', { name: 'Insert mindmap' })).toBeInTheDocument()
+    expect(source().value).toMatch(/^# /)
+    fireEvent.change(source(), { target: { value: '# Plan\n## Build' } })
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save' }))
+    expect(h.editorApi.insertMindmap).toHaveBeenCalledWith({ content: '# Plan\n## Build', layout: 'lr' })
+    expect(h.editorApi.updateMindmap).not.toHaveBeenCalled()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('edits a mindmap block picked in the preview', async () => {
+    await ready()
+    fireEvent.click(screen.getByRole('button', { name: 'Show preview' }))
+    fireEvent.click(screen.getByText('edit-second-mindmap'))
+    expect(screen.getByRole('heading', { name: 'Edit mindmap' })).toBeInTheDocument()
+    expect(source()).toHaveValue('# Second\n## B')
+    fireEvent.change(source(), { target: { value: '# Second\n## C' } })
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save' }))
+    expect(h.editorApi.updateMindmap).toHaveBeenCalledWith(1, { content: '# Second\n## C', layout: 'rl' })
+    expect(h.editorApi.insertMindmap).not.toHaveBeenCalled()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('leaves the article untouched when the mindmap dialog is cancelled', async () => {
+    await ready()
+    fireEvent.click(screen.getByText('open-mindmap'))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(h.editorApi.insertMindmap).not.toHaveBeenCalled()
+    expect(h.editorApi.updateMindmap).not.toHaveBeenCalled()
   })
 })
