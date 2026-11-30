@@ -1,43 +1,34 @@
-import { useEffect, useState, useCallback } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import api from '../api/client'
+import useAsync from '../hooks/useAsync'
+import { errDetail } from '../lib/ui'
 import useAuth from '../store/useAuth'
 import usePages from '../store/usePages'
 
 export default function Trash() {
   const { t } = useTranslation()
-  const [items, setItems] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
+  const { data: items = [], loading, error: loadError, reload: load } = useAsync(
+    () => api.get('/trash').then((res) => res.data.items || []),
+  )
+  const [actionError, setActionError] = useState('')
   const [busySlug, setBusySlug] = useState(null)
   const { user } = useAuth()
   const fetchTree = usePages((s) => s.fetchTree)
   const navigate = useNavigate()
 
-  const load = useCallback(async () => {
-    setLoading(true)
-    setError('')
-    try {
-      const res = await api.get('/trash')
-      setItems(res.data.items || [])
-    } catch (err) {
-      setError(err?.response?.data?.detail || err.message || t('trash.failedLoad'))
-    } finally {
-      setLoading(false)
-    }
-  }, [t])
-
-  useEffect(() => { load() }, [load])
+  const error = actionError || (loadError && errDetail(loadError, loadError.message || t('trash.failedLoad')))
 
   const handleRestore = async (slug) => {
     setBusySlug(slug)
+    setActionError('')
     try {
       await api.post(`/trash/${slug}/restore`)
       await fetchTree()
       await load()
     } catch (err) {
-      setError(err?.response?.data?.detail || t('trash.restoreFailed'))
+      setActionError(errDetail(err, t('trash.restoreFailed')))
     } finally {
       setBusySlug(null)
     }
@@ -46,11 +37,12 @@ export default function Trash() {
   const handlePurge = async (slug, title) => {
     if (!confirm(t('trash.confirmPurge', { title }))) return
     setBusySlug(slug)
+    setActionError('')
     try {
       await api.delete(`/trash/${slug}`)
       await load()
     } catch (err) {
-      setError(err?.response?.data?.detail || t('trash.purgeFailed'))
+      setActionError(errDetail(err, t('trash.purgeFailed')))
     } finally {
       setBusySlug(null)
     }

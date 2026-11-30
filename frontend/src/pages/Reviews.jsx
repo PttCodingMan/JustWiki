@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import api from '../api/client'
+import useAsync from '../hooks/useAsync'
+import { errDetail } from '../lib/ui'
 import { ReviewStatusChip } from '../components/PageReview'
 import { reviewDueText } from '../lib/review'
 
@@ -9,24 +11,10 @@ import { reviewDueText } from '../lib/review'
 export default function Reviews() {
   const { t } = useTranslation()
   const [scope, setScope] = useState('all') // 'all' | 'mine'
-  const [items, setItems] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-
-  const load = useCallback(async () => {
-    setLoading(true)
-    setError('')
-    try {
-      const res = await api.get('/reviews', { params: { scope } })
-      setItems(res.data.items || [])
-    } catch (err) {
-      setError(err?.response?.data?.detail || t('reviews.failedLoad'))
-    } finally {
-      setLoading(false)
-    }
-  }, [scope, t])
-
-  useEffect(() => { load() }, [load])
+  const { data: items = [], loading, error: loadError } = useAsync(
+    () => api.get('/reviews', { params: { scope } }).then((res) => res.data.items || []), [scope],
+  )
+  const error = loadError && errDetail(loadError, t('reviews.failedLoad'))
 
   const tabCls = (active) =>
     `h-8 px-3 rounded-lg text-sm font-medium transition-colors ${
