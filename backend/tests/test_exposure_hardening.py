@@ -3,7 +3,7 @@
 Each test pins one fix: session revocation, API-token-in-cookie, email
 claiming vs. SSO linking, re-parenting permission, diagram visibility,
 watcher/notification ACL filtering, inherited-ACL redaction, the webhook
-address guard, AI prompt delimiters and the security response headers.
+address guard and the security response headers.
 """
 import ipaddress
 
