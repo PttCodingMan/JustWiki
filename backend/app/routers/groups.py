@@ -13,7 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from app.auth import require_admin, require_real_user
-from app.database import get_db, write_transaction
+from app.database import fetch_one_or_404, get_db, write_transaction
 from app.routers.activity import log_activity
 from app.services.acl import invalidate_readable_cache
 
@@ -27,6 +27,12 @@ class GroupCreate(BaseModel):
 
 class GroupMemberAdd(BaseModel):
     user_id: int
+
+
+async def _get_group(db, group_id: int, columns: str = "id"):
+    return await fetch_one_or_404(
+        db, f"SELECT {columns} FROM groups WHERE id = ?", (group_id,), "Group not found"
+    )
 
 
 @router.get("")
@@ -75,13 +81,7 @@ async def create_group(body: GroupCreate, user=Depends(require_admin)):
 @router.delete("/{group_id}", status_code=204)
 async def delete_group(group_id: int, user=Depends(require_admin)):
     db = await get_db()
-    rows = await db.execute_fetchall(
-        "SELECT id, name FROM groups WHERE id = ?", (group_id,)
-    )
-    if not rows:
-        raise HTTPException(status_code=404, detail="Group not found")
-
-    group_name = rows[0]["name"]
+    group_name = (await _get_group(db, group_id, "id, name"))["name"]
     # Clean up ACL rows that referenced this group so they don't turn into
     # dangling "grant to unknown group" entries. group_members cascades via
     # the schema's ON DELETE CASCADE.
@@ -101,11 +101,7 @@ async def delete_group(group_id: int, user=Depends(require_admin)):
 @router.get("/{group_id}/members")
 async def list_members(group_id: int, user=Depends(require_real_user)):
     db = await get_db()
-    group = await db.execute_fetchall(
-        "SELECT id FROM groups WHERE id = ?", (group_id,)
-    )
-    if not group:
-        raise HTTPException(status_code=404, detail="Group not found")
+    await _get_group(db, group_id)
 
     rows = await db.execute_fetchall(
         """SELECT u.id, u.username, u.display_name, u.role, gm.added_at
@@ -125,16 +121,8 @@ async def add_member(
     user=Depends(require_admin),
 ):
     db = await get_db()
-    group = await db.execute_fetchall(
-        "SELECT id FROM groups WHERE id = ?", (group_id,)
-    )
-    if not group:
-        raise HTTPException(status_code=404, detail="Group not found")
-    target = await db.execute_fetchall(
-        "SELECT id FROM users WHERE id = ?", (body.user_id,)
-    )
-    if not target:
-        raise HTTPException(status_code=404, detail="User not found")
+    await _get_group(db, group_id)
+    await fetch_one_or_404(db, "SELECT id FROM users WHERE id = ?", (body.user_id,), "User not found")
 
     async with write_transaction(db):
         await db.execute(
