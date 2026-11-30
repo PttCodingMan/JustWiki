@@ -834,12 +834,14 @@
       "version": "버전",
       "runtime": "런타임",
       "usersSub": "사용자 {{count}}명",
-      "sqliteSub": "SQLite {{version}}"
+      "sqliteSub": "SQLite {{version}}",
+      "pythonValue": "Python {{version}}"
     },
     "version": {
       "upToDate": "최신 상태입니다",
       "latest": "최신 버전: {{version}}",
       "checkFailed": "확인 실패",
+      "noRelease": "아직 게시된 릴리스가 없습니다",
       "disabled": "업데이트 확인이 비활성화됨"
     }
   },

@@ -834,12 +834,14 @@
       "version": "バージョン",
       "runtime": "ランタイム",
       "usersSub": "{{count}} ユーザー",
-      "sqliteSub": "SQLite {{version}}"
+      "sqliteSub": "SQLite {{version}}",
+      "pythonValue": "Python {{version}}"
     },
     "version": {
       "upToDate": "最新です",
       "latest": "最新: {{version}}",
       "checkFailed": "確認に失敗しました",
+      "noRelease": "公開済みのリリースはまだありません",
       "disabled": "更新チェックは無効です"
     }
   },

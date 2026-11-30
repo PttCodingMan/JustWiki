@@ -87,7 +87,7 @@ async def test_fetch_latest_picks_highest_semver(monkeypatch, image):
         )
 
     _install_transport(monkeypatch, handler)
-    assert await dash._fetch_latest_version() == "1.10.0"
+    assert await dash._fetch_latest_version() == ("ok", "1.10.0")
 
     token_req, tags_req = seen
     assert token_req.url.params["scope"] == f"repository:{image}:pull"
@@ -103,12 +103,10 @@ async def test_fetch_latest_picks_highest_semver(monkeypatch, image):
         (httpx.Response(401), None),
         (httpx.Response(200, json={}), None),
         (httpx.Response(200, json={"token": "t"}), httpx.Response(404)),
-        (httpx.Response(200, json={"token": "t"}), httpx.Response(200, json={"tags": None})),
-        (httpx.Response(200, json={"token": "t"}), httpx.Response(200, json={"tags": ["dev", "x.y.z"]})),
         (httpx.Response(200, content=b"not json"), None),
     ],
 )
-async def test_fetch_latest_returns_none_on_bad_responses(monkeypatch, image, token_resp, tags_resp):
+async def test_fetch_latest_reports_failed_on_bad_responses(monkeypatch, image, token_resp, tags_resp):
     def handler(request):
         if request.url.path == "/token":
             return token_resp
@@ -116,16 +114,28 @@ async def test_fetch_latest_returns_none_on_bad_responses(monkeypatch, image, to
         return tags_resp
 
     _install_transport(monkeypatch, handler)
-    assert await dash._fetch_latest_version() is None
+    assert await dash._fetch_latest_version() == ("failed", None)
 
 
 @pytest.mark.asyncio
-async def test_fetch_latest_returns_none_on_network_error(monkeypatch, image):
+async def test_fetch_latest_reports_failed_on_network_error(monkeypatch, image):
     def handler(request):
         raise httpx.ConnectError("unreachable", request=request)
 
     _install_transport(monkeypatch, handler)
-    assert await dash._fetch_latest_version() is None
+    assert await dash._fetch_latest_version() == ("failed", None)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("tags", [None, [], ["latest", "dev", "x.y.z", "135f448"]])
+async def test_fetch_latest_reports_no_release_without_semver_tags(monkeypatch, image, tags):
+    def handler(request):
+        if request.url.path == "/token":
+            return httpx.Response(200, json={"token": "t"})
+        return httpx.Response(200, json={"tags": tags})
+
+    _install_transport(monkeypatch, handler)
+    assert await dash._fetch_latest_version() == ("no_release", None)
 
 
 @pytest.mark.asyncio
@@ -134,7 +144,7 @@ async def test_cached_lookup_disabled_and_expiry(monkeypatch):
 
     async def fake_fetch():
         calls.append(1)
-        return f"1.0.{len(calls)}"
+        return "ok", f"1.0.{len(calls)}"
 
     clock = {"t": 500.0}
     monkeypatch.setattr(dash, "_fetch_latest_version", fake_fetch)
@@ -142,12 +152,12 @@ async def test_cached_lookup_disabled_and_expiry(monkeypatch):
     monkeypatch.setattr(dash.time, "monotonic", lambda: clock["t"])
 
     monkeypatch.setattr(settings, "CHECK_UPDATES", False)
-    assert await dash._get_latest_version_cached() is None
+    assert await dash._get_latest_version_cached() == ("disabled", None)
     assert calls == []
 
     monkeypatch.setattr(settings, "CHECK_UPDATES", True)
-    assert await dash._get_latest_version_cached() == "1.0.1"
-    assert await dash._get_latest_version_cached() == "1.0.1"
+    assert await dash._get_latest_version_cached() == ("ok", "1.0.1")
+    assert await dash._get_latest_version_cached() == ("ok", "1.0.1")
     clock["t"] += dash._LATEST_VERSION_TTL_SECONDS + 1
-    assert await dash._get_latest_version_cached() == "1.0.2"
+    assert await dash._get_latest_version_cached() == ("ok", "1.0.2")
     assert len(calls) == 2
