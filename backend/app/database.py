@@ -54,7 +54,8 @@ CREATE TABLE IF NOT EXISTS api_tokens (
     expires_at  TIMESTAMP,
     revoked_at  TIMESTAMP,
     last_used   TIMESTAMP,
-    created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    scope       TEXT NOT NULL DEFAULT 'write' CHECK (scope IN ('read', 'write'))
 );
 
 CREATE INDEX IF NOT EXISTS idx_api_tokens_user ON api_tokens(user_id);
@@ -408,6 +409,10 @@ class ConnectionPool:
         self._writer: aiosqlite.Connection | None = None
         # Counts how many readers exist (in-pool + checked-out).
         self._reader_count = 0
+        # Every reader this pool opened, checked out or not, so close() can
+        # shut down the ones still borrowed by in-flight requests too.
+        self._all_readers: set[aiosqlite.Connection] = set()
+        self._closed = False
         # Lazily created on first use so the lock binds to whichever loop
         # actually drives the pool. asyncio.Lock created at import time is
         # fine on Python 3.10+, but recreating per-loop sidesteps any
@@ -476,7 +481,13 @@ class ConnectionPool:
             try:
                 yield conn
             finally:
-                self._readers.append(conn)
+                if self._closed:
+                    # The pool was closed while this reader was borrowed
+                    # (backup restore, shutdown). close() already closed it;
+                    # don't hand it back to a discarded pool.
+                    await conn.close()
+                else:
+                    self._readers.append(conn)
 
     async def _take_reader(self) -> aiosqlite.Connection:
         if self._readers:
@@ -489,6 +500,7 @@ class ConnectionPool:
             if self._reader_count < self._reader_size:
                 conn = await self._make_connection()
                 self._reader_count += 1
+                self._all_readers.add(conn)
                 return conn
         # Semaphore granted a slot, pool is empty AND already at size: this
         # is an invariant violation (a release lost track of a connection
@@ -501,11 +513,20 @@ class ConnectionPool:
         )
 
     async def close(self) -> None:
+        """Close the writer and every reader, including borrowed ones.
+
+        Closing borrowed readers matters for backup restore: a request still
+        holding one would otherwise keep the old DB file (and its -wal/-shm)
+        open after the swap, and its queries would silently hit the old file.
+        """
+        self._closed = True
         if self._writer is not None:
             await self._writer.close()
             self._writer = None
-        while self._readers:
-            await self._readers.popleft().close()
+        self._readers.clear()
+        readers, self._all_readers = self._all_readers, set()
+        for conn in readers:
+            await conn.close()
         self._reader_count = 0
 
 

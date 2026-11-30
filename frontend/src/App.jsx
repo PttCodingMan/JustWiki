@@ -13,8 +13,8 @@ import NewPage from './pages/NewPage'
 import SearchResults from './pages/SearchResults'
 import Activity from './pages/Activity'
 import PageVersions from './pages/PageVersions'
-// GraphView pulls in react-force-graph + three.js (~600 KB min / ~150 KB
-// gzip). Lazy-load it so the bundle only downloads when /graph is visited.
+// GraphView pulls in react-force-graph-2d (~140 KB min / ~45 KB gzip).
+// Lazy-load it so the bundle only downloads when /graph is visited.
 const GraphView = lazy(() => import('./pages/GraphView'))
 // Admin.jsx is large (~50 KB) and only usable by admins; lazy-load so viewers
 // and editors never pull it down.
@@ -24,7 +24,6 @@ import Profile from './pages/Profile'
 import UserProfile from './pages/UserProfile'
 import Trash from './pages/Trash'
 import Reviews from './pages/Reviews'
-import Chat from './pages/Chat'
 import PublicPageView from './pages/PublicPageView'
 import PageOrPublicView from './pages/PageOrPublicView'
 import { IS_DEMO } from './lib/demoApi'
@@ -41,7 +40,6 @@ const GUEST_BLOCKED_ROUTES = [
   /^\/reviews$/,
   /^\/profile$/,
   /^\/u\//,
-  /^\/chat$/,
   /^\/page\/[^/]+\/(edit|versions)$/,
 ]
 
@@ -168,7 +166,6 @@ export default function App() {
         <Route path="/u/:username" element={<UserProfile />} />
         <Route path="/trash" element={<Trash />} />
         <Route path="/reviews" element={<Reviews />} />
-        <Route path="/chat" element={<Chat />} />
         <Route path="/page/:slug" element={<PageOrPublicView />} />
         <Route path="/page/:slug/edit" element={<PageEdit />} />
         <Route path="/page/:slug/versions" element={<PageVersions />} />

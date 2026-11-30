@@ -128,18 +128,26 @@ async def test_deleted_user_hidden_from_list(admin_client, db):
     await db.commit()
     await admin_client.delete(f"/api/users/{user_id}")
 
-    # Default list hides deleted rows (use max page size to avoid pagination
-    # losing the test user when the suite has populated many rows).
-    default = await admin_client.get("/api/users?per_page=200")
-    assert default.status_code == 200
-    usernames = [u["username"] for u in default.json()["users"]]
+    async def all_users(extra=""):
+        # Walk every page so the assertion doesn't depend on how many users
+        # the rest of the suite has created in the shared DB.
+        users, page = [], 1
+        while True:
+            resp = await admin_client.get(f"/api/users?per_page=200&page={page}{extra}")
+            assert resp.status_code == 200
+            batch = resp.json()["users"]
+            users.extend(batch)
+            if len(batch) < 200:
+                return users
+            page += 1
+
+    # Default list hides deleted rows
+    usernames = [u["username"] for u in await all_users()]
     assert "listhidden" not in usernames
     assert not any(u.startswith("__deleted_") for u in usernames)
 
     # include_deleted surfaces them again
-    included = await admin_client.get("/api/users?include_deleted=true&per_page=200")
-    assert included.status_code == 200
-    matches = [u for u in included.json()["users"] if u["id"] == user_id]
+    matches = [u for u in await all_users("&include_deleted=true") if u["id"] == user_id]
     assert matches and matches[0]["original_username"] == "listhidden"
 
 

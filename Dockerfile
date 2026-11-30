@@ -6,7 +6,9 @@
 # both stages. See docker-compose.yml and .github/workflows/ci.yml.
 
 # ── Frontend build ──
-FROM node:20-alpine AS frontend
+# The bundle is platform-independent, so build it once on the runner's native
+# arch instead of again under QEMU for every target platform.
+FROM --platform=$BUILDPLATFORM node:20-alpine AS frontend
 
 # Mirror the repo layout so vite.config.js finds VERSION at ../VERSION.
 WORKDIR /src/frontend

@@ -41,7 +41,6 @@
   "sidebar": {
     "recentChanges": "최근 변경",
     "graphView": "그래프 뷰",
-    "aiChat": "AI 챗",
     "trash": "휴지통",
     "reviews": "검토",
     "dashboard": "대시보드",
@@ -68,15 +67,10 @@
   "theme": {
     "title": "테마",
     "change": "테마 변경",
-    "light": "라이트",
-    "dark": "다크",
-    "lavender": "라벤더",
-    "forest": "포레스트",
-    "rose": "로즈",
-    "ocean": "오션",
-    "sand": "샌드",
-    "sunset": "선셋",
-    "nord": "노르드",
+    "journal": "다이어리",
+    "lamplight": "램프",
+    "plain": "플레인",
+    "plain-dark": "플레인 다크",
     "font": "글꼴",
     "fontMono": "고정폭",
     "fontDefault": "기본"
@@ -325,6 +319,7 @@
       "add": "추가",
       "addFailed": "구성원 추가에 실패했습니다",
       "removeFailed": "구성원 제거에 실패했습니다",
+      "loadMembersFailed": "그룹 멤버를 불러오지 못했습니다",
       "remove": "제거"
     },
     "media": {
@@ -479,7 +474,6 @@
   },
   "toc": {
     "title": "이 페이지에서",
-    "empty": "아직 제목이 없습니다.",
     "label": "목차"
   },
   "searchModal": {
@@ -489,33 +483,16 @@
     "navigate": "이동",
     "open": "열기"
   },
-  "chat": {
-    "title": "AI 챗",
-    "modelLabel": "모델: {{model}}",
-    "clear": "지우기",
-    "empty": "이 위키에 대해 무엇이든 질문하세요. 검색된 페이지는 링크로 표시됩니다.",
-    "inputPlaceholder": "질문을 입력하세요…",
-    "stop": "중지",
-    "send": "전송",
-    "shortcutHint": "Enter로 전송 · Shift+Enter로 줄바꿈",
-    "thinking": "생각 중…",
-    "errorFallback": "문제가 발생했습니다.",
-    "externalImageBlocked": "[외부 이미지는 불러오지 않음: {{name}}]",
-    "disabledTitle": "AI 챗",
-    "disabledIntro": "이 서버에서는 AI 챗이 활성화되지 않았습니다. 관리자에게 다음 설정을 요청하세요:",
-    "disabledAnd": "그리고"
-  },
   "graph": {
     "title": "지식 그래프",
     "stats": "페이지 {{pages}}개 · 링크 {{links}}개",
     "emptyTitle": "시각화할 페이지가 없습니다",
     "emptyHint": "[[wikilink]]가 포함된 페이지를 만들어 지식 그래프를 구성하세요",
-    "selectedLabel": "선택된 페이지",
     "connections_one": "연결 {{count}}개",
     "connections_other": "연결 {{count}}개",
     "goToPage": "페이지로 이동",
     "close": "닫기",
-    "webglUnavailable": "WebGL을 사용할 수 없습니다 — 2D 보기로 표시 중"
+    "hint": "드래그해서 이동하고, 스크롤로 확대·축소하고, 페이지를 클릭하면 링크를 볼 수 있습니다."
   },
   "publicView": {
     "loading": "불러오는 중…",
@@ -527,6 +504,12 @@
   },
   "pageEdit": {
     "titlePlaceholder": "페이지 제목",
+    "titleLabel": "제목",
+    "toolbar": "편집 도구 모음",
+    "status": {
+      "unsaved": "저장하지 않은 변경 사항이 있습니다",
+      "clean": "아직 변경 사항이 없습니다"
+    },
     "publicWarning": "이 페이지는 공개되어 있습니다. 모든 편집은 누구나 볼 수 있습니다.",
     "shortcutHint": "Ctrl+S로 저장 · /로 명령 입력",
     "draft": {
@@ -673,6 +656,11 @@
     "expires": "만료",
     "expiresDays": "{{count}}일",
     "expiresNever": "만료 없음",
+    "scope": "권한",
+    "scopeOption": {
+      "write": "읽기/쓰기",
+      "read": "읽기 전용"
+    },
     "creating": "생성 중…",
     "newToken": "새 토큰",
     "viewerNotice": "계정이 읽기 전용이므로 토큰을 만들 수 없습니다.",
@@ -683,6 +671,7 @@
     "col": {
       "name": "이름",
       "prefix": "프리픽스",
+      "scope": "권한",
       "lastUsed": "마지막 사용",
       "expires": "만료",
       "status": "상태"
@@ -731,20 +720,25 @@
   },
   "activity": {
     "title": "최근 변경",
-    "totalPages": "전체 페이지",
-    "users": "사용자",
-    "totalActivities": "전체 활동",
-    "mostViews": "최다 조회",
-    "popularPages": "인기 페이지",
-    "timeline": "타임라인",
+    "popularPages": "많이 읽은 페이지",
     "noActivity": "아직 활동이 없습니다",
     "system": "시스템",
-    "actions": {
-      "created": "만들었습니다",
-      "updated": "업데이트했습니다",
-      "deleted": "삭제했습니다",
-      "verified": "확인했습니다",
-      "imported": "가져옴"
+    "events": {
+      "created": "<user/> 님이 <page/>을(를) 만들었습니다",
+      "updated": "<user/> 님이 <page/>을(를) 편집했습니다",
+      "deleted": "<user/> 님이 <page/>을(를) 삭제했습니다",
+      "restored": "<user/> 님이 휴지통에서 <page/>을(를) 복원했습니다",
+      "reverted": "<user/> 님이 <page/>을(를) 이전 버전으로 되돌렸습니다",
+      "commented": "<user/> 님이 <page/>에 댓글을 남겼습니다",
+      "imported": "<user/> 님이 <page/>을(를) 가져왔습니다",
+      "verified": "<user/> 님이 <page/>을(를) 검토 완료로 표시했습니다",
+      "made_public": "<user/> 님이 <page/>을(를) 공개했습니다",
+      "made_private": "<user/> 님이 <page/>을(를) 비공개로 전환했습니다",
+      "acl_updated": "<user/> 님이 <page/>의 접근 권한을 변경했습니다",
+      "acl_cleared": "<user/> 님이 <page/>의 접근 제한을 해제했습니다",
+      "member_added": "<user/> 님이 <page/> 그룹에 멤버를 추가했습니다",
+      "member_removed": "<user/> 님이 <page/> 그룹에서 멤버를 제거했습니다",
+      "other": "<user/> 님: {{action}} <page/>"
     }
   },
   "userProfile": {
@@ -800,12 +794,13 @@
     "deleteForever": "영구 삭제"
   },
   "searchResults": {
-    "title": "검색: \"{{q}}\"",
+    "heading": "검색",
     "resultCount_one": "{{count}}개 결과",
     "resultCount_other": "{{count}}개 결과",
     "all": "전체",
     "searching": "검색 중…",
-    "noResults": "\"{{q}}\"에 대한 결과가 없습니다"
+    "noResults": "\"{{q}}\"에 대한 결과가 없습니다",
+    "mindmap": "마인드맵"
   },
   "dashboard": {
     "title": "대시보드",

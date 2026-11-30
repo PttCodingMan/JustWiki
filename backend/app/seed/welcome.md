@@ -319,13 +319,12 @@ Restored pages automatically rebuild their search index and backlinks.
 
 ---
 
-## AI Chat (Optional)
+## AI Tools (MCP)
 
-Set `AI_ENABLED=true` to reveal the **AI Assistant** in the sidebar:
+JustWiki serves an MCP server at `/mcp`, so AI tools such as Claude Code or Cursor can search, read and edit the wiki directly:
 
-- **RAG retrieval** — answers use your wiki as the knowledge source, with citations to the pages used
-- **Permission-aware** — the model can only retrieve pages the calling user is allowed to read
-- **Bring your own model** — any OpenAI-compatible endpoint works (OpenAI, Gemini, Ollama, Groq, DeepSeek, …)
+- **Uses your API token** — create one under **Profile → API Tokens** and send it as `Authorization: Bearer jwk_…`; a read-only token is enough for lookups
+- **Permission-aware** — tools run as the token's owner and only see pages that user can read
 
 ---
 

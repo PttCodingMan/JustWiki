@@ -10,34 +10,62 @@ import useTags from '../store/useTags'
 // escape path can't reach dangerouslySetInnerHTML with arbitrary HTML.
 const SNIPPET_SANITIZE_CONFIG = { ALLOWED_TAGS: ['mark'], ALLOWED_ATTR: [] }
 
-// Keep this list in sync with backend `PageType`. Unknown types fall back to
-// the document icon so a client ahead of / behind the server still renders.
-const TYPE_ICONS = { document: '📄', mindmap: '🧠' }
-
 export default function SearchResults() {
   const { t } = useTranslation()
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const q = searchParams.get('q') || ''
   const tag = searchParams.get('tag') || ''
-  const { results, total, loading, search } = useSearch()
+  const { results, total, loading, search, clearSearch } = useSearch()
   const { allTags, fetchAllTags } = useTags()
   const [selectedTag, setSelectedTag] = useState(tag)
+  const [draft, setDraft] = useState(q)
+
+  // 從導覽列或 Ctrl+K 再次搜尋時網址會變，輸入框要跟著換成新的關鍵字
+  useEffect(() => {
+    setDraft(q)
+  }, [q])
+
+  // Same for the tag filter (back/forward, or a tag chip linked from Home).
+  useEffect(() => {
+    setSelectedTag(tag)
+  }, [tag])
 
   useEffect(() => {
     fetchAllTags()
   }, [fetchAllTags])
 
+  // A tag alone is a valid query — Home's tag chips link to /search?q=&tag=…
   useEffect(() => {
-    if (q) search(q, selectedTag || null)
-  }, [q, selectedTag, search])
+    if (q || selectedTag) search(q, selectedTag || null)
+    else clearSearch()
+  }, [q, selectedTag, search, clearSearch])
+
+  const submit = (e) => {
+    e.preventDefault()
+    const next = draft.trim()
+    if (!next || next === q) return
+    setSearchParams(selectedTag ? { q: next, tag: selectedTag } : { q: next })
+  }
 
   return (
-    <div className="max-w-4xl mx-auto">
-      <h1 className="page-title mb-2">
-        {t('searchResults.title', { q })}
-      </h1>
-      <p className="text-sm text-text-tertiary mb-8">
-        {t('searchResults.resultCount', { count: total })}
+    <div className="max-w-4xl">
+      <h1 className="sr-only">{t('searchResults.heading')}</h1>
+      <form role="search" onSubmit={submit} className="search-hero">
+        <svg className="search-hero-icon" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-3.5-3.5" />
+        </svg>
+        <input
+          type="search"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          aria-label={t('searchResults.heading')}
+          placeholder={t('searchModal.placeholder')}
+          className="search-hero-input"
+        />
+      </form>
+      <p className="text-sm text-text-secondary mt-3 mb-8" aria-live="polite">
+        {loading ? t('searchResults.searching') : t('searchResults.resultCount', { count: total })}
       </p>
 
       {/* Tag filter */}
@@ -66,35 +94,39 @@ export default function SearchResults() {
       )}
 
       {loading ? (
-        <div className="space-y-3" aria-busy="true" aria-label={t('searchResults.searching')}>{[0, 1, 2].map((i) => <div key={i} className="skeleton h-24 rounded-2xl" />)}</div>
+        <div className="space-y-3" aria-busy="true" aria-label={t('searchResults.searching')}>{[0, 1, 2].map((i) => <div key={i} className="skeleton h-24 rounded-lg" />)}</div>
       ) : results.length === 0 ? (
         <div className="text-center py-20 font-display text-2xl text-text-secondary">
-          {t('searchResults.noResults', { q })}
+          {t('searchResults.noResults', { q: q || (selectedTag ? `#${selectedTag}` : '') })}
         </div>
       ) : (
-        <div className="space-y-3">
+        <ol className="border-t border-border">
           {results.map((r) => (
-            <Link
-              key={r.id}
-              to={`/page/${r.slug}`}
-              className="group block bg-surface rounded-2xl shadow-xs border border-hairline px-6 py-5 hover:border-primary/35 hover:shadow-lg hover:-translate-y-px transition-all duration-300"
-            >
-              <div className="flex items-center gap-2 font-semibold text-[17px] tracking-tight text-text group-hover:text-primary transition-colors">
-                <span className="text-base" aria-hidden="true">{TYPE_ICONS[r.page_type] ?? TYPE_ICONS.document}</span>
-                {r.title}
-              </div>
-              <div
-                className="text-sm leading-relaxed text-text-secondary mt-1.5 line-clamp-2"
-                dangerouslySetInnerHTML={{
-                  __html: DOMPurify.sanitize(r.snippet || '', SNIPPET_SANITIZE_CONFIG),
-                }}
-              />
-              <div className="text-xs text-text-tertiary mt-3 font-mono">
-                /{r.slug} &middot; {t('common.views', { count: r.view_count })} &middot; {new Date(r.updated_at).toLocaleDateString()}
-              </div>
-            </Link>
+            <li key={r.id} className="border-b border-border">
+              <Link
+                to={`/page/${r.slug}`}
+                className="group block py-5 sm:px-3 sm:-mx-3 rounded-lg hover:bg-surface transition-colors"
+              >
+                <div className="flex items-baseline gap-3">
+                  <span className="font-semibold text-[17px] text-text group-hover:text-primary transition-colors">{r.title}</span>
+                  {r.page_type === 'mindmap' && (
+                    <span className="shrink-0 text-xs text-text-secondary">{t('searchResults.mindmap')}</span>
+                  )}
+                </div>
+                <div
+                  className="text-[15px] leading-relaxed text-text-secondary mt-1.5 line-clamp-2"
+                  dangerouslySetInnerHTML={{
+                    __html: DOMPurify.sanitize(r.snippet || '', SNIPPET_SANITIZE_CONFIG),
+                  }}
+                />
+                <div className="flex gap-4 text-xs text-text-secondary mt-2.5 tabular-nums">
+                  <span>{t('common.views', { count: r.view_count })}</span>
+                  <time dateTime={r.updated_at}>{new Date(r.updated_at).toLocaleDateString()}</time>
+                </div>
+              </Link>
+            </li>
           ))}
-        </div>
+        </ol>
       )}
     </div>
   )

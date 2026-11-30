@@ -1,9 +1,10 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import DOMPurify from 'dompurify'
 import useAuth from '../store/useAuth'
 import api from '../api/client'
+import useAsync from '../hooks/useAsync'
 import { renderMentionsOnly } from '../lib/markdown'
 import MentionAutocomplete from './MentionAutocomplete'
 
@@ -82,40 +83,16 @@ function CommentItem({ comment, currentUser, onDelete, onUpdate, pageSlug }) {
 export default function Comments({ slug }) {
   const { t } = useTranslation()
   const { user } = useAuth()
-  const [comments, setComments] = useState([])
-  const [total, setTotal] = useState(0)
-  const [loading, setLoading] = useState(true)
-  const [loadedSlug, setLoadedSlug] = useState(slug)
   const [newComment, setNewComment] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [actionError, setActionError] = useState('')
-
-  // Reset loading when the slug changes (adjusting state during render).
-  if (loadedSlug !== slug) {
-    setLoadedSlug(slug)
-    setLoading(true)
-  }
-
-  const loadComments = async () => {
-    try {
-      const res = await api.get(`/pages/${slug}/comments`)
-      setComments(res.data.comments || [])
-      setTotal(res.data.total || 0)
-    } catch { /* ignore */ }
-  }
-
-  useEffect(() => {
-    let cancelled = false
-    api.get(`/pages/${slug}/comments`)
-      .then((res) => {
-        if (cancelled) return
-        setComments(res.data.comments || [])
-        setTotal(res.data.total || 0)
-        setLoading(false)
-      })
-      .catch(() => { if (!cancelled) setLoading(false) })
-    return () => { cancelled = true }
-  }, [slug])
+  // Reloads after a post/edit/delete keep showing the current list.
+  const { data, loading: fetching, reload: loadComments } = useAsync(
+    () => api.get(`/pages/${slug}/comments`).then((res) => res.data), [slug],
+  )
+  const loading = fetching && !data
+  const comments = data?.comments || []
+  const total = data?.total || 0
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -158,7 +135,7 @@ export default function Comments({ slug }) {
 
   return (
     <section className="pt-10 border-t border-hairline">
-      <h3 className="font-display text-[2rem] leading-none tracking-tight text-text mb-6">
+      <h3 className="text-base font-semibold text-text mb-4">
         {total > 0 ? t('comments.titleCount', { count: total }) : t('comments.title')}
       </h3>
 

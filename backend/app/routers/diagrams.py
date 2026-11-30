@@ -7,7 +7,7 @@ from app.schemas import (
 )
 from app.auth import get_current_user, require_admin
 from app.database import fetch_one_or_404, get_db, write_transaction
-from app.services.acl import list_readable_page_ids, resolve_page_permission
+from app.services.acl import list_readable_page_ids, require_readable
 from app.services.diagram_ref import extract_diagram_ids
 
 router = APIRouter(prefix="/api/diagrams", tags=["diagrams"])
@@ -22,12 +22,9 @@ async def _require_diagram_access(db, user, diagram, *, write: bool = False):
     """
     if user.get("role") == "admin":
         return
-    page_id = diagram["page_id"]
-    if page_id is None:
+    if diagram["page_id"] is None:
         raise HTTPException(status_code=404, detail="Diagram not found")
-    perm = await resolve_page_permission(db, user, page_id)
-    if perm == "none":
-        raise HTTPException(status_code=404, detail="Diagram not found")
+    perm = await require_readable(db, user, diagram["page_id"], "Diagram not found")
     if write and perm == "read":
         raise HTTPException(
             status_code=403,
@@ -105,9 +102,7 @@ async def list_diagrams(user=Depends(get_current_user)):
 async def list_page_diagrams(page_id: int, user=Depends(get_current_user)):
     db = await get_db()
     if user.get("role") != "admin":
-        perm = await resolve_page_permission(db, user, page_id)
-        if perm == "none":
-            raise HTTPException(status_code=404, detail="Page not found")
+        await require_readable(db, user, page_id)
     rows = await db.execute_fetchall(
         "SELECT * FROM diagrams WHERE page_id = ? ORDER BY created_at", (page_id,)
     )
@@ -130,10 +125,7 @@ async def create_diagram(
                 status_code=403,
                 detail="Only admins can create diagrams without a page",
             )
-        perm = await resolve_page_permission(db, user, body.page_id)
-        if perm == "none":
-            raise HTTPException(status_code=404, detail="Page not found")
-        if perm == "read":
+        if await require_readable(db, user, body.page_id) == "read":
             raise HTTPException(
                 status_code=403,
                 detail="You do not have write permission on the owning page",
@@ -186,10 +178,7 @@ async def update_diagram(
             raise HTTPException(
                 status_code=403, detail="Only admins can detach a diagram from its page"
             )
-        dst_perm = await resolve_page_permission(db, user, body.page_id)
-        if dst_perm == "none":
-            raise HTTPException(status_code=404, detail="Page not found")
-        if dst_perm == "read":
+        if await require_readable(db, user, body.page_id) == "read":
             raise HTTPException(
                 status_code=403,
                 detail="You do not have write permission on the destination page",

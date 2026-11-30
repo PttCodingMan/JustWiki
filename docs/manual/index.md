@@ -1,8 +1,8 @@
 # 從這裡開始 · Start Here
 
-這是 JustWiki 的唯讀 demo：介面就是真正的 JustWiki，內容是它的使用手冊。瀏覽、搜尋、關係圖、主題與語言切換都能直接操作；需要登入或伺服器的功能（編輯、留言、AI 問答、匯出）在這裡停用。
+這是 JustWiki 的唯讀 demo：介面就是真正的 JustWiki，內容是它的使用手冊。瀏覽、搜尋、關係圖、主題與語言切換都能直接操作；需要登入或伺服器的功能（編輯、留言、匯出）在這裡停用。
 
-This is a read-only demo of JustWiki: the UI is the real app, and the content is its user guide. Browsing, search, the graph and theme or language switching all work; anything that needs a sign-in or a server (editing, comments, AI chat, export) is disabled here.
+This is a read-only demo of JustWiki: the UI is the real app, and the content is its user guide. Browsing, search, the graph and theme or language switching all work; anything that needs a sign-in or a server (editing, comments, export) is disabled here.
 
 ## 第一次來？· New here?
 
@@ -39,12 +39,11 @@ This is a read-only demo of JustWiki: the UI is the real app, and the content is
 
 - [[zh-collaboration|協作]] · [[en-collaboration|Collaboration]] — 留言、訂閱、版本歷史、定期複查 / comments, watching, history, periodic review
 - [[zh-permissions|權限與帳號]] · [[en-permissions|Permissions & Accounts]] — 角色、ACL、群組、SSO、API Token / roles, ACLs, groups, SSO, API tokens
-- [[zh-ai|AI 問答]] · [[en-ai|AI Chat]] — 以 wiki 為知識來源的問答 / Q&A grounded in your wiki
 
 ### 維運 · Operations
 
 - [[zh-admin|管理員指南]] · [[en-admin|Admin Guide]] — 網站設定、使用者、備份、匯入與匯出 / site settings, users, backups, import and export
-- [[zh-developer|開發者指南]] · [[en-developer|Developer Guide]] — 技術堆疊、本地開發、API / tech stack, local development, API
+- [[zh-developer|開發者指南]] · [[en-developer|Developer Guide]] — 技術堆疊、本地開發、API、MCP / tech stack, local development, API, MCP
 
 ## 全新安裝的樣子 · What a fresh install looks like
 

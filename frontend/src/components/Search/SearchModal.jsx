@@ -18,12 +18,14 @@ export default function SearchModal({ isOpen, onClose }) {
   const navigate = useGuardedNavigate()
   const { results, loading, search, clearSearch } = useSearch()
 
-  // Reset form each time the modal transitions closed → open (adjusting state during render).
+  // Reset the form each time the modal transitions closed → open (adjusting
+  // local state during render). The shared search store is reset in the
+  // effect below — updating another component's store mid-render makes React
+  // warn "Cannot update a component while rendering a different component".
   if (wasOpen !== isOpen) {
     setWasOpen(isOpen)
     if (isOpen) {
       setQuery('')
-      clearSearch()
       setSelectedIdx(0)
     }
   }
@@ -41,6 +43,16 @@ export default function SearchModal({ isOpen, onClose }) {
     }, 300),
     [search, clearSearch]
   )
+
+  // On a closed → open transition, start from empty results; on close (or
+  // unmount), drop a search still waiting out its debounce so it can't land
+  // after a reopen.
+  const prevOpen = useRef(isOpen)
+  useEffect(() => {
+    if (isOpen && !prevOpen.current) clearSearch()
+    prevOpen.current = isOpen
+    return () => doSearch.cancel()
+  }, [isOpen, clearSearch, doSearch])
 
   const handleInput = (e) => {
     setQuery(e.target.value)
@@ -134,10 +146,7 @@ export default function SearchModal({ isOpen, onClose }) {
                 </svg>
               </span>
               <span className="min-w-0 flex-1">
-                <span className="flex items-center gap-2">
-                  <span className="font-medium text-text text-sm truncate">{r.title}</span>
-                  <span className="font-mono text-[11px] text-text-tertiary truncate">/{r.slug}</span>
-                </span>
+                <span className="block font-medium text-text text-sm truncate">{r.title}</span>
                 <span
                   className="block text-[13px] leading-relaxed text-text-secondary mt-0.5 line-clamp-2"
                   dangerouslySetInnerHTML={{
@@ -173,8 +182,10 @@ export default function SearchModal({ isOpen, onClose }) {
 
 function debounce(fn, ms) {
   let timer
-  return (...args) => {
+  const debounced = (...args) => {
     clearTimeout(timer)
     timer = setTimeout(() => fn(...args), ms)
   }
+  debounced.cancel = () => clearTimeout(timer)
+  return debounced
 }

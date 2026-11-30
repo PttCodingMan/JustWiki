@@ -17,6 +17,7 @@ make build          # Build frontend for production (vite build)
 make test           # Run all backend and frontend tests
 make test-backend   # Run backend tests with pytest
 make test-frontend  # Run frontend tests with vitest
+make coverage       # Backend (pytest-cov) + frontend (vitest v8) coverage reports
 make lint           # Run frontend linting
 make backup         # Copy SQLite DB to backup/ with timestamp
 ```
@@ -39,21 +40,22 @@ cd frontend && npm test -- src/path/to/file.test.jsx
 - **Entry**: `main.py` — app creation, CORS, lifespan hooks, router mounting, origin-based CSRF middleware
 - **Auth**: `auth.py` — issues and verifies credentials across three paths:
   - **Cookie session** (web UI): JWT in httpOnly `token` cookie, bcrypt passwords, rate-limited login. `auth.revoke_sessions` sets `users.sessions_revoked_at`; JWTs with an older `iat` are rejected (password change, admin reset, deactivation). The cookie only ever carries a JWT — `jwk_` API tokens are accepted from the `Authorization` header only
-  - **Bearer API token** (`Authorization: Bearer jwk_…`): hashed SHA-256 on store, plaintext returned once at creation, revocable; managed via `routers/tokens.py`
+  - **Bearer API token** (`Authorization: Bearer jwk_…`): hashed SHA-256 on store, plaintext returned once at creation, revocable; managed via `routers/tokens.py`. `scope` is `read` or `write`; `get_current_user` rejects non-GET/HEAD/OPTIONS requests from `read` tokens
   - **SSO**: OIDC (Google/GitHub/generic, PKCE, authlib state stored in signed session cookie) via `routers/oauth_router.py` + `services/oidc.py`; LDAP via `services/ldap_auth.py`; invitation-only mode gates first-time signup. SSO links to an existing account by email only when `users.email_trusted=1` (set by admin/invite/LDAP; a self-edited profile email clears it)
   - **CSRF**: origin/referer check in `main.py` for mutating cookie-auth requests; Bearer-token and login/logout paths are exempt
   - **Startup / headers**: `main._check_security` + `_enforce_admin_password` refuse to boot an exposed instance (Docker image sets `RUNNING_IN_DOCKER`) with a default SECRET_KEY or admin password. `security_headers` middleware adds CSP (SPA HTML only), `X-Frame-Options`, `nosniff`, `Referrer-Policy`, HSTS when cookies are secure — new frontend features that load third-party scripts/frames/fonts must update `_CSP`
 - **Config**: `config.py` — Pydantic Settings reading from `.env`
 - **Schemas**: `schemas.py` — shared Pydantic request/response models
 - **Database**: `database.py` — schema DDL and FTS5 search index setup; first-launch welcome pages and default templates are markdown files in `app/seed/`; startup-time migrations live in `migrations.py` and record applied versions in the `schema_migrations` ledger so each migration runs once per DB
-- **Routers**: One file per domain — `pages.py`, `search.py`, `media.py`, `versions.py`, `tags.py`, `templates.py`, `users.py`, `diagrams.py`, `comments.py`, `bookmarks.py`, `activity.py`, `backup.py`, `export.py`, `imports.py`, `auth_router.py`, `oauth_router.py`, `tokens.py`, `trash.py`, `notifications.py`, `watch.py`, `public.py`, `dashboard.py`, `acl.py`, `groups.py`, `ai.py`, `reviews.py`
-- **Services**: `search.py` (FTS5 indexing, CJK segmentation), `wikilink.py` (backlink tracking), `acl.py` (permission resolution — single source of truth, routers must use these helpers), `media_ref.py` (tracks which pages reference each media file), `diagram_ref.py`, `notifications.py` (fan-out to watchers on page events), `oidc.py` (OIDC client + provider config), `ldap_auth.py` (LDAP bind + attribute mapping), `accounts.py` (username derivation + SSO/LDAP user provisioning shared with invites), `page_review.py` (periodic review status + the hourly due-reminder loop started in the app lifespan), `md_import.py` (pure Markdown/Obsidian/HackMD/Wiki.js → JustWiki conversion used by `routers/imports.py`; rewrites links to random slugs, plans media, never touches the DB), `html_to_md.py` (stdlib HTML → Markdown for imported WYSIWYG pages)
+- **MCP**: `mcp_server.py` — MCP server at `/mcp` (Streamable HTTP, stateless, official `mcp` SDK). Accepts only `jwk_` API tokens; write tools also need the token's `write` scope; tools run as the token owner and must call the same services the routers use (ACL via `services/acl.py`), never their own queries. Tools open their own `request_db_context()` because stateless MCP requests run in the session manager's task group, not the HTTP request's task
+- **Routers**: One file per domain — `pages.py`, `search.py`, `media.py`, `versions.py`, `tags.py`, `templates.py`, `users.py`, `diagrams.py`, `comments.py`, `bookmarks.py`, `activity.py`, `backup.py`, `export.py`, `imports.py`, `auth_router.py`, `oauth_router.py`, `tokens.py`, `trash.py`, `notifications.py`, `watch.py`, `public.py`, `dashboard.py`, `acl.py`, `groups.py`, `reviews.py`
+- **Services**: `search.py` (FTS5 indexing, CJK segmentation), `wikilink.py` (backlink tracking), `acl.py` (permission resolution — single source of truth, routers must use these helpers; `load_page_access` is `page_dep` for non-FastAPI callers), `page_queries.py` (ACL-filtered page reads shared by the pages router and MCP tools), `page_writes.py` (page create/update — permission checks, optimistic lock, versioning, indexing, notifications — shared by the pages router and MCP tools), `media_ref.py` (tracks which pages reference each media file), `diagram_ref.py`, `notifications.py` (fan-out to watchers on page events), `oidc.py` (OIDC client + provider config), `ldap_auth.py` (LDAP bind + attribute mapping), `accounts.py` (username derivation + SSO/LDAP user provisioning shared with invites), `page_review.py` (periodic review status + the hourly due-reminder loop started in the app lifespan), `md_import.py` (pure Markdown/Obsidian/HackMD/Wiki.js → JustWiki conversion used by `routers/imports.py`; rewrites links to random slugs, plans media, never touches the DB), `html_to_md.py` (stdlib HTML → Markdown for imported WYSIWYG pages)
 - **Deps**: Python 3.11+, managed with `uv`
 
 ### Frontend (`frontend/src/`)
 
 - **Framework**: React 19, Vite 8, Tailwind CSS 4
-- **State**: Zustand stores in `store/` — one per domain (useAuth, usePages, useTags, useBookmarks, useTheme, useSearch, useActivity, useNotifications, usePermissions, useGroups, useChat)
+- **State**: Zustand stores in `store/` — one per domain (useAuth, usePages, useTags, useBookmarks, useTheme, useSearch, useActivity, useNotifications, usePermissions, useGroups)
 - **API client**: `api/client.js` — Axios instance with interceptors, 401 redirect to login
 - **Routing**: React Router v7 in `App.jsx`, PrivateRoute wrapper for auth
 - **Keyboard shortcuts**: `hooks/useKeyboard.jsx` (Ctrl+E edit, Ctrl+K search, etc.)
@@ -87,14 +89,13 @@ Format: `[[slug]]` or `[[slug|display text]]`. Parsed on both backend (backlink 
 All endpoints under `/api/`. Vite dev server proxies `/api` to `localhost:8000`. Key routes:
 
 - Pages CRUD: `/api/pages`, `/api/pages/{slug}`, `/api/pages/tree`, `/api/pages/graph` (content/title edits require `base_version`)
-- Versions: `/api/pages/{slug}/versions`, `/api/pages/{slug}/diff/{v1}/{v2}`
+- Versions: `/api/pages/{slug}/versions`, `/api/pages/{slug}/diff?v1=&v2=`
 - Permission check: `GET /api/pages/{slug}/my-permission` → `{permission: 'admin'|'write'|'read'|'none'}`
-- Search: `/api/search?q=...`
+- Search: `/api/search?q=...&tag=...` (`q` or `tag` required; a tag alone lists every readable page with that tag)
 - Media upload: `POST /api/media/upload` (20MB limit)
 - Auth: `/api/auth/login`, `/api/auth/me`
 - API tokens: `GET/POST/DELETE /api/auth/tokens` — personal Bearer tokens (plaintext returned only on create)
 - SSO: `GET /api/auth/providers`, `GET /api/auth/oauth/{provider}/login`, `GET /api/auth/oauth/{provider}/callback`
-- AI chat: `/api/ai/*` — RAG over the wiki, scoped to the caller's ACL (only pages they can read are retrievable)
 - ACL: `/api/acl/pages/{page_id}` (GET/PUT page-level access rules)
 - Groups: `/api/groups` (admin-only CRUD + membership)
 - Trash: `/api/trash` (list/restore/purge soft-deleted pages)
@@ -116,12 +117,12 @@ Resolution logic (in `services/acl.py` — routers must use these helpers, never
 - To resolve: walk the `parent_id` chain, find the shallowest ancestor with any ACL row (the "anchor", `find_acl_anchor`), and take the most-permissive matching row. If no anchor exists, the page is open by default (write for editors, read for viewers) and its creator gets `manage` on it. Inside a restricted space only explicit `manage` grants count.
 - `PUT /acl` refuses a change that would drop the caller's own `manage` (the ACL dialog pre-adds the current user as `manage` on a page's first rules); `DELETE /acl` (re-open the page) doesn't.
 - `viewer` role is capped at `read` even when ACL grants write or manage.
-- When `ANONYMOUS_READ=true` (env), unauthenticated requests get a synthetic guest user (`id=0`, `role=viewer`, `anonymous=True`) instead of 401. ACL still gates everything — guests can only read pages with no ACL anchor (the open-default set). All write/personal endpoints (bookmarks, comments POST, watch, profile, tokens, AI) reject the guest via `auth.require_real_user`; admin endpoints reject via `require_admin`. `/api/auth/me` keeps returning 401 for unauthenticated requests so the frontend can distinguish guest from logged-in.
+- When `ANONYMOUS_READ=true` (env), unauthenticated requests get a synthetic guest user (`id=0`, `role=viewer`, `anonymous=True`) instead of 401. ACL still gates everything — guests can only read pages with no ACL anchor (the open-default set). All write/personal endpoints (bookmarks, comments POST, watch, profile, tokens) reject the guest via `auth.require_real_user`; admin endpoints reject via `require_admin`. `/api/auth/me` keeps returning 401 for unauthenticated requests so the frontend can distinguish guest from logged-in.
 - Frontend: `usePermissions` store caches per-slug; seeded from `effective_permission` on page-view responses. Helper functions `canEdit` (write+), `canRead`, `canManageAcl` (manage+, also gates the public-sharing menu) are exported from the store file.
 
 ## Themes
 
-Multiple built-in themes (light, dark, lavender, forest, etc.) via CSS variables in `frontend/src/index.css`, persisted with Zustand store `useTheme.js`.
+Four built-in themes via CSS variables in `frontend/src/index.css`, persisted with Zustand store `useTheme.js`: Journal (default light) and Lamplight (default dark) are the notebook look; Plain and Plain dark keep the same inks without the handwritten display face and dot grid. `public/theme-init.js` applies the saved theme before the app loads and converts retired theme ids once.
 
 ## Deployment
 

@@ -207,3 +207,61 @@ async def test_token_from_deleted_user_rejected(auth_client, db):
             "UPDATE users SET deleted_at = NULL WHERE id = ?", (owner_id,)
         )
         await db.commit()
+
+
+@pytest.mark.asyncio
+async def test_token_scope_defaults_to_write_and_is_listed(auth_client):
+    r = await auth_client.post("/api/auth/tokens", json={"name": "default-scope"})
+    assert r.status_code == 201
+    assert r.json()["scope"] == "write"
+
+    r = await auth_client.post("/api/auth/tokens", json={"name": "ro", "scope": "read"})
+    assert r.status_code == 201
+    assert r.json()["scope"] == "read"
+
+    listed = {t["name"]: t["scope"] for t in (await auth_client.get("/api/auth/tokens")).json()}
+    assert listed["default-scope"] == "write"
+    assert listed["ro"] == "read"
+
+
+@pytest.mark.asyncio
+async def test_unknown_token_scope_rejected(auth_client):
+    r = await auth_client.post("/api/auth/tokens", json={"name": "bad", "scope": "admin"})
+    assert r.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_read_scoped_token_can_read_but_not_write(auth_client):
+    page = (await auth_client.post("/api/pages", json={"title": "Scoped"})).json()
+    token = (await auth_client.post(
+        "/api/auth/tokens", json={"name": "reader", "scope": "read"}
+    )).json()["token"]
+
+    async with AsyncClient(
+        transport=ASGITransport(app=app),
+        base_url="http://test",
+        headers={"Authorization": f"Bearer {token}"},
+    ) as tc:
+        assert (await tc.get(f"/api/pages/{page['slug']}")).status_code == 200
+        created = await tc.post("/api/pages", json={"title": "Nope"})
+        assert created.status_code == 403
+        assert "read-only" in created.json()["detail"]
+        updated = await tc.put(
+            f"/api/pages/{page['slug']}",
+            json={"title": "Changed", "base_version": page["version"]},
+        )
+        assert updated.status_code == 403
+        assert (await tc.delete(f"/api/pages/{page['slug']}")).status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_write_scoped_token_can_write(auth_client):
+    token = (await auth_client.post(
+        "/api/auth/tokens", json={"name": "writer", "scope": "write"}
+    )).json()["token"]
+    async with AsyncClient(
+        transport=ASGITransport(app=app),
+        base_url="http://test",
+        headers={"Authorization": f"Bearer {token}"},
+    ) as tc:
+        assert (await tc.post("/api/pages", json={"title": "Allowed"})).status_code == 201

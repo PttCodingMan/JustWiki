@@ -1,7 +1,7 @@
 # Recipes use `source`, which dash (/bin/sh on Debian/Ubuntu) lacks.
 SHELL := /bin/bash
 
-.PHONY: dev dev-backend dev-frontend build backup clean test test-backend test-frontend lint
+.PHONY: dev dev-backend dev-frontend build backup clean test test-backend test-frontend coverage coverage-backend coverage-frontend lint
 
 dev:
 	@echo "Starting backend and frontend..."
@@ -45,6 +45,14 @@ test-backend:
 
 test-frontend:
 	cd frontend && npm test
+
+coverage: coverage-backend coverage-frontend
+
+coverage-backend:
+	cd backend && source .venv/bin/activate && python -m pytest --cov=app --cov-report=term-missing:skip-covered --cov-report=html:htmlcov
+
+coverage-frontend:
+	cd frontend && npx vitest run --coverage --coverage.include='src/**' --coverage.reporter=text-summary --coverage.reporter=html
 
 lint:
 	cd frontend && npm run lint

@@ -27,8 +27,9 @@ from app.auth import (
 )
 from app.services.accounts import DISABLED_PASSWORD_HASH
 from app.spa import install_spa
+from app.mcp_server import MCP_PATH, mcp_endpoint, mcp_session_manager
 from app.services.page_review import review_reminder_loop
-from app.routers import auth_router, oauth_router, pages, media, templates, search, tags, activity, bookmarks, versions, diagrams, users, comments, backup, export, imports, trash, notifications, watch, public, dashboard, acl, groups, ai, tokens, reviews, settings as settings_router
+from app.routers import auth_router, oauth_router, pages, media, templates, search, tags, activity, bookmarks, versions, diagrams, users, comments, backup, export, imports, trash, notifications, watch, public, dashboard, acl, groups, tokens, reviews, settings as settings_router
 
 logger = logging.getLogger("justwiki")
 
@@ -238,7 +239,8 @@ async def lifespan(app: FastAPI):
         await ensure_admin_exists()
         await seed_welcome_page(db)
     reminders = asyncio.create_task(review_reminder_loop())
-    yield
+    async with mcp_session_manager():
+        yield
     reminders.cancel()
     with contextlib.suppress(asyncio.CancelledError):
         await reminders
@@ -448,7 +450,6 @@ app.include_router(public.router)
 app.include_router(dashboard.router)
 app.include_router(acl.router)
 app.include_router(groups.router)
-app.include_router(ai.router)
 app.include_router(tokens.router)
 app.include_router(reviews.router)
 app.include_router(settings_router.router)
@@ -457,6 +458,9 @@ app.include_router(settings_router.router)
 @app.get("/api/health")
 async def health():
     return {"status": "ok"}
+
+
+app.router.add_route(MCP_PATH, mcp_endpoint, include_in_schema=False)
 
 
 # Serve the built frontend for every non-API path (Docker image only; a no-op

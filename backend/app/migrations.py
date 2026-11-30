@@ -327,6 +327,126 @@ async def _m016_acl_manage_permission(db: aiosqlite.Connection) -> None:
     )
 
 
+async def _m017_api_token_scope(db: aiosqlite.Connection) -> None:
+    """Add `scope` to api_tokens: 'read' tokens may only make safe requests.
+
+    Every existing token was a full-power token, so they default to 'write'.
+    """
+    if not await _column_exists(db, "api_tokens", "scope"):
+        await db.execute(
+            "ALTER TABLE api_tokens ADD COLUMN scope TEXT NOT NULL DEFAULT 'write' "
+            "CHECK (scope IN ('read', 'write'))"
+        )
+
+
+# Sections that the first-launch welcome pages carried while JustWiki had a
+# built-in AI chat, paired with the MCP section the seeds carry now. The
+# text is frozen here on purpose: later edits to app/seed/ must not change
+# what this migration matches.
+_AI_CHAT_WELCOME_SECTIONS = (
+    (
+        "## AI Chat (Optional)\n"
+        "\n"
+        "Set `AI_ENABLED=true` to reveal the **AI Assistant** in the sidebar:\n"
+        "\n"
+        "- **RAG retrieval** — answers use your wiki as the knowledge source, with citations to the pages used\n"
+        "- **Permission-aware** — the model can only retrieve pages the calling user is allowed to read\n"
+        "- **Bring your own model** — any OpenAI-compatible endpoint works (OpenAI, Gemini, Ollama, Groq, DeepSeek, …)",
+        "## AI Tools (MCP)\n"
+        "\n"
+        "JustWiki serves an MCP server at `/mcp`, so AI tools such as Claude Code or Cursor can search, read and edit the wiki directly:\n"
+        "\n"
+        "- **Uses your API token** — create one under **Profile → API Tokens** and send it as `Authorization: Bearer jwk_…`; a read-only token is enough for lookups\n"
+        "- **Permission-aware** — tools run as the token's owner and only see pages that user can read",
+    ),
+    (
+        "## AI 問答（可選功能）\n"
+        "\n"
+        "啟用 `AI_ENABLED=true` 後，側邊欄會出現 **AI 助理**：\n"
+        "\n"
+        "- **RAG 檢索** — 以 wiki 頁面為知識來源，回答底部會列出引用的頁面\n"
+        "- **權限敏感** — 模型只能讀到你本人有權閱讀的頁面，不會越權洩漏\n"
+        "- **自選模型** — 相容於任何 OpenAI 介面的服務（OpenAI、Gemini、Ollama、Groq、DeepSeek 等）",
+        "## AI 工具（MCP）\n"
+        "\n"
+        "JustWiki 在 `/mcp` 提供 MCP 伺服器，讓 Claude Code、Cursor 等 AI 工具直接搜尋、閱讀與編輯 wiki：\n"
+        "\n"
+        "- **用 API Token 驗證** — 在 **個人資料 → API Tokens** 建立後，以 `Authorization: Bearer jwk_…` 送出；只需要查資料時用唯讀 token 即可\n"
+        "- **權限敏感** — 工具以 token 擁有者的身分執行，只看得到他有權閱讀的頁面",
+    ),
+    (
+        "## AI Q&A\n\n### RAG Retrieval\n### Permission-aware\n### Bring-Your-Own Model",
+        "## AI Tools (MCP)\n\n### MCP Server at /mcp\n### Permission-aware\n### Claude Code / Cursor",
+    ),
+    (
+        "## AI 問答\n\n### RAG 檢索\n### 權限敏感\n### 自選模型",
+        "## AI 工具（MCP）\n\n### /mcp 伺服器\n### 權限敏感\n### Claude Code / Cursor",
+    ),
+)
+
+# A section only counts as untouched when it stands alone: it starts a line
+# and is followed by a blank line or the end of the page. That way a section
+# someone extended (say, an extra bullet or mindmap node) is left alone.
+_AI_CHAT_WELCOME_PATTERNS = tuple(
+    (re.compile(r"(?:^|(?<=\n))" + re.escape(old) + r"(?=\n\n|\n?\Z)"), new)
+    for old, new in _AI_CHAT_WELCOME_SECTIONS
+)
+
+
+async def _m018_welcome_ai_chat_to_mcp(db: aiosqlite.Connection) -> None:
+    """Replace the retired AI chat section in the seeded welcome pages.
+
+    The built-in AI chat was removed in favour of the MCP server, but the
+    welcome pages and feature mindmaps a wiki was seeded with still tell
+    people to set `AI_ENABLED=true`. Swap each section for the MCP one, but
+    only where it still reads exactly as seeded; anything a person edited
+    is theirs and stays as it is.
+
+    Each rewritten page gets a normal versioned edit (the old content is
+    snapshotted into page_versions and `pages.version` bumps) so the change
+    shows up in its history and can be reverted.
+
+    init_db only rebuilds the search index when it is empty, so the pages
+    are re-indexed here. search_index is created after migrations run, so
+    on a database that doesn't have it yet there is nothing to update: it
+    starts empty and init_db fills it from the new content.
+    """
+    from app.services.search import rebuild_search_index
+
+    has_index = bool(await db.execute_fetchall(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'search_index'"
+    ))
+    rows = await db.execute_fetchall(
+        "SELECT id, title, content_md, version, deleted_at FROM pages "
+        "WHERE content_md LIKE '%## AI %'"
+    )
+    rewritten = 0
+    for row in rows:
+        old_content = row["content_md"] or ""
+        content = old_content
+        for pattern, new in _AI_CHAT_WELCOME_PATTERNS:
+            content = pattern.sub(lambda _m, new=new: new, content, count=1)
+        if content == old_content:
+            continue
+        await db.execute(
+            """INSERT INTO page_versions (page_id, title, content_md, edited_by, version_num)
+               SELECT ?, ?, ?, NULL, COALESCE(MAX(version_num), 0) + 1
+               FROM page_versions WHERE page_id = ?""",
+            (row["id"], row["title"], old_content, row["id"]),
+        )
+        await db.execute(
+            "UPDATE pages SET content_md = ?, version = ?, updated_at = CURRENT_TIMESTAMP "
+            "WHERE id = ?",
+            (content, row["version"] + 1, row["id"]),
+        )
+        # Pages in the trash are not indexed; restoring one re-indexes it.
+        if has_index and row["deleted_at"] is None:
+            await rebuild_search_index(db, row["id"], row["title"], content)
+        rewritten += 1
+    if rewritten:
+        logger.info("Replaced the AI chat section on %d welcome page(s)", rewritten)
+
+
 MIGRATIONS: list[Migration] = [
     (1, "user_profile_columns", _m001_user_profile_columns),
     (2, "user_soft_delete", _m002_user_soft_delete),
@@ -344,6 +464,8 @@ MIGRATIONS: list[Migration] = [
     (14, "hex_page_slugs", _m014_hex_page_slugs),
     (15, "user_session_security", _m015_user_session_security),
     (16, "acl_manage_permission", _m016_acl_manage_permission),
+    (17, "api_token_scope", _m017_api_token_scope),
+    (18, "welcome_ai_chat_to_mcp", _m018_welcome_ai_chat_to_mcp),
 ]
 
 

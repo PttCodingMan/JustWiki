@@ -3,7 +3,7 @@ import hashlib
 import time
 from datetime import datetime, timedelta, timezone
 from fastapi import Depends, HTTPException, status, Request, Response
-from jose import JWTError, jwt
+import jwt
 import bcrypt
 
 from app.config import settings
@@ -174,7 +174,7 @@ async def _resolve_api_token(token: str) -> dict | None:
     """
     db = await get_db()
     rows = await db.execute_fetchall(
-        """SELECT t.id, t.expires_at, t.revoked_at,
+        """SELECT t.id, t.expires_at, t.revoked_at, t.scope,
                   u.id AS user_id, u.username, u.role, u.display_name, u.email,
                   u.deleted_at, u.is_active
            FROM api_tokens t
@@ -214,6 +214,7 @@ async def _resolve_api_token(token: str) -> dict | None:
         "role": row["role"],
         "display_name": row["display_name"],
         "email": row["email"],
+        "token_scope": row["scope"],
     }
 
 
@@ -244,7 +245,7 @@ async def resolve_request_credentials(request: Request) -> dict | None:
         payload = jwt.decode(token, settings.SECRET_KEY.get_secret_value(), algorithms=[ALGORITHM])
         user_id = int(payload["sub"])
         issued_at = int(payload.get("iat", 0))
-    except (JWTError, KeyError, ValueError, TypeError):
+    except (jwt.PyJWTError, KeyError, ValueError, TypeError):
         return None
 
     db = await get_db()
@@ -263,9 +264,17 @@ async def resolve_request_credentials(request: Request) -> dict | None:
     return user
 
 
+_SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+
+
 async def get_current_user(request: Request):
     user = await resolve_request_credentials(request)
     if user is not None:
+        if user.get("token_scope") == "read" and request.method not in _SAFE_METHODS:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="This API token is read-only",
+            )
         return user
     # When ANONYMOUS_READ is on, fall through to a synthetic guest viewer
     # rather than 401. ACL caps viewers at `read` and write/admin endpoints
@@ -291,7 +300,7 @@ async def require_real_user(user=Depends(get_current_user)):
     """Reject the synthetic anonymous user.
 
     Use on endpoints that don't go through ACL (bookmarks, comments POST,
-    tokens, notifications, watch, profile, password, ai). ACL-gated writes
+    tokens, notifications, watch, profile, password). ACL-gated writes
     don't need this — viewer cap turns them into 403 automatically.
     """
     if user.get("anonymous"):

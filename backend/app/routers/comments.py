@@ -18,6 +18,32 @@ class CommentUpdate(BaseModel):
     content: str
 
 
+async def _own_comment(db, comment_id: int, page_id: int, user: dict):
+    """The comment row, 404 unless it exists on this page, 403 unless the
+    caller wrote it (or is an admin)."""
+    row = await fetch_one_or_404(
+        db, "SELECT id, user_id, page_id, content FROM comments WHERE id = ?", (comment_id,),
+        "Comment not found"
+    )
+    if row["page_id"] != page_id:
+        raise HTTPException(status_code=404, detail="Comment not found on this page")
+    if row["user_id"] != user["id"] and user["role"] != "admin":
+        raise HTTPException(status_code=403, detail="Not allowed")
+    return row
+
+
+async def _comment_out(db, comment_id: int) -> dict:
+    rows = await db.execute_fetchall(
+        """SELECT c.id, c.page_id, c.user_id, c.content, c.created_at, c.updated_at,
+                  u.username, u.display_name
+           FROM comments c
+           LEFT JOIN users u ON u.id = c.user_id
+           WHERE c.id = ?""",
+        (comment_id,),
+    )
+    return dict(rows[0])
+
+
 @router.get("")
 async def list_comments(
     slug: str,
@@ -91,15 +117,7 @@ async def create_comment(
         comment_id=comment_id,
     )
 
-    row = await db.execute_fetchall(
-        """SELECT c.id, c.page_id, c.user_id, c.content, c.created_at, c.updated_at,
-                  u.username, u.display_name
-           FROM comments c
-           LEFT JOIN users u ON u.id = c.user_id
-           WHERE c.id = ?""",
-        (cursor.lastrowid,),
-    )
-    return dict(row[0])
+    return await _comment_out(db, cursor.lastrowid)
 
 
 @router.put("/{comment_id}")
@@ -113,15 +131,7 @@ async def update_comment(
     db = await get_db()
     user = ctx.user
     page_id = ctx.page["id"]
-    # Verify the comment exists AND belongs to the page in the URL.
-    row = await fetch_one_or_404(
-        db, "SELECT id, user_id, page_id, content FROM comments WHERE id = ?", (comment_id,),
-        "Comment not found"
-    )
-    if row["page_id"] != page_id:
-        raise HTTPException(status_code=404, detail="Comment not found on this page")
-    if row["user_id"] != user["id"] and user["role"] != "admin":
-        raise HTTPException(status_code=403, detail="Not allowed")
+    row = await _own_comment(db, comment_id, page_id, user)
 
     old_content = row["content"]
     new_content = body.content.strip()
@@ -140,15 +150,7 @@ async def update_comment(
         old_content_md=old_content,
     )
 
-    row = await db.execute_fetchall(
-        """SELECT c.id, c.page_id, c.user_id, c.content, c.created_at, c.updated_at,
-                  u.username, u.display_name
-           FROM comments c
-           LEFT JOIN users u ON u.id = c.user_id
-           WHERE c.id = ?""",
-        (comment_id,),
-    )
-    return dict(row[0])
+    return await _comment_out(db, comment_id)
 
 
 @router.delete("/{comment_id}", status_code=204)
@@ -161,15 +163,7 @@ async def delete_comment(
     db = await get_db()
     user = ctx.user
     page_id = ctx.page["id"]
-    # Verify the comment exists AND belongs to the page in the URL.
-    row = await fetch_one_or_404(
-        db, "SELECT id, user_id, page_id FROM comments WHERE id = ?", (comment_id,),
-        "Comment not found"
-    )
-    if row["page_id"] != page_id:
-        raise HTTPException(status_code=404, detail="Comment not found on this page")
-    if row["user_id"] != user["id"] and user["role"] != "admin":
-        raise HTTPException(status_code=403, detail="Not allowed")
+    await _own_comment(db, comment_id, page_id, user)
 
     async with write_transaction(db):
         await db.execute("DELETE FROM comments WHERE id = ?", (comment_id,))

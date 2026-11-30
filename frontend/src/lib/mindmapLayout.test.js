@@ -35,6 +35,26 @@ describe('measureText (jsdom fallback)', () => {
   })
 })
 
+describe('layoutMindmap font', () => {
+  it('sizes nodes with the font they will be drawn in', () => {
+    const original = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = () => ({
+      font: '',
+      measureText(text) {
+        return { width: text.length * (this.font.includes('Wide Hand') ? 20 : 8) }
+      },
+    })
+    try {
+      const tree = leaf('Root')
+      const narrow = layoutMindmap(tree, { fontFamily: 'Narrow Sans' }).nodes[0]
+      const wide = layoutMindmap(tree, { fontFamily: 'Wide Hand' }).nodes[0]
+      expect(wide.w - narrow.w).toBe(4 * (20 - 8))
+    } finally {
+      HTMLCanvasElement.prototype.getContext = original
+    }
+  })
+})
+
 describe('buildEdgePath', () => {
   it('degenerates to a straight line when y matches', () => {
     expect(buildEdgePath(0, 10, 50, 10, 6)).toBe('M0,10 L50,10')
@@ -464,6 +484,38 @@ describe('layoutMindmap — radial subtree-local placement', () => {
     // a1 reached via A: |R→a1| ≈ |R→A| + |A→a1| within rounding (a1 sits
     // along the outward direction from A).
     expect(distRtoA1).toBeCloseTo(distRtoA + distAtoA1, 0)
+  })
+
+  it('keeps a many-branch map within a few times the area of the LR layout', () => {
+    const tree = node(
+      'Product overview',
+      Array.from({ length: 8 }, (_, i) =>
+        node(`Area ${i}`, Array.from({ length: 4 }, (_, j) => leaf(`Feature item ${i}-${j}`))),
+      ),
+    )
+    const area = ({ viewBox }) => viewBox[2] * viewBox[3]
+    const radial = layoutMindmap(tree, { layout: 'radial' })
+    const lr = layoutMindmap(tree, { layout: 'lr' })
+    expect(area(radial)).toBeLessThan(area(lr) * 4)
+  })
+
+  it('does not overlap any two nodes in a many-branch map', () => {
+    const tree = node(
+      'Product overview',
+      Array.from({ length: 8 }, (_, i) =>
+        node(`Area ${i}`, Array.from({ length: i + 1 }, (_, j) => leaf(`Feature item ${i}-${j}`))),
+      ),
+    )
+    const { nodes } = layoutMindmap(tree, { layout: 'radial' })
+    for (let i = 0; i < nodes.length; i++) {
+      for (let j = i + 1; j < nodes.length; j++) {
+        const a = nodes[i]
+        const b = nodes[j]
+        const overlaps =
+          Math.abs(a.x - b.x) < (a.w + b.w) / 2 && Math.abs(a.y - b.y) < (a.h + b.h) / 2
+        expect(overlaps, `${a.text} overlaps ${b.text}`).toBe(false)
+      }
+    }
   })
 })
 

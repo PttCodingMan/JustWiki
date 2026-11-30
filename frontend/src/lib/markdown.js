@@ -338,6 +338,36 @@ function taskListRule(state) {
   }
 }
 
+// ── Core rule: GFM only autolinks text with a scheme, a `www.` prefix or an
+// email address. linkify-it's fuzzy matching also takes product names such as
+// "Draw.io" or "Node.js" for domains (even inside headings), so those links
+// are turned back into the plain text they came from.
+const EXPLICIT_AUTOLINK = /^(?:[a-z][a-z0-9+.-]*:\/\/|www\.|mailto:)|@/i
+
+function bareDomainAutolinkRule(state) {
+  for (const block of state.tokens) {
+    if (block.type !== 'inline' || !block.children) continue
+    const kids = block.children
+    const kept = []
+    for (let i = 0; i < kids.length; i++) {
+      const text = kids[i + 1]
+      const isBareDomain =
+        kids[i].type === 'link_open' &&
+        kids[i].markup === 'linkify' &&
+        text?.type === 'text' &&
+        kids[i + 2]?.type === 'link_close' &&
+        !EXPLICIT_AUTOLINK.test(text.content)
+      if (isBareDomain) {
+        kept.push(text)
+        i += 2
+      } else {
+        kept.push(kids[i])
+      }
+    }
+    block.children = kept
+  }
+}
+
 // ── Factory
 export function createMarkdown() {
   const md = new MarkdownIt({
@@ -439,6 +469,8 @@ export function createMarkdown() {
 
   // Task lists — core rule that runs once the full token list exists
   md.core.ruler.after('inline', 'task_lists', taskListRule)
+
+  md.core.ruler.after('linkify', 'bare_domain_autolinks', bareDomainAutolinkRule)
 
   // Heading ids — after inline so inline.content is populated
   md.core.ruler.after('inline', 'heading_ids', headingIdsRule)

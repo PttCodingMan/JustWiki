@@ -9,7 +9,7 @@ from fastapi.responses import StreamingResponse
 
 from app.auth import require_admin
 from app.config import settings
-from app.database import get_db, close_db, init_db
+from app.database import boot_db_context, close_db, get_db, init_db
 
 router = APIRouter(prefix="/api/backup", tags=["backup"])
 
@@ -164,7 +164,10 @@ async def restore_backup(
 
     zf.close()
 
-    # Re-initialize DB connection
-    await init_db()
+    # Re-initialize against the restored file. The request's own reader was
+    # closed with the old pool, so bind the new pool's writer explicitly —
+    # otherwise init_db (migrations, FTS rebuild) would not reach the new DB.
+    async with boot_db_context():
+        await init_db()
 
     return {"status": "ok", "message": "Backup restored successfully"}

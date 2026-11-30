@@ -4,17 +4,13 @@ Each test exercises one of the reported defects and verifies the patched
 behavior so the hole doesn't reopen later.
 """
 import io
-import sqlite3
-import struct
-import tempfile
 import zipfile
 from pathlib import Path
 
 import pytest
 
 from app.config import settings
-from app.routers.pages import _would_create_parent_cycle
-from app.database import get_db
+from app.services.page_writes import would_create_parent_cycle
 
 
 # ---------------------------------------------------------------------------
@@ -92,10 +88,10 @@ async def test_would_create_parent_cycle_helper(db):
     p2 = cursor.lastrowid
     await db.commit()
 
-    assert await _would_create_parent_cycle(db, p1, p1) is True   # self
-    assert await _would_create_parent_cycle(db, p1, p2) is True   # child
-    assert await _would_create_parent_cycle(db, p2, p1) is False  # parent ok
-    assert await _would_create_parent_cycle(db, p1, None) is False
+    assert await would_create_parent_cycle(db, p1, p1) is True   # self
+    assert await would_create_parent_cycle(db, p1, p2) is True   # child
+    assert await would_create_parent_cycle(db, p2, p1) is False  # parent ok
+    assert await would_create_parent_cycle(db, p1, None) is False
 
 
 # ---------------------------------------------------------------------------
@@ -107,7 +103,7 @@ async def test_create_page_handles_slug_race(auth_client, db, monkeypatch):
     # Force the first generated slug to collide with an existing page so the
     # very next INSERT hits a UNIQUE-constraint error. If the retry loop
     # works, create_page should draw a fresh slug instead of 500ing.
-    from app.routers import pages as pages_module
+    from app.services import page_writes as pages_module
 
     blocker = await auth_client.post("/api/pages", json={
         "title": "blocker", "content_md": "x",

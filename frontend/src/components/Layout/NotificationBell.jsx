@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useGuardedNavigate } from '../../hooks/useUnsavedWarning'
 import { useTranslation } from 'react-i18next'
 import useNotifications from '../../store/useNotifications'
+import useDismiss from '../../hooks/useDismiss'
 
 export default function NotificationBell() {
   const { t } = useTranslation()
@@ -10,15 +11,7 @@ export default function NotificationBell() {
   const ref = useRef(null)
   const navigate = useGuardedNavigate()
 
-  // Close on outside click
-  useEffect(() => {
-    if (!open) return
-    const handler = (e) => {
-      if (ref.current && !ref.current.contains(e.target)) setOpen(false)
-    }
-    document.addEventListener('mousedown', handler)
-    return () => document.removeEventListener('mousedown', handler)
-  }, [open])
+  useDismiss(ref, open, () => setOpen(false))
 
   const handleOpen = async () => {
     if (!open) await fetchNotifications()
@@ -26,9 +19,25 @@ export default function NotificationBell() {
   }
 
   const handleClickItem = async (n) => {
-    if (!n.read_at) await markRead(n.id)
+    if (!n.read_at) {
+      // A failed read receipt shouldn't strand the user in the menu — the
+      // item simply stays unread and we still take them to the page.
+      try {
+        await markRead(n.id)
+      } catch {
+        // ignore
+      }
+    }
     setOpen(false)
     if (n.page_slug) navigate(`/page/${n.page_slug}`)
+  }
+
+  const handleMarkAllRead = async () => {
+    try {
+      await markAllRead()
+    } catch {
+      // Leave the items unread; the next open refetches the real state.
+    }
   }
 
   const label = (n) => {
@@ -66,7 +75,7 @@ export default function NotificationBell() {
             <div className="text-sm font-semibold text-text">{t('notifications.title')}</div>
             {unreadCount > 0 && (
               <button
-                onClick={() => markAllRead()}
+                onClick={handleMarkAllRead}
                 className="text-xs text-primary hover:underline"
               >
                 {t('notifications.markAllRead')}

@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import useAuth from '../store/useAuth'
 import api from '../api/client'
+import useAsync from '../hooks/useAsync'
+import { errDetail } from '../lib/ui'
 import useSettings from '../store/useSettings'
 import ConfirmDialog from '../components/ConfirmDialog'
 import PasswordInput from '../components/PasswordInput'
@@ -90,7 +92,7 @@ export default function Profile() {
   }
 
   return (
-    <div className="max-w-2xl mx-auto space-y-6">
+    <div className="max-w-2xl space-y-6">
       <h1 className="page-title">{t('profile.title')}</h1>
 
       {/* Account Info */}
@@ -237,14 +239,19 @@ export default function Profile() {
   )
 }
 
-function ApiTokensCard({ role }) {
+export function ApiTokensCard({ role }) {
   const { t } = useTranslation()
-  const [tokens, setTokens] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [err, setErr] = useState(null)
+  // Reloads after create/revoke keep showing the current list.
+  const tokensQ = useAsync(() => api.get('/auth/tokens').then((res) => res.data))
+  const tokens = tokensQ.data || []
+  const loading = tokensQ.loading && !tokensQ.data
+  const load = tokensQ.reload
+  const [actionErr, setErr] = useState(null)
+  const err = actionErr || (tokensQ.error && errDetail(tokensQ.error, t('tokens.failedLoad')))
   const [creating, setCreating] = useState(false)
   const [newName, setNewName] = useState('')
   const [newExpiry, setNewExpiry] = useState(30)
+  const [newScope, setNewScope] = useState('write')
   // The one-shot plaintext token we just minted; cleared when the user
   // dismisses the banner. Never stored — refreshing the page forgets it.
   const [justCreated, setJustCreated] = useState(null)
@@ -252,21 +259,6 @@ function ApiTokensCard({ role }) {
   const [toRevoke, setToRevoke] = useState(null)
 
   const isViewer = role === 'viewer'
-
-  const load = async () => {
-    try {
-      const res = await api.get('/auth/tokens')
-      setTokens(res.data)
-    } catch (e) {
-      setErr(e?.response?.data?.detail || t('tokens.failedLoad'))
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  useEffect(() => {
-    load()
-  }, [])
 
   const handleCreate = async (e) => {
     e.preventDefault()
@@ -277,10 +269,12 @@ function ApiTokensCard({ role }) {
       const res = await api.post('/auth/tokens', {
         name: newName.trim(),
         expires_in_days: Number(newExpiry),
+        scope: newScope,
       })
       setJustCreated(res.data)
       setNewName('')
       setNewExpiry(30)
+      setNewScope('write')
       await load()
     } catch (e) {
       setErr(e?.response?.data?.detail || t('tokens.failedCreate'))
@@ -377,6 +371,18 @@ function ApiTokensCard({ role }) {
               <option value={0}>{t('tokens.expiresNever')}</option>
             </select>
           </div>
+          <div className="w-40">
+            <label htmlFor="token-scope" className="block text-sm font-medium text-text mb-1">{t('tokens.scope')}</label>
+            <select
+              id="token-scope"
+              value={newScope}
+              onChange={(e) => setNewScope(e.target.value)}
+              className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text focus:outline-none focus:border-primary"
+            >
+              <option value="write">{t('tokens.scopeOption.write')}</option>
+              <option value="read">{t('tokens.scopeOption.read')}</option>
+            </select>
+          </div>
           <button
             type="submit"
             disabled={creating}
@@ -409,6 +415,7 @@ function ApiTokensCard({ role }) {
               <tr className="text-left text-text-secondary border-b border-border">
                 <th className="py-2 pr-2">{t('tokens.col.name')}</th>
                 <th className="py-2 pr-2">{t('tokens.col.prefix')}</th>
+                <th className="py-2 pr-2">{t('tokens.col.scope')}</th>
                 <th className="py-2 pr-2">{t('tokens.col.lastUsed')}</th>
                 <th className="py-2 pr-2">{t('tokens.col.expires')}</th>
                 <th className="py-2 pr-2">{t('tokens.col.status')}</th>
@@ -434,6 +441,7 @@ function ApiTokensCard({ role }) {
                     <td className="py-2 pr-2 font-mono text-xs text-text-secondary">
                       {tok.prefix || '—'}
                     </td>
+                    <td className="py-2 pr-2 text-text-secondary">{t(`tokens.scopeOption.${tok.scope}`)}</td>
                     <td className="py-2 pr-2 text-text-secondary">{fmt(tok.last_used)}</td>
                     <td className="py-2 pr-2 text-text-secondary">
                       {tok.expires_at ? fmt(tok.expires_at) : t('tokens.expiresNever')}

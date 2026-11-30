@@ -12,7 +12,7 @@
 
 **📖 說明文件與線上 demo：<https://codingman.cc/JustWiki/>**
 
-功能介紹、使用教學、權限、SSO、AI 問答與管理功能都寫在說明文件裡，它本身就是一個唯讀的 JustWiki。這份 README 只講怎麼部署。
+功能介紹、使用教學、權限、SSO、MCP 與管理功能都寫在說明文件裡，它本身就是一個唯讀的 JustWiki。這份 README 只講怎麼部署。
 
 ## 快速開始（Docker Compose）
 
@@ -119,11 +119,10 @@ server {
 | `TRUST_PROXY` | 前面有 reverse proxy 時設 `true` | `false` |
 | `COOKIE_SECURE` | 強制安全 cookie（對外網址為 https 時自動開啟） | `false` |
 | `ANONYMOUS_READ` | 未登入也能閱讀整個 wiki | `false` |
-| `AI_ENABLED` | 啟用 AI 問答（另需 `AI_API_KEY` 等） | `false` |
 | `OIDC_ENABLED` / `LDAP_ENABLED` | 啟用 SSO / LDAP 登入（需要 HTTPS） | `false` |
 | `CHECK_UPDATES` | 儀表板向 ghcr.io 檢查新版本 | `false` |
 
-AI 問答、SSO 與 LDAP 的詳細設定請看說明文件的 [AI 問答](https://codingman.cc/JustWiki/page/aCzzL0mH) 與 [管理員指南](https://codingman.cc/JustWiki/page/ZovmUEPg)。
+SSO 與 LDAP 的詳細設定請看說明文件的 [管理員指南](https://codingman.cc/JustWiki/page/ZovmUEPg)。
 
 ## 資料與備份
 

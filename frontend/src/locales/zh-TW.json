@@ -41,7 +41,6 @@
   "sidebar": {
     "recentChanges": "最近變更",
     "graphView": "關係圖",
-    "aiChat": "AI 對話",
     "trash": "回收桶",
     "reviews": "文件複查",
     "dashboard": "儀表板",
@@ -68,15 +67,10 @@
   "theme": {
     "title": "主題",
     "change": "切換主題",
-    "light": "明亮",
-    "dark": "深色",
-    "lavender": "薰衣草",
-    "forest": "森林",
-    "rose": "玫瑰",
-    "ocean": "海洋",
-    "sand": "沙地",
-    "sunset": "日落",
-    "nord": "北歐",
+    "journal": "手帳",
+    "lamplight": "夜燈",
+    "plain": "素面",
+    "plain-dark": "素面・深色",
     "font": "字體",
     "fontMono": "等寬",
     "fontDefault": "預設"
@@ -325,6 +319,7 @@
       "add": "新增",
       "addFailed": "新增成員失敗",
       "removeFailed": "移除成員失敗",
+      "loadMembersFailed": "無法載入群組成員",
       "remove": "移除"
     },
     "media": {
@@ -479,7 +474,6 @@
   },
   "toc": {
     "title": "本頁目錄",
-    "empty": "尚無標題。",
     "label": "目錄"
   },
   "searchModal": {
@@ -489,33 +483,16 @@
     "navigate": "選擇",
     "open": "開啟"
   },
-  "chat": {
-    "title": "AI 對話",
-    "modelLabel": "模型：{{model}}",
-    "clear": "清除",
-    "empty": "可以詢問任何關於本 Wiki 的問題，回覆會以連結引用相關頁面。",
-    "inputPlaceholder": "輸入你的問題…",
-    "stop": "停止",
-    "send": "送出",
-    "shortcutHint": "Enter 送出 · Shift+Enter 換行",
-    "thinking": "思考中…",
-    "errorFallback": "發生錯誤。",
-    "externalImageBlocked": "[未載入外部圖片：{{name}}]",
-    "disabledTitle": "AI 對話",
-    "disabledIntro": "此伺服器尚未啟用 AI 對話，請聯絡管理員設定",
-    "disabledAnd": "並提供"
-  },
   "graph": {
     "title": "知識圖譜",
     "stats": "{{pages}} 個頁面 · {{links}} 條連結",
     "emptyTitle": "目前沒有可視化的頁面",
     "emptyHint": "在頁面中加入 [[wikilink]] 即可建立知識圖譜",
-    "selectedLabel": "已選頁面",
     "connections_one": "{{count}} 條連結",
     "connections_other": "{{count}} 條連結",
     "goToPage": "前往頁面",
     "close": "關閉",
-    "webglUnavailable": "WebGL 不可用 — 顯示為 2D"
+    "hint": "拖曳移動、滾輪縮放，點一下頁面可查看它的連結。"
   },
   "publicView": {
     "loading": "載入中…",
@@ -527,6 +504,12 @@
   },
   "pageEdit": {
     "titlePlaceholder": "頁面標題",
+    "titleLabel": "標題",
+    "toolbar": "編輯工具列",
+    "status": {
+      "unsaved": "有尚未儲存的變更",
+      "clean": "尚無變更"
+    },
     "publicWarning": "此頁面為公開頁面，任何編輯都會被全世界看到。",
     "shortcutHint": "按 Ctrl+S 儲存 · 輸入 / 開啟指令",
     "draft": {
@@ -673,6 +656,11 @@
     "expires": "到期",
     "expiresDays": "{{count}} 天",
     "expiresNever": "永不過期",
+    "scope": "權限",
+    "scopeOption": {
+      "write": "讀寫",
+      "read": "唯讀"
+    },
     "creating": "建立中…",
     "newToken": "新增金鑰",
     "viewerNotice": "你的帳號為唯讀，無法建立金鑰。",
@@ -683,6 +671,7 @@
     "col": {
       "name": "名稱",
       "prefix": "前綴",
+      "scope": "權限",
       "lastUsed": "最後使用",
       "expires": "到期",
       "status": "狀態"
@@ -731,20 +720,25 @@
   },
   "activity": {
     "title": "最近變更",
-    "totalPages": "頁面總數",
-    "users": "使用者",
-    "totalActivities": "活動總數",
-    "mostViews": "最多瀏覽",
-    "popularPages": "熱門頁面",
-    "timeline": "時間軸",
+    "popularPages": "最常閱讀",
     "noActivity": "尚無活動",
     "system": "系統",
-    "actions": {
-      "created": "建立",
-      "updated": "更新",
-      "deleted": "刪除",
-      "verified": "驗證",
-      "imported": "匯入了"
+    "events": {
+      "created": "<user/> 建立了 <page/>",
+      "updated": "<user/> 編輯了 <page/>",
+      "deleted": "<user/> 刪除了 <page/>",
+      "restored": "<user/> 從垃圾桶還原了 <page/>",
+      "reverted": "<user/> 將 <page/> 還原到先前的版本",
+      "commented": "<user/> 在 <page/> 留言",
+      "imported": "<user/> 匯入了 <page/>",
+      "verified": "<user/> 將 <page/> 標記為已審閱",
+      "made_public": "<user/> 將 <page/> 設為公開",
+      "made_private": "<user/> 將 <page/> 設為不公開",
+      "acl_updated": "<user/> 調整了 <page/> 的存取權限",
+      "acl_cleared": "<user/> 移除了 <page/> 的存取限制",
+      "member_added": "<user/> 在群組 <page/> 新增了成員",
+      "member_removed": "<user/> 從群組 <page/> 移除了成員",
+      "other": "<user/> {{action}} <page/>"
     }
   },
   "userProfile": {
@@ -800,12 +794,13 @@
     "deleteForever": "永久刪除"
   },
   "searchResults": {
-    "title": "搜尋：「{{q}}」",
+    "heading": "搜尋",
     "resultCount_one": "找到 {{count}} 筆結果",
     "resultCount_other": "找到 {{count}} 筆結果",
     "all": "全部",
     "searching": "搜尋中…",
-    "noResults": "找不到「{{q}}」的結果"
+    "noResults": "找不到「{{q}}」的結果",
+    "mindmap": "心智圖"
   },
   "dashboard": {
     "title": "儀表板",

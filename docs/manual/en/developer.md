@@ -73,6 +73,8 @@ Everything the UI does goes through the same REST API. Interactive API docs are 
 
 Create a personal token (starting with `jwk_`) under **Profile → API Tokens**, with an expiry in days or none. The token is shown in full only once, carries your own permissions, and should be revoked when no longer needed. Viewer accounts can't create tokens.
 
+Choose **Read & write** or **Read only** when creating it. A read-only token can only make reads such as `GET`; any change returns **403**. When an AI tool only needs to look things up, give it a read-only token.
+
 Send it in the `Authorization` header:
 
 ```bash
@@ -109,6 +111,37 @@ If someone changed the page in the meantime you get a **409**:
 ```
 
 Re-read the latest content, merge, and send again. Omitting `base_version` returns `base_version_required`.
+
+## MCP
+
+JustWiki serves [MCP](https://modelcontextprotocol.io/) (Streamable HTTP) at `/mcp`, so AI tools such as Claude Code or Cursor can search and read the wiki directly. It authenticates with the API tokens above; tools run as the token's owner and only see pages that user can read.
+
+With Claude Code:
+
+```bash
+claude mcp add --transport http justwiki https://wiki.example.com/mcp \
+  --header "Authorization: Bearer jwk_xxxxxxxx"
+```
+
+For other clients, set the MCP server URL to `https://wiki.example.com/mcp` and add the same `Authorization` header. Only clients that can send a custom header are supported for now; OAuth sign-in is not.
+
+Tools:
+
+| Tool | What it does |
+|------|--------------|
+| `search_pages` | Full-text search; returns pages with a matching snippet |
+| `read_page` | A page's Markdown content and version number |
+| `list_child_pages` | A page's children; without a slug, the top-level pages |
+| `get_backlinks` | Pages that link to a page |
+| `create_page` | Create a page, optionally under a parent |
+| `update_page` | Replace a page's title or its whole content |
+| `edit_page` | Replace one unique piece of text in a page |
+
+The three write tools need a read & write token. `update_page` and `edit_page` take the `base_version` you read and are rejected if the page changed since, the same optimistic lock as the REST API. Every change is kept in the page history and notifies watchers as usual.
+
+Reading a page through MCP does not count as a view.
+
+The repository's `skills/justwiki/` is an agent skill that teaches Claude Code how to use these tools well (linking, safe edits, REST fallbacks for tags, delete and revert). Copy it to `~/.claude/skills/` to enable it.
 
 ## How this demo is built
 

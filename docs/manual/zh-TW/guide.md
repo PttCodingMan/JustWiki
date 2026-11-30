@@ -30,11 +30,10 @@ JustWiki 是一套輕量、自架式的小團隊 Wiki。以 Markdown 為核心�
 **團隊**
 - [[zh-collaboration|協作]] — 留言、訂閱通知、版本歷史、併發編輯、定期複查
 - [[zh-permissions|權限與帳號]] — 角色、頁面 ACL、群組、公開頁面、SSO、API Token
-- [[zh-ai|AI 問答]] — 以 wiki 為知識來源的問答助理
 
 **維運**
 - [[zh-admin|管理員指南]] — 網站設定、使用者、Webhook、備份、匯入與匯出
-- [[zh-developer|開發者指南]] — 技術堆疊、本地開發、API
+- [[zh-developer|開發者指南]] — 技術堆疊、本地開發、API、MCP
 
 :::info
 這份手冊本身就是 JustWiki 頁面，用到的語法都會即時渲染。看到想學的寫法，可以直接到 GitHub 上的 `docs/manual/` 看原始 Markdown。

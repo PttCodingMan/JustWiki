@@ -42,7 +42,6 @@
   "sidebar": {
     "recentChanges": "Recent Changes",
     "graphView": "Graph View",
-    "aiChat": "AI Chat",
     "trash": "Trash",
     "reviews": "Reviews",
     "dashboard": "Dashboard",
@@ -69,15 +68,10 @@
   "theme": {
     "title": "Theme",
     "change": "Change theme",
-    "light": "Light",
-    "dark": "Dark",
-    "lavender": "Lavender",
-    "forest": "Forest",
-    "rose": "Rose",
-    "ocean": "Ocean",
-    "sand": "Sand",
-    "sunset": "Sunset",
-    "nord": "Nord",
+    "journal": "Journal",
+    "lamplight": "Lamplight",
+    "plain": "Plain",
+    "plain-dark": "Plain dark",
     "font": "Font",
     "fontMono": "Monospace",
     "fontDefault": "Default"
@@ -327,6 +321,7 @@
       "add": "Add",
       "addFailed": "Failed to add member",
       "removeFailed": "Failed to remove member",
+      "loadMembersFailed": "Failed to load group members",
       "remove": "Remove"
     },
     "media": {
@@ -481,7 +476,6 @@
   },
   "toc": {
     "title": "On this page",
-    "empty": "No headings yet.",
     "label": "Table of contents"
   },
   "searchModal": {
@@ -491,33 +485,16 @@
     "navigate": "navigate",
     "open": "open"
   },
-  "chat": {
-    "title": "AI Chat",
-    "modelLabel": "Model: {{model}}",
-    "clear": "Clear",
-    "empty": "Ask anything about this wiki. Retrieved pages are cited as links.",
-    "inputPlaceholder": "Ask a question…",
-    "stop": "Stop",
-    "send": "Send",
-    "shortcutHint": "Enter to send · Shift+Enter for newline",
-    "thinking": "Thinking…",
-    "errorFallback": "Something went wrong.",
-    "externalImageBlocked": "[external image not loaded: {{name}}]",
-    "disabledTitle": "AI Chat",
-    "disabledIntro": "AI chat is not enabled on this server. Ask an administrator to set",
-    "disabledAnd": "and provide"
-  },
   "graph": {
     "title": "Knowledge Graph",
     "stats": "{{pages}} pages · {{links}} links",
     "emptyTitle": "No pages to visualize",
     "emptyHint": "Create pages with [[wikilinks]] to build your knowledge graph",
-    "selectedLabel": "Selected page",
     "connections_one": "{{count}} connection",
     "connections_other": "{{count}} connections",
     "goToPage": "Go to page",
     "close": "Close",
-    "webglUnavailable": "WebGL unavailable — showing 2D view"
+    "hint": "Drag to move around, scroll to zoom, click a page to see its links."
   },
   "publicView": {
     "loading": "Loading...",
@@ -529,6 +506,12 @@
   },
   "pageEdit": {
     "titlePlaceholder": "Page title",
+    "titleLabel": "Title",
+    "toolbar": "Editing",
+    "status": {
+      "unsaved": "Unsaved changes",
+      "clean": "No changes yet"
+    },
     "publicWarning": "This page is publicly accessible. Any edit will be visible to the world.",
     "shortcutHint": "Press Ctrl+S to save · Type / for commands",
     "draft": {
@@ -675,6 +658,11 @@
     "expires": "Expires",
     "expiresDays": "{{count}} days",
     "expiresNever": "Never",
+    "scope": "Access",
+    "scopeOption": {
+      "write": "Read & write",
+      "read": "Read only"
+    },
     "creating": "Creating...",
     "newToken": "New Token",
     "viewerNotice": "Your account is read-only, so creating tokens is disabled.",
@@ -685,6 +673,7 @@
     "col": {
       "name": "Name",
       "prefix": "Prefix",
+      "scope": "Access",
       "lastUsed": "Last used",
       "expires": "Expires",
       "status": "Status"
@@ -733,20 +722,25 @@
   },
   "activity": {
     "title": "Recent Changes",
-    "totalPages": "Total Pages",
-    "users": "Users",
-    "totalActivities": "Total Activities",
-    "mostViews": "Most Views",
-    "popularPages": "Popular Pages",
-    "timeline": "Timeline",
+    "popularPages": "Most read",
     "noActivity": "No activity yet",
     "system": "system",
-    "actions": {
-      "created": "created",
-      "updated": "updated",
-      "deleted": "deleted",
-      "verified": "verified",
-      "imported": "imported"
+    "events": {
+      "created": "<user/> created <page/>",
+      "updated": "<user/> edited <page/>",
+      "deleted": "<user/> deleted <page/>",
+      "restored": "<user/> restored <page/> from the trash",
+      "reverted": "<user/> reverted <page/> to an earlier version",
+      "commented": "<user/> commented on <page/>",
+      "imported": "<user/> imported <page/>",
+      "verified": "<user/> marked <page/> as reviewed",
+      "made_public": "<user/> made <page/> public",
+      "made_private": "<user/> made <page/> private",
+      "acl_updated": "<user/> changed who can see <page/>",
+      "acl_cleared": "<user/> removed the access rules on <page/>",
+      "member_added": "<user/> added a member to the group <page/>",
+      "member_removed": "<user/> removed a member from the group <page/>",
+      "other": "<user/> {{action}} <page/>"
     }
   },
   "userProfile": {
@@ -802,12 +796,13 @@
     "deleteForever": "Delete forever"
   },
   "searchResults": {
-    "title": "Search: \"{{q}}\"",
+    "heading": "Search",
     "resultCount_one": "{{count}} result found",
     "resultCount_other": "{{count}} results found",
     "all": "All",
     "searching": "Searching...",
-    "noResults": "No results found for \"{{q}}\""
+    "noResults": "No results found for \"{{q}}\"",
+    "mindmap": "Mind map"
   },
   "dashboard": {
     "title": "Dashboard",

@@ -14,6 +14,7 @@ import { wikilink } from './wikilink'
 import { linkInputRule } from './linkInputRule'
 import { mention } from './mention'
 import { math, mathBlockSchema } from './math'
+import { calloutDecorations } from './callout'
 import { tableTooltip } from './tableTooltip'
 import { tablePasteExpand } from './tablePasteExpand'
 import { isStrayPostCompositionEnter, NO_COMPOSITION } from './imeGuard'
@@ -248,146 +249,95 @@ class SlashMenuView {
   }
 }
 
-// ── Wikilink [[ autocomplete ──
+// ── Cursor-anchored autocomplete list shared by the [[ and @ menus ──
+// Subclasses fill `this.items`, and implement `labels(item)` → [title, sub]
+// and `select(item)`.
 
-class WikilinkMenu {
-  constructor(emptyLabel) {
+class CursorMenu {
+  constructor(className, emptyLabel) {
     this.emptyLabel = emptyLabel
     this.el = document.createElement('div')
-    this.el.className = 'wikilink-menu'
+    this.el.className = className
     this.el.style.display = 'none'
     document.body.appendChild(this.el)
-
-    this.pages = []
-    this.filtered = []
+    this.items = []
     this.selectedIndex = 0
     this.active = false
-    this.triggerPos = null  // doc position where [[ starts
-    this._lastQuery = null
-    this._lastPagesCount = -1  // -1 forces a render on first show()
-
-    // Cache pages list
-    this.loadPages()
+    this.triggerPos = null // doc position where the trigger text starts
+    this.lastQuery = null
   }
 
-  async loadPages() {
-    try {
-      const res = await api.get('/pages')
-      this.pages = (res.data.pages || res.data || []).map((p) => ({
-        slug: p.slug,
-        title: p.title,
-      }))
-    } catch { /* ignore */ }
-  }
-
-  show(view, from, query) {
-    if (this.active && this.triggerPos === from && this._lastQuery === query
-        && this._lastPagesCount === this.pages.length) {
-      // Re-position only — query and page list unchanged, no need to re-render
-      const coords = view.coordsAtPos(view.state.selection.head)
-      this.el.style.left = coords.left + 'px'
-      this.el.style.top = (coords.bottom + 4) + 'px'
-      return
-    }
-    this._lastQuery = query
-    this._lastPagesCount = this.pages.length
-    this.active = true
-    this.triggerPos = from
-    this.filter(query)
-
-    // Position near cursor
+  place(view) {
     const coords = view.coordsAtPos(view.state.selection.head)
-    this.el.style.position = 'fixed'
-    this.el.style.left = coords.left + 'px'
-    this.el.style.top = (coords.bottom + 4) + 'px'
-    this.el.style.display = ''
-    this.el.style.zIndex = '200'
+    Object.assign(this.el.style, {
+      position: 'fixed', left: coords.left + 'px', top: (coords.bottom + 4) + 'px', display: '', zIndex: '200',
+    })
   }
 
   hide() {
     this.active = false
     this.el.style.display = 'none'
     this.triggerPos = null
-    this._lastQuery = null
-    this._lastPagesCount = -1
-  }
-
-  filter(query) {
-    const q = query.toLowerCase()
-    this.filtered = this.pages.filter(
-      (p) => p.title.toLowerCase().includes(q) || p.slug.toLowerCase().includes(q)
-    ).slice(0, 8)
-    this.selectedIndex = 0
-    this.render()
+    this.lastQuery = null
   }
 
   render() {
     this.el.innerHTML = ''
-    if (this.filtered.length === 0) {
+    if (this.items.length === 0) {
       const empty = document.createElement('div')
       empty.className = 'wikilink-menu-empty'
       empty.textContent = this.emptyLabel
       this.el.appendChild(empty)
       return
     }
-    this.filtered.forEach((page, i) => {
-      const item = document.createElement('div')
-      item.className = 'wikilink-menu-item' + (i === this.selectedIndex ? ' active' : '')
-      item.innerHTML = `
-        <span class="wikilink-menu-title">${page.title}</span>
-        <span class="wikilink-menu-slug">/${page.slug}</span>
-      `
-      item.addEventListener('mouseenter', () => {
+    this.items.forEach((item, i) => {
+      const row = document.createElement('div')
+      row.className = 'wikilink-menu-item' + (i === this.selectedIndex ? ' active' : '')
+      // Titles and names are user-controlled — build nodes with textContent
+      // so markup in them can't inject HTML into the menu.
+      const [titleText, subText] = this.labels(item)
+      const title = document.createElement('span')
+      title.className = 'wikilink-menu-title'
+      title.textContent = titleText
+      const sub = document.createElement('span')
+      sub.className = 'wikilink-menu-slug'
+      sub.textContent = subText
+      row.append(title, sub)
+      row.addEventListener('mouseenter', () => {
         this.selectedIndex = i
         this.render()
       })
-      item.addEventListener('mousedown', (e) => {
+      row.addEventListener('mousedown', (e) => {
         e.preventDefault()
-        this.select(page)
+        this.select(item)
       })
-      this.el.appendChild(item)
+      this.el.appendChild(row)
     })
   }
 
-  select(page) {
-    if (!this._view || this.triggerPos == null) return
-    const { state, dispatch } = this._view
-    const to = state.selection.head
-    const nodeType = state.schema.nodes.wikilink
-    if (!nodeType) {
-      // Schema not registered yet — fall back to plain text so typing still works.
-      const text = `[[${page.slug}|${page.title}]]`
-      dispatch(state.tr.replaceWith(this.triggerPos, to, state.schema.text(text)))
-    } else {
-      const node = nodeType.create({
-        slug: page.slug,
-        display: page.title,
-        transclusion: false,
-      })
-      dispatch(state.tr.replaceWith(this.triggerPos, to, node))
-    }
-    this.hide()
+  // Replace the trigger text (triggerPos..cursor) with `content`.
+  replaceTrigger(content) {
+    const { state } = this._view
+    return state.tr.replaceWith(this.triggerPos, state.selection.head, content)
   }
 
   handleKeyDown(view, event) {
     if (!this.active) return false
     if (event.isComposing || event.keyCode === 229) return false
-    if (event.key === 'ArrowDown') {
+    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key]
+    if (step) {
       event.preventDefault()
-      this.selectedIndex = Math.min(this.selectedIndex + 1, this.filtered.length - 1)
-      this.render()
-      return true
-    }
-    if (event.key === 'ArrowUp') {
-      event.preventDefault()
-      this.selectedIndex = Math.max(this.selectedIndex - 1, 0)
+      this.selectedIndex = step > 0
+        ? Math.min(this.selectedIndex + 1, this.items.length - 1)
+        : Math.max(this.selectedIndex - 1, 0)
       this.render()
       return true
     }
     if (event.key === 'Enter' || event.key === 'Tab') {
+      if (this.items.length === 0 && this.passEmptyEnter) return false
       event.preventDefault()
-      const page = this.filtered[this.selectedIndex]
-      if (page) this.select(page)
+      const item = this.items[this.selectedIndex]
+      if (item) this.select(item)
       return true
     }
     if (event.key === 'Escape') {
@@ -403,27 +353,72 @@ class WikilinkMenu {
   }
 }
 
+// ── Wikilink [[ autocomplete ──
+
+class WikilinkMenu extends CursorMenu {
+  constructor(emptyLabel) {
+    super('wikilink-menu', emptyLabel)
+    this.pages = []
+    this._lastPagesCount = -1 // -1 forces a render on first show()
+    this.loadPages()
+  }
+
+  async loadPages() {
+    try {
+      const res = await api.get('/pages')
+      this.pages = (res.data.pages || res.data || []).map((p) => ({ slug: p.slug, title: p.title }))
+    } catch { /* ignore */ }
+  }
+
+  show(view, from, query) {
+    const unchanged = this.active && this.triggerPos === from && this.lastQuery === query
+      && this._lastPagesCount === this.pages.length
+    if (!unchanged) {
+      // Re-render only when the query or page list changed; otherwise just re-position.
+      this.lastQuery = query
+      this._lastPagesCount = this.pages.length
+      this.active = true
+      this.triggerPos = from
+      const q = query.toLowerCase()
+      this.items = this.pages.filter(
+        (p) => p.title.toLowerCase().includes(q) || p.slug.toLowerCase().includes(q)
+      ).slice(0, 8)
+      this.selectedIndex = 0
+      this.render()
+    }
+    this.place(view)
+  }
+
+  hide() {
+    super.hide()
+    this._lastPagesCount = -1
+  }
+
+  labels(page) {
+    return [page.title, `/${page.slug}`]
+  }
+
+  select(page) {
+    if (!this._view || this.triggerPos == null) return
+    const { state, dispatch } = this._view
+    const nodeType = state.schema.nodes.wikilink
+    dispatch(this.replaceTrigger(nodeType
+      ? nodeType.create({ slug: page.slug, display: page.title, transclusion: false })
+      // Schema not registered yet — fall back to plain text so typing still works.
+      : state.schema.text(`[[${page.slug}|${page.title}]]`)))
+    this.hide()
+  }
+}
+
 const wikilinkPluginKey = new PluginKey('wikilink-autocomplete')
 
 // ── Mention `@` / `@@` autocomplete ──
 
-class MentionMenu {
+class MentionMenu extends CursorMenu {
   constructor({ pageSlug, emptyLabel }) {
+    super('wikilink-menu mention-menu', emptyLabel)
     this.pageSlug = pageSlug
-    this.emptyLabel = emptyLabel
-    this.el = document.createElement('div')
-    this.el.className = 'wikilink-menu mention-menu'
-    this.el.style.display = 'none'
-    document.body.appendChild(this.el)
-
-    this.users = []
-    this.groups = []
-    this.combined = []
-    this.selectedIndex = 0
-    this.active = false
-    this.triggerPos = null
-    this.isGroup = false
-    this.lastQuery = null
+    this.passEmptyEnter = true // Enter with no candidates types a newline
     this._fetchSeq = 0
   }
 
@@ -444,21 +439,14 @@ class MentionMenu {
         groups = res.data.groups || []
       } else {
         const res = await api.get('/users/search', { params: { q: query, limit: 10 } })
-        users = (res.data || []).map((u) => ({
-          username: u.username,
-          display_name: u.display_name || '',
-        }))
+        users = (res.data || []).map((u) => ({ username: u.username, display_name: u.display_name || '' }))
       }
       // Drop out-of-order responses so a slow earlier request can't paint
       // stale rows over a fresher one.
       if (seq !== this._fetchSeq) return
-      this.users = users
-      this.groups = groups
-      this.combined = isGroup
+      this.items = isGroup
         ? groups.map((g) => ({ kind: 'group', name: g.name, sub: g.description }))
-        : [
-            ...users.map((u) => ({ kind: 'user', name: u.username, sub: u.display_name })),
-          ]
+        : users.map((u) => ({ kind: 'user', name: u.username, sub: u.display_name }))
       this.selectedIndex = 0
       this.render()
     } catch {
@@ -469,112 +457,29 @@ class MentionMenu {
   show(view, triggerPos, query, isGroup) {
     this.active = true
     this.triggerPos = triggerPos
-    this.isGroup = isGroup
     this.lastQuery = query
-
-    const coords = view.coordsAtPos(view.state.selection.head)
-    this.el.style.position = 'fixed'
-    this.el.style.left = coords.left + 'px'
-    this.el.style.top = (coords.bottom + 4) + 'px'
-    this.el.style.display = ''
-    this.el.style.zIndex = '200'
-
+    this.place(view)
     this.fetchCandidates(query, isGroup)
   }
 
-  hide() {
-    this.active = false
-    this.el.style.display = 'none'
-    this.triggerPos = null
-    this.lastQuery = null
-  }
-
-  render() {
-    this.el.innerHTML = ''
-    if (this.combined.length === 0) {
-      const empty = document.createElement('div')
-      empty.className = 'wikilink-menu-empty'
-      empty.textContent = this.emptyLabel
-      this.el.appendChild(empty)
-      return
-    }
-    this.combined.forEach((item, i) => {
-      const row = document.createElement('div')
-      row.className = 'wikilink-menu-item' + (i === this.selectedIndex ? ' active' : '')
-      const sigil = item.kind === 'group' ? '@@' : '@'
-      const escName = item.name.replace(/[<>&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]))
-      const escSub = (item.sub || '').replace(/[<>&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]))
-      row.innerHTML = `
-        <span class="wikilink-menu-title">${sigil}${escName}</span>
-        <span class="wikilink-menu-slug">${escSub}</span>
-      `
-      row.addEventListener('mouseenter', () => {
-        this.selectedIndex = i
-        this.render()
-      })
-      row.addEventListener('mousedown', (e) => {
-        e.preventDefault()
-        this.select(item)
-      })
-      this.el.appendChild(row)
-    })
+  labels(item) {
+    return [`${item.kind === 'group' ? '@@' : '@'}${item.name}`, item.sub || '']
   }
 
   select(item) {
     if (!this._view || this.triggerPos == null) return
     const { state, dispatch } = this._view
-    const to = state.selection.head
     const nodeType = state.schema.nodes.mention
     if (!nodeType) {
-      const sigil = item.kind === 'group' ? '@@' : '@'
-      const text = `${sigil}${item.name} `
-      dispatch(state.tr.replaceWith(this.triggerPos, to, state.schema.text(text)))
+      dispatch(this.replaceTrigger(state.schema.text(`${this.labels(item)[0]} `)))
     } else {
-      const node = nodeType.create({
-        name: item.name,
-        group: item.kind === 'group',
-      })
       // Insert the node + a trailing space so the user can keep typing
       // without the next keystroke being absorbed into the atom node.
-      const tr = state.tr.replaceWith(this.triggerPos, to, node)
-      tr.insertText(' ', tr.mapping.map(to))
+      const tr = this.replaceTrigger(nodeType.create({ name: item.name, group: item.kind === 'group' }))
+      tr.insertText(' ', tr.mapping.map(state.selection.head))
       dispatch(tr)
     }
     this.hide()
-  }
-
-  handleKeyDown(view, event) {
-    if (!this.active) return false
-    if (event.isComposing || event.keyCode === 229) return false
-    if (event.key === 'ArrowDown') {
-      event.preventDefault()
-      this.selectedIndex = Math.min(this.selectedIndex + 1, this.combined.length - 1)
-      this.render()
-      return true
-    }
-    if (event.key === 'ArrowUp') {
-      event.preventDefault()
-      this.selectedIndex = Math.max(this.selectedIndex - 1, 0)
-      this.render()
-      return true
-    }
-    if (event.key === 'Enter' || event.key === 'Tab') {
-      if (this.combined.length === 0) return false
-      event.preventDefault()
-      const item = this.combined[this.selectedIndex]
-      if (item) this.select(item)
-      return true
-    }
-    if (event.key === 'Escape') {
-      event.preventDefault()
-      this.hide()
-      return true
-    }
-    return false
-  }
-
-  destroy() {
-    this.el.remove()
   }
 }
 
@@ -908,6 +813,7 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
         .use(commonmark)
         .use(gfm)
         .use(math)
+        .use(calloutDecorations)
         .use(changePlugin)
         .use(clipboard)
         .use(history)

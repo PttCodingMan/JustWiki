@@ -1,4 +1,7 @@
+import json
 import re
+
+from app.services.acl import list_readable_page_ids
 
 # Index-side: FTS5 trigram tokenizer slides a 3-char window over the raw text,
 # so we don't need to pre-segment. Kept as a no-op for callers/tests that import it.
@@ -121,6 +124,225 @@ def build_like_words(question: str) -> list[str]:
                 add(run[i : i + 2])
 
     return out
+
+
+# ── Querying ───────────────────────────────────────────────────────────────
+
+
+def snippet_text(text: str, query: str, max_len: int = 200) -> str:
+    """Plain-text window of ``text`` around the first query-word match."""
+    query_words = [w for w in query.split() if w]
+    if not query_words:
+        return text[:max_len]
+
+    # Find the first matching position
+    lower_text = text.lower()
+    best_pos = len(text)
+    for w in query_words:
+        pos = lower_text.find(w.lower())
+        if pos != -1 and pos < best_pos:
+            best_pos = pos
+
+    if best_pos == len(text):
+        best_pos = 0
+
+    start = max(0, best_pos - 60)
+    end = min(len(text), start + max_len)
+    snippet = text[start:end]
+    if start > 0:
+        snippet = "..." + snippet
+    if end < len(text):
+        snippet = snippet + "..."
+
+    return snippet
+
+
+async def _search_fts(db, fts_query, tag, readable_json, per_page, offset):
+    """Full-text search via FTS5 MATCH (trigram or unicode61)."""
+    if tag:
+        count_sql = """
+            SELECT COUNT(DISTINCT p.id) as cnt
+            FROM search_index
+            JOIN pages p ON CAST(search_index.page_id AS INTEGER) = p.id
+            JOIN page_tags pt ON pt.page_id = p.id
+            JOIN tags t ON t.id = pt.tag_id
+            WHERE search_index MATCH ? AND t.name = ? AND p.deleted_at IS NULL
+              AND p.id IN (SELECT value FROM json_each(?))
+        """
+        count_rows = await db.execute_fetchall(count_sql, [fts_query, tag, readable_json])
+        total = count_rows[0]["cnt"]
+
+        search_sql = """
+            SELECT DISTINCT p.id, p.slug, p.title, p.content_md, p.updated_at, p.view_count, p.page_type
+            FROM search_index
+            JOIN pages p ON CAST(search_index.page_id AS INTEGER) = p.id
+            JOIN page_tags pt ON pt.page_id = p.id
+            JOIN tags t ON t.id = pt.tag_id
+            WHERE search_index MATCH ? AND t.name = ? AND p.deleted_at IS NULL
+              AND p.id IN (SELECT value FROM json_each(?))
+            ORDER BY search_index.rank
+            LIMIT ? OFFSET ?
+        """
+        rows = await db.execute_fetchall(
+            search_sql, [fts_query, tag, readable_json, per_page, offset]
+        )
+    else:
+        count_sql = """
+            SELECT COUNT(*) as cnt
+            FROM search_index
+            JOIN pages p ON CAST(search_index.page_id AS INTEGER) = p.id
+            WHERE search_index MATCH ? AND p.deleted_at IS NULL
+              AND p.id IN (SELECT value FROM json_each(?))
+        """
+        count_rows = await db.execute_fetchall(count_sql, [fts_query, readable_json])
+        total = count_rows[0]["cnt"]
+
+        search_sql = """
+            SELECT p.id, p.slug, p.title, p.content_md, p.updated_at, p.view_count, p.page_type
+            FROM search_index
+            JOIN pages p ON CAST(search_index.page_id AS INTEGER) = p.id
+            WHERE search_index MATCH ? AND p.deleted_at IS NULL
+              AND p.id IN (SELECT value FROM json_each(?))
+            ORDER BY search_index.rank
+            LIMIT ? OFFSET ?
+        """
+        rows = await db.execute_fetchall(
+            search_sql, [fts_query, readable_json, per_page, offset]
+        )
+    return rows, total
+
+
+async def _search_like(db, words, tag, readable_json, per_page, offset):
+    """LIKE-based fallback for queries shorter than 3 characters.
+
+    Matches any term (OR semantics) to stay consistent with the FTS path.
+    `%` and `_` in user input are escaped so they are treated literally.
+    """
+    like_clauses = " OR ".join(
+        f"p.title LIKE ? ESCAPE '{LIKE_ESCAPE}' "
+        f"OR p.content_md LIKE ? ESCAPE '{LIKE_ESCAPE}'"
+        for _ in words
+    )
+    like_clauses = f"({like_clauses})"
+    like_params = []
+    for w in words:
+        pattern = f"%{escape_like(w)}%"
+        like_params.extend([pattern, pattern])
+
+    if tag:
+        count_sql = f"""
+            SELECT COUNT(DISTINCT p.id) as cnt
+            FROM pages p
+            JOIN page_tags pt ON pt.page_id = p.id
+            JOIN tags t ON t.id = pt.tag_id
+            WHERE {like_clauses} AND t.name = ? AND p.deleted_at IS NULL
+              AND p.id IN (SELECT value FROM json_each(?))
+        """
+        count_rows = await db.execute_fetchall(
+            count_sql, like_params + [tag, readable_json]
+        )
+        total = count_rows[0]["cnt"]
+
+        search_sql = f"""
+            SELECT DISTINCT p.id, p.slug, p.title, p.content_md, p.updated_at, p.view_count, p.page_type
+            FROM pages p
+            JOIN page_tags pt ON pt.page_id = p.id
+            JOIN tags t ON t.id = pt.tag_id
+            WHERE {like_clauses} AND t.name = ? AND p.deleted_at IS NULL
+              AND p.id IN (SELECT value FROM json_each(?))
+            ORDER BY p.updated_at DESC
+            LIMIT ? OFFSET ?
+        """
+        rows = await db.execute_fetchall(
+            search_sql, like_params + [tag, readable_json, per_page, offset]
+        )
+    else:
+        count_sql = f"""
+            SELECT COUNT(*) as cnt
+            FROM pages p
+            WHERE {like_clauses} AND p.deleted_at IS NULL
+              AND p.id IN (SELECT value FROM json_each(?))
+        """
+        count_rows = await db.execute_fetchall(
+            count_sql, like_params + [readable_json]
+        )
+        total = count_rows[0]["cnt"]
+
+        search_sql = f"""
+            SELECT p.id, p.slug, p.title, p.content_md, p.updated_at, p.view_count, p.page_type
+            FROM pages p
+            WHERE {like_clauses} AND p.deleted_at IS NULL
+              AND p.id IN (SELECT value FROM json_each(?))
+            ORDER BY p.updated_at DESC
+            LIMIT ? OFFSET ?
+        """
+        rows = await db.execute_fetchall(
+            search_sql, like_params + [readable_json, per_page, offset]
+        )
+    return rows, total
+
+
+async def _list_by_tag(db, tag, readable_json, per_page, offset):
+    """Browse every readable page carrying ``tag`` (no search terms)."""
+    where = """
+        FROM pages p
+        JOIN page_tags pt ON pt.page_id = p.id
+        JOIN tags t ON t.id = pt.tag_id
+        WHERE t.name = ? AND p.deleted_at IS NULL
+          AND p.id IN (SELECT value FROM json_each(?))
+    """
+    count_rows = await db.execute_fetchall(
+        f"SELECT COUNT(DISTINCT p.id) as cnt {where}", (tag, readable_json)
+    )
+    rows = await db.execute_fetchall(
+        f"""SELECT DISTINCT p.id, p.slug, p.title, p.content_md, p.updated_at,
+                   p.view_count, p.page_type
+            {where}
+            ORDER BY p.updated_at DESC
+            LIMIT ? OFFSET ?""",
+        (tag, readable_json, per_page, offset),
+    )
+    return rows, count_rows[0]["cnt"]
+
+
+async def search_readable_pages(
+    db, user: dict, q: str, tag: str | None, page: int, per_page: int
+) -> tuple[list, int]:
+    """Search the pages ``user`` can read. Returns ``(rows, total)``.
+
+    With no usable search terms but a ``tag``, lists every readable page with
+    that tag (the Home page's tag chips link here with an empty query).
+    """
+    offset = (page - 1) * per_page
+
+    fts_query = build_fts_query(q)
+    like_words = build_like_words(q)
+    tag_only = fts_query is None and not like_words
+    if tag_only and not tag:
+        return [], 0
+
+    readable = await list_readable_page_ids(db, user)
+    if not readable:
+        return [], 0
+    readable_json = json.dumps(list(readable))
+
+    if tag_only:
+        return await _list_by_tag(db, tag, readable_json, per_page, offset)
+
+    rows: list = []
+    total = 0
+    if fts_query is not None:
+        rows, total = await _search_fts(
+            db, fts_query, tag, readable_json, per_page, offset
+        )
+    # FTS may legitimately return zero rows when the question's trigrams don't
+    # overlap any indexed page (typical for natural-language CJK questions).
+    # Fall back to LIKE — slower but matches keywords as substrings.
+    if total == 0 and like_words:
+        rows, total = await _search_like(
+            db, like_words, tag, readable_json, per_page, offset
+        )
+    return rows, total
 
 
 # ── Index maintenance ──────────────────────────────────────────────────────

@@ -61,14 +61,7 @@ export default function TableOfContents({ headings }) {
     }
   }
 
-  if (!headings || headings.length === 0) {
-    return (
-      <div className="toc-rail toc-empty">
-        <h3 className="toc-title">{t('toc.title')}</h3>
-        <p className="text-xs text-text-secondary">{t('toc.empty')}</p>
-      </div>
-    )
-  }
+  if (!headings || headings.length === 0) return null
 
   return (
     <nav className="toc-rail" aria-label={t('toc.label')}>

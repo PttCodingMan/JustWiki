@@ -6,7 +6,7 @@ Write your first page and get to know the UI in five minutes.
 
 ![Main UI](/api/media/hero-en.png)
 
-- **Left sidebar** — the page tree, bookmarks, and entries for Recent Changes, Graph View, AI Chat, Reviews and Trash
+- **Left sidebar** — the page tree, bookmarks, and entries for Recent Changes, Graph View, Reviews and Trash
 - **Center** — the page itself; above it are Edit, History, Watch, Bookmark and **⋯ More actions** (export, permissions, public sharing, review settings, delete…)
 - **Right** — the table of contents, built from the page's headings
 - **Top bar** — New Page, Search, the notification bell, theme menu, language switcher and your profile menu

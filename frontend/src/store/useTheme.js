@@ -1,50 +1,25 @@
 import { create } from 'zustand'
 
 export const themes = {
-  light: {
-    name: 'Light',
+  journal: {
+    name: 'Journal',
     dark: false,
-    preview: ['#ffffff', '#f8fafc', '#2563eb', '#1d4ed8'],
+    preview: ['#f4f2ec', '#fcfbf8', '#24406b', '#c9d3b6'],
   },
-  dark: {
-    name: 'Dark',
+  lamplight: {
+    name: 'Lamplight',
     dark: true,
-    preview: ['#0f172a', '#1e293b', '#3b82f6', '#60a5fa'],
+    preview: ['#1b1a18', '#232220', '#a9bfde', '#4b5741'],
   },
-  lavender: {
-    name: 'Lavender',
+  plain: {
+    name: 'Plain',
     dark: false,
-    preview: ['#f2eae0', '#bda6ce', '#9b8ec7', '#b4d3d9'],
+    preview: ['#f6f6f4', '#ffffff', '#24406b', '#c9d3b6'],
   },
-  forest: {
-    name: 'Forest',
+  'plain-dark': {
+    name: 'Plain dark',
     dark: true,
-    preview: ['#091413', '#285a48', '#408a71', '#b0e4cc'],
-  },
-  rose: {
-    name: 'Rose',
-    dark: false,
-    preview: ['#fff5f8', '#fbc3c1', '#faacbf', '#fe81d4'],
-  },
-  ocean: {
-    name: 'Ocean',
-    dark: true,
-    preview: ['#1a3263', '#547792', '#efd2b0', '#ffc570'],
-  },
-  sand: {
-    name: 'Sand',
-    dark: false,
-    preview: ['#f3e4c9', '#babf94', '#bfa28c', '#a98b76'],
-  },
-  sunset: {
-    name: 'Sunset',
-    dark: true,
-    preview: ['#1a1410', '#c44a3a', '#d97a2b', '#f2d479'],
-  },
-  nord: {
-    name: 'Nord',
-    dark: true,
-    preview: ['#021a54', '#0d1a3a', '#ff85bb', '#ffcee3'],
+    preview: ['#18191b', '#202124', '#a9bfde', '#4b5741'],
   },
 }
 
@@ -58,16 +33,30 @@ export const fonts = {
 }
 
 const DEFAULT_FONT = 'sans'
+const DEFAULT_LIGHT_THEME = 'journal'
+const DEFAULT_DARK_THEME = 'lamplight'
+
+function systemPrefersDark() {
+  return typeof window !== 'undefined'
+    && typeof window.matchMedia === 'function'
+    && window.matchMedia('(prefers-color-scheme: dark)').matches
+}
+
+function defaultTheme() {
+  return systemPrefersDark() ? DEFAULT_DARK_THEME : DEFAULT_LIGHT_THEME
+}
 
 function applyFont(fontId) {
   document.documentElement.setAttribute('data-font', fontId)
 }
 
 function applyTheme(themeId) {
-  const theme = themes[themeId] || themes.sand
+  const theme = themes[themeId] || themes[DEFAULT_LIGHT_THEME]
   const root = document.documentElement
   root.setAttribute('data-theme', themeId)
   root.classList.toggle('dark', theme.dark)
+  // public/theme-init.js 在 React 載入前讀這個值，才能不靠主題清單就套上 .dark
+  safeSet('theme-dark', theme.dark ? '1' : '0')
 }
 
 // Some privacy modes (Safari in private browsing, sandboxed iframes) throw on
@@ -91,7 +80,7 @@ function safeSet(key, value) {
 }
 
 const useTheme = create((set) => ({
-  theme: safeGet('theme') || 'sand',
+  theme: safeGet('theme') || DEFAULT_LIGHT_THEME,
   dark: false,
   font: safeGet('font') || DEFAULT_FONT,
 
@@ -110,7 +99,7 @@ const useTheme = create((set) => ({
 
   init: () => {
     const saved = safeGet('theme')
-    const themeId = saved && themes[saved] ? saved : 'sand'
+    const themeId = saved && themes[saved] ? saved : defaultTheme()
     const savedFont = safeGet('font')
     const fontId = savedFont && fonts[savedFont] ? savedFont : DEFAULT_FONT
     applyTheme(themeId)

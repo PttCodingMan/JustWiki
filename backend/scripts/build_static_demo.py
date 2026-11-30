@@ -49,7 +49,6 @@ MANUAL_PAGES = [
     ("zh-browse", "zh-TW/browse.md", "搜尋與瀏覽", "zh-guide", "document"),
     ("zh-collaboration", "zh-TW/collaboration.md", "協作", "zh-guide", "document"),
     ("zh-permissions", "zh-TW/permissions.md", "權限與帳號", "zh-guide", "document"),
-    ("zh-ai", "zh-TW/ai.md", "AI 問答", "zh-guide", "document"),
     ("zh-admin", "zh-TW/admin.md", "管理員指南", "zh-guide", "document"),
     ("zh-developer", "zh-TW/developer.md", "開發者指南", "zh-guide", "document"),
     ("en-guide", "en/guide.md", "User Guide (English)", "index", "document"),
@@ -63,7 +62,6 @@ MANUAL_PAGES = [
     ("en-browse", "en/browse.md", "Search & Browse", "en-guide", "document"),
     ("en-collaboration", "en/collaboration.md", "Collaboration", "en-guide", "document"),
     ("en-permissions", "en/permissions.md", "Permissions & Accounts", "en-guide", "document"),
-    ("en-ai", "en/ai.md", "AI Chat", "en-guide", "document"),
     ("en-admin", "en/admin.md", "Admin Guide", "en-guide", "document"),
     ("en-developer", "en/developer.md", "Developer Guide", "en-guide", "document"),
 ]
@@ -77,7 +75,6 @@ def _configure_env(tmp: Path) -> None:
         "DB_PATH": str(tmp / "just-wiki.db"),
         "MEDIA_DIR": str(tmp / "media"),
         "ANONYMOUS_READ": "true",
-        "AI_ENABLED": "false",
         "CHECK_UPDATES": "false",
         # Throwaway values: the database never leaves this temp directory.
         "SECRET_KEY": os.urandom(32).hex(),
@@ -187,7 +184,6 @@ GLOBAL_ENDPOINTS = [
     "/tags",
     "/activity?page=1&per_page=100",
     "/activity/stats",
-    "/ai/status",
     "/bookmarks",
     "/notifications",
     "/groups",

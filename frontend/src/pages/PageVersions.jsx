@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import api from '../api/client'
+import ConfirmDialog from '../components/ConfirmDialog'
 
 function DiffViewer({ oldText, newText, v1, v2 }) {
   const { t } = useTranslation()
@@ -155,7 +156,7 @@ export default function PageVersions() {
   if (loading) return <div className="text-text-secondary">{t('common.loading')}</div>
 
   return (
-    <div className="max-w-5xl mx-auto">
+    <div className="max-w-5xl">
       <div className="flex items-center justify-between mb-6">
         <div className="flex items-center gap-3">
           <button
@@ -183,7 +184,7 @@ export default function PageVersions() {
         <div className="grid grid-cols-[280px_1fr] gap-6">
           {/* Timeline */}
           <div className="space-y-1">
-            <div className="text-xs font-semibold text-text-secondary uppercase tracking-wider mb-3">
+            <div className="text-xs font-semibold text-text-secondary mb-3">
               {t('versions.list', { count: versions.length })}
             </div>
             {versions.map((v) => (
@@ -199,9 +200,9 @@ export default function PageVersions() {
                     setSelectedV1(null)
                   } else if (selectedV2 === v.version_num) {
                     setSelectedV2(null)
-                  } else if (!selectedV1) {
+                  } else if (selectedV1 == null) {
                     setSelectedV1(v.version_num)
-                  } else if (!selectedV2) {
+                  } else if (selectedV2 == null) {
                     setSelectedV2(v.version_num)
                   } else {
                     setSelectedV1(selectedV2)
@@ -260,32 +261,16 @@ export default function PageVersions() {
         </div>
       )}
 
-      {/* Revert confirmation modal */}
-      {confirmRevert && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-          <div className="bg-surface rounded-xl shadow-xl p-6 max-w-sm w-full mx-4">
-            <h3 className="text-lg font-semibold text-text mb-2">{t('versions.confirmTitle', { v: confirmRevert })}</h3>
-            <p className="text-sm text-text-secondary mb-4">
-              {t('versions.confirmBody')}
-            </p>
-            <div className="flex justify-end gap-2">
-              <button
-                onClick={() => setConfirmRevert(null)}
-                className="px-3 py-1.5 text-sm text-text-secondary rounded-lg hover:bg-surface-hover"
-              >
-                {t('versions.cancel')}
-              </button>
-              <button
-                onClick={() => handleRevert(confirmRevert)}
-                disabled={reverting}
-                className="px-3 py-1.5 text-sm bg-primary text-primary-text rounded-lg hover:bg-primary-hover disabled:opacity-50"
-              >
-                {reverting ? t('versions.reverting') : t('versions.revert')}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ConfirmDialog
+        open={confirmRevert != null}
+        title={t('versions.confirmTitle', { v: confirmRevert })}
+        description={t('versions.confirmBody')}
+        cancelLabel={t('versions.cancel')}
+        confirmLabel={reverting ? t('versions.reverting') : t('versions.revert')}
+        busy={reverting}
+        onConfirm={() => handleRevert(confirmRevert)}
+        onCancel={() => setConfirmRevert(null)}
+      />
     </div>
   )
 }

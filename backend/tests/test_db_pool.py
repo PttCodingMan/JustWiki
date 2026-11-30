@@ -100,3 +100,20 @@ async def test_proxy_errors_when_no_scope_bound():
     err = await in_blank_context()
     assert err is not None
     assert "outside a request" in str(err)
+
+
+@pytest.mark.asyncio
+async def test_close_db_closes_borrowed_readers():
+    """A reader still borrowed by a request when the pool closes (backup
+    restore swaps the DB file mid-request) is closed too, and isn't handed
+    back to the discarded pool on release."""
+    from app.database import close_db
+
+    async with request_db_context() as reader:
+        pool = _get_pool()
+        await reader.execute("SELECT 1")
+        await close_db()
+        with pytest.raises(ValueError):
+            await reader.execute("SELECT 1")
+    assert not pool._readers
+    assert not pool._all_readers

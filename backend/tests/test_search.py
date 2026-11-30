@@ -172,7 +172,7 @@ async def test_search_cjk_natural_language_question(auth_client):
     """A CJK question whose keywords appear in the page (but the question
     itself is not a substring of the page) must still find that page.
 
-    This is the regression for the AI chat bug where '志工相關的頁面在哪'
+    This is the regression for the bug where '志工相關的頁面在哪'
     found nothing despite a page containing '志工'.
     """
     created = await auth_client.post("/api/pages", json={
@@ -212,3 +212,66 @@ async def test_search_or_semantics_in_like_fallback(auth_client):
     # OR semantics: both pages should appear even though neither contains both terms.
     assert alpha_slug in slugs
     assert beta_slug in slugs
+
+
+@pytest.mark.asyncio
+async def test_search_snippet_shows_readable_text_not_markdown_syntax(auth_client):
+    await auth_client.post("/api/pages", json={
+        "title": "Snippet Source",
+        "content_md": (
+            "# Deploy guide\n\n"
+            "> **Note:** read [[AbCd1234|the checklist]] and ![diagram](/api/media/x.png) first.\n\n"
+            "- Run `make deploy` on the [staging host](https://example.com)\n"
+            ":::warning\nNever skip ~~the~~ backups\n:::\n"
+        ),
+    })
+    response = await auth_client.get("/api/search", params={"q": "checklist"})
+    snippet = next(r["snippet"] for r in response.json()["results"] if r["title"] == "Snippet Source")
+    assert snippet == (
+        "Deploy guide Note: read the <mark>checklist</mark> and diagram first. "
+        "Run make deploy on the staging host Never skip the backups"
+    )
+
+
+@pytest.mark.asyncio
+async def test_search_snippet_separates_list_items(auth_client):
+    await auth_client.post("/api/pages", json={
+        "title": "Feature map",
+        "content_md": "- Editing\n  - Markdown\n  - Slash commands\n- Search\n",
+    })
+    response = await auth_client.get("/api/search", params={"q": "Markdown"})
+    snippet = next(r["snippet"] for r in response.json()["results"] if r["title"] == "Feature map")
+    assert snippet == "Editing · <mark>Markdown</mark> · Slash commands · Search"
+
+
+@pytest.mark.asyncio
+async def test_search_by_tag_alone(auth_client):
+    """Home's tag chips link to /search?q=&tag=… — a tag with no query lists
+    every readable page carrying that tag."""
+    tagged = (await auth_client.post("/api/pages", json={
+        "title": "Tag Only A", "content_md": "alpha",
+    })).json()["slug"]
+    other = (await auth_client.post("/api/pages", json={
+        "title": "Tag Only B", "content_md": "beta",
+    })).json()["slug"]
+    await auth_client.post(f"/api/pages/{tagged}/tags", json={"name": "tagonlychip"})
+
+    for q in ("", "  "):
+        res = await auth_client.get("/api/search", params={"q": q, "tag": "tagonlychip"})
+        assert res.status_code == 200
+        slugs = [r["slug"] for r in res.json()["results"]]
+        assert slugs == [tagged]
+        assert other not in slugs
+        assert res.json()["total"] == 1
+
+    # Soft-deleted pages drop out of the tag listing.
+    await auth_client.delete(f"/api/pages/{tagged}")
+    res = await auth_client.get("/api/search", params={"tag": "tagonlychip"})
+    assert res.json()["results"] == []
+
+
+@pytest.mark.asyncio
+async def test_search_requires_query_or_tag(auth_client):
+    for params in ({}, {"q": ""}, {"q": "   "}):
+        res = await auth_client.get("/api/search", params=params)
+        assert res.status_code == 422

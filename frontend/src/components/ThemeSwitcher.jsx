@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import useTheme, { themes, fonts } from '../store/useTheme'
+import useDismiss from '../hooks/useDismiss'
 
 // Each font option's label is drawn in that face so the menu doubles as a
 // preview. Keep in sync with the `:root[data-font=…]` stacks in index.css.
@@ -11,7 +12,7 @@ const fontPreviewFamily = {
 }
 
 function applyThemePreview(themeId) {
-  const t = themes[themeId] || themes.light
+  const t = themes[themeId] || themes.journal
   document.documentElement.setAttribute('data-theme', themeId)
   document.documentElement.classList.toggle('dark', t.dark)
 }
@@ -28,16 +29,10 @@ export default function ThemeSwitcher() {
   const ref = useRef(null)
   const savedTheme = useRef(theme)
 
-  useEffect(() => {
-    const handler = (e) => {
-      if (ref.current && !ref.current.contains(e.target)) {
-        applyThemePreview(savedTheme.current)
-        setOpen(false)
-      }
-    }
-    document.addEventListener('mousedown', handler)
-    return () => document.removeEventListener('mousedown', handler)
-  }, [])
+  useDismiss(ref, open, () => {
+    applyThemePreview(savedTheme.current)
+    setOpen(false)
+  })
 
   const handleOpen = () => {
     savedTheme.current = theme

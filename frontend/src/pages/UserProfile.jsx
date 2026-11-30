@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import api from '../api/client'
+import useAsync from '../hooks/useAsync'
 import MarkdownViewer from '../components/Viewer/MarkdownViewer'
 import useAuth from '../store/useAuth'
 
@@ -180,38 +181,15 @@ function BioCard({ initialBio, isOwner, onSaved }) {
 }
 
 // Inner component is keyed on `username` by the parent so navigating between
-// /u/alice → /u/bob remounts and the loading state resets cleanly without
-// having to call setState synchronously inside an effect.
+// /u/alice → /u/bob remounts and child state (the bio draft) starts fresh.
 function UserProfileFor({ username }) {
   const { t } = useTranslation()
   const currentUser = useAuth((s) => s.user)
   const isOwner = !!currentUser && !currentUser.anonymous && currentUser.username === username
-  const [profile, setProfile] = useState(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
-
-  useEffect(() => {
-    let cancelled = false
-    api
-      .get(`/users/${encodeURIComponent(username)}/profile`)
-      .then((res) => {
-        if (!cancelled) setProfile(res.data)
-      })
-      .catch((err) => {
-        if (cancelled) return
-        if (err?.response?.status === 404) {
-          setError('not_found')
-        } else {
-          setError('load_failed')
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [username])
+  const { data: profile, setData: setProfile, loading, error: loadError } = useAsync(
+    () => api.get(`/users/${encodeURIComponent(username)}/profile`).then((res) => res.data), [username],
+  )
+  const error = loadError && (loadError.response?.status === 404 ? 'not_found' : 'load_failed')
 
   if (loading) {
     return <div className="text-center text-text-secondary mt-8">{t('common.loading')}</div>
@@ -219,7 +197,7 @@ function UserProfileFor({ username }) {
 
   if (error === 'not_found') {
     return (
-      <div className="max-w-2xl mx-auto mt-12 text-center">
+      <div className="max-w-2xl mt-12">
         <h1 className="page-title mb-2">{t('userProfile.notFound.title')}</h1>
         <p className="text-text-secondary">{t('userProfile.notFound.body', { username })}</p>
       </div>
@@ -228,7 +206,7 @@ function UserProfileFor({ username }) {
 
   if (error || !profile) {
     return (
-      <div className="max-w-2xl mx-auto mt-12 text-center text-red-600">
+      <div className="max-w-2xl mt-12 text-red-600">
         {t('userProfile.loadFailed')}
       </div>
     )
@@ -243,7 +221,7 @@ function UserProfileFor({ username }) {
     : '—'
 
   return (
-    <div className="max-w-3xl mx-auto space-y-6">
+    <div className="max-w-3xl space-y-6">
       {/* Identity card */}
       <div className="bg-surface rounded-2xl shadow-sm border border-hairline p-6 flex items-center gap-5">
         <div className="w-16 h-16 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xl font-semibold flex-shrink-0">
