@@ -2,7 +2,7 @@
 from datetime import datetime, timezone
 
 import pytest
-from jose import jwt
+import jwt
 
 from app.auth import hash_password
 from app.services.site_settings import BOOL_SETTINGS, DEFAULT_SETTINGS, INT_SETTINGS
@@ -123,7 +123,7 @@ async def _make_user(db, username: str, password: str = "sessionpass") -> None:
 
 
 def _token_lifetime(token: str) -> float:
-    claims = jwt.get_unverified_claims(token)
+    claims = jwt.decode(token, options={"verify_signature": False})
     return claims["exp"] - datetime.now(timezone.utc).timestamp()
 
 

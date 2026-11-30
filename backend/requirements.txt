@@ -1,11 +1,16 @@
 fastapi>=0.164
-uvicorn[standard]>=0.30
+# Not uvicorn[standard]: production only needs its fast event loop and HTTP
+# parser. --reload's watchfiles lives in requirements-dev.txt; websockets and
+# pyyaml are unused.
+uvicorn>=0.30
+uvloop>=0.19; sys_platform != 'win32' and sys_platform != 'cygwin' and platform_python_implementation != 'PyPy'
+httptools>=0.6
 aiosqlite>=0.20
 pydantic>=2.7
 pydantic-settings>=2.3
 python-multipart>=0.0.9
 bcrypt>=4.1
-python-jose[cryptography]>=3.3
+pyjwt>=2.10
 pypinyin>=0.53
 httpx>=0.27
 authlib>=1.3

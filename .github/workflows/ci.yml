@@ -144,6 +144,12 @@ jobs:
           echo "Resolved version: $VERSION"
           echo "$VERSION" > VERSION
 
+      # Layer cache lives in GHCR next to the image. The gha cache backend
+      # served layers at ~0.5 MB/s (a 250 MB node_modules layer alone took
+      # 9 minutes); GHCR pulls are fast. Image refs must be lowercase.
+      - name: Resolve build cache ref
+        run: echo "CACHE_REF=${REGISTRY}/${GITHUB_REPOSITORY,,}:buildcache" >> "$GITHUB_ENV"
+
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v4
 
@@ -177,8 +183,8 @@ jobs:
           context: .
           file: ./Dockerfile
           push: true
-          platforms: linux/amd64
+          platforms: linux/amd64,linux/arm64
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=registry,ref=${{ env.CACHE_REF }}
+          cache-to: type=registry,ref=${{ env.CACHE_REF }},mode=max,ignore-error=true
