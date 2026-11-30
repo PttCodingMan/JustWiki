@@ -870,7 +870,8 @@
     "failed": "Could not send your thanks",
     "withdrawFailed": "Could not withdraw your thanks",
     "from": "{{names}} thanked you",
-    "fromMany": "{{first}}, {{second}} and <more>{{rest}} others</more> thanked you",
+    "fromMany": "{{first}}, {{second}} and {{rest}} others thanked you",
+    "showAll": "See all",
     "listLabel": "Everyone who thanked you"
   },
   "review": {

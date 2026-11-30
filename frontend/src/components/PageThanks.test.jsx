@@ -68,7 +68,7 @@ describe('PageThanks', () => {
       <PageThanks slug="s1" authorName="Alice" thanks={{ thanked_by_me: false, count: 4, users }} />,
     )
     expect(container).toHaveTextContent('Bo, Cy and 2 others thanked you')
-    fireEvent.click(screen.getByRole('button', { name: '2 others' }))
+    fireEvent.click(screen.getByRole('button', { name: 'See all' }))
     const list = screen.getByRole('list')
     expect(list).toHaveTextContent('Bo')
     expect(list).toHaveTextContent('Ed')

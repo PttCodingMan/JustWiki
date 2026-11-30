@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react'
-import { Trans, useTranslation } from 'react-i18next'
+import { useId, useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import api from '../api/client'
 import useDismiss from '../hooks/useDismiss'
 import { parseUtc } from '../lib/review'
@@ -9,15 +9,29 @@ const MAX_INLINE_NAMES = 3
 
 const nameOf = (u) => u.display_name || u.username
 
-function ThanksSeal({ visible }) {
+/**
+ * 印章位置。沒蓋時是一圈淡淡的虛線，標出「蓋在這裡」；蓋了之後朱紅印面落下。
+ * 印面的邊緣與筆畫用 SVG 雜訊扭曲一點點，看起來像真的印泥而不是向量圓圈。
+ */
+function ThanksSeal({ inked }) {
   const { t } = useTranslation()
+  // useId 帶有冒號之類的字元，放進 CSS 的 url(#…) 會失效
+  const filterId = `thanks-ink-${useId().replace(/[^\w-]/g, '')}`
   const text = t('thanks.seal')
   return (
-    <span
-      aria-hidden="true"
-      className={`thanks-seal ${visible ? 'is-visible' : ''} ${text.length > 1 ? 'is-wide' : ''}`}
-    >
-      {text}
+    <span aria-hidden="true" className={`thanks-seal ${inked ? 'is-inked' : ''}`}>
+      <svg className="thanks-seal-defs" width="0" height="0" focusable="false">
+        <filter id={filterId} x="-10%" y="-10%" width="120%" height="120%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.6" numOctaves="1" seed="7" result="grain" />
+          <feComponentTransfer in="grain" result="speckle">
+            <feFuncA type="discrete" tableValues="1 1 1 1 1 0.5 1 1" />
+          </feComponentTransfer>
+          <feComposite in="SourceGraphic" in2="speckle" operator="in" />
+        </filter>
+      </svg>
+      <span className={`thanks-seal-ink ${text.length > 1 ? 'is-wide' : ''}`} style={{ '--ink-filter': `url(#${filterId})` }}>
+        {text}
+      </span>
     </span>
   )
 }
@@ -46,13 +60,15 @@ function ThanksGiver({ slug, authorName, initialThanked, onError }) {
 
   return (
     <section className="page-thanks no-print">
-      <ThanksSeal visible={thanked} />
-      <span role="status">
-        {thanked ? t('thanks.given', { author: authorName }) : t('thanks.prompt')}
-      </span>
-      <button type="button" onClick={toggle} className="ink-link ms-2">
-        {thanked ? t('thanks.withdraw') : t('thanks.give', { author: authorName })}
-      </button>
+      <ThanksSeal inked={thanked} />
+      <p className="thanks-body">
+        <span role="status" className="thanks-text">
+          {thanked ? t('thanks.given', { author: authorName }) : t('thanks.prompt')}
+        </span>
+        <button type="button" onClick={toggle} className="thanks-action ink-link">
+          {thanked ? t('thanks.withdraw') : t('thanks.give', { author: authorName })}
+        </button>
+      </p>
     </section>
   )
 }
@@ -61,35 +77,43 @@ function ThanksReceived({ users }) {
   const { t, i18n } = useTranslation()
   const [open, setOpen] = useState(false)
   const ref = useRef(null)
+  const listId = useId()
   useDismiss(ref, open, () => setOpen(false))
 
   if (users.length === 0) return null
   const lang = i18n.resolvedLanguage || undefined
   const names = users.map(nameOf)
+  const collapsed = names.length > MAX_INLINE_NAMES
 
   return (
     <section ref={ref} className="page-thanks no-print relative">
-      <ThanksSeal visible />
-      <span>
-        {names.length <= MAX_INLINE_NAMES ? (
-          t('thanks.from', { names: new Intl.ListFormat(lang, { type: 'conjunction' }).format(names) })
-        ) : (
-          <Trans
-            i18nKey="thanks.fromMany"
-            values={{ first: names[0], second: names[1], rest: names.length - 2, total: names.length }}
-            components={{
-              more: <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="ink-link" />,
-            }}
-          />
+      <ThanksSeal inked />
+      <p className="thanks-body">
+        <span className="thanks-text">
+          {collapsed
+            ? t('thanks.fromMany', { first: names[0], second: names[1], rest: names.length - 2, total: names.length })
+            : t('thanks.from', { names: new Intl.ListFormat(lang, { type: 'conjunction' }).format(names) })}
+        </span>
+        {collapsed && (
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={listId}
+            onClick={() => setOpen((o) => !o)}
+            className="thanks-action ink-link"
+          >
+            {t('thanks.showAll')}
+          </button>
         )}
-      </span>
+      </p>
       {open && (
-        <div className="menu-surface absolute left-0 top-full mt-2 z-20 w-64 max-w-full max-h-72 overflow-y-auto">
+        <div id={listId} className="thanks-list menu-surface">
+          <p className="eyebrow px-3 pt-1 pb-2">{t('thanks.listLabel')}</p>
           <ul aria-label={t('thanks.listLabel')}>
             {users.map((u) => (
-              <li key={u.id} className="flex items-baseline justify-between gap-3 px-3 py-1.5 text-[13px]">
+              <li key={u.id} className="flex items-baseline justify-between gap-4 px-3 py-1.5 text-[13px]">
                 <span className="text-text truncate">{nameOf(u)}</span>
-                <time dateTime={u.created_at} className="shrink-0 text-[11px] text-text-tertiary">
+                <time dateTime={u.created_at} className="shrink-0 text-xs text-text-secondary tabular-nums">
                   {parseUtc(u.created_at)?.toLocaleDateString(lang, { year: 'numeric', month: 'short', day: 'numeric' })}
                 </time>
               </li>
