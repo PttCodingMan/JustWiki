@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import api from '../api/client'
 
 // Ctrl/Cmd+S calls `onSave` while the page is mounted.
 export function useSaveShortcut(onSave) {
@@ -23,4 +24,73 @@ export function useMediaPicker(editorRef) {
     editorRef.current?.insertText(`\n${snippet}\n`)
   }, [editorRef])
   return { open, onOpen, onClose, onInsert }
+}
+
+// Diagrams referenced by `::drawio[id]` in `content`, each listed once (a
+// diagram may be referenced more than once, and React needs unique keys).
+function diagramIdsIn(content) {
+  const ids = new Set()
+  for (const m of (content || '').matchAll(/::drawio\\?\[(\d+)\\?\]/g)) ids.add(parseInt(m[1]))
+  return [...ids]
+}
+
+/**
+ * Draw.io editing for an editor page: opening the modal for a new diagram
+ * (inserted at the cursor on save) or an existing one, and a cache of the
+ * diagrams `content` references for the edit-preview strip.
+ */
+export function useDrawio(editorRef, { pageId, content } = {}) {
+  const [open, setOpen] = useState(false)
+  const [editing, setEditing] = useState(null) // { id, xml } or null for new
+  const [diagrams, setDiagrams] = useState({}) // id -> diagram data
+  const diagramIds = useMemo(() => (content == null ? [] : diagramIdsIn(content)), [content])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    for (const id of diagramIds) {
+      if (!diagrams[id]) {
+        api.get(`/diagrams/${id}`, { signal: controller.signal })
+          .then((res) => setDiagrams((prev) => ({ ...prev, [id]: res.data })))
+          .catch(() => {})
+      }
+    }
+    return () => controller.abort()
+  }, [diagramIds]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const onOpen = useCallback(() => {
+    setEditing(null)
+    setOpen(true)
+  }, [])
+
+  const edit = useCallback((id) => {
+    const diagram = diagrams[id]
+    if (!diagram) return
+    setEditing({ id, xml: diagram.xml_data })
+    setOpen(true)
+  }, [diagrams])
+
+  const onClose = useCallback(() => {
+    setOpen(false)
+    setEditing(null)
+  }, [])
+
+  const onSave = useCallback(async ({ xml, svg }) => {
+    try {
+      if (editing) {
+        await api.put(`/diagrams/${editing.id}`, { xml_data: xml, svg_cache: svg })
+        setDiagrams((prev) => ({ ...prev, [editing.id]: { ...prev[editing.id], xml_data: xml, svg_cache: svg } }))
+      } else {
+        const res = await api.post('/diagrams', { name: `Diagram ${Date.now()}`, xml_data: xml, page_id: pageId })
+        const newId = res.data.id
+        await api.put(`/diagrams/${newId}`, { svg_cache: svg })
+        editorRef.current?.insertText(`\n::drawio[${newId}]\n`)
+        setDiagrams((prev) => ({ ...prev, [newId]: { ...res.data, svg_cache: svg } }))
+      }
+    } catch (err) {
+      console.error('Failed to save diagram:', err)
+    }
+    onClose()
+  }, [editing, pageId, editorRef, onClose])
+
+  return { open, xml: editing?.xml || '', diagrams, diagramIds, onOpen, edit, onClose, onSave }
 }

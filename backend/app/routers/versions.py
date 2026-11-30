@@ -1,7 +1,7 @@
 import difflib
 from fastapi import APIRouter, HTTPException, Depends, Query
 from pydantic import BaseModel
-from app.database import get_db, write_transaction
+from app.database import fetch_one_or_404, get_db, write_transaction
 from app.services.acl import PageAccess, page_dep
 from app.services.search import rebuild_search_index
 from app.services.wikilink import parse_and_update_backlinks
@@ -30,6 +30,13 @@ async def save_version(db, page_id: int, title: str, content_md: str, user_id: i
         "SELECT version_num FROM page_versions WHERE id = ?", (cursor.lastrowid,)
     )
     return row[0]["version_num"]
+
+
+async def _version_text(db, page_id: int, num: int):
+    return await fetch_one_or_404(
+        db, "SELECT title, content_md FROM page_versions WHERE page_id = ? AND version_num = ?",
+        (page_id, num), "Version not found",
+    )
 
 
 @router.get("/{slug}/versions")
@@ -76,15 +83,14 @@ async def get_version(slug: str, num: int, ctx: PageAccess = Depends(page_dep("r
     db = await get_db()
     page_id = ctx.page["id"]
 
-    version = await db.execute_fetchall(
+    return dict(await fetch_one_or_404(
+        db,
         """SELECT v.*, u.username, u.display_name FROM page_versions v
            LEFT JOIN users u ON u.id = v.edited_by
            WHERE v.page_id = ? AND v.version_num = ?""",
         (page_id, num),
-    )
-    if not version:
-        raise HTTPException(status_code=404, detail="Version not found")
-    return dict(version[0])
+        "Version not found",
+    ))
 
 
 @router.get("/{slug}/diff")
@@ -97,24 +103,15 @@ async def diff_versions(
     db = await get_db()
     page_id = ctx.page["id"]
 
-    ver1 = await db.execute_fetchall(
-        "SELECT title, content_md FROM page_versions WHERE page_id = ? AND version_num = ?",
-        (page_id, v1),
+    old = await _version_text(db, page_id, v1)
+    new = await _version_text(db, page_id, v2)
+    diff = difflib.unified_diff(
+        old["content_md"].splitlines(keepends=True), new["content_md"].splitlines(keepends=True),
+        fromfile=f"v{v1}", tofile=f"v{v2}",
     )
-    ver2 = await db.execute_fetchall(
-        "SELECT title, content_md FROM page_versions WHERE page_id = ? AND version_num = ?",
-        (page_id, v2),
-    )
-    if not ver1 or not ver2:
-        raise HTTPException(status_code=404, detail="Version not found")
-
-    old_lines = ver1[0]["content_md"].splitlines(keepends=True)
-    new_lines = ver2[0]["content_md"].splitlines(keepends=True)
-    diff = list(difflib.unified_diff(old_lines, new_lines, fromfile=f"v{v1}", tofile=f"v{v2}"))
-
     return {
-        "v1": {"num": v1, "title": ver1[0]["title"], "content_md": ver1[0]["content_md"]},
-        "v2": {"num": v2, "title": ver2[0]["title"], "content_md": ver2[0]["content_md"]},
+        "v1": {"num": v1, "title": old["title"], "content_md": old["content_md"]},
+        "v2": {"num": v2, "title": new["title"], "content_md": new["content_md"]},
         "diff": "".join(diff),
     }
 
@@ -145,12 +142,7 @@ async def revert_to_version(
             },
         )
 
-    version = await db.execute_fetchall(
-        "SELECT title, content_md FROM page_versions WHERE page_id = ? AND version_num = ?",
-        (current["id"], num),
-    )
-    if not version:
-        raise HTTPException(status_code=404, detail="Version not found")
+    version = await _version_text(db, current["id"], num)
 
     old_content = current["content_md"]
     async with write_transaction(db):
@@ -165,7 +157,7 @@ async def revert_to_version(
         cursor = await db.execute(
             """UPDATE pages SET title = ?, content_md = ?, version = ?,
                updated_at = CURRENT_TIMESTAMP WHERE slug = ? AND version = ?""",
-            (version[0]["title"], version[0]["content_md"], new_version, slug, body.base_version),
+            (version["title"], version["content_md"], new_version, slug, body.base_version),
         )
         if cursor.rowcount == 0:
             latest = await db.execute_fetchall(
@@ -180,12 +172,12 @@ async def revert_to_version(
                     "your_version": body.base_version,
                 },
             )
-        await rebuild_search_index(db, current["id"], version[0]["title"], version[0]["content_md"])
-        await parse_and_update_backlinks(db, current["id"], version[0]["content_md"])
-        await parse_and_update_media_refs(db, current["id"], version[0]["content_md"])
+        await rebuild_search_index(db, current["id"], version["title"], version["content_md"])
+        await parse_and_update_backlinks(db, current["id"], version["content_md"])
+        await parse_and_update_media_refs(db, current["id"], version["content_md"])
         await log_activity(
             db, user["id"], "reverted", "page", current["id"],
-            {"title": version[0]["title"], "slug": slug, "to_version": num},
+            {"title": version["title"], "slug": slug, "to_version": num},
         )
 
     rows = await db.execute_fetchall("SELECT * FROM pages WHERE slug = ?", (slug,))
@@ -198,7 +190,7 @@ async def revert_to_version(
     )
     await notify_mentions(
         db,
-        content_md=version[0]["content_md"],
+        content_md=version["content_md"],
         page_id=current["id"],
         actor=user,
         old_content_md=old_content,

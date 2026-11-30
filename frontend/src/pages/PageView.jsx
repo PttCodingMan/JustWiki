@@ -7,8 +7,7 @@ import useBookmarks from '../store/useBookmarks'
 import useAuth from '../store/useAuth'
 import usePermissions, { canEdit, canManageAcl } from '../store/usePermissions'
 import useSettings from '../store/useSettings'
-import MarkdownViewer from '../components/Viewer/MarkdownViewer'
-import MindmapView from '../components/MindmapView'
+import { AuthorChip, PageBody } from '../components/Viewer/PageParts'
 import TableOfContents from '../components/Viewer/TableOfContents'
 import TocDrawer from '../components/Viewer/TocDrawer'
 import Comments from '../components/Comments'
@@ -18,6 +17,7 @@ import { ReviewBanner, ReviewSettingsDialog } from '../components/PageReview'
 import { stripBrTags } from '../lib/markdown'
 import api from '../api/client'
 import { IS_DEMO } from '../lib/demoApi'
+import useDismiss from '../hooks/useDismiss'
 
 // Walk the sidebar tree to find the chain of ancestors for a slug so the
 // header can render breadcrumbs without an extra request.
@@ -38,6 +38,22 @@ function readingMinutes(md) {
   const cjk = (text.match(/[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/g) || []).length
   const words = text.replace(/[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/g, ' ').split(/\s+/).filter(Boolean).length
   return Math.max(1, Math.round(words / 230 + cjk / 450))
+}
+
+// Icons for the "more actions" menu (24×24 stroke paths).
+const MENU_ICONS = {
+  history: <path d="M12 8v4l3 3m6-3a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />,
+  watch: <><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" /><circle cx="12" cy="12" r="3" /></>,
+  link: <><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71" /></>,
+  lock: <><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0110 0v4" /></>,
+  globe: <><circle cx="12" cy="12" r="10" /><path d="M2 12h20M12 2a15 15 0 010 20M12 2a15 15 0 000 20" /></>,
+  key: <path d="M12 11c0-1.1.9-2 2-2h.01M12 11c0-1.1-.9-2-2-2H9.99M12 11v3m0 0v.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2h-3.17a2 2 0 01-1.42-.59l-1.17-1.17A2 2 0 0011.83 4H10.17a2 2 0 00-1.41.59L7.59 5.76A2 2 0 016.17 6.35H5a2 2 0 00-2 2v10a2 2 0 002 2z" />,
+  review: <><path d="M9 12l2 2 4-4" /><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z" /></>,
+  copy: <><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" /></>,
+  download: <path d="M12 3v12M7 10l5 5 5-5M5 21h14" />,
+  export: <path d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />,
+  print: <path d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6z" />,
+  trash: <path d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />,
 }
 
 function ReadingProgress() {
@@ -111,15 +127,7 @@ export default function PageView() {
     return () => clearTimeout(id)
   }, [toast])
 
-  // Close menu on outside click
-  useEffect(() => {
-    if (!menuOpen) return
-    const handleClick = (e) => {
-      if (menuRef.current && !menuRef.current.contains(e.target)) setMenuOpen(false)
-    }
-    document.addEventListener('mousedown', handleClick)
-    return () => document.removeEventListener('mousedown', handleClick)
-  }, [menuOpen])
+  useDismiss(menuRef, menuOpen, () => setMenuOpen(false))
 
   const isGuest = !!user?.anonymous
 
@@ -219,10 +227,6 @@ export default function PageView() {
     setShowTagInput(false)
   }
 
-  const handleRemoveTag = async (tagName) => {
-    await removeTag(slug, tagName)
-  }
-
   const setReview = useCallback((review) => {
     setPage((p) => (p ? { ...p, review } : p))
   }, [])
@@ -245,7 +249,6 @@ export default function PageView() {
     } catch {
       setToast(link)
     }
-    setMenuOpen(false)
   }
 
   const handleCopyMarkdown = async () => {
@@ -255,7 +258,6 @@ export default function PageView() {
     } catch {
       setToast(t('pageView.toast.copyFailed'))
     }
-    setMenuOpen(false)
   }
 
   const handleDownloadMarkdown = () => {
@@ -270,31 +272,18 @@ export default function PageView() {
     // Defer revoke: some browsers start the download asynchronously after
     // click(), and revoking the blob URL too early can cancel it.
     setTimeout(() => URL.revokeObjectURL(url), 0)
-    setMenuOpen(false)
   }
 
-  const handleMakePrivate = async () => {
-    try {
-      await api.put(`/pages/${slug}`, { is_public: false })
-      setPage((p) => ({ ...p, is_public: false }))
-      setToast(t('pageView.toast.nowPrivate'))
-    } catch (err) {
-      console.error('Failed to make private:', err)
-      setToast(t('pageView.toast.visibilityFailed'))
-    }
-    setMenuOpen(false)
-  }
-
-  const handleMakePublic = async () => {
-    try {
-      await api.put(`/pages/${slug}`, { is_public: true })
-      setPage((p) => ({ ...p, is_public: true }))
-      setToast(t('pageView.toast.nowPublic'))
-    } catch (err) {
-      console.error('Failed to make public:', err)
-      setToast(t('pageView.toast.visibilityFailed'))
-    }
+  const setVisibility = async (isPublic) => {
     setPublicConfirmOpen(false)
+    try {
+      await api.put(`/pages/${slug}`, { is_public: isPublic })
+      setPage((p) => ({ ...p, is_public: isPublic }))
+      setToast(t(isPublic ? 'pageView.toast.nowPublic' : 'pageView.toast.nowPrivate'))
+    } catch (err) {
+      console.error('Failed to change visibility:', err)
+      setToast(t('pageView.toast.visibilityFailed'))
+    }
   }
 
   useEffect(() => {
@@ -329,11 +318,24 @@ export default function PageView() {
   const ancestors = findAncestors(tree, slug) || []
   const minutes = readingMinutes(page.content_md)
   const updatedDate = new Date(page.updated_at)
-  const authorInitial = (page.author_name || '?').trim().charAt(0).toUpperCase()
 
   const permission = page.effective_permission
   const writable = canEdit(permission, user?.role)
   const manageable = canManageAcl(permission, user?.role)
+
+  const quoted = (body) => <><div className="font-medium text-text mb-1">&quot;{page.title}&quot;</div><div>{body}</div></>
+  const divider = <div className="border-t border-border my-1" />
+  const menuItem = (icon, label, action, danger = false) => (
+    <button
+      onClick={() => { setMenuOpen(false); action() }}
+      className={`w-full text-left px-3 py-2 text-sm flex items-center gap-2 ${danger ? 'text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30' : 'text-text hover:bg-surface-hover'}`}
+    >
+      <svg className={`w-4 h-4 ${danger ? '' : 'text-text-secondary'}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
+        {MENU_ICONS[icon]}
+      </svg>
+      {label}
+    </button>
+  )
 
   const renderActions = (variant) => (
     <div className={`page-actions page-actions-${variant}`}>
@@ -388,153 +390,27 @@ export default function PageView() {
         </button>
         {menuOpen && (
           <div className={`page-actions-menu page-actions-menu-${variant}`}>
-            <button
-              onClick={() => { setMenuOpen(false); navigate(`/page/${slug}/versions`) }}
-              className="w-full text-left px-3 py-2 text-sm text-text hover:bg-surface-hover flex items-center gap-2"
-            >
-              <svg className="w-4 h-4 text-text-secondary" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                <path d="M12 8v4l3 3m6-3a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" />
-              </svg>
-              {t('pageView.history')}
-            </button>
-            {!isGuest && (
-              <button
-                onClick={() => { setMenuOpen(false); handleToggleWatch() }}
-                className="w-full text-left px-3 py-2 text-sm text-text hover:bg-surface-hover flex items-center gap-2"
-              >
-                <svg className="w-4 h-4 text-text-secondary" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
-                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                  <circle cx="12" cy="12" r="3" />
-                </svg>
-                {watching ? t('pageView.unwatch') : t('pageView.watch')}
-              </button>
-            )}
-            {manageable && (
-            <>
-            <div className="border-t border-border my-1" />
-            {page.is_public ? (
-              <>
-                <button
-                  onClick={handleCopyPublicLink}
-                  className="w-full text-left px-3 py-2 text-sm text-text hover:bg-surface-hover flex items-center gap-2"
-                >
-                  <svg className="w-4 h-4 text-text-secondary" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
-                    <path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71" />
-                    <path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71" />
-                  </svg>
-                  {t('pageView.copyPublicLink')}
-                </button>
-                <button
-                  onClick={handleMakePrivate}
-                  className="w-full text-left px-3 py-2 text-sm text-text hover:bg-surface-hover flex items-center gap-2"
-                >
-                  <svg className="w-4 h-4 text-text-secondary" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
-                    <rect x="3" y="11" width="18" height="11" rx="2" />
-                    <path d="M7 11V7a5 5 0 0110 0v4" />
-                  </svg>
-                  {t('pageView.makePrivate')}
-                </button>
-              </>
-            ) : (
-              <button
-                onClick={() => { setMenuOpen(false); setPublicConfirmOpen(true) }}
-                className="w-full text-left px-3 py-2 text-sm text-text hover:bg-surface-hover flex items-center gap-2"
-              >
-                <svg className="w-4 h-4 text-text-secondary" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                  <circle cx="12" cy="12" r="10" />
-                  <path d="M2 12h20M12 2a15 15 0 010 20M12 2a15 15 0 000 20" />
-                </svg>
-                {t('pageView.makePublic')}
-              </button>
-            )}
-            {manageable && (
-              <button
-                onClick={() => { setMenuOpen(false); setAclManagerOpen(true) }}
-                className="w-full text-left px-3 py-2 text-sm text-text hover:bg-surface-hover flex items-center gap-2"
-              >
-                <svg className="w-4 h-4 text-text-secondary" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
-                  <path d="M12 11c0-1.1.9-2 2-2h.01M12 11c0-1.1-.9-2-2-2H9.99M12 11v3m0 0v.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2h-3.17a2 2 0 01-1.42-.59l-1.17-1.17A2 2 0 0011.83 4H10.17a2 2 0 00-1.41.59L7.59 5.76A2 2 0 016.17 6.35H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-                </svg>
-                {t('pageView.managePermissions')}
-              </button>
-            )}
-            <button
-              onClick={() => { setMenuOpen(false); setReviewDialogOpen(true) }}
-              className="w-full text-left px-3 py-2 text-sm text-text hover:bg-surface-hover flex items-center gap-2"
-            >
-              <svg className="w-4 h-4 text-text-secondary" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
-                <path d="M9 12l2 2 4-4" />
-                <path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z" />
-              </svg>
-              {t('review.settings')}
-            </button>
-            </>
-            )}
-            <div className="border-t border-border my-1" />
-            <button
-              onClick={handleCopyMarkdown}
-              className="w-full text-left px-3 py-2 text-sm text-text hover:bg-surface-hover flex items-center gap-2"
-            >
-              <svg className="w-4 h-4 text-text-secondary" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
-                <rect x="9" y="9" width="11" height="11" rx="2" />
-                <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" />
-              </svg>
-              {t('pageView.copyMarkdown')}
-            </button>
-            <button
-              onClick={handleDownloadMarkdown}
-              className="w-full text-left px-3 py-2 text-sm text-text hover:bg-surface-hover flex items-center gap-2"
-            >
-              <svg className="w-4 h-4 text-text-secondary" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
-                <path d="M12 3v12" />
-                <path d="M7 10l5 5 5-5" />
-                <path d="M5 21h14" />
-              </svg>
-              {t('pageView.downloadMarkdown')}
-            </button>
+            {menuItem('history', t('pageView.history'), () => navigate(`/page/${slug}/versions`))}
+            {!isGuest && menuItem('watch', watching ? t('pageView.unwatch') : t('pageView.watch'), handleToggleWatch)}
+            {manageable && <>
+              {divider}
+              {page.is_public ? <>
+                {menuItem('link', t('pageView.copyPublicLink'), handleCopyPublicLink)}
+                {menuItem('lock', t('pageView.makePrivate'), () => setVisibility(false))}
+              </> : menuItem('globe', t('pageView.makePublic'), () => setPublicConfirmOpen(true))}
+              {menuItem('key', t('pageView.managePermissions'), () => setAclManagerOpen(true))}
+              {menuItem('review', t('review.settings'), () => setReviewDialogOpen(true))}
+            </>}
+            {divider}
+            {menuItem('copy', t('pageView.copyMarkdown'), handleCopyMarkdown)}
+            {menuItem('download', t('pageView.downloadMarkdown'), handleDownloadMarkdown)}
             {/* Server-rendered export; the static demo has no server. */}
-            {!IS_DEMO && (
-              <button
-                onClick={() => {
-                  setMenuOpen(false)
-                  window.open(`/api/export/page/${slug}?format=html`, '_blank')
-                }}
-                className="w-full text-left px-3 py-2 text-sm text-text hover:bg-surface-hover flex items-center gap-2"
-              >
-                <svg className="w-4 h-4 text-text-secondary" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                  <path d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                </svg>
-                {t('pageView.exportHtml')}
-              </button>
-            )}
-            <button
-              onClick={() => {
-                setMenuOpen(false)
-                window.print()
-              }}
-              className="w-full text-left px-3 py-2 text-sm text-text hover:bg-surface-hover flex items-center gap-2"
-            >
-              <svg className="w-4 h-4 text-text-secondary" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
-                <path d="M6 9V2h12v7" />
-                <path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2" />
-                <path d="M6 14h12v8H6z" />
-              </svg>
-              {t('pageView.printOrPdf')}
-            </button>
-            {writable && (
-              <>
-                <div className="border-t border-border my-1" />
-                <button
-                  onClick={() => { setMenuOpen(false); setDeleteConfirmOpen(true) }}
-                  className="w-full text-left px-3 py-2 text-sm text-red-600 hover:bg-red-50 dark:hover:bg-red-900/30 flex items-center gap-2"
-                >
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                    <path d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                  </svg>
-                  {t('pageView.delete')}
-                </button>
-              </>
-            )}
+            {!IS_DEMO && menuItem('export', t('pageView.exportHtml'), () => window.open(`/api/export/page/${slug}?format=html`, '_blank'))}
+            {menuItem('print', t('pageView.printOrPdf'), () => window.print())}
+            {writable && <>
+              {divider}
+              {menuItem('trash', t('pageView.delete'), () => setDeleteConfirmOpen(true), true)}
+            </>}
           </div>
         )}
       </div>
@@ -581,23 +457,7 @@ export default function PageView() {
 
           {/* Meta */}
           <div className="mt-6 flex items-center flex-wrap gap-x-5 gap-y-2 text-[13px] text-text-secondary">
-            {page.author_name && (
-              <span className="inline-flex items-center gap-2">
-                <span
-                  className="w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-semibold text-primary-text bg-primary"
-                  aria-hidden="true"
-                >
-                  {authorInitial}
-                </span>
-                {page.author_username ? (
-                  <Link to={`/u/${encodeURIComponent(page.author_username)}`} className="font-medium text-text hover:text-primary transition-colors">
-                    {page.author_name}
-                  </Link>
-                ) : (
-                  <span className="font-medium text-text">{page.author_name}</span>
-                )}
-              </span>
-            )}
+            {page.author_name && <AuthorChip name={page.author_name} username={page.author_username} />}
             <time dateTime={page.updated_at} title={updatedDate.toLocaleString()}>
               {t('pageView.updated', { date: updatedDate.toLocaleDateString(i18n.resolvedLanguage || undefined, { year: 'numeric', month: 'short', day: 'numeric' }) })}
             </time>
@@ -618,7 +478,7 @@ export default function PageView() {
                   <span className="opacity-50">#</span>{tag.name}
                   {!isGuest && (
                     <button
-                      onClick={() => handleRemoveTag(tag.name)}
+                      onClick={() => removeTag(slug, tag.name)}
                       className="w-4 h-4 -mr-0.5 flex items-center justify-center rounded-full opacity-40 group-hover/tag:opacity-100 hover:bg-primary/15 transition-opacity"
                       title={t('pageView.removeTag')}
                       aria-label={t('pageView.removeTag')}
@@ -651,17 +511,7 @@ export default function PageView() {
           )}
         </header>
 
-        {page.page_type === 'mindmap' ? (
-          <div className="bg-surface rounded-2xl shadow-sm border border-hairline p-4 sm:p-6">
-            <MindmapView
-              content={page.content_md}
-              title={page.title}
-              layout={page.mindmap_layout || 'lr'}
-            />
-          </div>
-        ) : (
-          <MarkdownViewer content={page.content_md} onHeadings={handleHeadings} />
-        )}
+        <PageBody page={page} onHeadings={handleHeadings} />
 
         {/* Backlinks */}
         {backlinks.length > 0 && (
@@ -711,27 +561,17 @@ export default function PageView() {
       <ConfirmDialog
         open={publicConfirmOpen}
         title={t('pageView.confirm.makePublicTitle')}
-        description={
-          <>
-            <div className="font-medium text-text mb-1">&quot;{page.title}&quot;</div>
-            <div>{t('pageView.confirm.makePublicBody')}</div>
-          </>
-        }
+        description={quoted(t('pageView.confirm.makePublicBody'))}
         confirmLabel={t('pageView.confirm.makePublicLabel')}
         cancelLabel={t('pageView.confirm.cancel')}
-        onConfirm={handleMakePublic}
+        onConfirm={() => setVisibility(true)}
         onCancel={() => setPublicConfirmOpen(false)}
       />
 
       <ConfirmDialog
         open={deleteConfirmOpen}
         title={t('pageView.confirm.deleteTitle')}
-        description={
-          <>
-            <div className="font-medium text-text mb-1">&quot;{page.title}&quot;</div>
-            <div>{t('pageView.confirm.deleteBody')}</div>
-          </>
-        }
+        description={quoted(t('pageView.confirm.deleteBody'))}
         confirmLabel={t('pageView.confirm.deleteLabel')}
         cancelLabel={t('pageView.confirm.cancel')}
         variant="danger"

@@ -5,7 +5,7 @@ from pydantic import BaseModel
 
 from app.auth import require_admin, require_real_user
 from app.database import fetch_one_or_404, get_db, write_transaction
-from app.services.acl import resolve_page_permission
+from app.services.acl import load_page_access
 from app.services.notifications import validate_webhook_url
 
 router = APIRouter(tags=["watch"])
@@ -19,13 +19,7 @@ async def _require_readable_page(db, user, slug: str) -> int:
     probe whether a slug exists via /watch, nor subscribe to notifications
     on a page they can't read.
     """
-    row = await fetch_one_or_404(
-        db, "SELECT id FROM pages WHERE slug = ? AND deleted_at IS NULL", (slug,), "Page not found"
-    )
-    page_id = row["id"]
-    if await resolve_page_permission(db, user, page_id) == "none":
-        raise HTTPException(status_code=404, detail="Page not found")
-    return page_id
+    return (await load_page_access(db, user, slug, "read")).page["id"]
 
 
 # ── Watching ──────────────────────────────────────────────────────────

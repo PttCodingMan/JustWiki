@@ -2,8 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import publicApi from '../api/publicClient'
-import MarkdownViewer from '../components/Viewer/MarkdownViewer'
-import MindmapView from '../components/MindmapView'
+import { AuthorChip, PageBody } from '../components/Viewer/PageParts'
 import TableOfContents from '../components/Viewer/TableOfContents'
 import ThemeSwitcher from '../components/ThemeSwitcher'
 import BrandMark from '../components/BrandMark'
@@ -116,39 +115,14 @@ export default function PublicPageView({ notFound }) {
             <header className="mb-10 sm:mb-12">
               <h1 className="font-display text-[2.6rem] sm:text-[3.6rem] leading-[1.02] tracking-[-0.025em] text-text text-balance break-words">{page.title}</h1>
               <div className="mt-6 flex items-center flex-wrap gap-x-5 gap-y-2 text-[13px] text-text-secondary">
-                {page.author_name && (
-                  <span className="inline-flex items-center gap-2">
-                    <span
-                      className="w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-semibold text-primary-text bg-primary"
-                      aria-hidden="true"
-                    >
-                      {page.author_name.trim().charAt(0).toUpperCase()}
-                    </span>
-                    <span className="font-medium text-text">{page.author_name}</span>
-                  </span>
-                )}
+                {page.author_name && <AuthorChip name={page.author_name} />}
                 <time dateTime={page.updated_at}>
                   {t('publicView.updated', { date: new Date(page.updated_at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) })}
                 </time>
               </div>
             </header>
             <div>
-              {page.page_type === 'mindmap' ? (
-                <div className="bg-surface rounded-2xl shadow-sm border border-hairline p-4 sm:p-6">
-                  <MindmapView
-                    content={page.content_md}
-                    title={page.title}
-                    layout={page.mindmap_layout || 'lr'}
-                  />
-                </div>
-              ) : (
-                <MarkdownViewer
-                  content={page.content_md}
-                  publicMode
-                  diagrams={page.diagrams || {}}
-                  onHeadings={handleHeadings}
-                />
-              )}
+              <PageBody page={page} publicMode diagrams={page.diagrams || {}} onHeadings={handleHeadings} />
             </div>
           </article>
 

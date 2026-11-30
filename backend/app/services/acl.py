@@ -164,6 +164,15 @@ async def resolve_page_permission(db, user: dict, page_id: int) -> str:
     return _cap_for_role(role, best)
 
 
+async def require_readable(db, user: dict, page_id: int, detail: str = "Page not found") -> str:
+    """Resolve ``user``'s permission on ``page_id``; 404 (``detail``) when it
+    is ``none``, so a denied caller can't tell the page exists."""
+    perm = await resolve_page_permission(db, user, page_id)
+    if perm == "none":
+        raise HTTPException(status_code=404, detail=detail)
+    return perm
+
+
 async def find_acl_anchor(db, page_id: int | None) -> int | None:
     """Id of the shallowest page in `page_id`'s chain (itself included) that
     has ACL rows — the page whose rules decide access — or None when the
@@ -328,9 +337,7 @@ async def load_page_access(db, user: dict, slug: str, level: PermLevel) -> PageA
         db, "SELECT * FROM pages WHERE slug = ? AND deleted_at IS NULL", (slug,), "Page not found"
     ))
 
-    perm = await resolve_page_permission(db, user, page["id"])
-    if perm == "none":
-        raise HTTPException(status_code=404, detail="Page not found")
+    perm = await require_readable(db, user, page["id"])
 
     if level in ("write", "manage"):
         # Viewer cap fires first so that anonymous (role='viewer') keeps

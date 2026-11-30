@@ -26,7 +26,7 @@ from pydantic import BaseModel
 from app.auth import get_current_user
 from app.database import fetch_one_or_404, get_db, write_transaction
 from app.routers.activity import log_activity
-from app.services.acl import has_permission, invalidate_readable_cache, resolve_page_permission
+from app.services.acl import has_permission, invalidate_readable_cache, require_readable, resolve_page_permission
 
 router = APIRouter(prefix="/api/pages", tags=["acl"])
 
@@ -107,9 +107,7 @@ async def get_page_acl(slug: str, user=Depends(get_current_user)):
 
     # Read-or-better is enough to view ACL. Management is gated separately
     # on PUT/DELETE so random viewers can see "why can I see this?" too.
-    perm = await resolve_page_permission(db, user, page["id"])
-    if perm == "none":
-        raise HTTPException(status_code=404, detail="Page not found")
+    await require_readable(db, user, page["id"])
 
     explicit_rows = await db.execute_fetchall(
         """SELECT principal_type, principal_id, permission
@@ -176,9 +174,7 @@ async def _require_manage_permission(db, user, page_id: int):
     grant, or admin) — plain write only allows editing content."""
     if user.get("role") == "admin":
         return
-    perm = await resolve_page_permission(db, user, page_id)
-    if perm == "none":
-        raise HTTPException(status_code=404, detail="Page not found")
+    perm = await require_readable(db, user, page_id)
     if not has_permission(perm, "manage"):
         raise HTTPException(
             status_code=403,
@@ -286,7 +282,4 @@ async def delete_page_acl(slug: str, user=Depends(get_current_user)):
 async def get_my_permission(slug: str, user=Depends(get_current_user)):
     db = await get_db()
     page = await _get_page_row(db, slug)
-    perm = await resolve_page_permission(db, user, page["id"])
-    if perm == "none":
-        raise HTTPException(status_code=404, detail="Page not found")
-    return {"permission": perm}
+    return {"permission": await require_readable(db, user, page["id"])}

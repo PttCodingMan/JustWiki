@@ -15,7 +15,7 @@ from app.auth import (
 )
 from app.database import fetch_one_or_404, get_db, write_transaction
 from app.services.accounts import DISABLED_PASSWORD_HASH, derive_username, pick_unique_username
-from app.services.acl import build_id_clause, list_readable_page_ids, resolve_page_permission
+from app.services.acl import build_id_clause, list_readable_page_ids, load_page_access, resolve_page_permission
 
 router = APIRouter(prefix="/api/users", tags=["users"])
 
@@ -73,18 +73,9 @@ async def mentionable_targets(
     not a leak.
     """
     db = await get_db()
-    page_rows = await db.execute_fetchall(
-        "SELECT id FROM pages WHERE slug = ? AND deleted_at IS NULL", (page_slug,)
-    )
-    if not page_rows:
-        raise HTTPException(status_code=404, detail="Page not found")
-    page_id = page_rows[0]["id"]
-
     # The caller must themselves be able to read the page they're editing.
     # Otherwise this endpoint becomes a way to enumerate users-by-page.
-    caller_perm = await resolve_page_permission(db, user, page_id)
-    if caller_perm == "none":
-        raise HTTPException(status_code=404, detail="Page not found")
+    page_id = (await load_page_access(db, user, page_slug, "read")).page["id"]
 
     pattern = f"%{q}%"
     # Pull a wider candidate set so the per-row ACL check has room to drop

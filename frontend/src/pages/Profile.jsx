@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import useAuth from '../store/useAuth'
 import api from '../api/client'
+import useAsync from '../hooks/useAsync'
+import { errDetail } from '../lib/ui'
 import useSettings from '../store/useSettings'
 import ConfirmDialog from '../components/ConfirmDialog'
 import PasswordInput from '../components/PasswordInput'
@@ -239,9 +241,13 @@ export default function Profile() {
 
 export function ApiTokensCard({ role }) {
   const { t } = useTranslation()
-  const [tokens, setTokens] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [err, setErr] = useState(null)
+  // Reloads after create/revoke keep showing the current list.
+  const tokensQ = useAsync(() => api.get('/auth/tokens').then((res) => res.data))
+  const tokens = tokensQ.data || []
+  const loading = tokensQ.loading && !tokensQ.data
+  const load = tokensQ.reload
+  const [actionErr, setErr] = useState(null)
+  const err = actionErr || (tokensQ.error && errDetail(tokensQ.error, t('tokens.failedLoad')))
   const [creating, setCreating] = useState(false)
   const [newName, setNewName] = useState('')
   const [newExpiry, setNewExpiry] = useState(30)
@@ -253,21 +259,6 @@ export function ApiTokensCard({ role }) {
   const [toRevoke, setToRevoke] = useState(null)
 
   const isViewer = role === 'viewer'
-
-  const load = async () => {
-    try {
-      const res = await api.get('/auth/tokens')
-      setTokens(res.data)
-    } catch (e) {
-      setErr(e?.response?.data?.detail || t('tokens.failedLoad'))
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  useEffect(() => {
-    load()
-  }, [])
 
   const handleCreate = async (e) => {
     e.preventDefault()

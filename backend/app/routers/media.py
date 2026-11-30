@@ -12,11 +12,6 @@ from app.services import site_settings
 
 router = APIRouter(prefix="/api/media", tags=["media"])
 
-ALLOWED_TYPES = {
-    "image/png", "image/jpeg", "image/gif", "image/webp", "image/svg+xml",
-    "application/pdf", "text/plain", "text/markdown",
-}
-
 # Canonical on-disk extension per allowed MIME. The stored filename's
 # extension is derived from the *validated* content type — never from the
 # uploader-supplied filename — so a `text/plain` upload named "x.html" can't
@@ -31,6 +26,7 @@ _MIME_EXT = {
     "text/plain": ".txt",
     "text/markdown": ".md",
 }
+ALLOWED_TYPES = frozenset(_MIME_EXT)
 
 # Extensions the browser may render inline, each mapped to the explicit
 # Content-Type we serve it as. Anything NOT in this set is served as a

@@ -1,7 +1,8 @@
-import { useEffect, useState, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import useAuth from '../store/useAuth'
 import api from '../api/client'
+import useAsync from '../hooks/useAsync'
+import { errDetail } from '../lib/ui'
 
 function useFormatters() {
   const { t } = useTranslation()
@@ -102,26 +103,10 @@ export default function Dashboard() {
   const { t } = useTranslation()
   const { formatBytes, formatPercent } = useFormatters()
   const { user } = useAuth()
-  const [stats, setStats] = useState(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-
-  const load = useCallback(async () => {
-    setLoading(true)
-    setError('')
-    try {
-      const res = await api.get('/dashboard/stats')
-      setStats(res.data)
-    } catch (err) {
-      setError(err?.response?.data?.detail || t('dashboard.failedLoad'))
-    } finally {
-      setLoading(false)
-    }
-  }, [t])
-
-  useEffect(() => {
-    if (user?.role === 'admin') load()
-  }, [user, load])
+  const { data: stats, loading, error: loadError, reload: load } = useAsync(
+    () => api.get('/dashboard/stats').then((res) => res.data), [], { skip: user?.role !== 'admin' },
+  )
+  const error = loadError && errDetail(loadError, t('dashboard.failedLoad'))
 
   if (user?.role !== 'admin') {
     return <div className="text-center text-text-secondary mt-8">{t('dashboard.adminRequired')}</div>

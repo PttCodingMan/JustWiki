@@ -15,6 +15,7 @@ import ThemeSwitcher from '../ThemeSwitcher'
 import LanguageSwitcher from '../LanguageSwitcher'
 import BrandMark from '../BrandMark'
 import { IS_DEMO } from '../../lib/demoApi'
+import useDismiss from '../../hooks/useDismiss'
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || '')
 
@@ -25,19 +26,7 @@ function UserMenu({ user, onLogout }) {
   const name = user?.display_name || user?.username || ''
   const initial = (name.trim()[0] || '?').toUpperCase()
 
-  useEffect(() => {
-    if (!open) return
-    const handler = (e) => {
-      if (ref.current && !ref.current.contains(e.target)) setOpen(false)
-    }
-    const onKey = (e) => { if (e.key === 'Escape') setOpen(false) }
-    document.addEventListener('mousedown', handler)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('mousedown', handler)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [open])
+  useDismiss(ref, open, () => setOpen(false))
 
   return (
     <div className="relative" ref={ref}>

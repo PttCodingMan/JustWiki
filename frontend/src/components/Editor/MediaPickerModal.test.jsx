@@ -198,7 +198,7 @@ describe('MediaPickerModal', () => {
     expect(onClose).not.toHaveBeenCalled()
     fireEvent.click(screen.getByLabelText('Close'))
     expect(onClose).toHaveBeenCalledTimes(1)
-    fireEvent.click(container.firstChild)
+    fireEvent.mouseDown(container.firstChild)
     expect(onClose).toHaveBeenCalledTimes(2)
   })
 

@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useRef, useMemo } from 'react'
+import { useEffect, useState, useCallback, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { sanitizeDiagramSvg } from '../lib/diagramSvg'
@@ -6,17 +6,16 @@ import usePages from '../store/usePages'
 import useAuth from '../store/useAuth'
 import { canEdit } from '../store/usePermissions'
 import Editor from '../components/Editor/Editor'
-import MediaPickerModal from '../components/Editor/MediaPickerModal'
+import { EditorModals, TitleInput } from '../components/Editor/EditorChrome'
 import MarkdownViewer from '../components/Viewer/MarkdownViewer'
 import MindmapView from '../components/MindmapView'
 import MindmapLayoutSelect from '../components/MindmapLayoutSelect'
-import DrawioModal from '../components/DrawioModal'
+import { Notice } from '../components/ui'
 import useUnsavedWarning, { confirmDiscard } from '../hooks/useUnsavedWarning'
-import { useMediaPicker, useSaveShortcut } from '../hooks/useEditorPage'
+import { useDrawio, useMediaPicker, useSaveShortcut } from '../hooks/useEditorPage'
 import useDraftAutosave from '../hooks/useDraftAutosave'
 import { clearDraft, loadDraft, pruneDrafts } from '../lib/drafts'
 import { stripBrTags } from '../lib/markdown'
-import api from '../api/client'
 
 // Mindmap pages always show the live preview, so emit editor changes sooner
 // than the editor's 200ms default. The editor backs off automatically when
@@ -62,12 +61,9 @@ export default function PageEdit() {
   // doc never triggers a split layout).
   const [showPreview, setShowPreview] = useState(false)
 
-  // Draw.io state
-  const [drawioOpen, setDrawioOpen] = useState(false)
-  const [editingDiagram, setEditingDiagram] = useState(null) // { id, xml } or null for new
-  const [diagrams, setDiagrams] = useState({}) // id -> diagram data
-
   const mediaPicker = useMediaPicker(editorRef)
+  const drawio = useDrawio(editorRef, { pageId: page?.id, content })
+  const { diagrams, diagramIds } = drawio
 
   useUnsavedWarning(dirty, t('pageEdit.unsavedWarning'))
 
@@ -140,86 +136,6 @@ export default function PageEdit() {
       navigate('/')
     })
   }, [slug])
-
-  // Extract unique diagram IDs from content; a diagram may be referenced
-  // more than once, but the editor preview should render each unique diagram
-  // a single time (and React needs unique keys).
-  const diagramIds = useMemo(() => {
-    const seen = new Set()
-    const re = /::drawio\\?\[(\d+)\\?\]/g
-    let m
-    while ((m = re.exec(content)) !== null) {
-      seen.add(parseInt(m[1]))
-    }
-    return [...seen]
-  }, [content])
-
-  useEffect(() => {
-    const controller = new AbortController()
-    for (const id of diagramIds) {
-      if (!diagrams[id]) {
-        api.get(`/diagrams/${id}`, { signal: controller.signal }).then(res => {
-          setDiagrams(prev => ({ ...prev, [id]: res.data }))
-        }).catch(() => {})
-      }
-    }
-    return () => controller.abort()
-  }, [diagramIds])
-
-  // Draw.io handlers
-  const handleDrawioOpen = useCallback(() => {
-    setEditingDiagram(null)
-    setDrawioOpen(true)
-  }, [])
-
-  const handleDiagramEdit = useCallback((diagramId) => {
-    const diagram = diagrams[diagramId]
-    if (diagram) {
-      setEditingDiagram({ id: diagramId, xml: diagram.xml_data })
-      setDrawioOpen(true)
-    }
-  }, [diagrams])
-
-  const handleDrawioSave = useCallback(async ({ xml, svg }) => {
-    try {
-      if (editingDiagram) {
-        // Update existing diagram
-        await api.put(`/diagrams/${editingDiagram.id}`, {
-          xml_data: xml,
-          svg_cache: svg,
-        })
-        setDiagrams(prev => ({
-          ...prev,
-          [editingDiagram.id]: { ...prev[editingDiagram.id], xml_data: xml, svg_cache: svg }
-        }))
-      } else {
-        // Create new diagram
-        const res = await api.post('/diagrams', {
-          name: `Diagram ${Date.now()}`,
-          xml_data: xml,
-          page_id: page?.id,
-        })
-        const newId = res.data.id
-        // Save SVG cache
-        await api.put(`/diagrams/${newId}`, { svg_cache: svg })
-        // Insert directive into editor at cursor position
-        const directive = `\n::drawio[${newId}]\n`
-        if (editorRef.current) {
-          editorRef.current.insertText(directive)
-        }
-        setDiagrams(prev => ({ ...prev, [newId]: { ...res.data, svg_cache: svg } }))
-      }
-    } catch (err) {
-      console.error('Failed to save diagram:', err)
-    }
-    setDrawioOpen(false)
-    setEditingDiagram(null)
-  }, [editingDiagram, page])
-
-  const handleDrawioClose = useCallback(() => {
-    setDrawioOpen(false)
-    setEditingDiagram(null)
-  }, [])
 
   const handleSave = useCallback(async () => {
     if (!title.trim() || saving) return
@@ -380,18 +296,12 @@ export default function PageEdit() {
         </div>
       </div>
       <div className="mb-2">
-        <input
-          type="text"
+        <TitleInput
+          editorRef={editorRef}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Tab' && !e.shiftKey) {
-              e.preventDefault()
-              editorRef.current?.focus()
-            }
-          }}
           aria-label={t('pageEdit.titleLabel')}
-          className="title-field font-display text-[2.4rem] sm:text-[3.2rem] leading-[1.05] tracking-[-0.025em] text-text w-full placeholder:text-text-tertiary/70"
+          className="w-full"
           placeholder={t('pageEdit.titlePlaceholder')}
         />
       </div>
@@ -428,11 +338,7 @@ export default function PageEdit() {
           </div>
         </div>
       )}
-      {error && (
-        <div className="mb-3 px-3 py-2 bg-red-500/10 text-red-600 text-sm rounded-lg border border-red-500/25">
-          {error}
-        </div>
-      )}
+      {error && <Notice className="mb-3 px-3 py-2">{error}</Notice>}
       {conflict && (
         <div className="mb-3 px-3 py-3 bg-amber-500/10 text-amber-900 dark:text-amber-300 text-sm rounded-lg border border-amber-500/35">
           <div className="font-semibold mb-1">{t('pageEdit.conflict.title')}</div>
@@ -471,7 +377,7 @@ export default function PageEdit() {
               defaultValue={content}
               onChange={setContent}
               changeDelay={page?.page_type === 'mindmap' ? MINDMAP_CHANGE_DELAY : undefined}
-              onDrawioOpen={handleDrawioOpen}
+              onDrawioOpen={drawio.onOpen}
               onMediaPickerOpen={mediaPicker.onOpen}
               onTabOut={handleEditorTabOut}
               pageSlug={slug}
@@ -489,7 +395,7 @@ export default function PageEdit() {
                   <div
                     key={id}
                     className="diagram-edit-preview"
-                    onClick={() => handleDiagramEdit(id)}
+                    onClick={() => drawio.edit(id)}
                   >
                     {diagrams[id]?.svg_cache ? (
                       <div
@@ -533,18 +439,7 @@ export default function PageEdit() {
         )}
       </div>
 
-      <DrawioModal
-        open={drawioOpen}
-        xml={editingDiagram?.xml || ''}
-        onSave={handleDrawioSave}
-        onClose={handleDrawioClose}
-      />
-
-      <MediaPickerModal
-        open={mediaPicker.open}
-        onClose={mediaPicker.onClose}
-        onInsert={mediaPicker.onInsert}
-      />
+      <EditorModals drawio={drawio} mediaPicker={mediaPicker} />
     </div>
   )
 }
