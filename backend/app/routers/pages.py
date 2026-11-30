@@ -15,6 +15,7 @@ from app.services.acl import (
 )
 from app.services.search import remove_from_search_index
 from app.services.page_review import get_page_review
+from app.services.page_thanks import get_page_thanks
 from app.services.page_queries import fetch_page_detail, list_backlinks, list_child_pages
 from app.services import page_writes
 from app.routers.activity import log_activity
@@ -215,6 +216,7 @@ async def get_page(slug: str, ctx: PageAccess = Depends(page_dep("read"))):
 
     page["effective_permission"] = permission
     page["review"] = await get_page_review(db, page["id"])
+    page["thanks"] = await get_page_thanks(db, page, user)
     return page
 
 

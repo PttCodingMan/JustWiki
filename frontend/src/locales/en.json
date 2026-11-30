@@ -63,6 +63,7 @@
     "pageCreated": "{{actor}} created {{title}}",
     "pageDeleted": "{{actor}} deleted {{title}}",
     "reviewDue": "Time to review {{title}}",
+    "pageThanked": "{{actor}} thanked you for {{title}}",
     "fallback": "{{event}} {{title}}"
   },
   "theme": {
@@ -862,6 +863,19 @@
   },
   "appFooter": {
     "sourceCode": "View source on GitHub"
+  },
+  "thanks": {
+    "prompt": "Did this page help?",
+    "give": "Thank {{author}}",
+    "given": "You thanked {{author}}",
+    "withdraw": "Withdraw",
+    "seal": "",
+    "failed": "Could not send your thanks",
+    "withdrawFailed": "Could not withdraw your thanks",
+    "from": "{{names}} thanked you",
+    "fromMany": "{{first}}, {{second}} and {{rest}} others thanked you",
+    "showAll": "See all",
+    "listLabel": "Everyone who thanked you"
   },
   "review": {
     "settings": "Review settings",

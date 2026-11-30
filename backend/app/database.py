@@ -173,6 +173,16 @@ CREATE TABLE IF NOT EXISTS bookmarks (
     PRIMARY KEY (user_id, page_id)
 );
 
+-- 讀者向頁面作者（pages.created_by）道謝。page_version 記下道謝當時的版本，
+-- 頁面之後改版也不必清空，仍看得出謝的是哪一版。
+CREATE TABLE IF NOT EXISTS page_thanks (
+    user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    page_id      INTEGER NOT NULL REFERENCES pages(id) ON DELETE CASCADE,
+    page_version INTEGER NOT NULL,
+    created_at   TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (user_id, page_id)
+);
+
 CREATE TABLE IF NOT EXISTS comments (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     page_id     INTEGER NOT NULL REFERENCES pages(id) ON DELETE CASCADE,
