@@ -63,7 +63,7 @@ sequenceDiagram
 
 ## Mindmap blocks
 
-A code block tagged `mindmap` draws a mindmap inside the article, written the same way as a [[en-mindmap|mindmap page]]: headings or bullets set the levels. A single `#` heading becomes the centre node; otherwise the centre reads "Mindmap". Put a layout after the tag: `lr` (left to right, the default), `rl` (right to left) or `radial`.
+A code block tagged `mindmap` draws a mindmap inside the article, with Markdown headings or bullets setting the levels. A single `#` heading becomes the centre node; otherwise the centre reads "Mindmap". Nodes can carry images from the media library (`![alt](/api/media/...)`); click one to enlarge it. Put a layout after the tag: `lr` (left to right, the default), `rl` (right to left) or `radial`.
 
 ````
 ```mindmap radial
@@ -85,7 +85,7 @@ A code block tagged `mindmap` draws a mindmap inside the article, written the sa
 ## Ship
 ```
 
-Type `/mindmap` in the editor to open the mindmap dialog: source on the left, live preview on the right. Edit an existing block right in the editor, or open the preview and click "Edit mindmap" above it.
+Type `/mindmap` in the editor to open the mindmap dialog: source on the left, live preview on the right; Tab / Shift+Tab indent and outdent list lines. The editor draws the mindmap too; click it to reopen the dialog. For a bigger example, see the [[en-mindmap|Mindmap Example]].
 
 ## Math (KaTeX)
 

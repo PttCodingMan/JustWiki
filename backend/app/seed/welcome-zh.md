@@ -267,13 +267,9 @@ JustWiki 內建多種主題（亮色、暗色、薰衣草、森林等），可�
 
 ---
 
-## 頁面類型
+## 心智圖
 
-除了一般的 Markdown 文件頁面，JustWiki 也支援其他頁面類型：
-
-- **Mindmap（心智圖）** — 把 Markdown 標題或項目清單即時渲染成左右分支的心智圖，讀者可以切換不同配色方案
-
-建立頁面時從上方的 **📄 Document / 🧠 Mindmap** 切換即可。範例：[[welcome-mindmap-zh|JustWiki 功能心智圖]]
+在編輯器打 `/mindmap` 就能在任何頁面放進心智圖：用標題或清單寫內容、選好版面，圖會直接畫在文章裡；在編輯器點圖即可修改。範例：[[welcome-mindmap-zh|JustWiki 功能心智圖]]
 
 ---
 

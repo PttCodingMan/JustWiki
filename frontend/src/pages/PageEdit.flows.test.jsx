@@ -31,6 +31,9 @@ vi.mock('../components/Editor/Editor', () => ({
         <button type="button" onClick={() => props.onDrawioOpen()}>open-drawio</button>
         <button type="button" onClick={() => props.onMediaPickerOpen()}>open-media</button>
         <button type="button" onClick={() => props.onMindmapOpen()}>open-mindmap</button>
+        <button type="button" onClick={() => props.onMindmapEdit('7', { content: '# Second\n## B', layout: 'rl' })}>
+          click-drawn-mindmap
+        </button>
         <button type="button" onClick={() => props.onTabOut()}>tab-out</button>
       </div>
     )
@@ -55,14 +58,7 @@ vi.mock('../components/DrawioModal', () => ({
     ) : null,
 }))
 vi.mock('../components/Viewer/MarkdownViewer', () => ({
-  default: ({ content, onMindmapEdit }) => (
-    <div data-testid="md-preview">
-      {content}
-      <button type="button" onClick={() => onMindmapEdit(1, { content: '# Second\n## B', layout: 'rl' })}>
-        edit-second-mindmap
-      </button>
-    </div>
-  ),
+  default: ({ content }) => <div data-testid="md-preview">{content}</div>,
 }))
 vi.mock('../components/MindmapView', () => ({
   default: ({ content, layout }) => <div data-testid="mindmap" data-layout={layout}>{content}</div>,
@@ -96,7 +92,6 @@ const basePage = {
   title: 'Deploy guide',
   content_md: 'body',
   version: 3,
-  page_type: 'document',
   is_public: false,
   effective_permission: 'write',
 }
@@ -266,7 +261,7 @@ describe('PageEdit edit conflicts', () => {
 
   it('reloads the latest version and remounts the editor when discarding mine', async () => {
     await toConflict()
-    h.pagesStore.getPage.mockResolvedValue({ ...basePage, title: 'Newer', content_md: 'server body', version: 5, mindmap_layout: 'tb' })
+    h.pagesStore.getPage.mockResolvedValue({ ...basePage, title: 'Newer', content_md: 'server body', version: 5 })
     const mountsBefore = h.editorMounts
     fireEvent.click(screen.getByText('Discard mine & load latest'))
     await waitFor(() => expect(screen.queryByText('⚠ Edit conflict')).toBeNull())
@@ -375,7 +370,7 @@ describe('PageEdit cancel and keyboard', () => {
 })
 
 describe('PageEdit drafts', () => {
-  const draft = { title: 'Draft title', content: 'draft body', mindmapLayout: undefined, baseVersion: 2, savedAt: Date.now() }
+  const draft = { title: 'Draft title', content: 'draft body', baseVersion: 2, savedAt: Date.now() }
 
   it('clears a draft identical to the server copy without offering it', async () => {
     loadDraft.mockReturnValue({ title: 'Deploy guide', content: 'body', savedAt: 1 })
@@ -400,7 +395,7 @@ describe('PageEdit drafts', () => {
   })
 
   it('restores a draft without a base version and keeps the page version', async () => {
-    loadDraft.mockReturnValue({ ...draft, baseVersion: null, mindmapLayout: 'tb' })
+    loadDraft.mockReturnValue({ ...draft, baseVersion: null })
     await ready()
     expect(screen.queryByText(/draft is based on/)).toBeNull()
     fireEvent.click(screen.getByText('Restore draft'))
@@ -434,22 +429,6 @@ describe('PageEdit preview', () => {
     expect(screen.queryByTestId('md-preview')).toBeNull()
   })
 
-  it('shows the mindmap preview by default and saves its layout', async () => {
-    h.pagesStore.getPage.mockResolvedValue({ ...basePage, page_type: 'mindmap', mindmap_layout: 'lr' })
-    await ready()
-    expect(screen.getByTestId('editor')).toHaveAttribute('data-delay', '60')
-    expect(screen.getByText('Mindmap preview')).toBeInTheDocument()
-    expect(screen.getByTestId('mindmap')).toHaveAttribute('data-layout', 'lr')
-    fireEvent.change(screen.getByLabelText('layout'), { target: { value: 'tb' } })
-    expect(screen.getByTestId('mindmap')).toHaveAttribute('data-layout', 'tb')
-    expect(screen.getByRole('toolbar')).toHaveTextContent('Unsaved changes')
-    fireEvent.click(saveBtn())
-    await screen.findByText('viewing page')
-    expect(h.pagesStore.updatePage.mock.calls[0][1].mindmap_layout).toBe('tb')
-  })
-})
-
-describe('PageEdit diagrams and media', () => {
   it('previews each referenced diagram once and edits an existing one', async () => {
     h.pagesStore.getPage.mockResolvedValue({
       ...basePage,
@@ -530,17 +509,17 @@ describe('PageEdit mindmap blocks', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('edits a mindmap block picked in the preview', async () => {
+  it('edits the mindmap block clicked in the editor', async () => {
     await ready()
-    fireEvent.click(screen.getByRole('button', { name: 'Show preview' }))
-    fireEvent.click(screen.getByText('edit-second-mindmap'))
+    fireEvent.click(screen.getByText('click-drawn-mindmap'))
     expect(screen.getByRole('heading', { name: 'Edit mindmap' })).toBeInTheDocument()
     expect(source()).toHaveValue('# Second\n## B')
     fireEvent.change(source(), { target: { value: '# Second\n## C' } })
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save' }))
-    expect(h.editorApi.updateMindmap).toHaveBeenCalledWith(1, { content: '# Second\n## C', layout: 'rl' })
+    expect(h.editorApi.updateMindmap).toHaveBeenCalledWith('7', { content: '# Second\n## C', layout: 'rl' })
     expect(h.editorApi.insertMindmap).not.toHaveBeenCalled()
     expect(screen.queryByRole('dialog')).toBeNull()
+    expect(h.editorApi.focus).toHaveBeenCalled()
   })
 
   it('leaves the article untouched when the mindmap dialog is cancelled', async () => {
@@ -548,6 +527,7 @@ describe('PageEdit mindmap blocks', () => {
     fireEvent.click(screen.getByText('open-mindmap'))
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }))
     expect(screen.queryByRole('dialog')).toBeNull()
+    expect(h.editorApi.focus).toHaveBeenCalled()
     expect(h.editorApi.insertMindmap).not.toHaveBeenCalled()
     expect(h.editorApi.updateMindmap).not.toHaveBeenCalled()
   })

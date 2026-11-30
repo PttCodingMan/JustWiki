@@ -6,8 +6,8 @@ const FILES = {
   '/demo-api/auth/me.json': { status: 401, data: { detail: 'Not authenticated' } },
   '/demo-api/pages/abc.json': { status: 200, data: { slug: 'abc', content_md: '![x](/api/media/logo.png)' } },
   '/demo-api/_search.json': [
-    { id: 1, slug: 'abc', title: 'Deploy guide', content_md: 'Run <kubectl> rollout', tags: ['ops'], page_type: 'document' },
-    { id: 2, slug: 'def', title: 'Notes', content_md: 'nothing here', tags: [], page_type: 'document' },
+    { id: 1, slug: 'abc', title: 'Deploy guide', content_md: 'Run <kubectl> rollout', tags: ['ops'] },
+    { id: 2, slug: 'def', title: 'Notes', content_md: 'nothing here', tags: [] },
   ],
 }
 

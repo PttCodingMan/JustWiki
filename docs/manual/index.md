@@ -15,7 +15,7 @@ This is a read-only demo of JustWiki: the UI is the real app, and the content is
 - **關係圖 · Graph View** — 側邊欄的「關係圖」把頁面之間的連結畫成互動圖。 / Graph View in the sidebar draws every link between pages as an interactive graph.
 - **主題與語言 · Themes & language** — 右上角的調色盤換主題，地球圖示換介面語言。 / The palette icon at the top right switches themes; the globe switches the UI language.
 - **豐富內容 · Rich content** — [[zh-rich-content|豐富內容]] / [[en-rich-content|Rich Content]] 裡有 Mermaid、KaTeX 與提示框的實際渲染。 / See Mermaid, KaTeX and callouts rendered live.
-- **心智圖 · Mindmap** — [[zh-mindmap|心智圖頁面]] / [[en-mindmap|Mindmap Page]] 是由一份 Markdown 大綱即時畫出來的。 / A mindmap drawn on the fly from a plain Markdown outline.
+- **心智圖 · Mindmap** — [[zh-mindmap|心智圖範例]] / [[en-mindmap|Mindmap Example]] 裡的心智圖是文章中的一段 Markdown 大綱即時畫出來的。 / The mindmap there is drawn on the fly from a Markdown outline inside the article.
 - **嵌入與反向連結 · Embeds & backlinks** — [[zh-quick-start|快速上手]] / [[en-quick-start|Quick Start]] 裡的快捷鍵表是從另一頁嵌入的；每頁底部的「被引用於」列出連到該頁的頁面。 / Its shortcut table is embedded from another page, and "Linked from" at the bottom of each page lists the pages that link to it.
 
 ## 手冊目錄 · Guide contents
@@ -31,8 +31,8 @@ This is a read-only demo of JustWiki: the UI is the real app, and the content is
 
 ### 整理與瀏覽 · Organizing & browsing
 
-- [[zh-organize|整理頁面]] · [[en-organize|Organizing Pages]] — 階層、標籤、範本、頁面類型 / hierarchy, tags, templates, page types
-- [[zh-mindmap|心智圖頁面]] · [[en-mindmap|Mindmap Page]] — 心智圖頁面的實際範例 / a live mindmap page example
+- [[zh-organize|整理頁面]] · [[en-organize|Organizing Pages]] — 階層、標籤、範本 / hierarchy, tags, templates
+- [[zh-mindmap|心智圖範例]] · [[en-mindmap|Mindmap Example]] — 文章裡心智圖區塊的實際範例 / a live mindmap block in an article
 - [[zh-browse|搜尋與瀏覽]] · [[en-browse|Search & Browse]] — 全文搜尋、關係圖、書籤、主題 / full-text search, graph, bookmarks, themes
 
 ### 團隊 · Teams

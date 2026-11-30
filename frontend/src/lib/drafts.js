@@ -19,7 +19,7 @@ function storage() {
   }
 }
 
-/** @returns {{title, content, mindmapLayout, baseVersion, savedAt} | null} */
+/** @returns {{title, content, baseVersion, savedAt} | null} */
 export function loadDraft(userId, slug) {
   const s = storage()
   if (!s || userId == null || !slug) return null
@@ -34,10 +34,10 @@ export function loadDraft(userId, slug) {
   }
 }
 
-export function saveDraft(userId, slug, { title, content, mindmapLayout, baseVersion }) {
+export function saveDraft(userId, slug, { title, content, baseVersion }) {
   const s = storage()
   if (!s || userId == null || !slug) return
-  const value = JSON.stringify({ title, content, mindmapLayout, baseVersion, savedAt: Date.now() })
+  const value = JSON.stringify({ title, content, baseVersion, savedAt: Date.now() })
   try {
     s.setItem(key(userId, slug), value)
   } catch {

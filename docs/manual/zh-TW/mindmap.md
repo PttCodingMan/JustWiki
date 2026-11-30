@@ -1,3 +1,8 @@
+# 心智圖範例
+
+這一頁是一般文章，下面放了一個心智圖區塊：用 Markdown 標題寫成的 JustWiki 功能總覽。編輯這一頁時點一下圖，就能看到它的原始內容。寫法請看 [[zh-rich-content|豐富內容]]。
+
+```mindmap lr
 # JustWiki 功能總覽
 
 ## 編輯體驗
@@ -54,3 +59,4 @@
 ### /mcp 伺服器
 ### 權限敏感
 ### Claude Code / Cursor
+```

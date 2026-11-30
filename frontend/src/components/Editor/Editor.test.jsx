@@ -2,7 +2,7 @@
 // fine headless in jsdom; we grab the live EditorView by wrapping
 // `Editor.make` and drive it through ProseMirror transactions and props.
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from 'vitest'
-import { render, waitFor, act, cleanup } from '@testing-library/react'
+import { render, waitFor, act, cleanup, fireEvent, screen } from '@testing-library/react'
 import { createRef } from 'react'
 import { Editor as MilkdownEditor, editorViewCtx } from '@milkdown/kit/core'
 import { TextSelection, NodeSelection } from '@milkdown/kit/prose/state'
@@ -103,6 +103,8 @@ function pluginKeydown(view, keyPrefix, key, opts = {}) {
 const wikiMenu = () => document.body.querySelector('.wikilink-menu:not(.mention-menu)')
 const mentionMenu = () => document.body.querySelector('.mention-menu')
 const slashMenu = () => document.body.querySelector('.slash-menu')
+const drawnLabels = (container) =>
+  [...container.querySelectorAll('.mindmap-node-view svg[role="img"] text')].map((el) => el.textContent)
 
 describe('Editor imperative handle', () => {
   it('is inert before the editor finishes initializing', () => {
@@ -112,7 +114,7 @@ describe('Editor imperative handle', () => {
     expect(() => ref.current.insertText('y')).not.toThrow()
     expect(() => ref.current.focus()).not.toThrow()
     expect(() => ref.current.insertMindmap({ content: '# A', layout: 'lr' })).not.toThrow()
-    expect(() => ref.current.updateMindmap(0, { content: '# A', layout: 'lr' })).not.toThrow()
+    expect(() => ref.current.updateMindmap('0', { content: '# A', layout: 'lr' })).not.toThrow()
   })
 
   it('exposes getMarkdown, insertText and focus', async () => {
@@ -148,10 +150,43 @@ describe('Editor mindmap blocks', () => {
     expect(ref.current.getMarkdown().trim()).toBe('```mindmap rl\n# Plan\n## Build\n```')
   })
 
-  it('rewrites the mindmap block at the given index', async () => {
-    const { ref } = await mount({ defaultValue: '```mindmap\n# A\n```\n\n```mindmap\n# B\n```' })
-    act(() => ref.current.updateMindmap(1, { content: '# C', layout: 'radial' }))
-    expect(ref.current.getMarkdown().trim()).toBe('```mindmap\n# A\n```\n\n```mindmap radial\n# C\n```')
+  it('draws mindmap blocks instead of showing their source', async () => {
+    const { container } = await mount({ defaultValue: 'Intro\n\n```mindmap radial\n# Root\n## A\n```' })
+    await waitFor(() => expect(drawnLabels(container)).toEqual(['Root', 'A']))
+    expect(container.querySelector('.milkdown').textContent).not.toContain('# Root')
+  })
+
+  it('leaves room to write after a page that is only a mindmap, without reporting a change', async () => {
+    const onChange = vi.fn()
+    const { view } = await mount({ defaultValue: '```mindmap\n# Root\n## A\n```', onChange })
+    expect(view.state.doc.lastChild.type.name).toBe('paragraph')
+    await new Promise((r) => setTimeout(r, 30))
+    expect(onChange).not.toHaveBeenCalled()
+  })
+
+  it('draws an inserted mindmap right away', async () => {
+    const { ref, view, container } = await mount()
+    setParagraph(view, '')
+    act(() => ref.current.insertMindmap({ content: '# New\n## Leaf', layout: 'lr' }))
+    await waitFor(() => expect(drawnLabels(container)).toEqual(['New', 'Leaf']))
+  })
+
+  it('asks to edit the clicked mindmap and writes the result back to it', async () => {
+    const onMindmapEdit = vi.fn()
+    const { ref, container } = await mount({
+      defaultValue: '```mindmap\n# A\n## A1\n```\n\n```mindmap rl\n# B\n## B1\n```',
+      onMindmapEdit,
+    })
+    await waitFor(() => expect(container.querySelectorAll('.mindmap-node-view svg[role="img"]')).toHaveLength(2))
+    fireEvent.click(screen.getAllByRole('button', { name: 'Edit mindmap' })[1])
+    expect(onMindmapEdit).toHaveBeenCalledWith(expect.any(String), { content: '# B\n## B1', layout: 'rl' })
+    // 點過的圖保持選取，關掉視窗後可以直接按 Backspace 刪掉
+    const editorView = made.at(-1).action((ctx) => ctx.get(editorViewCtx))
+    expect(editorView.state.selection.node?.textContent).toBe('# B\n## B1')
+
+    const [id] = onMindmapEdit.mock.calls[0]
+    act(() => ref.current.updateMindmap(id, { content: '# C', layout: 'radial' }))
+    expect(ref.current.getMarkdown().trim()).toBe('```mindmap\n# A\n## A1\n```\n\n```mindmap radial\n# C\n```')
   })
 })
 

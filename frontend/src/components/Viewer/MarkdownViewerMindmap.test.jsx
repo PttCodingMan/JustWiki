@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, waitFor, screen, fireEvent } from '@testing-library/react'
+import { render, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import MarkdownViewer from './MarkdownViewer'
 import api from '../../api/client'
@@ -80,26 +80,9 @@ describe('MarkdownViewer mindmap blocks', () => {
     })
   })
 
-  it('shows no edit button without an edit handler', async () => {
+  it('offers no edit button: editing happens in the editor', async () => {
     const { container } = renderViewer({ content: ARTICLE })
     await waitFor(() => expect(nodeTexts(container.querySelector('.mindmap-block'))).toHaveLength(3))
-    expect(screen.queryByRole('button', { name: 'Edit mindmap' })).toBeNull()
-  })
-
-  it('hands the clicked block index, source and layout to the edit handler', async () => {
-    const onMindmapEdit = vi.fn()
-    const content = '```mindmap\n# First\n## A\n```\n\n```mindmap radial\n# Second\n## B\n```'
-    renderViewer({ content, onMindmapEdit })
-    const buttons = await screen.findAllByRole('button', { name: 'Edit mindmap' })
-    expect(buttons).toHaveLength(2)
-    fireEvent.click(buttons[1])
-    expect(onMindmapEdit).toHaveBeenCalledWith(1, { content: '# Second\n## B', layout: 'radial' })
-  })
-
-  it('offers no edit button on mindmaps that come from a transcluded page', async () => {
-    api.get.mockResolvedValue({ data: { content_md: '```mindmap\n# Embedded\n## Leaf\n```' } })
-    const { container } = renderViewer({ content: '![[other-page]]', onMindmapEdit: vi.fn() })
-    await waitFor(() => expect(nodeTexts(container.querySelector('.mindmap-block'))).toEqual(['Embedded', 'Leaf']))
-    expect(screen.queryByRole('button', { name: 'Edit mindmap' })).toBeNull()
+    expect(within(container).queryByRole('button')).toBeNull()
   })
 })

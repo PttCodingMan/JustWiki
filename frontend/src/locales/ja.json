@@ -143,7 +143,6 @@
       "cancel": "キャンセル"
     },
     "editBlock": "マインドマップを編集",
-    "themeLabel": "マインドマップのテーマ",
     "layout": {
       "label": "レイアウト",
       "lr": "左から右",
@@ -533,7 +532,6 @@
     "diagramLoading": "図 #{{id}} を読み込み中…",
     "diagramOverlay": "クリックして Draw.io で編集",
     "preview": "プレビュー",
-    "mindmapPreview": "マインドマップのプレビュー",
     "showPreview": "プレビューを表示",
     "hidePreview": "プレビューを隠す",
     "cancel": "キャンセル",
@@ -697,19 +695,10 @@
   },
   "newPage": {
     "title": "新規ページ",
-    "type": {
-      "document": "📄 ドキュメント",
-      "mindmap": "🧠 マインドマップ"
-    },
-    "intro": {
-      "document": "テンプレートまたは空白ページから始めます",
-      "mindmap": "見出しや箇条書きで Markdown を書くと、ビューアがマインドマップとして表示します。"
-    },
+    "intro": "テンプレートまたは空白ページから始めます",
     "starter": {
       "blank": "空白ページ",
-      "blankSub": "ゼロから書き始める",
-      "mindmap": "マインドマップのひな形",
-      "mindmapSub": "テンプレート構成があらかじめ入っています"
+      "blankSub": "ゼロから書き始める"
     },
     "parent": {
       "missing": "親ページ #{{id}} が見つかりません。ルートページとして作成します。",
@@ -812,8 +801,7 @@
     "resultCount_other": "{{count}} 件の結果",
     "all": "すべて",
     "searching": "検索中…",
-    "noResults": "「{{q}}」の結果は見つかりませんでした",
-    "mindmap": "マインドマップ"
+    "noResults": "「{{q}}」の結果は見つかりませんでした"
   },
   "dashboard": {
     "title": "ダッシュボード",

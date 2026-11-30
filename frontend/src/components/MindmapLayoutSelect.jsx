@@ -44,9 +44,9 @@ function LayoutIcon({ layout, className }) {
 }
 
 /**
- * Author-side picker for `pages.mindmap_layout`. Lives in the editor preview
- * header; emits a string `'lr' | 'rl' | 'radial'` via `onChange`. The save
- * payload is owned by the caller — this component only updates local state.
+ * Author-side picker for a ```mindmap block's layout, shown in the mindmap
+ * dialog; emits a string `'lr' | 'rl' | 'radial'` via `onChange`. Writing it
+ * back to the block is the caller's job.
  */
 export default function MindmapLayoutSelect({ value, onChange }) {
   const { t } = useTranslation()

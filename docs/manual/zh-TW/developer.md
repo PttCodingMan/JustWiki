@@ -87,7 +87,7 @@ curl -H "Authorization: Bearer jwk_xxxxxxxx" https://wiki.example.com/api/pages/
 |------|------|------|
 | `GET` | `/api/pages/tree` | 頁面樹 |
 | `GET` | `/api/pages/{slug}` | 讀取頁面（含 `content_md` 與 `version`） |
-| `POST` | `/api/pages` | 建立頁面：`title`、`content_md`、`parent_id`、`page_type`… |
+| `POST` | `/api/pages` | 建立頁面：`title`、`content_md`、`parent_id`、`template_id`… |
 | `PUT` | `/api/pages/{slug}` | 更新頁面 |
 | `PATCH` | `/api/pages/{slug}/move` | 搬移頁面 |
 | `DELETE` | `/api/pages/{slug}` | 刪除頁面（移到回收桶） |

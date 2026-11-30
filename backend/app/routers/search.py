@@ -48,7 +48,6 @@ async def search_pages(
             "snippet": make_snippet(row["content_md"], q),
             "updated_at": row["updated_at"],
             "view_count": row["view_count"],
-            "page_type": row["page_type"],
         })
 
     return {"results": results, "total": total, "page": page, "per_page": per_page}

@@ -65,10 +65,12 @@ async def test_legacy_db_gets_early_migrations_applied():
 
         applied = await run_migrations(db)
 
-        # 009–012 artifacts still exist, so the ledger backfill skips them;
-        # 001–008 must actually run on this upgrade.
-        assert {1, 2, 3, 4, 5, 6, 7, 8} <= set(applied)
-        assert not {9, 10, 11, 12} & set(applied)
+        # 010 and 012 artifacts still exist, so the ledger backfill skips them;
+        # 001–008 must actually run on this upgrade. The current schema no
+        # longer has 009/011's page columns (019 drops them), so those run too.
+        assert {1, 2, 3, 4, 5, 6, 7, 8, 9, 11} <= set(applied)
+        assert not {10, 12} & set(applied)
+        assert not {"page_type", "mindmap_layout"} & await _columns(db, "pages")
 
         assert {"display_name", "email", "deleted_at", "original_username"} <= await _columns(db, "users")
         assert {"version", "deleted_at", "is_public"} <= await _columns(db, "pages")

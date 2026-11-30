@@ -67,11 +67,10 @@ const MAX_TRANSCLUSION_DEPTH = 5
 
 let nextMindmapKey = 0
 
-// 認領 root 底下還沒掛上的心智圖區塊，交給 render 用 portal 畫成 MindmapView。
-// 只有這頁自己的區塊帶 index（編輯頁靠它對回編輯器裡第幾個心智圖），引用進來的頁面不能從這裡改
-function claimMindmapBlocks(root, { editable }) {
+// 認領 root 底下還沒掛上的心智圖區塊，交給 render 用 portal 畫成 MindmapView
+function claimMindmapBlocks(root) {
   const blocks = root.querySelectorAll('[data-mindmap]:not([data-mindmap-mounted])')
-  return Array.from(blocks).map((el, i) => {
+  return Array.from(blocks).map((el) => {
     el.setAttribute('data-mindmap-mounted', '1')
     el.replaceChildren()
     return {
@@ -79,31 +78,14 @@ function claimMindmapBlocks(root, { editable }) {
       el,
       content: decodeURIComponent(el.dataset.mindmap),
       layout: el.dataset.mindmapLayout,
-      index: editable ? i : null,
     }
   })
 }
 
-function MindmapBlock({ content, layout, onEdit }) {
-  const { t } = useTranslation()
-  return (
-    <>
-      {onEdit && (
-        <div className="flex justify-end mb-2">
-          <button type="button" className="btn-quiet text-sm" onClick={onEdit}>
-            {t('mindmap.editBlock')}
-          </button>
-        </div>
-      )}
-      <MindmapView content={content} title="" layout={layout} />
-    </>
-  )
-}
 
 export default function MarkdownViewer({
   content,
   onDiagramClick,
-  onMindmapEdit,
   publicMode = false,
   diagrams = EMPTY_DIAGRAMS,
   onHeadings,
@@ -128,7 +110,7 @@ export default function MarkdownViewer({
     const root = containerRef.current
     if (!root) return
     root.innerHTML = html
-    setMindmaps(claimMindmapBlocks(root, { editable: true }))
+    setMindmaps(claimMindmapBlocks(root))
   }, [html])
 
   useEffect(() => {
@@ -383,7 +365,7 @@ export default function MarkdownViewer({
           el.innerHTML = sanitizeMarkdownHtml(renderMarkdown(res.data.content_md || ''))
           // 內容在請求期間換過時，這個引用區塊已經不在畫面上，不能再把它的心智圖加回去
           if (containerRef.current?.contains(el)) {
-            const claimed = claimMindmapBlocks(el, { editable: false })
+            const claimed = claimMindmapBlocks(el)
             if (claimed.length > 0) setMindmaps((prev) => [...prev, ...claimed])
           }
           const nextVisited = new Set(visited).add(slug)
@@ -447,17 +429,7 @@ export default function MarkdownViewer({
         onClick={handleClick}
       />
       {mindmaps.map((m) =>
-        createPortal(
-          <MindmapBlock
-            content={m.content}
-            layout={m.layout}
-            onEdit={onMindmapEdit && m.index !== null
-              ? () => onMindmapEdit(m.index, { content: m.content, layout: m.layout })
-              : null}
-          />,
-          m.el,
-          m.key,
-        ),
+        createPortal(<MindmapView content={m.content} layout={m.layout} />, m.el, m.key),
       )}
       {lightboxSvg && (
         <div className="drawio-lightbox-overlay" onClick={() => setLightboxSvg(null)}>

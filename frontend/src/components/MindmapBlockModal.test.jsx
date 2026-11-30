@@ -77,4 +77,50 @@ describe('MindmapBlockModal', () => {
     expect(source()).toHaveValue('# Two')
     expect(screen.getByRole('button', { name: 'Layout' })).toHaveTextContent('Radial')
   })
+
+  describe('indenting with Tab', () => {
+    function typeTab(textarea, start, end, { shift = false } = {}) {
+      textarea.setSelectionRange(start, end)
+      return fireEvent.keyDown(textarea, { key: 'Tab', shiftKey: shift })
+    }
+
+    it('indents the caret line by two spaces and keeps focus in the source', () => {
+      renderModal({ initial: { content: '- a\n- b', layout: 'lr' } })
+      const box = source()
+      box.focus()
+      const notCancelled = typeTab(box, 5, 5)
+      expect(notCancelled).toBe(false)
+      expect(box).toHaveValue('- a\n  - b')
+      expect([box.selectionStart, box.selectionEnd]).toEqual([7, 7])
+      expect(box).toHaveFocus()
+    })
+
+    it('indents every selected line', () => {
+      renderModal({ initial: { content: '- a\n- b\n- c', layout: 'lr' } })
+      const box = source()
+      typeTab(box, 4, 9)
+      expect(box).toHaveValue('- a\n  - b\n  - c')
+      expect([box.selectionStart, box.selectionEnd]).toEqual([6, 13])
+    })
+
+    it('outdents the selected lines with Shift+Tab', () => {
+      renderModal({ initial: { content: '- a\n  - b\n - c\nd', layout: 'lr' } })
+      const box = source()
+      typeTab(box, 6, 15, { shift: true })
+      expect(box).toHaveValue('- a\n- b\n- c\nd')
+    })
+
+    it('saves the indented source', () => {
+      const { onSave } = renderModal({ initial: { content: '- a\n- b', layout: 'lr' } })
+      typeTab(source(), 5, 5)
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+      expect(onSave).toHaveBeenCalledWith({ content: '- a\n  - b', layout: 'lr' })
+    })
+
+    it('still closes on Escape', () => {
+      const { onClose } = renderModal()
+      fireEvent.keyDown(source(), { key: 'Escape' })
+      expect(onClose).toHaveBeenCalledTimes(1)
+    })
+  })
 })

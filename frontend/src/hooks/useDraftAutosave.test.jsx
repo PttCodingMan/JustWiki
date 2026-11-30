@@ -13,7 +13,6 @@ function setup(initial) {
       dirty: false,
       title: 'T',
       content: 'orig',
-      mindmapLayout: 'lr',
       ...initial,
     },
   })
@@ -30,7 +29,7 @@ describe('useDraftAutosave', () => {
 
   it('writes a debounced draft while dirty', () => {
     const { rerender } = setup()
-    rerender({ userId: 1, slug: 'abc', enabled: true, dirty: true, title: 'T', content: 'edited', mindmapLayout: 'lr' })
+    rerender({ userId: 1, slug: 'abc', enabled: true, dirty: true, title: 'T', content: 'edited' })
     expect(loadDraft(1, 'abc')).toBeNull()
     act(() => { vi.advanceTimersByTime(600) })
     expect(loadDraft(1, 'abc')).toMatchObject({ content: 'edited', baseVersion: 5 })
@@ -38,7 +37,7 @@ describe('useDraftAutosave', () => {
 
   it('flushes the pending write on unmount', () => {
     const { rerender, unmount } = setup()
-    rerender({ userId: 1, slug: 'abc', enabled: true, dirty: true, title: 'T', content: 'last', mindmapLayout: 'lr' })
+    rerender({ userId: 1, slug: 'abc', enabled: true, dirty: true, title: 'T', content: 'last' })
     unmount()
     expect(loadDraft(1, 'abc')).toMatchObject({ content: 'last' })
   })
@@ -52,14 +51,14 @@ describe('useDraftAutosave', () => {
   it('does nothing while disabled', () => {
     saveDraft(1, 'abc', { title: 'T', content: 'offered' })
     const { rerender } = setup({ enabled: false })
-    rerender({ userId: 1, slug: 'abc', enabled: false, dirty: true, title: 'T', content: 'typed', mindmapLayout: 'lr' })
+    rerender({ userId: 1, slug: 'abc', enabled: false, dirty: true, title: 'T', content: 'typed' })
     act(() => { vi.advanceTimersByTime(600) })
     expect(loadDraft(1, 'abc')).toMatchObject({ content: 'offered' })
   })
 
   it('discardDraft drops the pending write so unmount does not restore it', () => {
     const { result, rerender, unmount } = setup()
-    rerender({ userId: 1, slug: 'abc', enabled: true, dirty: true, title: 'T', content: 'saved', mindmapLayout: 'lr' })
+    rerender({ userId: 1, slug: 'abc', enabled: true, dirty: true, title: 'T', content: 'saved' })
     act(() => { result.current() })
     unmount()
     expect(loadDraft(1, 'abc')).toBeNull()
@@ -67,9 +66,9 @@ describe('useDraftAutosave', () => {
 
   it('keeps the previous page draft when the route moves to another slug', () => {
     const { rerender } = setup()
-    rerender({ userId: 1, slug: 'abc', enabled: true, dirty: true, title: 'T', content: 'on abc', mindmapLayout: 'lr' })
+    rerender({ userId: 1, slug: 'abc', enabled: true, dirty: true, title: 'T', content: 'on abc' })
     // New slug, its page not loaded yet → disabled.
-    rerender({ userId: 1, slug: 'def', enabled: false, dirty: true, title: 'T', content: 'on abc', mindmapLayout: 'lr' })
+    rerender({ userId: 1, slug: 'def', enabled: false, dirty: true, title: 'T', content: 'on abc' })
     expect(loadDraft(1, 'abc')).toMatchObject({ content: 'on abc' })
     expect(loadDraft(1, 'def')).toBeNull()
   })

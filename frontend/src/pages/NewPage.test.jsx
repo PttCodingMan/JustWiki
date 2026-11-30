@@ -2,7 +2,6 @@ import React from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
-import { MINDMAP_TEMPLATE } from '../lib/mindmap'
 
 const pagesStore = {
   tree: [],
@@ -137,20 +136,10 @@ describe('NewPage template picker', () => {
     expect(screen.getByRole('heading', { name: 'New Page' })).toBeInTheDocument()
   })
 
-  it('offers a prefilled starter instead of templates for mindmaps', async () => {
+  it('offers no page type to choose: every page is an article', async () => {
     renderNew()
     await screen.findByText('Meeting notes')
-    const mindmap = screen.getByRole('button', { name: /Mindmap$/ })
-    fireEvent.click(mindmap)
-    expect(mindmap).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.queryByText('Meeting notes')).not.toBeInTheDocument()
-    expect(screen.getByText(/the viewer renders a mindmap/)).toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: /Mindmap starter/ }))
-    expect(editor.props.defaultValue).toBe(MINDMAP_TEMPLATE)
-    expect(screen.getByText('Blank page')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Use template' }))
-    expect(screen.getByRole('heading', { name: 'New Page' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Mindmap/ })).not.toBeInTheDocument()
   })
 
   it('sends viewers back home', async () => {
@@ -182,7 +171,6 @@ describe('NewPage creating a page', () => {
       content_md: 'line one  \nline two',
       template_id: 7,
       parent_id: null,
-      page_type: 'document',
     })
     expect(pagesStore.fetchTree).toHaveBeenCalled()
   })

@@ -143,7 +143,6 @@
       "cancel": "취소"
     },
     "editBlock": "마인드맵 편집",
-    "themeLabel": "마인드맵 테마",
     "layout": {
       "label": "레이아웃",
       "lr": "왼쪽에서 오른쪽",
@@ -533,7 +532,6 @@
     "diagramLoading": "다이어그램 #{{id}} 불러오는 중…",
     "diagramOverlay": "Draw.io에서 편집하려면 클릭",
     "preview": "미리보기",
-    "mindmapPreview": "마인드맵 미리보기",
     "showPreview": "미리보기 표시",
     "hidePreview": "미리보기 숨기기",
     "cancel": "취소",
@@ -697,19 +695,10 @@
   },
   "newPage": {
     "title": "새 페이지",
-    "type": {
-      "document": "📄 문서",
-      "mindmap": "🧠 마인드맵"
-    },
-    "intro": {
-      "document": "템플릿 또는 빈 페이지로 시작하세요",
-      "mindmap": "제목이나 목록으로 Markdown을 작성하면 뷰어가 마인드맵으로 렌더링합니다."
-    },
+    "intro": "템플릿 또는 빈 페이지로 시작하세요",
     "starter": {
       "blank": "빈 페이지",
-      "blankSub": "처음부터 작성",
-      "mindmap": "마인드맵 시작",
-      "mindmapSub": "템플릿 개요가 미리 채워져 있습니다"
+      "blankSub": "처음부터 작성"
     },
     "parent": {
       "missing": "부모 페이지 #{{id}}을(를) 찾을 수 없습니다 — 루트 페이지로 만듭니다.",
@@ -812,8 +801,7 @@
     "resultCount_other": "{{count}}개 결과",
     "all": "전체",
     "searching": "검색 중…",
-    "noResults": "\"{{q}}\"에 대한 결과가 없습니다",
-    "mindmap": "마인드맵"
+    "noResults": "\"{{q}}\"에 대한 결과가 없습니다"
   },
   "dashboard": {
     "title": "대시보드",

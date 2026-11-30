@@ -14,10 +14,9 @@ Write your first page and get to know the UI in five minutes.
 ## Your first page
 
 1. Click **New Page** in the top bar, or press `Ctrl+N`
-2. Pick a page type: **📄 Document** or **🧠 Mindmap**
-3. Start from a blank page or a template (Meeting Notes, Tech Doc, ADR…)
-4. Enter a title and click **Create**, then type in the editor — or type `/` to open the insert menu
-5. Click **Save** and the page shows up in the page tree
+2. Start from a blank page or a template (Meeting Notes, Tech Doc, ADR…)
+3. Enter a title and click **Create**, then type in the editor — or type `/` to open the insert menu
+4. Click **Save** and the page shows up in the page tree
 
 To create a sub-page, open a page's **Page actions** in the tree and choose **New subpage**. Existing pages can be dragged in the tree to reorder them or move them under another parent.
 

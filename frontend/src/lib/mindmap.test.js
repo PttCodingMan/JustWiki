@@ -42,24 +42,24 @@ describe('sanitize', () => {
 describe('renderMindmap — heading strategy', () => {
   it('builds a tree with the single H1 as root', () => {
     const md = `# Root\n\n## Child A\n\n### Leaf 1\n\n## Child B\n`
-    const tree = renderMindmap(md, 'Ignored')
+    const tree = renderMindmap(md)
     expect(tree.text).toBe('Root')
     expect(tree.children.map((c) => c.text)).toEqual(['Child A', 'Child B'])
     const childA = tree.children[0]
     expect(childA.children.map((c) => c.text)).toEqual(['Leaf 1'])
   })
 
-  it('falls back to the page title when there is no H1', () => {
+  it('falls back to a "Mindmap" root when there is no H1', () => {
     const md = `## Section A\n\n### Sub\n\n## Section B\n`
-    const tree = renderMindmap(md, 'Page Title')
-    expect(tree.text).toBe('Page Title')
+    const tree = renderMindmap(md)
+    expect(tree.text).toBe('Mindmap')
     expect(tree.children.map((c) => c.text)).toEqual(['Section A', 'Section B'])
   })
 
   it('handles headings that do not start at H1 (no -Infinity crash)', () => {
     const md = `### Only H3 A\n\n### Only H3 B\n`
-    const tree = renderMindmap(md, 'Title')
-    expect(tree.text).toBe('Title')
+    const tree = renderMindmap(md)
+    expect(tree.text).toBe('Mindmap')
     expect(tree.children.map((c) => c.text)).toEqual(['Only H3 A', 'Only H3 B'])
   })
 
@@ -87,8 +87,8 @@ describe('renderMindmap — heading strategy', () => {
 describe('renderMindmap — bullet strategy', () => {
   it('uses bullets when there are no headings', () => {
     const md = `- Topic A\n- Topic B\n  - Sub B1\n  - Sub B2\n`
-    const tree = renderMindmap(md, 'My Mindmap')
-    expect(tree.text).toBe('My Mindmap')
+    const tree = renderMindmap(md)
+    expect(tree.text).toBe('Mindmap')
     expect(tree.children.map((c) => c.text)).toEqual(['Topic A', 'Topic B'])
     const topicB = tree.children[1]
     expect(topicB.children.map((c) => c.text)).toEqual(['Sub B1', 'Sub B2'])
@@ -102,7 +102,7 @@ describe('renderMindmap — bullet strategy', () => {
       '      - L4',
       '        - L5 should be dropped',
     ].join('\n')
-    const tree = renderMindmap(md, 'T')
+    const tree = renderMindmap(md)
     const all = texts(tree)
     expect(all).toContain('L1')
     expect(all).toContain('L4')
@@ -111,7 +111,7 @@ describe('renderMindmap — bullet strategy', () => {
 
   it('falls back to bullet strategy when there is only a single H1', () => {
     const md = `# Only root\n\n- one\n- two\n`
-    const tree = renderMindmap(md, 'T')
+    const tree = renderMindmap(md)
     expect(tree.text).toBe('Only root')
     expect(tree.children.map((c) => c.text)).toEqual(['one', 'two'])
   })
@@ -130,8 +130,8 @@ describe('renderMindmap — level clamping', () => {
 
   it('normalizes bullet lists that start below top level', () => {
     const md = `  - A\n  - B\n    - Child\n`
-    const tree = renderMindmap(md, 'T')
-    expect(tree.text).toBe('T')
+    const tree = renderMindmap(md)
+    expect(tree.text).toBe('Mindmap')
     // Top-level bullets should connect directly to the synthetic root.
     expect(tree.children.map((c) => c.text)).toEqual(['A', 'B'])
     const b = firstByText(tree, 'B')
@@ -141,18 +141,18 @@ describe('renderMindmap — level clamping', () => {
 
 describe('renderMindmap — error paths', () => {
   it('throws MindmapParseError on empty content', () => {
-    expect(() => renderMindmap('', 'T')).toThrow(MindmapParseError)
+    expect(() => renderMindmap('')).toThrow(MindmapParseError)
   })
 
   it('throws when the document has only prose paragraphs', () => {
-    expect(() => renderMindmap('just a sentence.', 'T')).toThrow(
+    expect(() => renderMindmap('just a sentence.')).toThrow(
       MindmapParseError,
     )
   })
 
   it('throws on a pure code block (no headings, no bullets)', () => {
     const md = '```js\nconsole.log(1)\n```'
-    expect(() => renderMindmap(md, 'T')).toThrow(MindmapParseError)
+    expect(() => renderMindmap(md)).toThrow(MindmapParseError)
   })
 })
 
@@ -226,7 +226,7 @@ describe('renderMindmap — image support', () => {
 
   it('captures images on bullet items', () => {
     const md = `- ![pic](/api/media/p.png) Item A\n- Item B\n`
-    const tree = renderMindmap(md, 'T')
+    const tree = renderMindmap(md)
     const a = firstByText(tree, 'Item A')
     const b = firstByText(tree, 'Item B')
     expect(a.image).toEqual({ src: '/api/media/p.png', alt: 'pic' })
@@ -266,7 +266,7 @@ describe('renderMindmap — image support', () => {
       '',
       '![later](/api/media/later.png)',
     ].join('\n')
-    const tree = renderMindmap(md, 'T')
+    const tree = renderMindmap(md)
     const section = firstByText(tree, 'Section')
     expect(section.image).toEqual({ src: '/api/media/inline.png', alt: 'inline' })
   })

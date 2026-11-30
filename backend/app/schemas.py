@@ -1,15 +1,6 @@
 from pydantic import BaseModel, Field
-from typing import Annotated, Literal
+from typing import Annotated
 
-
-# ── Page types ──
-# Free-form TEXT in SQLite; Pydantic Literal is the source of truth for validation.
-# Add new types here (plus a frontend renderer) — no migration required.
-PageType = Literal["document", "mindmap"]
-
-# Mindmap layout strategy. Author-chosen, persisted on the page row. NULL is
-# treated as 'lr' by the frontend so existing rows render unchanged.
-MindmapLayout = Literal["lr", "rl", "radial"]
 
 PageTitle = Annotated[str, Field(pattern=r"\S")]
 
@@ -36,8 +27,6 @@ class PageCreate(BaseModel):
     parent_id: int | None = None
     sort_order: int = 0
     template_id: int | None = None
-    page_type: PageType = "document"
-    mindmap_layout: MindmapLayout | None = None
 
 
 class PageUpdate(BaseModel):
@@ -46,8 +35,6 @@ class PageUpdate(BaseModel):
     parent_id: int | None = None
     sort_order: int | None = None
     is_public: bool | None = None
-    page_type: PageType | None = None
-    mindmap_layout: MindmapLayout | None = None
     base_version: int | None = None  # for optimistic locking
 
 
@@ -66,8 +53,6 @@ class PageResponse(BaseModel):
     view_count: int = 0
     version: int = 1
     is_public: bool = False
-    page_type: PageType = "document"
-    mindmap_layout: MindmapLayout | None = None
     created_by: int | None = None
     author_name: str | None = None
     author_username: str | None = None

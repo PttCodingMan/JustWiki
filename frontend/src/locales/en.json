@@ -145,7 +145,6 @@
       "cancel": "Cancel"
     },
     "editBlock": "Edit mindmap",
-    "themeLabel": "Mindmap theme",
     "layout": {
       "label": "Layout",
       "lr": "Left to right",
@@ -535,7 +534,6 @@
     "diagramLoading": "Loading diagram #{{id}}...",
     "diagramOverlay": "Click to edit in Draw.io",
     "preview": "Preview",
-    "mindmapPreview": "Mindmap preview",
     "showPreview": "Show preview",
     "hidePreview": "Hide preview",
     "cancel": "Cancel",
@@ -699,19 +697,10 @@
   },
   "newPage": {
     "title": "New Page",
-    "type": {
-      "document": "📄 Document",
-      "mindmap": "🧠 Mindmap"
-    },
-    "intro": {
-      "document": "Start from a template or blank page",
-      "mindmap": "Write markdown with headings or bullets — the viewer renders a mindmap."
-    },
+    "intro": "Start from a template or blank page",
     "starter": {
       "blank": "Blank Page",
-      "blankSub": "Start from scratch",
-      "mindmap": "Mindmap starter",
-      "mindmapSub": "Prefilled with a template outline"
+      "blankSub": "Start from scratch"
     },
     "parent": {
       "missing": "Parent page #{{id}} not found — will create as a root page.",
@@ -814,8 +803,7 @@
     "resultCount_other": "{{count}} results found",
     "all": "All",
     "searching": "Searching...",
-    "noResults": "No results found for \"{{q}}\"",
-    "mindmap": "Mind map"
+    "noResults": "No results found for \"{{q}}\""
   },
   "dashboard": {
     "title": "Dashboard",

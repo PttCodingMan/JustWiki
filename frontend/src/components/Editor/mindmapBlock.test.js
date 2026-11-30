@@ -1,8 +1,8 @@
 import { describe, it, expect, afterEach } from 'vitest'
 import { TextSelection } from '@milkdown/kit/prose/state'
-import { makeEditor } from './__tests__/milkdownTestUtils'
+import { makeEditor, findNodes } from './__tests__/milkdownTestUtils'
 import { codeBlockWithMeta } from './codeBlockMeta'
-import { insertMindmapBlock, replaceMindmapBlock } from './mindmapBlock'
+import { insertMindmapBlock, replaceMindmapBlockAt } from './mindmapBlock'
 
 let current = null
 afterEach(async () => {
@@ -34,7 +34,7 @@ describe('insertMindmapBlock', () => {
   })
 })
 
-describe('replaceMindmapBlock', () => {
+describe('replaceMindmapBlockAt', () => {
   const DOC = [
     '```js\nconst x = 1\n```',
     '```mindmap\n# First\n```',
@@ -42,9 +42,12 @@ describe('replaceMindmapBlock', () => {
     '```mindmap rl\n# Second\n```',
   ].join('\n\n')
 
-  it('rewrites only the mindmap at the given index', async () => {
+  const codeBlockPositions = (view) => findNodes(view.state.doc, 'code_block').map((b) => b.pos)
+
+  it('rewrites only the mindmap at the given position', async () => {
     const { view, serialize } = await editorWith(DOC)
-    expect(replaceMindmapBlock(view, 1, { content: '# Changed\n## Leaf', layout: 'radial' })).toBe(true)
+    const [, , second] = codeBlockPositions(view)
+    expect(replaceMindmapBlockAt(view, second, { content: '# Changed\n## Leaf', layout: 'radial' })).toBe(true)
     expect(serialize().trim()).toBe([
       '```js\nconst x = 1\n```',
       '```mindmap\n# First\n```',
@@ -53,10 +56,12 @@ describe('replaceMindmapBlock', () => {
     ].join('\n\n'))
   })
 
-  it('leaves the document alone when the index has no mindmap', async () => {
+  it('leaves the document alone when no mindmap sits at the position', async () => {
     const { view, serialize } = await editorWith(DOC)
     const before = serialize()
-    expect(replaceMindmapBlock(view, 2, { content: '# X', layout: 'lr' })).toBe(false)
+    const [jsBlock] = codeBlockPositions(view)
+    expect(replaceMindmapBlockAt(view, jsBlock, { content: '# X', layout: 'lr' })).toBe(false)
+    expect(replaceMindmapBlockAt(view, undefined, { content: '# X', layout: 'lr' })).toBe(false)
     expect(serialize()).toBe(before)
   })
 })

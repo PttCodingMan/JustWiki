@@ -143,7 +143,6 @@
       "cancel": "取消"
     },
     "editBlock": "編輯心智圖",
-    "themeLabel": "心智圖主題",
     "layout": {
       "label": "佈局",
       "lr": "向右展開",
@@ -533,7 +532,6 @@
     "diagramLoading": "載入圖表 #{{id}}…",
     "diagramOverlay": "點擊以在 Draw.io 中編輯",
     "preview": "預覽",
-    "mindmapPreview": "心智圖預覽",
     "showPreview": "顯示預覽",
     "hidePreview": "隱藏預覽",
     "cancel": "取消",
@@ -697,19 +695,10 @@
   },
   "newPage": {
     "title": "新增頁面",
-    "type": {
-      "document": "📄 文件",
-      "mindmap": "🧠 心智圖"
-    },
-    "intro": {
-      "document": "從範本或空白頁面開始",
-      "mindmap": "用 Markdown 標題或項目符號撰寫，預覽會渲染成心智圖。"
-    },
+    "intro": "從範本或空白頁面開始",
     "starter": {
       "blank": "空白頁面",
-      "blankSub": "從頭開始撰寫",
-      "mindmap": "心智圖起始",
-      "mindmapSub": "預填的範本大綱"
+      "blankSub": "從頭開始撰寫"
     },
     "parent": {
       "missing": "找不到父頁面 #{{id}}，將以根頁面建立。",
@@ -812,8 +801,7 @@
     "resultCount_other": "找到 {{count}} 筆結果",
     "all": "全部",
     "searching": "搜尋中…",
-    "noResults": "找不到「{{q}}」的結果",
-    "mindmap": "心智圖"
+    "noResults": "找不到「{{q}}」的結果"
   },
   "dashboard": {
     "title": "儀表板",

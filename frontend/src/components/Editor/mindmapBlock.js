@@ -20,22 +20,13 @@ export function insertMindmapBlock(view, block) {
   view.dispatch(tr.scrollIntoView())
 }
 
-// index 是心智圖區塊在文件中的順序，與閱讀端 markdown-it 算出的順序一致
-export function replaceMindmapBlock(view, index, block) {
+export function replaceMindmapBlockAt(view, pos, block) {
   const { state } = view
-  let target = null
-  let seen = 0
-  state.doc.descendants((node, pos) => {
-    if (target) return false
-    if (node.type.name === 'code_block' && node.attrs.language === MINDMAP_FENCE_LANG) {
-      if (seen === index) target = { node, pos }
-      seen += 1
-      return false
-    }
-    return true
-  })
-  if (!target) return false
+  const target = pos == null ? null : state.doc.nodeAt(pos)
+  if (!target || target.type.name !== 'code_block' || target.attrs.language !== MINDMAP_FENCE_LANG) {
+    return false
+  }
   const node = createMindmapNode(state.schema, block)
-  view.dispatch(state.tr.replaceWith(target.pos, target.pos + target.node.nodeSize, node))
+  view.dispatch(state.tr.replaceWith(pos, pos + target.nodeSize, node))
   return true
 }

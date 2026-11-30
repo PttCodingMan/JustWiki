@@ -1,4 +1,5 @@
-import { useEffect, useRef, forwardRef, useImperativeHandle } from 'react'
+import { useEffect, useRef, useState, forwardRef, useImperativeHandle } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { Editor as MilkdownEditor, rootCtx, defaultValueCtx, commandsCtx, serializerCtx, editorViewCtx } from '@milkdown/kit/core'
 import { commonmark, headingSchema, blockquoteSchema, hrSchema, bulletListSchema, orderedListSchema, codeBlockSchema, insertImageCommand } from '@milkdown/kit/preset/commonmark'
@@ -20,7 +21,9 @@ import { tablePasteExpand } from './tablePasteExpand'
 import { isStrayPostCompositionEnter, NO_COMPOSITION } from './imeGuard'
 import { createChangeEmitter } from './changeEmitter'
 import { codeBlockWithMeta } from './codeBlockMeta'
-import { insertMindmapBlock, replaceMindmapBlock } from './mindmapBlock'
+import { insertMindmapBlock, replaceMindmapBlockAt } from './mindmapBlock'
+import { createMindmapNodeViews, mindmapKeys, mindmapTrailingParagraph, selectMindmapAt } from './mindmapNodeView'
+import MindmapView from '../MindmapView'
 
 const SLASH_ITEM_DEFS = [
   { id: 'h1', icon: 'H1' },
@@ -494,7 +497,17 @@ class MentionMenu extends CursorMenu {
 
 const mentionPluginKey = new PluginKey('mention-autocomplete')
 
-const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeDelay, onDrawioOpen, onMediaPickerOpen, onMindmapOpen, onTabOut, pageSlug = null }, ref) {
+/** A ```mindmap block as the editor shows it: the drawn map, clicked to edit. */
+function EditorMindmap({ block, onEdit }) {
+  const { t } = useTranslation()
+  return (
+    <div role="button" aria-label={t('mindmap.editBlock')} title={t('mindmap.editBlock')} className="cursor-pointer" onClick={onEdit}>
+      <MindmapView content={block.content} layout={block.layout} />
+    </div>
+  )
+}
+
+const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeDelay, onDrawioOpen, onMediaPickerOpen, onMindmapOpen, onMindmapEdit, onTabOut, pageSlug = null }, ref) {
   const { t } = useTranslation()
   const editorRef = useRef(null)
   const containerRef = useRef(null)
@@ -503,6 +516,10 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
   const drawioHandlerRef = useRef(onDrawioOpen)
   const mediaHandlerRef = useRef(onMediaPickerOpen)
   const mindmapHandlerRef = useRef(onMindmapOpen)
+  const onMindmapEditRef = useRef(onMindmapEdit)
+  const mindmapPosOfRef = useRef(null)
+  // id -> { dom, block } for every ```mindmap block the editor currently draws
+  const [mindmapNodes, setMindmapNodes] = useState({})
   const onTabOutRef = useRef(onTabOut)
   const editorViewRef = useRef(null)
   // The slash menu and wikilink menu both render plain DOM (not React),
@@ -547,6 +564,10 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
   }, [onMindmapOpen])
 
   useEffect(() => {
+    onMindmapEditRef.current = onMindmapEdit || null
+  }, [onMindmapEdit])
+
+  useEffect(() => {
     onTabOutRef.current = onTabOut || null
   }, [onTabOut])
 
@@ -568,10 +589,10 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
       if (!view) return
       insertMindmapBlock(view, block)
     },
-    updateMindmap(index, block) {
+    updateMindmap(id, block) {
       const view = editorViewRef.current
       if (!view) return
-      replaceMindmapBlock(view, index, block)
+      replaceMindmapBlockAt(view, mindmapPosOfRef.current?.(id), block)
     },
     getMarkdown() {
       const editor = editorRef.current
@@ -590,6 +611,18 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
 
     let cancelled = false
     const slash = slashFactory('slash-menu')
+    const mindmapNodeViews = createMindmapNodeViews({
+      mount: (id, dom, block) => setMindmapNodes((prev) => ({ ...prev, [id]: { dom, block } })),
+      update: (id, block) =>
+        setMindmapNodes((prev) => (prev[id] ? { ...prev, [id]: { ...prev[id], block } } : prev)),
+      unmount: (id) =>
+        setMindmapNodes((prev) => {
+          const next = { ...prev }
+          delete next[id]
+          return next
+        }),
+    })
+    mindmapPosOfRef.current = mindmapNodeViews.posOf
 
     // Create wikilink plugin per editor instance to avoid stale DOM references
     const wikilinkMenu = new WikilinkMenu(wikilinkEmptyRef.current)
@@ -836,6 +869,9 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
         .use(tablePasteExpand)
         .use(commonmark)
         .use(codeBlockWithMeta)
+        .use(mindmapNodeViews.view)
+        .use(mindmapTrailingParagraph)
+        .use(mindmapKeys)
         .use(gfm)
         .use(math)
         .use(calloutDecorations)
@@ -917,7 +953,22 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
   }, [])
 
   return (
-    <div className="milkdown" ref={containerRef} />
+    <>
+      <div className="milkdown" ref={containerRef} />
+      {Object.entries(mindmapNodes).map(([id, { dom, block }]) =>
+        createPortal(
+          <EditorMindmap
+            block={block}
+            onEdit={() => {
+              if (editorViewRef.current) selectMindmapAt(editorViewRef.current, mindmapPosOfRef.current?.(id))
+              onMindmapEditRef.current?.(id, block)
+            }}
+          />,
+          dom,
+          id,
+        ),
+      )}
+    </>
   )
 })
 

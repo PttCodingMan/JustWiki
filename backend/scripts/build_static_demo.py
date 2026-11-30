@@ -32,38 +32,38 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 MANUAL_DIR = REPO_ROOT / "docs" / "manual"
 IMAGES_DIR = REPO_ROOT / "docs" / "images"
 
-# The guide's page tree: (name, file under docs/manual/, title, parent name,
-# page type). Parents come before children; siblings keep this order. Pages
+# The guide's page tree: (name, file under docs/manual/, title, parent name).
+# Parents come before children; siblings keep this order. Pages
 # link to each other as [[name]] / [[name|text]], rewritten to the slugs.
 # Renaming an entry changes that page's URL.
 MANUAL_PAGES = [
-    ("index", "index.md", "從這裡開始 · Start Here", None, "document"),
-    ("zh-guide", "zh-TW/guide.md", "使用手冊（中文）", "index", "document"),
-    ("zh-quick-start", "zh-TW/quick-start.md", "快速上手", "zh-guide", "document"),
-    ("zh-shortcuts", "zh-TW/shortcuts.md", "鍵盤快捷鍵", "zh-quick-start", "document"),
-    ("zh-editor", "zh-TW/editor.md", "編輯器", "zh-guide", "document"),
-    ("zh-rich-content", "zh-TW/rich-content.md", "豐富內容", "zh-guide", "document"),
-    ("zh-links", "zh-TW/links.md", "連結與嵌入", "zh-guide", "document"),
-    ("zh-organize", "zh-TW/organize.md", "整理頁面", "zh-guide", "document"),
-    ("zh-mindmap", "zh-TW/mindmap.md", "心智圖頁面", "zh-organize", "mindmap"),
-    ("zh-browse", "zh-TW/browse.md", "搜尋與瀏覽", "zh-guide", "document"),
-    ("zh-collaboration", "zh-TW/collaboration.md", "協作", "zh-guide", "document"),
-    ("zh-permissions", "zh-TW/permissions.md", "權限與帳號", "zh-guide", "document"),
-    ("zh-admin", "zh-TW/admin.md", "管理員指南", "zh-guide", "document"),
-    ("zh-developer", "zh-TW/developer.md", "開發者指南", "zh-guide", "document"),
-    ("en-guide", "en/guide.md", "User Guide (English)", "index", "document"),
-    ("en-quick-start", "en/quick-start.md", "Quick Start", "en-guide", "document"),
-    ("en-shortcuts", "en/shortcuts.md", "Keyboard Shortcuts", "en-quick-start", "document"),
-    ("en-editor", "en/editor.md", "The Editor", "en-guide", "document"),
-    ("en-rich-content", "en/rich-content.md", "Rich Content", "en-guide", "document"),
-    ("en-links", "en/links.md", "Links & Embeds", "en-guide", "document"),
-    ("en-organize", "en/organize.md", "Organizing Pages", "en-guide", "document"),
-    ("en-mindmap", "en/mindmap.md", "Mindmap Page", "en-organize", "mindmap"),
-    ("en-browse", "en/browse.md", "Search & Browse", "en-guide", "document"),
-    ("en-collaboration", "en/collaboration.md", "Collaboration", "en-guide", "document"),
-    ("en-permissions", "en/permissions.md", "Permissions & Accounts", "en-guide", "document"),
-    ("en-admin", "en/admin.md", "Admin Guide", "en-guide", "document"),
-    ("en-developer", "en/developer.md", "Developer Guide", "en-guide", "document"),
+    ("index", "index.md", "從這裡開始 · Start Here", None),
+    ("zh-guide", "zh-TW/guide.md", "使用手冊（中文）", "index"),
+    ("zh-quick-start", "zh-TW/quick-start.md", "快速上手", "zh-guide"),
+    ("zh-shortcuts", "zh-TW/shortcuts.md", "鍵盤快捷鍵", "zh-quick-start"),
+    ("zh-editor", "zh-TW/editor.md", "編輯器", "zh-guide"),
+    ("zh-rich-content", "zh-TW/rich-content.md", "豐富內容", "zh-guide"),
+    ("zh-links", "zh-TW/links.md", "連結與嵌入", "zh-guide"),
+    ("zh-organize", "zh-TW/organize.md", "整理頁面", "zh-guide"),
+    ("zh-mindmap", "zh-TW/mindmap.md", "心智圖範例", "zh-rich-content"),
+    ("zh-browse", "zh-TW/browse.md", "搜尋與瀏覽", "zh-guide"),
+    ("zh-collaboration", "zh-TW/collaboration.md", "協作", "zh-guide"),
+    ("zh-permissions", "zh-TW/permissions.md", "權限與帳號", "zh-guide"),
+    ("zh-admin", "zh-TW/admin.md", "管理員指南", "zh-guide"),
+    ("zh-developer", "zh-TW/developer.md", "開發者指南", "zh-guide"),
+    ("en-guide", "en/guide.md", "User Guide (English)", "index"),
+    ("en-quick-start", "en/quick-start.md", "Quick Start", "en-guide"),
+    ("en-shortcuts", "en/shortcuts.md", "Keyboard Shortcuts", "en-quick-start"),
+    ("en-editor", "en/editor.md", "The Editor", "en-guide"),
+    ("en-rich-content", "en/rich-content.md", "Rich Content", "en-guide"),
+    ("en-links", "en/links.md", "Links & Embeds", "en-guide"),
+    ("en-organize", "en/organize.md", "Organizing Pages", "en-guide"),
+    ("en-mindmap", "en/mindmap.md", "Mindmap Example", "en-rich-content"),
+    ("en-browse", "en/browse.md", "Search & Browse", "en-guide"),
+    ("en-collaboration", "en/collaboration.md", "Collaboration", "en-guide"),
+    ("en-permissions", "en/permissions.md", "Permissions & Accounts", "en-guide"),
+    ("en-admin", "en/admin.md", "Admin Guide", "en-guide"),
+    ("en-developer", "en/developer.md", "Developer Guide", "en-guide"),
 ]
 
 
@@ -121,21 +121,20 @@ async def _seed_manual(db) -> None:
     page_ids: dict[str, int] = {}
     next_sort: dict[str | None, int] = {}
     seeded = []
-    for name, filename, title, parent, page_type in MANUAL_PAGES:
+    for name, filename, title, parent in MANUAL_PAGES:
         content = (MANUAL_DIR / filename).read_text(encoding="utf-8").strip()
         # The files open with an H1 so they read well on GitHub, but the app
-        # already shows the page title above the content. A mindmap keeps
-        # its H1: that's the root node.
-        if page_type == "document" and content.startswith("# "):
+        # already shows the page title above the content.
+        if content.startswith("# "):
             content = content.split("\n", 1)[1].lstrip() if "\n" in content else ""
         content = content + "\n"
         content = rewrite_page_slugs(content, slug_map)
         sort_order = next_sort.get(parent, 0)
         next_sort[parent] = sort_order + 1
         cursor = await db.execute(
-            """INSERT INTO pages (slug, title, content_md, parent_id, sort_order, created_by, page_type)
-               VALUES (?, ?, ?, ?, ?, ?, ?)""",
-            (slug_map[name], title, content, page_ids.get(parent), sort_order, admin_id, page_type),
+            """INSERT INTO pages (slug, title, content_md, parent_id, sort_order, created_by)
+               VALUES (?, ?, ?, ?, ?, ?)""",
+            (slug_map[name], title, content, page_ids.get(parent), sort_order, admin_id),
         )
         page_id = cursor.lastrowid
         page_ids[name] = page_id
@@ -232,7 +231,7 @@ async def _snapshot(out_dir: Path) -> None:
         # skips the first-launch welcome pages.
         await seed_welcome_page(db)
         pages = [dict(r) for r in await db.execute_fetchall(
-            """SELECT p.id, p.slug, p.title, p.content_md, p.updated_at, p.view_count, p.page_type,
+            """SELECT p.id, p.slug, p.title, p.content_md, p.updated_at, p.view_count,
                       COALESCE((SELECT json_group_array(t.name) FROM page_tags pt
                                 JOIN tags t ON t.id = pt.tag_id WHERE pt.page_id = p.id), '[]') AS tags
                FROM pages p WHERE p.deleted_at IS NULL ORDER BY p.title"""

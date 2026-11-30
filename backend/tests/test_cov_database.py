@@ -59,14 +59,13 @@ async def test_seed_welcome_page_on_empty_wiki(tmp_path, monkeypatch, media_dir)
         await seed_welcome_page(db)
 
         pages = await db.execute_fetchall(
-            "SELECT id, slug, title, parent_id, sort_order, page_type FROM pages ORDER BY id"
+            "SELECT id, slug, title, parent_id, sort_order FROM pages ORDER BY id"
         )
-        assert [p["title"] for p in pages] == [t for _, t, _, _ in GETTING_STARTED_PAGES]
+        assert [p["title"] for p in pages] == [t for _, t, _ in GETTING_STARTED_PAGES]
         hub, *children = pages
         assert hub["parent_id"] is None
         assert all(c["parent_id"] == hub["id"] for c in children)
-        assert [c["sort_order"] for c in children] == [s for _, _, s, _ in GETTING_STARTED_PAGES[1:]]
-        assert [c["page_type"] for c in children] == [pt for _, _, _, pt in GETTING_STARTED_PAGES[1:]]
+        assert [c["sort_order"] for c in children] == [s for _, _, s in GETTING_STARTED_PAGES[1:]]
 
         # Every seeded page has a v1 history row and a search-index entry.
         versions = await db.execute_fetchall(

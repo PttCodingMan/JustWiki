@@ -1,5 +1,5 @@
 /**
- * Mindmap layout strategies for `page_type='mindmap'` pages.
+ * Mindmap layout strategies for ```mindmap blocks.
  *
  * Input:   `{ text, image, children: [...] }` tree produced by `renderMindmap`.
  * Output:  `{ nodes, edges, viewBox }` that `MindmapView` turns into JSX SVG.

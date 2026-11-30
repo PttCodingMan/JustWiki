@@ -23,8 +23,8 @@ JustWiki 是一套輕量、自架式的小團隊 Wiki。以 Markdown 為核心�
 - [[zh-links|連結與嵌入]] — Wikilinks、反向連結、Transclusion、@提及
 
 **整理與瀏覽**
-- [[zh-organize|整理頁面]] — 階層、標籤、範本、頁面類型
-- [[zh-mindmap|心智圖頁面]] — 心智圖頁面的實際範例
+- [[zh-organize|整理頁面]] — 階層、標籤、範本
+- [[zh-mindmap|心智圖範例]] — 文章裡心智圖區塊的實際範例
 - [[zh-browse|搜尋與瀏覽]] — 全文搜尋、圖譜、活動、書籤、主題與語言
 
 **團隊**

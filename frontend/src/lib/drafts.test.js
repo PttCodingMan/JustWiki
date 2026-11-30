@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { clearDraft, DRAFT_MAX_AGE_MS, loadDraft, pruneDrafts, saveDraft } from './drafts'
 
-const sample = { title: 'T', content: 'body', mindmapLayout: 'lr', baseVersion: 3 }
+const sample = { title: 'T', content: 'body', baseVersion: 3 }
 
 describe('drafts', () => {
   beforeEach(() => {
