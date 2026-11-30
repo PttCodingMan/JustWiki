@@ -13,3 +13,5 @@ dist/
 .claude
 .idea
 backend/static/
+htmlcov/
+frontend/coverage/

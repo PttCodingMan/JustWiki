@@ -17,6 +17,7 @@ make build          # Build frontend for production (vite build)
 make test           # Run all backend and frontend tests
 make test-backend   # Run backend tests with pytest
 make test-frontend  # Run frontend tests with vitest
+make coverage       # Backend (pytest-cov) + frontend (vitest v8) coverage reports
 make lint           # Run frontend linting
 make backup         # Copy SQLite DB to backup/ with timestamp
 ```
