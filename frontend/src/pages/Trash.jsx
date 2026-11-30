@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import api from '../api/client'
 import useAsync from '../hooks/useAsync'
+import { Notice } from '../components/ui'
 import { errDetail } from '../lib/ui'
 import useAuth from '../store/useAuth'
 import usePages from '../store/usePages'
@@ -65,11 +66,7 @@ export default function Trash() {
         {user?.role === 'admin' ? t('trash.introAdmin') : t('trash.introOthers')}
       </p>
 
-      {error && (
-        <div className="mb-4 px-3 py-2 bg-red-500/10 text-red-600 text-sm rounded-lg border border-red-500/25">
-          {error}
-        </div>
-      )}
+      {error && <Notice className="mb-4 px-3 py-2">{error}</Notice>}
 
       {loading ? (
         <div className="text-text-secondary">{t('common.loading')}</div>

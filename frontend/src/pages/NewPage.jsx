@@ -5,10 +5,10 @@ import usePages from '../store/usePages'
 import useAuth from '../store/useAuth'
 import api from '../api/client'
 import Editor from '../components/Editor/Editor'
-import MediaPickerModal from '../components/Editor/MediaPickerModal'
-import DrawioModal from '../components/DrawioModal'
+import { EditorModals, TitleInput } from '../components/Editor/EditorChrome'
+import { Notice } from '../components/ui'
 import useUnsavedWarning, { confirmDiscard } from '../hooks/useUnsavedWarning'
-import { useMediaPicker, useSaveShortcut } from '../hooks/useEditorPage'
+import { useDrawio, useMediaPicker, useSaveShortcut } from '../hooks/useEditorPage'
 import { stripBrTags } from '../lib/markdown'
 import { MINDMAP_TEMPLATE } from '../lib/mindmap'
 
@@ -61,36 +61,8 @@ export default function NewPage() {
   }, [])
   const dirty = !saved && !showTemplates && (title.trim() !== '' || content.trim() !== '')
 
-  // Draw.io state
-  const [drawioOpen, setDrawioOpen] = useState(false)
-
-  const handleDrawioOpen = useCallback(() => {
-    setDrawioOpen(true)
-  }, [])
-
   const mediaPicker = useMediaPicker(editorRef)
-
-  const handleDrawioSave = useCallback(async ({ xml, svg }) => {
-    try {
-      const res = await api.post('/diagrams', {
-        name: `Diagram ${Date.now()}`,
-        xml_data: xml,
-      })
-      const newId = res.data.id
-      await api.put(`/diagrams/${newId}`, { svg_cache: svg })
-      const directive = `\n::drawio[${newId}]\n`
-      if (editorRef.current) {
-        editorRef.current.insertText(directive)
-      }
-    } catch (err) {
-      console.error('Failed to save diagram:', err)
-    }
-    setDrawioOpen(false)
-  }, [])
-
-  const handleDrawioClose = useCallback(() => {
-    setDrawioOpen(false)
-  }, [])
+  const drawio = useDrawio(editorRef)
 
   useUnsavedWarning(dirty, t('pageEdit.unsavedWarning'))
 
@@ -128,10 +100,6 @@ export default function NewPage() {
     setContent(pageType === 'mindmap' ? MINDMAP_TEMPLATE : '')
     setEditorKey((k) => k + 1)
     setShowTemplates(false)
-  }
-
-  const changeTemplate = () => {
-    setShowTemplates(true)
   }
 
   const handleSave = useCallback(async () => {
@@ -205,30 +173,19 @@ export default function NewPage() {
         {parentHint}
 
         <div className="inline-flex p-1 mb-6 rounded-xl bg-surface-hover/70 ring-1 ring-inset ring-hairline">
-          <button
-            type="button"
-            onClick={() => setPageType('document')}
-            aria-pressed={pageType === 'document'}
-            className={`h-8 px-4 rounded-[9px] text-[13px] font-medium transition-all duration-200 ${
-              pageType === 'document'
-                ? 'bg-surface text-text shadow-sm'
-                : 'text-text-secondary hover:text-text'
-            }`}
-          >
-            {t('newPage.type.document')}
-          </button>
-          <button
-            type="button"
-            onClick={() => setPageType('mindmap')}
-            aria-pressed={pageType === 'mindmap'}
-            className={`h-8 px-4 rounded-[9px] text-[13px] font-medium transition-all duration-200 ${
-              pageType === 'mindmap'
-                ? 'bg-surface text-text shadow-sm'
-                : 'text-text-secondary hover:text-text'
-            }`}
-          >
-            {t('newPage.type.mindmap')}
-          </button>
+          {['document', 'mindmap'].map((type) => (
+            <button
+              key={type}
+              type="button"
+              onClick={() => setPageType(type)}
+              aria-pressed={pageType === type}
+              className={`h-8 px-4 rounded-[9px] text-[13px] font-medium transition-all duration-200 ${
+                pageType === type ? 'bg-surface text-text shadow-sm' : 'text-text-secondary hover:text-text'
+              }`}
+            >
+              {t(`newPage.type.${type}`)}
+            </button>
+          ))}
         </div>
 
         <p className="text-text-secondary mb-6">
@@ -273,17 +230,11 @@ export default function NewPage() {
     <div className="max-w-[56rem] animate-enter">
       {parentHint}
       <div className="flex items-center justify-between gap-4 mb-2">
-        <input
-          type="text"
+        <TitleInput
+          editorRef={editorRef}
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Tab' && !e.shiftKey) {
-              e.preventDefault()
-              editorRef.current?.focus()
-            }
-          }}
-          className="title-field font-display text-[2.4rem] sm:text-[3.2rem] leading-[1.05] tracking-[-0.025em] text-text flex-1 mr-4 min-w-0 placeholder:text-text-tertiary/70"
+          className="flex-1 mr-4 min-w-0"
           placeholder={t('newPage.titlePlaceholder')}
           autoFocus
         />
@@ -304,57 +255,26 @@ export default function NewPage() {
           </button>
         </div>
       </div>
-      {error && (
-        <div className="mb-3 px-3 py-2 bg-red-500/10 text-red-600 text-sm rounded-lg border border-red-500/25">
-          {error}
-        </div>
-      )}
-      {selectedTemplate && (
-        <div className="flex items-center gap-2 text-xs text-text-tertiary mb-5">
-          <span>{t('newPage.templateLabel', { name: selectedTemplate.name })}</span>
-          <button
-            onClick={changeTemplate}
-            className="text-primary hover:text-primary-hover underline"
-          >
-            {t('newPage.change')}
-          </button>
-        </div>
-      )}
-      {!selectedTemplate && (
-        <div className="flex items-center gap-2 text-xs text-text-tertiary mb-5">
-          <span>{t('newPage.blankPage')}</span>
-          <button
-            onClick={changeTemplate}
-            className="text-primary hover:text-primary-hover underline"
-          >
-            {t('newPage.useTemplate')}
-          </button>
-        </div>
-      )}
+      {error && <Notice className="mb-3 px-3 py-2">{error}</Notice>}
+      <div className="flex items-center gap-2 text-xs text-text-tertiary mb-5">
+        <span>{selectedTemplate ? t('newPage.templateLabel', { name: selectedTemplate.name }) : t('newPage.blankPage')}</span>
+        <button onClick={() => setShowTemplates(true)} className="text-primary hover:text-primary-hover underline">
+          {selectedTemplate ? t('newPage.change') : t('newPage.useTemplate')}
+        </button>
+      </div>
       <div className="editor-paper bg-surface rounded-2xl shadow-sm border border-hairline min-h-[500px]">
         <Editor
           key={editorKey}
           ref={editorRef}
           defaultValue={content}
           onChange={setContent}
-          onDrawioOpen={handleDrawioOpen}
+          onDrawioOpen={drawio.onOpen}
           onMediaPickerOpen={mediaPicker.onOpen}
           onTabOut={handleEditorTabOut}
         />
       </div>
 
-      <DrawioModal
-        open={drawioOpen}
-        xml=""
-        onSave={handleDrawioSave}
-        onClose={handleDrawioClose}
-      />
-
-      <MediaPickerModal
-        open={mediaPicker.open}
-        onClose={mediaPicker.onClose}
-        onInsert={mediaPicker.onInsert}
-      />
+      <EditorModals drawio={drawio} mediaPicker={mediaPicker} />
     </div>
   )
 }

@@ -6,6 +6,7 @@ import useBookmarks from '../../store/useBookmarks'
 import useAuth from '../../store/useAuth'
 import AppFooter from '../AppFooter'
 import ConfirmDialog from '../ConfirmDialog'
+import useDismiss from '../../hooks/useDismiss'
 
 // Memoized and deliberately free of router/store subscriptions: with a few
 // hundred pages, re-rendering every row on each navigation or tree refetch
@@ -31,14 +32,7 @@ const TreeNode = memo(function TreeNode({ node, depth = 0, parentId = null, inde
   const rowRef = useRef(null)
   const menuRef = useRef(null)
 
-  useEffect(() => {
-    if (!menuOpen) return
-    const handler = (e) => {
-      if (menuRef.current && !menuRef.current.contains(e.target)) setMenuOpen(false)
-    }
-    document.addEventListener('mousedown', handler)
-    return () => document.removeEventListener('mousedown', handler)
-  }, [menuOpen])
+  useDismiss(menuRef, menuOpen, () => setMenuOpen(false))
 
   // Auto-expand when navigation lands on this row or a descendant (adjusting
   // state during render). Keyed on the path, not the `active` object, so a

@@ -1,5 +1,6 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import PickerDropdown from './PickerDropdown'
 import { renderMindmap, MindmapParseError } from '../lib/mindmap'
 import { layoutMindmap, LAYOUT, clearMeasureCache } from '../lib/mindmapLayout'
 import useMindmapTheme, { mindmapThemes } from '../store/useMindmapTheme'
@@ -71,84 +72,22 @@ function useFontLoadVersion(family, text) {
 
 function ThemeDropdown({ value, onChange }) {
   const { t } = useTranslation()
-  const [open, setOpen] = useState(false)
-  const ref = useRef(null)
-
-  useEffect(() => {
-    if (!open) return
-    const handleClick = (e) => {
-      if (ref.current && !ref.current.contains(e.target)) setOpen(false)
-    }
-    const handleKey = (e) => {
-      if (e.key === 'Escape') setOpen(false)
-    }
-    document.addEventListener('mousedown', handleClick)
-    document.addEventListener('keydown', handleKey)
-    return () => {
-      document.removeEventListener('mousedown', handleClick)
-      document.removeEventListener('keydown', handleKey)
-    }
-  }, [open])
-
-  const current = mindmapThemes[value] || mindmapThemes.classic
+  const swatches = (id, inList) => (
+    <span className={`flex gap-0.5${inList ? ' shrink-0' : ''}`}>
+      {mindmapThemes[id].preview.map((c, i) => (
+        <span key={i} className={`${inList ? 'w-3 h-3' : 'w-2.5 h-2.5'} rounded-full border border-border`} style={{ background: c }} />
+      ))}
+    </span>
+  )
   return (
-    <div className="relative" ref={ref}>
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        className="flex items-center gap-2 px-2 py-1 text-xs rounded-lg border border-border bg-surface hover:bg-surface-hover text-text-secondary"
-        title={t('mindmap.themeLabel')}
-        aria-label={t('mindmap.themeLabel')}
-      >
-        <span className="flex gap-0.5">
-          {current.preview.map((c, i) => (
-            <span
-              key={i}
-              className="w-2.5 h-2.5 rounded-full border border-border"
-              style={{ background: c }}
-            />
-          ))}
-        </span>
-        <span>{current.name}</span>
-        <svg width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
-          <path d="M2 4l3 3 3-3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      </button>
-      {open && (
-        <div className="absolute right-0 top-full mt-1 z-20 bg-surface border border-border rounded-xl shadow-lg p-1.5 min-w-[220px]">
-          <div className="text-xs font-semibold text-text-secondary px-2 py-1">
-            {t('mindmap.themeLabel')}
-          </div>
-          {Object.entries(mindmapThemes).map(([id, t]) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => {
-                onChange(id)
-                setOpen(false)
-              }}
-              className={`w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-sm text-left transition-colors ${
-                value === id
-                  ? 'bg-surface-hover text-text font-medium'
-                  : 'text-text-secondary hover:bg-surface-hover'
-              }`}
-            >
-              <span className="flex gap-0.5 shrink-0">
-                {t.preview.map((c, i) => (
-                  <span
-                    key={i}
-                    className="w-3 h-3 rounded-full border border-border"
-                    style={{ background: c }}
-                  />
-                ))}
-              </span>
-              <span className="flex-1">{t.name}</span>
-              {value === id && <span className="text-primary text-xs">&#10003;</span>}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
+    <PickerDropdown
+      label={t('mindmap.themeLabel')}
+      value={mindmapThemes[value] ? value : 'classic'}
+      options={Object.entries(mindmapThemes).map(([id, theme]) => ({ id, label: theme.name }))}
+      onChange={onChange}
+      renderIcon={swatches}
+      menuWidth="min-w-[220px]"
+    />
   )
 }
 
