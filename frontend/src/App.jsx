@@ -13,8 +13,8 @@ import NewPage from './pages/NewPage'
 import SearchResults from './pages/SearchResults'
 import Activity from './pages/Activity'
 import PageVersions from './pages/PageVersions'
-// GraphView pulls in react-force-graph + three.js (~600 KB min / ~150 KB
-// gzip). Lazy-load it so the bundle only downloads when /graph is visited.
+// GraphView pulls in react-force-graph-2d (~140 KB min / ~45 KB gzip).
+// Lazy-load it so the bundle only downloads when /graph is visited.
 const GraphView = lazy(() => import('./pages/GraphView'))
 // Admin.jsx is large (~50 KB) and only usable by admins; lazy-load so viewers
 // and editors never pull it down.

@@ -508,12 +508,7 @@
     "connections_other": "{{count}} 條連結",
     "goToPage": "前往頁面",
     "close": "關閉",
-    "view": "檢視方式",
-    "viewPaper": "紙面",
-    "viewGalaxy": "星系",
-    "hintPaper": "拖曳移動、滾輪縮放，點一下頁面可查看它的連結。",
-    "hintGalaxy": "拖曳旋轉、右鍵拖曳平移、滾輪縮放。",
-    "webglUnavailable": "3D 星系需要 WebGL，這個瀏覽器不支援。"
+    "hint": "拖曳移動、滾輪縮放，點一下頁面可查看它的連結。"
   },
   "publicView": {
     "loading": "載入中…",

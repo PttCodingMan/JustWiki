@@ -508,12 +508,7 @@
     "connections_other": "{{count}} 件の接続",
     "goToPage": "ページへ移動",
     "close": "閉じる",
-    "view": "表示",
-    "viewPaper": "紙面",
-    "viewGalaxy": "銀河",
-    "hintPaper": "ドラッグで移動、スクロールでズーム、ページをクリックするとリンクを確認できます。",
-    "hintGalaxy": "ドラッグで回転、右ドラッグで移動、スクロールでズーム。",
-    "webglUnavailable": "3D の銀河表示には WebGL が必要ですが、このブラウザでは使えません。"
+    "hint": "ドラッグで移動、スクロールでズーム、ページをクリックするとリンクを確認できます。"
   },
   "publicView": {
     "loading": "読み込み中…",

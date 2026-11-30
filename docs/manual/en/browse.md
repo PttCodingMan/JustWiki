@@ -14,11 +14,12 @@ Try it on this demo: search for "backup" or "ACL".
 
 ## Graph View
 
-![3D knowledge graph](/api/media/graph-3d-en.png)
+![Knowledge graph](/api/media/graph-en.png)
 
 **Graph View** in the sidebar draws every page as a node and every wikilink as an edge, so you can spot the hubs and the orphans.
 
-- 3D and flat 2D modes; falls back to 2D when the browser has no WebGL
+- Parent → child pages are solid lines; wikilinks are dashed arrows
+- Drag to move around, scroll to zoom
 - Click a node to see its link count and jump to the page
 
 ## Recent Changes

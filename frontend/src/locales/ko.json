@@ -508,12 +508,7 @@
     "connections_other": "연결 {{count}}개",
     "goToPage": "페이지로 이동",
     "close": "닫기",
-    "view": "보기",
-    "viewPaper": "종이",
-    "viewGalaxy": "은하",
-    "hintPaper": "드래그해서 이동하고, 스크롤로 확대·축소하고, 페이지를 클릭하면 링크를 볼 수 있습니다.",
-    "hintGalaxy": "드래그로 회전, 오른쪽 드래그로 이동, 스크롤로 확대·축소.",
-    "webglUnavailable": "3D 은하 보기는 WebGL이 필요하지만 이 브라우저에서는 사용할 수 없습니다."
+    "hint": "드래그해서 이동하고, 스크롤로 확대·축소하고, 페이지를 클릭하면 링크를 볼 수 있습니다."
   },
   "publicView": {
     "loading": "불러오는 중…",

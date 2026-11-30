@@ -510,12 +510,7 @@
     "connections_other": "{{count}} connections",
     "goToPage": "Go to page",
     "close": "Close",
-    "view": "View",
-    "viewPaper": "Paper",
-    "viewGalaxy": "Galaxy",
-    "hintPaper": "Drag to move around, scroll to zoom, click a page to see its links.",
-    "hintGalaxy": "Drag to rotate, right-drag to pan, scroll to zoom.",
-    "webglUnavailable": "The 3D galaxy needs WebGL, which this browser doesn't have."
+    "hint": "Drag to move around, scroll to zoom, click a page to see its links."
   },
   "publicView": {
     "loading": "Loading...",
