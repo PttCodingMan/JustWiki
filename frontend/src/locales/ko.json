@@ -41,7 +41,6 @@
   "sidebar": {
     "recentChanges": "최근 변경",
     "graphView": "그래프 뷰",
-    "aiChat": "AI 챗",
     "trash": "휴지통",
     "reviews": "검토",
     "dashboard": "대시보드",
@@ -482,22 +481,6 @@
     "noResults": "결과를 찾을 수 없습니다",
     "navigate": "이동",
     "open": "열기"
-  },
-  "chat": {
-    "title": "AI 챗",
-    "modelLabel": "모델: {{model}}",
-    "clear": "지우기",
-    "empty": "이 위키에 대해 무엇이든 질문하세요. 검색된 페이지는 링크로 표시됩니다.",
-    "inputPlaceholder": "질문을 입력하세요…",
-    "stop": "중지",
-    "send": "전송",
-    "shortcutHint": "Enter로 전송 · Shift+Enter로 줄바꿈",
-    "thinking": "생각 중…",
-    "errorFallback": "문제가 발생했습니다.",
-    "externalImageBlocked": "[외부 이미지는 불러오지 않음: {{name}}]",
-    "disabledTitle": "AI 챗",
-    "disabledIntro": "이 서버에서는 AI 챗이 활성화되지 않았습니다. 관리자에게 다음 설정을 요청하세요:",
-    "disabledAnd": "그리고"
   },
   "graph": {
     "title": "지식 그래프",

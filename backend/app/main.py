@@ -29,7 +29,7 @@ from app.services.accounts import DISABLED_PASSWORD_HASH
 from app.spa import install_spa
 from app.mcp_server import MCP_PATH, mcp_endpoint, mcp_session_manager
 from app.services.page_review import review_reminder_loop
-from app.routers import auth_router, oauth_router, pages, media, templates, search, tags, activity, bookmarks, versions, diagrams, users, comments, backup, export, imports, trash, notifications, watch, public, dashboard, acl, groups, ai, tokens, reviews, settings as settings_router
+from app.routers import auth_router, oauth_router, pages, media, templates, search, tags, activity, bookmarks, versions, diagrams, users, comments, backup, export, imports, trash, notifications, watch, public, dashboard, acl, groups, tokens, reviews, settings as settings_router
 
 logger = logging.getLogger("justwiki")
 
@@ -450,7 +450,6 @@ app.include_router(public.router)
 app.include_router(dashboard.router)
 app.include_router(acl.router)
 app.include_router(groups.router)
-app.include_router(ai.router)
 app.include_router(tokens.router)
 app.include_router(reviews.router)
 app.include_router(settings_router.router)

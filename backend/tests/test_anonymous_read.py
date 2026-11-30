@@ -240,7 +240,6 @@ async def test_flag_on_personal_endpoints_still_401(anon_on, auth_client, client
         ("PUT", "/api/auth/profile", {"display_name": "x"}),
         ("PUT", "/api/auth/password", {"old_password": "a", "new_password": "abcdefgh"}),
         ("GET", "/api/notifications", None),
-        ("POST", "/api/ai/chat", {"message": "hi"}),
     ]
     for method, path, body in cases:
         res = await client.request(method, path, json=body)

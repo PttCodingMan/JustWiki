@@ -49,8 +49,8 @@
 ### LDAP
 ### Personal API Tokens
 
-## AI Q&A
+## AI Tools (MCP)
 
-### RAG Retrieval
+### MCP Server at /mcp
 ### Permission-aware
-### Bring-Your-Own Model
+### Claude Code / Cursor

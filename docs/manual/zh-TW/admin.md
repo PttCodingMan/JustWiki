@@ -144,4 +144,4 @@ JustWiki 使用 SQLite 的 WAL 模式。在伺服器上直接複製資料庫檔�
 啟用 OIDC 或 LDAP 時，網站必須走 HTTPS（`COOKIE_SECURE=true` 或對外網址是 `https://`），否則服務會拒絕啟動。
 :::
 
-**AI 問答** 的設定見 [[zh-ai|AI 問答]]；**匿名瀏覽** 見 [[zh-permissions|權限與帳號]]。
+**匿名瀏覽** 見 [[zh-permissions|權限與帳號]]；透過 MCP 串接 AI 工具見 [[zh-developer|開發者指南]]。

@@ -172,7 +172,7 @@ async def test_search_cjk_natural_language_question(auth_client):
     """A CJK question whose keywords appear in the page (but the question
     itself is not a substring of the page) must still find that page.
 
-    This is the regression for the AI chat bug where '志工相關的頁面在哪'
+    This is the regression for the bug where '志工相關的頁面在哪'
     found nothing despite a page containing '志工'.
     """
     created = await auth_client.post("/api/pages", json={

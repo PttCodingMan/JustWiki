@@ -41,7 +41,6 @@
   "sidebar": {
     "recentChanges": "最近の変更",
     "graphView": "グラフビュー",
-    "aiChat": "AI チャット",
     "trash": "ゴミ箱",
     "reviews": "レビュー",
     "dashboard": "ダッシュボード",
@@ -482,22 +481,6 @@
     "noResults": "結果が見つかりません",
     "navigate": "移動",
     "open": "開く"
-  },
-  "chat": {
-    "title": "AI チャット",
-    "modelLabel": "モデル：{{model}}",
-    "clear": "クリア",
-    "empty": "この Wiki について何でも質問できます。回答にはリンクが付きます。",
-    "inputPlaceholder": "質問を入力…",
-    "stop": "停止",
-    "send": "送信",
-    "shortcutHint": "Enter で送信 · Shift+Enter で改行",
-    "thinking": "考え中…",
-    "errorFallback": "問題が発生しました。",
-    "externalImageBlocked": "[外部画像は読み込まれません: {{name}}]",
-    "disabledTitle": "AI チャット",
-    "disabledIntro": "このサーバーでは AI チャットが有効化されていません。管理者に次の設定を依頼してください：",
-    "disabledAnd": "と"
   },
   "graph": {
     "title": "ナレッジグラフ",

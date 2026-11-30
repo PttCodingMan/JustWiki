@@ -41,7 +41,6 @@
   "sidebar": {
     "recentChanges": "最近變更",
     "graphView": "關係圖",
-    "aiChat": "AI 對話",
     "trash": "回收桶",
     "reviews": "文件複查",
     "dashboard": "儀表板",
@@ -482,22 +481,6 @@
     "noResults": "找不到結果",
     "navigate": "選擇",
     "open": "開啟"
-  },
-  "chat": {
-    "title": "AI 對話",
-    "modelLabel": "模型：{{model}}",
-    "clear": "清除",
-    "empty": "可以詢問任何關於本 Wiki 的問題，回覆會以連結引用相關頁面。",
-    "inputPlaceholder": "輸入你的問題…",
-    "stop": "停止",
-    "send": "送出",
-    "shortcutHint": "Enter 送出 · Shift+Enter 換行",
-    "thinking": "思考中…",
-    "errorFallback": "發生錯誤。",
-    "externalImageBlocked": "[未載入外部圖片：{{name}}]",
-    "disabledTitle": "AI 對話",
-    "disabledIntro": "此伺服器尚未啟用 AI 對話，請聯絡管理員設定",
-    "disabledAnd": "並提供"
   },
   "graph": {
     "title": "知識圖譜",

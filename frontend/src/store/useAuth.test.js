@@ -2,7 +2,6 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import useAuth from './useAuth'
 import useSettings from './useSettings'
-import useChat from './useChat'
 import { isGuestMode } from '../lib/authState'
 
 // Mock the API client
@@ -83,7 +82,7 @@ describe('useAuth Store', () => {
       username: 'guest',
     })
     // isAuthenticated stays false so anything that gates on a real session
-    // (CSRF-y operations, AI chat, profile edit) treats guest as logged-out.
+    // (CSRF-y operations, profile edit) treats guest as logged-out.
     expect(result.current.isAuthenticated).toBe(false)
     expect(isGuestMode()).toBe(true)
   })
@@ -102,13 +101,6 @@ describe('useAuth Store', () => {
     // Session preserved — a transient failure must not sign the user out.
     expect(result.current.user).toEqual(mockUser)
     expect(result.current.isAuthenticated).toBe(true)
-  })
-
-  it('should reset chat history on logout', async () => {
-    useChat.setState({ messages: [{ role: 'user', content: 'secret question' }] })
-    const { result } = renderHook(() => useAuth())
-    await act(async () => { await result.current.logout() })
-    expect(useChat.getState().messages).toEqual([])
   })
 
   it('should clear guest mode after a real login', async () => {

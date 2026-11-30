@@ -369,8 +369,8 @@ DOMPurify. You can assume raw HTML in markdown will be stripped.
    on the frontend; content written via the API goes through the viewer path
    on display. If you're testing a markdown feature end-to-end, also click
    through the Editor in the UI.
-7. **Rate limits.** Login: 5/min/IP. AI chat: `AI_RATE_LIMIT_PER_HOUR` per
-   user. Public reads: 60/min/IP. No global write limit, but respect 429.
+7. **Rate limits.** Login: 5/min/IP. Public reads: 60/min/IP. No global
+   write limit, but respect 429.
 
 ## Quick session template
 
