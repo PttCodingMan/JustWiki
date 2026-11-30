@@ -51,8 +51,9 @@ async def withdraw_thanks(slug: str, user=Depends(get_current_user)):
     # 不檢查 deleted_at 與 ACL：收回自己的道謝永遠安全，
     # 頁面進垃圾桶或權限改變後也要能收回。
     rows = await db.execute_fetchall("SELECT id FROM pages WHERE slug = ?", (slug,))
+    # 沒經過 ACL，所以查不到的頁面也回成功，避免有人藉回應差異探測受保護頁面是否存在。
     if not rows:
-        raise HTTPException(status_code=404, detail="Page not found")
+        return {"ok": True}
     page_id = rows[0]["id"]
 
     async with write_transaction(db):

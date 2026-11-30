@@ -288,6 +288,19 @@ async def test_thanks_survive_trash_and_restore(auth_client, db):
 
 
 @pytest.mark.asyncio
+async def test_withdrawing_does_not_reveal_whether_a_page_exists(admin_client, admin_user, db):
+    slug = await _create_page(admin_client)
+    await admin_client.put(f"/api/pages/{slug}/acl", json={"rows": [
+        {"principal_type": "user", "principal_id": admin_user["user"]["id"], "permission": "write"},
+    ]})
+    outsider = await _make_user(db, "thanks_outsider")
+    async with _client_for(outsider) as oc:
+        hidden = await oc.delete(f"/api/pages/{slug}/thanks")
+        missing = await oc.delete("/api/pages/noSuchPg/thanks")
+    assert (hidden.status_code, hidden.json()) == (missing.status_code, missing.json())
+
+
+@pytest.mark.asyncio
 async def test_thanks_can_be_withdrawn_from_a_trashed_page(auth_client, db):
     slug = await _create_page(auth_client)
     reader = await _make_user(db, "thanks_reader")
