@@ -793,7 +793,10 @@
       "actions": "Actions"
     },
     "restore": "Restore",
-    "deleteForever": "Delete forever"
+    "deleteForever": "Delete forever",
+    "preview": "Preview",
+    "previewEmpty": "This page has no content.",
+    "close": "Close"
   },
   "searchResults": {
     "heading": "Search",

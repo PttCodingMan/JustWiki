@@ -23,7 +23,8 @@ async def list_trash(user=Depends(get_current_user)):
         raise HTTPException(status_code=403, detail="Viewers cannot view the trash")
     db = await get_db()
     base_sql = """
-        SELECT p.id, p.slug, p.title, p.content_md, p.parent_id, p.version,
+        SELECT p.id, p.slug, p.title, p.content_md, p.page_type, p.mindmap_layout,
+               p.parent_id, p.version,
                p.view_count, p.created_by, p.deleted_at, p.updated_at,
                u.username AS author_username,
                CASE WHEN u.display_name IS NOT NULL AND u.display_name != ''

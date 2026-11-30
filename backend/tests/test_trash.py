@@ -22,6 +22,12 @@ async def test_delete_is_soft(auth_client):
     slugs = [item["slug"] for item in res.json()["items"]]
     assert slug in slugs
 
+    # ...with what the trash preview needs to render it before restoring
+    item = next(i for i in res.json()["items"] if i["slug"] == slug)
+    assert item["content_md"] == "body"
+    assert item["page_type"] == "document"
+    assert "mindmap_layout" in item
+
 
 @pytest.mark.asyncio
 async def test_trash_hides_from_tree_and_search(auth_client):
