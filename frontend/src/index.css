@@ -2212,3 +2212,50 @@ mark {
 @media (max-width: 1023px) {
   .markdown-viewer { padding-bottom: 5rem; }
 }
+
+/* 文末的道謝區：緊接正文的一行附記，不加分隔線，免得和反向連結、留言區的細線疊成好幾條。
+   手機上正文底部已經為目錄 FAB 留了 5rem，上邊距再縮小。 */
+.page-thanks {
+  margin-top: 1.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  row-gap: 0.25rem;
+  font-size: 0.875rem;
+  color: var(--color-text-secondary);
+  text-wrap: pretty;
+}
+@media (min-width: 1024px) {
+  .page-thanks { margin-top: 2.5rem; }
+}
+/* 已送出的記號。收起時寬度與框線歸零，展開時從放大縮回原尺寸，像印章落下；
+   動作偏好減少時由全站的 prefers-reduced-motion 規則關掉過場。 */
+.thanks-seal {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 0;
+  height: 1.75rem;
+  overflow: hidden;
+  border: 0 solid var(--stamp);
+  border-radius: 9999px;
+  color: var(--stamp);
+  font-family: var(--font-display);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  opacity: 0;
+  transform: rotate(-8deg) scale(1.4);
+  transition: opacity 0.15s, transform 0.3s var(--ease-out-expo), width 0.15s, margin-right 0.15s;
+}
+.thanks-seal.is-visible {
+  width: 1.75rem;
+  margin-right: 0.625rem;
+  border-width: 1.5px;
+  opacity: 0.9;
+  transform: rotate(-8deg) scale(1);
+}
+.thanks-seal.is-wide { font-size: 0.5625rem; letter-spacing: -0.02em; }

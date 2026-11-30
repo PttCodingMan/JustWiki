@@ -179,6 +179,14 @@ ACL row shape: `{"principal_type":"user"|"group","principal_id":<int>,"permissio
 Read requires page-read; writes require page-write. `POST`, `PUT /{id}`,
 `DELETE /{id}`. Non-admin authors can only edit or delete their own comments.
 
+### Thanks — `/api/pages/{slug}/thanks`
+
+A reader thanks the page's creator, who gets a `page.thanked` notification.
+`GET` returns `{thanked_by_me}`; the creator also gets `{count, users}`.
+`POST` thanks (page-read, not your own page), `DELETE` withdraws. Thanking is
+a person's gesture, so `POST` and `DELETE` refuse personal API tokens with
+403: sign in with a password session instead.
+
 ### Trash — `/api/trash`
 
 `GET /api/trash` (your own items; admin sees all), `POST /api/trash/{slug}/restore`,

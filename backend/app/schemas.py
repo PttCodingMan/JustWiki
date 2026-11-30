@@ -77,6 +77,9 @@ class PageResponse(BaseModel):
     # Periodic review settings/status (services/page_review.py); only
     # populated by GET /api/pages/{slug}. None = review not enabled.
     review: dict | None = None
+    # 呼叫者看到的道謝摘要（services/page_thanks.py），只有 GET /api/pages/{slug}
+    # 會帶。None 代表訪客，或頁面沒有作者。
+    thanks: dict | None = None
 
 
 class PageListResponse(BaseModel):

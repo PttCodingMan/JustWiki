@@ -62,6 +62,7 @@
     "pageCreated": "{{actor}}님이 {{title}}을(를) 만들었습니다",
     "pageDeleted": "{{actor}}님이 {{title}}을(를) 삭제했습니다",
     "reviewDue": "{{title}} 검토 기한입니다",
+    "pageThanked": "{{actor}}님이 {{title}}에 감사를 전했습니다",
     "fallback": "{{event}} {{title}}"
   },
   "theme": {
@@ -857,6 +858,18 @@
   },
   "appFooter": {
     "sourceCode": "GitHub에서 소스 코드 보기"
+  },
+  "thanks": {
+    "prompt": "이 페이지가 도움이 되었나요?",
+    "give": "{{author}}님께 감사 표시",
+    "given": "{{author}}님께 감사를 전했습니다",
+    "withdraw": "취소",
+    "seal": "감사",
+    "failed": "감사를 전하지 못했습니다",
+    "withdrawFailed": "감사 표시를 취소하지 못했습니다",
+    "from": "{{names}}님이 감사를 전했습니다",
+    "fromMany": "{{first}}, {{second}}님 <more>외 {{rest}}명</more>이 감사를 전했습니다",
+    "listLabel": "감사를 전한 사람"
   },
   "review": {
     "settings": "검토 설정",

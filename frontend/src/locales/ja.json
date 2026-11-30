@@ -62,6 +62,7 @@
     "pageCreated": "{{actor}} が {{title}} を作成しました",
     "pageDeleted": "{{actor}} が {{title}} を削除しました",
     "reviewDue": "{{title}} のレビュー期限です",
+    "pageThanked": "{{actor}} さんが {{title}} にお礼しました",
     "fallback": "{{event}} {{title}}"
   },
   "theme": {
@@ -857,6 +858,18 @@
   },
   "appFooter": {
     "sourceCode": "GitHub でソースコードを見る"
+  },
+  "thanks": {
+    "prompt": "このページは役に立ちましたか？",
+    "give": "{{author}} さんにお礼する",
+    "given": "{{author}} さんにお礼しました",
+    "withdraw": "取り消す",
+    "seal": "謝",
+    "failed": "お礼を送れませんでした",
+    "withdrawFailed": "お礼を取り消せませんでした",
+    "from": "{{names}} からお礼が届きました",
+    "fromMany": "{{first}}、{{second}} <more>ほか {{rest}} 人</more>からお礼が届きました",
+    "listLabel": "お礼をくれた人"
   },
   "review": {
     "settings": "レビュー設定",

@@ -62,6 +62,7 @@
     "pageCreated": "{{actor}} 建立了 {{title}}",
     "pageDeleted": "{{actor}} 刪除了 {{title}}",
     "reviewDue": "{{title}} 該複查了",
+    "pageThanked": "{{actor}} 謝謝你寫的 {{title}}",
     "fallback": "{{event}} {{title}}"
   },
   "theme": {
@@ -857,6 +858,18 @@
   },
   "appFooter": {
     "sourceCode": "在 GitHub 檢視原始碼"
+  },
+  "thanks": {
+    "prompt": "這篇幫上忙了？",
+    "give": "向 {{author}} 道謝",
+    "given": "已向 {{author}} 道謝",
+    "withdraw": "收回",
+    "seal": "謝",
+    "failed": "道謝沒有送出",
+    "withdrawFailed": "收回道謝失敗",
+    "from": "{{names}} 向你道謝",
+    "fromMany": "{{first}}、{{second}} <more>等 {{total}} 人</more>向你道謝",
+    "listLabel": "向你道謝的人"
   },
   "review": {
     "settings": "複查設定",

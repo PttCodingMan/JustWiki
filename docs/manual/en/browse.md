@@ -30,6 +30,10 @@ Try it on this demo: search for "backup" or "ACL".
 
 Click the bookmark icon on any page and it appears under **Bookmarks** in the sidebar — handy for pages you open every day. Bookmarks are personal.
 
+## Thanks
+
+When a page helps you, click **Thank (author name)** at the end of it and the author gets a notification. Changed your mind? Click **Withdraw**. Thanks are private to the author: other readers see no count or names, while the author sees who thanked them in the same spot on their own page.
+
 ## Themes and fonts
 
 ![The 9 built-in themes](/api/media/themes-en.png)
