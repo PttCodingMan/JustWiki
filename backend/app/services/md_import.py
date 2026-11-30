@@ -31,11 +31,13 @@ JustWiki-specific constraints the conversion has to respect:
 """
 from __future__ import annotations
 
-import io
-import json
-import posixpath
 import base64
 import binascii
+import functools
+import io
+import itertools
+import json
+import posixpath
 import re
 import unicodedata
 import uuid
@@ -94,12 +96,8 @@ class ImportSource:
     attachments nobody links to are never decompressed.
     """
 
-    def __init__(
-        self,
-        entries: dict[str, Callable[[int], bytes]],
-        has_obsidian_dir: bool,
-        obsidian_config: dict | None = None,
-    ):
+    def __init__(self, entries: dict[str, Callable[[int], bytes]], has_obsidian_dir: bool,
+                 obsidian_config: dict | None = None):
         self._entries = entries
         self.has_obsidian_dir = has_obsidian_dir
         self.obsidian_config = obsidian_config or {}
@@ -175,17 +173,16 @@ class ImportSource:
             except (ValueError, UnicodeDecodeError):
                 pass
 
-        def reader(info: zipfile.ZipInfo) -> Callable[[int], bytes]:
-            def read(limit: int) -> bytes:
-                with zf.open(info) as fh:
-                    return fh.read(limit)
-            return read
-
         entries = {
-            p: reader(i) for p, i in raw.items()
+            p: functools.partial(_read_member, zf, i) for p, i in raw.items()
             if not any(part.startswith(".") or part in _SKIP_DIRS for part in p.split("/"))
         }
         return cls(entries, has_obsidian_dir=has_obsidian, obsidian_config=obsidian_config)
+
+
+def _read_member(zf: zipfile.ZipFile, info: zipfile.ZipInfo, limit: int) -> bytes:
+    with zf.open(info) as fh:
+        return fh.read(limit)
 
 
 def _clean_path(name: str) -> str | None:
@@ -251,9 +248,7 @@ _CONSUMED_FM_KEYS = {
 
 def _unquote_scalar(v: str) -> str:
     v = v.strip()
-    if len(v) >= 2 and v[0] == v[-1] and v[0] in "'\"":
-        return v[1:-1]
-    return v
+    return v[1:-1] if len(v) >= 2 and v[0] == v[-1] and v[0] in "'\"" else v
 
 
 def _parse_frontmatter(text: str, strict: bool = True) -> tuple[dict, str | None, str]:
@@ -274,43 +269,32 @@ def _parse_frontmatter(text: str, strict: bool = True) -> tuple[dict, str | None
     data: dict[str, object] = {}
     current: str | None = None
     for line in raw.split("\n"):
-        if not line.strip() or line.lstrip().startswith("#"):
+        item = line.lstrip()
+        if not item or item.startswith("#"):
             continue
         if line[0] not in " \t-":
             key, sep, value = line.partition(":")
-            if not sep:
-                current = None
+            current, value = (key.strip() if sep else None), value.strip()
+            if current is None:
                 continue
-            current = key.strip()
-            value = value.strip()
             if value.startswith("[") and value.endswith("]"):
                 data[current] = [_unquote_scalar(x) for x in value[1:-1].split(",") if x.strip()]
-            elif value:
-                data[current] = _unquote_scalar(value)
             else:
-                data[current] = []
-        elif current is not None and line.lstrip().startswith("- "):
-            existing = data.get(current)
-            if isinstance(existing, list):
-                existing.append(_unquote_scalar(line.lstrip()[2:]))
+                data[current] = _unquote_scalar(value) if value else []
+        elif current is not None and item.startswith("- ") and isinstance(data.get(current), list):
+            data[current].append(_unquote_scalar(item[2:]))
     return data, raw, text[m.end():]
 
 
 def _as_list(value) -> list[str]:
-    if value is None:
-        return []
     if isinstance(value, str):
-        return [v for v in (x.strip() for x in re.split(r"[,\s]+", value)) if v]
-    return [str(v).strip() for v in value if str(v).strip()]
+        value = re.split(r"[,\s]+", value)
+    return [s for s in (str(v).strip() for v in value or ()) if s]
 
 
 def _norm_tags(values) -> list[str]:
-    out: list[str] = []
-    for v in values:
-        v = v.strip().lstrip("#").strip()
-        if v and len(v) <= 100 and v not in out:
-            out.append(v)
-    return out
+    tags = (v.strip().lstrip("#").strip() for v in values)
+    return list(dict.fromkeys(t for t in tags if t and len(t) <= 100))
 
 
 # ── Code-aware text splitting ───────────────────────────────────────────────
@@ -326,32 +310,27 @@ def _split_code_blocks(text: str) -> list[tuple[bool, str]]:
     fence: str | None = None
     in_math = False
     for line in text.split("\n"):
-        stripped = line.strip()
-        if fence is not None:
-            chunks[-1][1].append(line)
-            m = _FENCE_RE.match(line)
-            if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence) and not line[m.end():].strip():
-                fence = None
-            continue
-        if in_math:
-            chunks[-1][1].append(line)
-            if stripped == "$$":
-                in_math = False
-            continue
         m = _FENCE_RE.match(line)
-        opens_math = stripped == "$$"
-        if m or opens_math:
-            chunks.append((True, [line]))
-            if m:
-                fence = m.group(1)
-            else:
-                in_math = True
-            continue
-        if not chunks or chunks[-1][0]:
-            chunks.append((False, [line]))
-        else:
+        if fence is not None or in_math:
             chunks[-1][1].append(line)
+            if in_math:
+                in_math = line.strip() != "$$"
+            elif (m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence)
+                  and not line[m.end():].strip()):
+                fence = None
+        elif m or line.strip() == "$$":
+            chunks.append((True, [line]))
+            fence, in_math = (m.group(1), False) if m else (None, True)
+        elif chunks and not chunks[-1][0]:
+            chunks[-1][1].append(line)
+        else:
+            chunks.append((False, [line]))
     return [(is_code, "\n".join(lines)) for is_code, lines in chunks]
+
+
+def _map_prose(text: str, fn: Callable[[str], str]) -> str:
+    """Apply ``fn`` to the prose chunks of ``text``, leaving code untouched."""
+    return "\n".join(chunk if is_code else fn(chunk) for is_code, chunk in _split_code_blocks(text))
 
 
 _ATX_H1_RE = re.compile(r"^ {0,3}#[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$", re.M)
@@ -395,10 +374,8 @@ _CALLOUT_KIND = {
 }
 
 _QUOTE_CALLOUT_RE = re.compile(r"^( {0,3})>[ \t]?\[!([A-Za-z][\w-]*)\][+-]?[ \t]*(.*)$")
-_QUOTE_LINE_RE = re.compile(r"^ {0,3}>[ \t]?")
+_QUOTE_PREFIX_RE = re.compile(r"^ {0,3}>[ \t]?")
 _CONTAINER_OPEN_RE = re.compile(r"^( {0,3})(:{3,})[ \t]*([A-Za-z][\w-]*)[ \t]*(.*)$")
-
-
 _CONTAINER_CLOSE_RE = re.compile(r"^ {0,3}:{3,}[ \t]*$")
 
 
@@ -418,6 +395,18 @@ def _convert_callouts(text: str) -> str:
         if out and out[-1].strip():
             out.append("")
 
+    def open_marker(indent: str, marker: str, title: str) -> None:
+        blank_before()
+        out.extend([indent + marker, ""])
+        if title:
+            out.extend([f"{indent}**{title}**", ""])
+
+    def close_marker(marker: str, following: list[str]) -> None:
+        blank_before()
+        out.append(marker)
+        if following and following[0].strip():
+            out.append("")
+
     for is_code, chunk in _split_code_blocks(text):
         if is_code:
             out.extend(chunk.split("\n"))
@@ -426,49 +415,30 @@ def _convert_callouts(text: str) -> str:
         i = 0
         while i < len(lines):
             line = lines[i]
+            i += 1
             m = _QUOTE_CALLOUT_RE.match(line)
             if m:
                 indent, kind, title = m.group(1), m.group(2).lower(), m.group(3).strip()
                 body: list[str] = []
-                i += 1
-                while i < len(lines) and _QUOTE_LINE_RE.match(lines[i]):
-                    body.append(_QUOTE_LINE_RE.sub("", lines[i], count=1))
+                while i < len(lines) and _QUOTE_PREFIX_RE.match(lines[i]):
+                    body.append(_QUOTE_PREFIX_RE.sub("", lines[i], count=1))
                     i += 1
                 while body and not body[-1].strip():
                     body.pop()
-                blank_before()
-                out.extend([f"{indent}:::{_CALLOUT_KIND.get(kind, 'info')}", ""])
-                if title:
-                    out.extend([f"{indent}**{title}**", ""])
+                open_marker(indent, f":::{_CALLOUT_KIND.get(kind, 'info')}", title)
                 out.extend(f"{indent}{b}" if b else b for b in body)
-                blank_before()
-                out.append(f"{indent}:::")
-                if i < len(lines) and lines[i].strip():
-                    out.append("")
-                continue
-            m = _CONTAINER_OPEN_RE.match(line)
-            if m:
+                close_marker(f"{indent}:::", lines[i:i + 1])
+            elif m := _CONTAINER_OPEN_RE.match(line):
                 indent, colons, kind, title = m.groups()
-                kind = _CALLOUT_KIND.get(kind.lower(), kind)
                 depth += 1
-                blank_before()
-                out.extend([f"{indent}{colons}{kind}", ""])
-                if title.strip():
-                    out.extend([f"{indent}**{title.strip()}**", ""])
-                i += 1
+                open_marker(indent, colons + _CALLOUT_KIND.get(kind.lower(), kind), title.strip())
                 while i < len(lines) and not lines[i].strip():
                     i += 1
-                continue
-            if depth and _CONTAINER_CLOSE_RE.match(line):
+            elif depth and _CONTAINER_CLOSE_RE.match(line):
                 depth -= 1
-                blank_before()
+                close_marker(line, lines[i:i + 1])
+            else:
                 out.append(line)
-                if i + 1 < len(lines) and lines[i + 1].strip():
-                    out.append("")
-                i += 1
-                continue
-            out.append(line)
-            i += 1
     return "\n".join(out)
 
 
@@ -476,9 +446,7 @@ def _convert_callouts(text: str) -> str:
 # break inside a paragraph.
 _BLOCK_START_RE = re.compile(
     r"^(?: {0,3}(?:#{1,6}(?:[ \t]|$)|>|\||:{3,}|\$\$|`{3,}|~{3,}|(?:[-*_][ \t]*){3,}$|=+[ \t]*$)"
-    r"|[ \t]*(?:[-*+]|\d{1,9}[.)])(?:[ \t]|$))"
-)
-_QUOTE_PREFIX_RE = re.compile(r"^ {0,3}>[ \t]?")
+    r"|[ \t]*(?:[-*+]|\d{1,9}[.)])(?:[ \t]|$))")
 
 
 def _soft_breaks_to_hard(chunk: str) -> str:
@@ -493,13 +461,10 @@ def _soft_breaks_to_hard(chunk: str) -> str:
             continue
         if cq:  # both quote lines: compare the quoted content
             cur, nxt = cur[cq.end():], nxt[nq.end():]
-        if not cur.strip() or not nxt.strip():
-            continue
-        if _BLOCK_START_RE.match(nxt) or re.match(r"^ {0,3}(?:#{1,6}(?:[ \t]|$)|\||:{3,}|\$\$)", cur):
-            continue
-        if cur.endswith(("  ", "\\")) or re.search(r"<br\s*/?>$", cur, re.I):
-            continue
-        lines[i] = lines[i].rstrip(" \t") + "  "
+        if (cur.strip() and nxt.strip() and not _BLOCK_START_RE.match(nxt)
+                and not re.match(r"^ {0,3}(?:#{1,6}(?:[ \t]|$)|\||:{3,}|\$\$)", cur)
+                and not cur.endswith(("  ", "\\")) and not re.search(r"<br\s*/?>$", cur, re.I)):
+            lines[i] = lines[i].rstrip(" \t") + "  "
     return "\n".join(lines)
 
 
@@ -508,9 +473,7 @@ def _soft_breaks_to_hard(chunk: str) -> str:
 _HACKMD_TAGS_LINE_RE = re.compile(r"^#{6}[ \t]+tags:[ \t]*(.*)$", re.M | re.I)
 _HACKMD_TOC_RE = re.compile(r"^[ \t]*\[toc\][ \t]*$\n?", re.M | re.I)
 _HACKMD_EMBED_RE = re.compile(
-    r"\{%[ \t]*(youtube|vimeo|gist|slideshare|speakerdeck|pdf|figma)[ \t]+(\S+?)[ \t]*%\}",
-    re.I,
-)
+    r"\{%[ \t]*(youtube|vimeo|gist|slideshare|speakerdeck|pdf|figma)[ \t]+(\S+?)[ \t]*%\}", re.I)
 _HACKMD_EMBED_URL = {
     "youtube": "https://www.youtube.com/watch?v={}",
     "vimeo": "https://vimeo.com/{}",
@@ -524,8 +487,7 @@ def _hackmd_tags(text: str) -> tuple[list[str], str]:
     tags: list[str] = []
 
     def take(m: re.Match) -> str:
-        found = re.findall(r"`([^`]+)`", m.group(1)) or _as_list(m.group(1))
-        tags.extend(found)
+        tags.extend(re.findall(r"`([^`]+)`", m.group(1)) or _as_list(m.group(1)))
         return ""
 
     return tags, _HACKMD_TAGS_LINE_RE.sub(take, text)
@@ -533,11 +495,9 @@ def _hackmd_tags(text: str) -> tuple[list[str], str]:
 
 def _hackmd_embeds(text: str) -> str:
     def repl(m: re.Match) -> str:
-        kind, arg = m.group(1).lower(), m.group(2)
-        if kind in _HACKMD_EMBED_URL and not arg.startswith("http"):
-            url = _HACKMD_EMBED_URL[kind].format(arg)
-        else:
-            url = arg
+        kind, url = m.group(1).lower(), m.group(2)
+        if kind in _HACKMD_EMBED_URL and not url.startswith("http"):
+            url = _HACKMD_EMBED_URL[kind].format(url)
         return f"[{kind.capitalize()}: {url}]({url})"
 
     return _HACKMD_EMBED_RE.sub(repl, _HACKMD_TOC_RE.sub("", text))
@@ -575,43 +535,30 @@ _WIKIJS_DIAGRAM_RE = re.compile(r"^```diagram[ \t]*\n(.*?)\n```[ \t]*$", re.M | 
 
 def _looks_like_wikijs(source: ImportSource) -> bool:
     """Wiki.js writes the same metadata block at the top of every page."""
-    checked = 0
-    for path in source.paths:
-        if _ext(path) not in (".md", ".html"):
-            continue
-        head = source.head(path, 4096).decode("utf-8", "replace").replace("\r\n", "\n")
-        if _WIKIJS_SIGNATURE_RE.match(head.lstrip("\ufeff")):
-            return True
-        checked += 1
-        if checked >= 20:
-            return False
-    return False
+    pages = [p for p in source.paths if _ext(p) in (".md", ".html")][:20]
+    return any(_WIKIJS_SIGNATURE_RE.match(
+        source.head(p, 4096).decode("utf-8", "replace").replace("\r\n", "\n").lstrip("\ufeff"))
+        for p in pages)
 
 
 def _wikijs_callouts(text: str) -> str:
     """``> text`` followed by ``{.is-info}`` (or ending in ``> {.is-info}``)
     → an Obsidian-style ``> [!info]`` header that _convert_callouts handles."""
-    out: list[str] = []
-    for is_code, chunk in _split_code_blocks(text):
-        if is_code:
-            out.append(chunk)
-            continue
+    def convert(chunk: str) -> str:
         lines = chunk.split("\n")
-        i = 0
-        while i < len(lines):
-            qm = _QUOTE_PREFIX_RE.match(lines[i])
-            m = _WIKIJS_CALLOUT_ATTR_RE.match(lines[i][qm.end():] if qm else lines[i])
+        for i, line in enumerate(lines):
+            qm = _QUOTE_PREFIX_RE.match(line)
+            m = _WIKIJS_CALLOUT_ATTR_RE.match(line[qm.end():] if qm else line)
             if m:
-                start = i - 1
-                while start >= 0 and _QUOTE_PREFIX_RE.match(lines[start]):
+                start = i
+                while start and _QUOTE_PREFIX_RE.match(lines[start - 1]):
                     start -= 1
-                start += 1
-                if start < i:
+                if start < i:  # moves a line backwards; the length is unchanged
                     del lines[i]
                     lines.insert(start, f"> [!{m.group(1)}]")
-            i += 1
-        out.append("\n".join(lines))
-    return "\n".join(out)
+        return "\n".join(lines)
+
+    return _map_prose(text, convert)
 
 
 # ── Link rewriting ──────────────────────────────────────────────────────────
@@ -620,8 +567,7 @@ _WIKILINK_RE = re.compile(r"(!?)\[\[([^\[\]\n]+?)\]\]")
 _MD_LINK_RE = re.compile(
     r"(!?)\[((?:\\.|[^\[\]\\]|\[(?:\\.|[^\[\]\\])*\])*)\]"
     r"\([ \t]*(<[^<>\n]*>|(?:\\.|[^\s()\\]|\((?:\\.|[^\s()\\])*\))*)"
-    r"((?:[ \t]+(?:\"[^\"\n]*\"|'[^'\n]*'|\([^()\n]*\)))?)[ \t]*\)"
-)
+    r"((?:[ \t]+(?:\"[^\"\n]*\"|'[^'\n]*'|\([^()\n]*\)))?)[ \t]*\)")
 _REF_DEF_RE = re.compile(r"^( {0,3}\[(?!\^)[^\]\n]+\]:[ \t]*)(<[^<>\n]*>|\S+)(.*)$", re.M)
 _HTML_IMG_RE = re.compile(r"<img\b[^>]*>", re.I)
 _HTML_ATTR_RE = re.compile(r"""\b(src|alt|href)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))""", re.I)
@@ -640,12 +586,16 @@ _HTML_INLINE = [
 ]
 _HTML_WRAPPER_RE = re.compile(
     r"</?(?:p|div|span|center|section|article|header|footer|main|nav|aside|figure|figcaption"
-    r"|picture|source|small|big|font|u|ins|mark|sub|sup|abbr|details|summary)\b[^<>]*>",
-    re.I,
-)
+    r"|picture|source|small|big|font|u|ins|mark|sub|sup|abbr|details|summary)\b[^<>]*>", re.I)
 _HTML_TAG_RE = re.compile(r"</?([A-Za-z][A-Za-z0-9-]*)(?:\s[^<>]*)?/?>")
 _HTML_BLOCK_START_RE = re.compile(r"^ {0,3}<(?:/?[A-Za-z]|!--)")
-_EXTERNAL_RE = re.compile(r"^(?:[A-Za-z][A-Za-z0-9+.-]*:|//|/|#)")
+_EXTERNAL_RE = re.compile(r"^(?:[A-Za-z][A-Za-z0-9+.-]*:|//|#)")
+
+
+def _html_attrs(tag: str) -> dict[str, str]:
+    """src/alt/href of an HTML tag (lower-cased names; the last one wins)."""
+    return {am.group(1).lower(): next(g for g in am.groups()[1:] if g is not None)
+            for am in _HTML_ATTR_RE.finditer(tag)}
 
 
 def _natural_key(s: str):
@@ -653,11 +603,7 @@ def _natural_key(s: str):
 
 
 def _strip_doc_ext(path: str, exts: tuple[str, ...] = DOC_EXTS) -> str:
-    lower = path.lower()
-    for ext in exts:
-        if lower.endswith(ext):
-            return path[: -len(ext)]
-    return path
+    return next((path[:-len(ext)] for ext in exts if path.lower().endswith(ext)), path)
 
 
 def _is_index_name(path: str) -> bool:
@@ -692,13 +638,7 @@ class _Doc:
 
 
 class _Converter:
-    def __init__(
-        self,
-        source: ImportSource,
-        flavor: str,
-        new_slug: Callable[[], str],
-        max_asset_bytes: int,
-    ):
+    def __init__(self, source: ImportSource, flavor: str, new_slug: Callable[[], str], max_asset_bytes: int):
         self.source = source
         self.flavor = flavor
         self.new_slug = new_slug
@@ -707,10 +647,8 @@ class _Converter:
         self.warnings_truncated = 0
         # Obsidian (unless "Strict line breaks" is on) and HackMD render a
         # single newline as a line break; plain Markdown follows CommonMark.
-        self.soft_breaks = (
-            (flavor == "obsidian" and not source.obsidian_config.get("strictLineBreaks"))
-            or flavor == "hackmd"
-        )
+        self.soft_breaks = flavor == "hackmd" or (
+            flavor == "obsidian" and not source.obsidian_config.get("strictLineBreaks"))
 
         # Wiki.js stores visual-editor pages as .html next to the .md ones.
         self.doc_exts = DOC_EXTS + (".html",) if flavor == "wikijs" else DOC_EXTS
@@ -751,46 +689,46 @@ class _Converter:
 
     # ── reading + metadata ──
     def load_docs(self) -> None:
+        wikijs = self.flavor == "wikijs"
+        consumed = _CONSUMED_FM_KEYS | (_WIKIJS_FM_KEYS if wikijs else set())
         for path in list(self.docs):
             data = self.source.read(path, MAX_DOC_BYTES)
             if data is None:
                 self.warn(path, "Skipped: file is larger than 10 MB")
                 del self.docs[path]
                 continue
-            if data.startswith(b"\xef\xbb\xbf"):
-                data = data[3:]
+            data = data.removeprefix(b"\xef\xbb\xbf")
             try:
                 text = data.decode("utf-8")
             except UnicodeDecodeError:
                 text = data.decode("utf-8", errors="replace")
                 self.warn(path, "Not valid UTF-8; undecodable bytes were replaced")
-            doc = self.docs[path]
             text = text.replace("\r\n", "\n").replace("\r", "\n")
             if _ext(path) == ".html":  # Wiki.js visual-editor page
                 m = _HTML_META_RE.match(text)
                 fm = _parse_frontmatter(f"---\n{m.group(1)}\n---\n", strict=False)[0] if m else {}
                 raw, body = None, html_to_markdown(text[m.end():] if m else text)
             else:
-                fm, raw, body = _parse_frontmatter(text, strict=self.flavor != "wikijs")
+                fm, raw, body = _parse_frontmatter(text, strict=not wikijs)
+            doc = self.docs[path]
             doc.text = body
-            doc.title = str(fm.get("title") or "").strip() if isinstance(fm.get("title"), str) else ""
-            if self.flavor == "wikijs":
+            title, tags, aliases, breaks = (fm.get(k) for k in ("title", "tags", "aliases", "breaks"))
+            doc.title = title.strip() if isinstance(title, str) else ""
+            if wikijs:
                 # Wiki.js joins tag names with ", " — tags may contain spaces.
-                tags = fm.get("tags")
                 doc.tags = [t.strip() for t in tags.split(",")] if isinstance(tags, str) else []
                 if isinstance(fm.get("description"), str):
                     doc.description = fm["description"].strip()
                 if str(fm.get("published", "")).lower() == "false":
                     self.warn(path, "Page was unpublished in Wiki.js; imported as a normal page")
             else:
-                doc.tags = _as_list(fm.get("tags")) + _as_list(fm.get("tag"))
-            doc.aliases = _as_list(fm.get("aliases")) if isinstance(fm.get("aliases"), list) else (
-                [str(fm["aliases"])] if fm.get("aliases") else [])
+                doc.tags = _as_list(tags) + _as_list(fm.get("tag"))
+            doc.aliases = (_as_list(aliases) if isinstance(aliases, list)
+                           else [str(aliases)] if aliases else [])
             if isinstance(fm.get("alias"), str):
                 doc.aliases.append(fm["alias"])
-            if isinstance(fm.get("breaks"), str) and fm["breaks"].lower() in ("true", "false"):
-                doc.breaks = fm["breaks"].lower() == "true"
-            consumed = _CONSUMED_FM_KEYS | (_WIKIJS_FM_KEYS if self.flavor == "wikijs" else set())
+            if isinstance(breaks, str) and breaks.lower() in ("true", "false"):
+                doc.breaks = breaks.lower() == "true"
             if raw is not None and any(k not in consumed for k in fm):
                 doc.frontmatter_raw = raw.rstrip("\n")
             if self.flavor == "hackmd":
@@ -819,19 +757,14 @@ class _Converter:
         claimed: set[str] = set()
         lower_docs = {p.lower(): p for p in self.docs}
         for folder in sorted(folders, key=lambda f: -f.count("/")):
-            name = posixpath.basename(folder)
-            parent = posixpath.dirname(folder)
-            candidates = [f"{folder}/index", f"{folder}/readme", f"{folder}/{name}",
-                          f"{parent}/{name}" if parent else name]
-            for cand in candidates:
-                for ext in self.doc_exts:
-                    hit = lower_docs.get(f"{cand}{ext}".lower())
-                    if hit and hit not in claimed:
-                        folder_note[folder] = hit
-                        claimed.add(hit)
-                        break
-                if folder in folder_note:
-                    break
+            name, parent = posixpath.basename(folder), posixpath.dirname(folder)
+            candidates = (f"{folder}/index", f"{folder}/readme", f"{folder}/{name}",
+                          f"{parent}/{name}" if parent else name)
+            hit = next((hit for cand in candidates for ext in self.doc_exts
+                        if (hit := lower_docs.get(f"{cand}{ext}".lower())) and hit not in claimed), None)
+            if hit:
+                folder_note[folder] = hit
+                claimed.add(hit)
 
         # Siblings per parent folder ("" = import root).
         children: dict[str, list[tuple[bool, str, str]]] = {}
@@ -839,10 +772,9 @@ class _Converter:
             children.setdefault(posixpath.dirname(folder), []).append(
                 (True, posixpath.basename(folder), folder))
         for path in self.docs:
-            if path in claimed:
-                continue
-            children.setdefault(posixpath.dirname(path), []).append(
-                (False, posixpath.basename(self._noext(path)), path))
+            if path not in claimed:
+                children.setdefault(posixpath.dirname(path), []).append(
+                    (False, posixpath.basename(self._noext(path)), path))
 
         def visit(folder: str, parent_key: str | None) -> None:
             entries = sorted(children.get(folder, []), key=lambda e: (
@@ -850,38 +782,31 @@ class _Converter:
                 not (self.flavor == "wikijs" and not folder and e[1].lower() == "home"),
                 not e[0], _natural_key(e[1])))
             for order, (is_folder, name, ref) in enumerate(entries):
+                key = f"dir:{ref}" if is_folder else f"doc:{ref}"
+                doc_path = folder_note.get(ref) if is_folder else ref
+                self._add_page(key, self._title_for(doc_path, name), parent_key, order, doc_path)
                 if is_folder:
-                    note = folder_note.get(ref)
-                    key = f"dir:{ref}"
-                    title = self._title_for(note, fallback=name, prefer_h1=note is not None and (
-                        self.flavor != "obsidian" or _is_index_name(note)))
-                    self._add_page(key, title, parent_key, order, note)
                     visit(ref, key)
-                else:
-                    title = self._title_for(ref, fallback=name,
-                                            prefer_h1=self.flavor != "obsidian" or _is_index_name(ref))
-                    self._add_page(f"doc:{ref}", title, parent_key, order, ref)
 
         visit("", None)
 
-    def _title_for(self, doc_path: str | None, fallback: str, prefer_h1: bool) -> str:
+    def _title_for(self, doc_path: str | None, fallback: str) -> str:
         if doc_path is None:
             return fallback
         doc = self.docs[doc_path]
         if doc.title:
             return doc.title
-        if prefer_h1:
-            h1 = _first_h1(doc.text)
-            if h1:
-                return h1[0]
-        return fallback
+        # Obsidian names a note by its file name; only index/README notes
+        # take their title from the H1.
+        h1 = (self.flavor != "obsidian" or _is_index_name(doc_path)) and _first_h1(doc.text)
+        return h1[0] if h1 else fallback
 
     def _add_page(self, key: str, title: str, parent_key: str | None, order: int, doc_path: str | None) -> None:
-        self.pages[key] = PlannedPage(
+        page = self.pages[key] = PlannedPage(
             key=key, slug=self.new_slug(), title=title[:500] or "Untitled",
             parent_key=parent_key, sort_order=order, source_path=doc_path,
         )
-        self.title_by_slug[self.pages[key].slug] = self.pages[key].title
+        self.title_by_slug[page.slug] = page.title
         if doc_path is not None:
             self.doc_page[doc_path] = key
 
@@ -890,14 +815,18 @@ class _Converter:
         """Obsidian's tie-break: prefer the same folder, then the shortest path."""
         return sorted(candidates, key=lambda p: (posixpath.dirname(p) != from_dir, p.count("/"), p))[0]
 
+    @staticmethod
+    def _lookup(index: dict[str, str], t: str, from_dir: str) -> str | None:
+        """Exact match relative to ``from_dir``, then from the import root."""
+        rel = posixpath.normpath(posixpath.join(from_dir.lower(), t))
+        return index.get(rel) or index.get(t)
+
     def resolve_doc(self, target: str, from_dir: str) -> str | None:
         t = self._noext(unicodedata.normalize("NFC", target).strip().strip("/")).lower()
         if not t:
             return None
-        rel = posixpath.normpath(posixpath.join(from_dir.lower(), t))
-        for cand in (rel, t):
-            if cand in self.doc_by_noext:
-                return self.doc_by_noext[cand]
+        if hit := self._lookup(self.doc_by_noext, t, from_dir):
+            return hit
         if "/" in t:
             hits = [p for k, p in self.doc_by_noext.items() if k.endswith("/" + t)]
         else:
@@ -910,10 +839,8 @@ class _Converter:
         t = unicodedata.normalize("NFC", target).strip().strip("/").lower()
         if not t:
             return None
-        rel = posixpath.normpath(posixpath.join(from_dir.lower(), t))
-        for cand in (rel, t):
-            if cand in self.asset_paths:
-                return self.asset_paths[cand]
+        if hit := self._lookup(self.asset_paths, t, from_dir):
+            return hit
         hits = [p for p in self.asset_by_name.get(posixpath.basename(t), [])
                 if "/" not in t or p.lower().endswith("/" + t)]
         return self._pick(hits, from_dir) if hits else None
@@ -929,14 +856,12 @@ class _Converter:
             self.warn(from_path, f"Attachment type not supported, left as text: {asset_path}")
             return None
         data = self.source.read(asset_path, self.max_asset_bytes)
-        if data is None:
-            self.warn(from_path, f"Attachment exceeds the upload size limit: {asset_path}")
-            return None
         return self._plan_media(asset_path, data, ext, posixpath.basename(asset_path), from_path)
 
-    def _plan_media(self, key: str, data: bytes, ext: str, name: str, from_path: str) -> str | None:
+    def _plan_media(self, key: str, data: bytes | None, ext: str, name: str, from_path: str) -> str | None:
+        """Validate ``data`` (None = too large to read) and plan it as media."""
         mime, stored_ext = ASSET_TYPES[ext]
-        if len(data) > self.max_asset_bytes:
+        if data is None or len(data) > self.max_asset_bytes:
             self.warn(from_path, f"Attachment exceeds the upload size limit: {key}")
             return None
         from app.routers.media import check_media_content
@@ -944,33 +869,24 @@ class _Converter:
         if error:
             self.warn(from_path, f"Attachment rejected ({error}): {key}")
             return None
-        media = PlannedMedia(
-            filename=f"{uuid.uuid4().hex}{stored_ext}",
-            original_name=name,
-            mime_type=mime,
-            data=data,
-        )
-        self.media[key] = media
+        media = self.media[key] = PlannedMedia(
+            filename=f"{uuid.uuid4().hex}{stored_ext}", original_name=name, mime_type=mime, data=data)
         self.media_order.append(media)
         return f"/api/media/{media.filename}"
 
     def _wikijs_diagrams(self, text: str, doc_path: str) -> str:
         """Wiki.js ```diagram fences hold a base64 SVG (draw.io export)."""
-        counter = 0
+        counter = itertools.count(1)
 
         def repl(m: re.Match) -> str:
-            nonlocal counter
-            counter += 1
+            n = next(counter)
             try:
                 data = base64.b64decode(re.sub(r"\s+", "", m.group(1)), validate=True)
             except (binascii.Error, ValueError):
                 self.warn(doc_path, "Diagram block is not valid base64; kept as code")
                 return m.group(0)
-            url = self._plan_media(f"diagram #{counter} (kept as code)", data, ".svg",
-                                   f"diagram-{counter}.svg", doc_path)
-            if not url:
-                return m.group(0)
-            return f"![diagram]({url})"
+            url = self._plan_media(f"diagram #{n} (kept as code)", data, ".svg", f"diagram-{n}.svg", doc_path)
+            return f"![diagram]({url})" if url else m.group(0)
 
         return _WIKIJS_DIAGRAM_RE.sub(repl, text)
 
@@ -979,7 +895,6 @@ class _Converter:
         doc = self.docs[doc_path]
         page = self.pages[self.doc_page[doc_path]]
         text = doc.text
-        from_dir = posixpath.dirname(doc_path)
 
         # Drop the first H1 when it just repeats the page title (the viewer
         # already shows the title above the content).
@@ -993,25 +908,13 @@ class _Converter:
             text = _wikijs_callouts(text)
             if doc.description:
                 text = f"*{_escape_md(doc.description)}*\n\n{text}"
-        text = _convert_callouts(text)
-        soft_breaks = self.soft_breaks and doc.breaks is not False
-        parts = []
-        for is_code, chunk in _split_code_blocks(text):
-            if not is_code:
-                chunk = self._convert_prose(chunk, doc_path, from_dir, doc)
-                if soft_breaks:
-                    chunk = _soft_breaks_to_hard(chunk)
-                # Blank-line runs carry no meaning in Markdown; removed
-                # wrappers/comments leave them behind.
-                chunk = re.sub(r"\n{3,}", "\n\n", chunk)
-            parts.append(chunk)
-        out = "\n".join(parts).strip("\n")
-
+        out = _map_prose(_convert_callouts(text), lambda chunk: self._convert_prose(chunk, doc)).strip("\n")
         if doc.frontmatter_raw:
             out = f"```yaml\n{doc.frontmatter_raw}\n```\n\n{out}".rstrip("\n")
         return out + "\n" if out else ""
 
-    def _convert_prose(self, chunk: str, doc_path: str, from_dir: str, doc: _Doc) -> str:
+    def _convert_prose(self, chunk: str, doc: _Doc) -> str:
+        doc_path = doc.path
         chunk, saved = _protect_inline_code(chunk)
         if self.flavor == "obsidian":
             chunk = _OBSIDIAN_COMMENT_RE.sub("", chunk)
@@ -1023,13 +926,19 @@ class _Converter:
             chunk = _WIKIJS_IMSIZE_RE.sub(r"\1\2)", chunk)
             chunk = _WIKIJS_ATTR_RE.sub("", chunk)
             chunk = re.sub(r"^[ \t]+$", "", chunk, flags=re.M)
-        chunk = _WIKILINK_RE.sub(lambda m: self._wikilink(m, doc_path, from_dir), chunk)
-        chunk = self._convert_html(chunk, doc_path, from_dir)
-        chunk = _MD_LINK_RE.sub(lambda m: self._md_link(m, doc_path, from_dir), chunk)
-        chunk = _REF_DEF_RE.sub(lambda m: self._ref_def(m, doc_path, from_dir), chunk)
-        return _restore_inline_code(chunk, saved)
+        chunk = _WIKILINK_RE.sub(lambda m: self._wikilink(m, doc_path), chunk)
+        chunk = self._convert_html(chunk, doc_path)
+        chunk = _MD_LINK_RE.sub(lambda m: self._md_link(m, doc_path), chunk)
+        chunk = _REF_DEF_RE.sub(lambda m: self._ref_def(m, doc_path), chunk)
+        chunk = _restore_inline_code(chunk, saved)
+        if self.soft_breaks and doc.breaks is not False:
+            chunk = _soft_breaks_to_hard(chunk)
+        # Blank-line runs carry no meaning in Markdown; removed
+        # wrappers/comments leave them behind.
+        return re.sub(r"\n{3,}", "\n\n", chunk)
 
-    def _wikilink(self, m: re.Match, doc_path: str, from_dir: str) -> str:
+    def _wikilink(self, m: re.Match, doc_path: str) -> str:
+        from_dir = posixpath.dirname(doc_path)
         embed = m.group(1) == "!"
         inner = m.group(2)
         # Inside tables Obsidian escapes the alias pipe as `\|`; keep the
@@ -1058,56 +967,60 @@ class _Converter:
         if doc is None:
             self.warn(doc_path, f"Unresolved link, kept as text: [[{inner}]]")
             return label
-        target_page = self.pages[self.doc_page[doc]]
-        slug = target_page.slug
-        if embed:
-            return f"![[{slug}{sep}{_safe_label(target_page.title)}]]"
-        return f"[[{slug}{sep}{_safe_label(label)}]]"
+        page = self.pages[self.doc_page[doc]]
+        return f"{m.group(1)}[[{page.slug}{sep}{_safe_label(page.title if embed else label)}]]"
 
-    def _rewrite_target(self, raw_target: str, doc_path: str, from_dir: str) -> tuple[str, str] | None:
+    def _rewrite_target(self, raw_target: str, doc_path: str) -> tuple[str, str] | None:
         """Resolve a Markdown link target. Returns (kind, value) where kind is
         'page' (value=slug), 'media' (value=url) or 'broken'; None = leave."""
         t = raw_target[1:-1] if raw_target.startswith("<") and raw_target.endswith(">") else raw_target
-        if t.startswith(("/api/media/", "/page/")):  # produced by an earlier pass
+        # `/api/media/…` and `/page/…` targets were produced by an earlier pass.
+        if not t or t.startswith(("/api/media/", "/page/")) or _EXTERNAL_RE.match(t):
             return None
-        if self.flavor == "wikijs" and t and not re.match(r"^(?:[A-Za-z][A-Za-z0-9+.-]*:|//|#)", t):
-            path = unquote(re.split(r"[#?]", t, maxsplit=1)[0])
-            return self._wikijs_target(path, doc_path, from_dir, absolute=t.startswith("/")) if path else None
-        if not t or _EXTERNAL_RE.match(t):
+        absolute = t.startswith("/")  # site-absolute: only Wiki.js links are resolvable
+        if absolute and self.flavor != "wikijs":
             return None
         path = unquote(re.split(r"[#?]", t, maxsplit=1)[0])
         if not path:
             return None
-        ext = _ext(path)
+        if self.flavor == "wikijs":
+            return self._wikijs_target(path, doc_path, absolute)
+        from_dir, ext = posixpath.dirname(doc_path), _ext(path)
         if ext in self.doc_exts or ext == "":
             doc = self.resolve_doc(path, from_dir)
             if doc:
-                return "page", self.pages[self.doc_page[doc]].slug
+                return "page", self._doc_slug(doc)
             if ext in self.doc_exts:
-                self.warn(doc_path, f"Link target not found in the import: {path}")
-                return "broken", path
+                return self._not_found(doc_path, path)
             folder = posixpath.normpath(posixpath.join(
                 from_dir, unicodedata.normalize("NFC", path).strip("/"))).lower()
             if folder in self.folder_pages:
                 return "page", self.pages[self.folder_pages[folder]].slug
-        asset = self.resolve_asset(path, from_dir)
-        if asset:
-            url = self.media_url(asset, doc_path)
-            return ("media", url) if url else ("broken", path)
+        return self._asset_target(path, from_dir, doc_path, path)
+
+    def _doc_slug(self, doc: str) -> str:
+        return self.pages[self.doc_page[doc]].slug
+
+    def _not_found(self, doc_path: str, path: str) -> tuple[str, str]:
         self.warn(doc_path, f"Link target not found in the import: {path}")
         return "broken", path
+
+    def _asset_target(self, target: str, from_dir: str, doc_path: str, path: str) -> tuple[str, str]:
+        asset = self.resolve_asset(target, from_dir)
+        if not asset:
+            return self._not_found(doc_path, path)
+        url = self.media_url(asset, doc_path)
+        return ("media", url) if url else ("broken", path)
 
     def _wikijs_page(self, path: str) -> str | None:
         """Exact Wiki.js page path (no extension) → slug of its page."""
         key = posixpath.normpath(unicodedata.normalize("NFC", path).strip("/") or "home").lower()
-        doc = self.doc_by_noext.get(key)
-        if doc:
-            return self.pages[self.doc_page[doc]].slug
+        if doc := self.doc_by_noext.get(key):
+            return self._doc_slug(doc)
         folder = self.folder_pages.get(key)
         return self.pages[folder].slug if folder else None
 
-    def _wikijs_target(self, path: str, doc_path: str, from_dir: str,
-                       absolute: bool) -> tuple[str, str]:
+    def _wikijs_target(self, path: str, doc_path: str, absolute: bool) -> tuple[str, str]:
         """Wiki.js link rules (rendering/html-core): any '.' makes it an asset
         link; relative page links are children of the current page (or of the
         root from `home`); a leading 2-letter segment may be a locale."""
@@ -1116,12 +1029,7 @@ class _Converter:
             self.warn(doc_path, f"Wiki.js system link has no equivalent: /{clean}")
             return "broken", path
         if "." in posixpath.basename(clean):
-            asset = self.resolve_asset(clean, "" if absolute else from_dir)
-            if asset:
-                url = self.media_url(asset, doc_path)
-                return ("media", url) if url else ("broken", path)
-            self.warn(doc_path, f"Link target not found in the import: {path}")
-            return "broken", path
+            return self._asset_target(clean, "" if absolute else posixpath.dirname(doc_path), doc_path, path)
         if absolute:
             first, _, rest = clean.partition("/")
             if _LOCALE_SEGMENT_RE.match(first):
@@ -1136,18 +1044,14 @@ class _Converter:
             base = posixpath.dirname(page_path) if posixpath.basename(page_path).lower() == "home" else page_path
             # Child of the current page, or root-relative ("absoluteLinks").
             candidates = [posixpath.join(base, clean), clean]
-        for cand in candidates:
-            slug = self._wikijs_page(cand)
-            if slug:
-                return "page", slug
-        self.warn(doc_path, f"Link target not found in the import: {path}")
-        return "broken", path
+        slug = next(filter(None, map(self._wikijs_page, candidates)), None)
+        return ("page", slug) if slug else self._not_found(doc_path, path)
 
-    def _md_link(self, m: re.Match, doc_path: str, from_dir: str) -> str:
+    def _md_link(self, m: re.Match, doc_path: str) -> str:
         bang, text, target, title = m.group(1), m.group(2), m.group(3), m.group(4) or ""
         # Process nested links/images in the label (e.g. a linked image).
-        text = _MD_LINK_RE.sub(lambda mm: self._md_link(mm, doc_path, from_dir), text)
-        res = self._rewrite_target(target, doc_path, from_dir)
+        text = _MD_LINK_RE.sub(lambda mm: self._md_link(mm, doc_path), text)
+        res = self._rewrite_target(target, doc_path)
         if res is None:
             return f"{bang}[{text}]({target}{title})"
         kind, value = res
@@ -1161,15 +1065,15 @@ class _Converter:
         # broken: keep the visible text, drop the dead link
         return text or posixpath.basename(value)
 
-    def _ref_def(self, m: re.Match, doc_path: str, from_dir: str) -> str:
-        res = self._rewrite_target(m.group(2), doc_path, from_dir)
+    def _ref_def(self, m: re.Match, doc_path: str) -> str:
+        res = self._rewrite_target(m.group(2), doc_path)
         if res is None or res[0] == "broken":
             return m.group(0)
         kind, value = res
         url = f"/page/{value}" if kind == "page" else value
         return f"{m.group(1)}{url}{m.group(3)}"
 
-    def _convert_html(self, chunk: str, doc_path: str, from_dir: str) -> str:
+    def _convert_html(self, chunk: str, doc_path: str) -> str:
         if "<" not in chunk:
             return chunk
         # Lines of an HTML block keep their indentation once the tags are
@@ -1188,7 +1092,7 @@ class _Converter:
         chunk = "\n".join(lines)
 
         chunk = _HTML_COMMENT_RE.sub("", chunk)
-        chunk = _HTML_IMG_RE.sub(lambda m: self._html_img(m, doc_path, from_dir), chunk)
+        chunk = _HTML_IMG_RE.sub(lambda m: self._html_img(m, doc_path), chunk)
         chunk = _HTML_A_RE.sub(self._html_a, chunk)
         for pattern, repl in _HTML_INLINE:
             chunk = pattern.sub(repl, chunk)
@@ -1203,11 +1107,9 @@ class _Converter:
                       + ", ".join(f"<{t}>" for t in leftover))
         return chunk
 
-    def _html_a(self, m: re.Match) -> str:
-        href = None
-        for am in _HTML_ATTR_RE.finditer(m.group(1)):
-            if am.group(1).lower() == "href":
-                href = next(g for g in am.groups()[1:] if g is not None)
+    @staticmethod
+    def _html_a(m: re.Match) -> str:
+        href = _html_attrs(m.group(1)).get("href")
         text = m.group(2).strip()
         if not href:
             return text
@@ -1215,15 +1117,13 @@ class _Converter:
         target = f"<{href}>" if re.search(r"[\s()]", href) else href
         return f"[{text}]({target})"
 
-    def _html_img(self, m: re.Match, doc_path: str, from_dir: str) -> str:
-        attrs = {}
-        for am in _HTML_ATTR_RE.finditer(m.group(0)):
-            attrs[am.group(1).lower()] = next(g for g in am.groups()[1:] if g is not None)
+    def _html_img(self, m: re.Match, doc_path: str) -> str:
+        attrs = _html_attrs(m.group(0))
         src = attrs.get("src")
         if not src:
             return ""
         alt = attrs.get("alt", "").replace("]", "")
-        res = self._rewrite_target(src, doc_path, from_dir)
+        res = self._rewrite_target(src, doc_path)
         if res is None:
             return f"![{alt}]({src})"
         kind, value = res
@@ -1244,30 +1144,16 @@ class _Converter:
             page = self.pages[key]
             page.content_md = self.convert_doc(doc_path)
             page.tags = _norm_tags(self.docs[doc_path].tags)
-        return ImportResult(
-            flavor=self.flavor,
-            pages=list(self.pages.values()),
-            media=self.media_order,
-            warnings=self.warnings,
-            warnings_truncated=self.warnings_truncated,
-        )
+        return ImportResult(flavor=self.flavor, pages=list(self.pages.values()), media=self.media_order,
+                            warnings=self.warnings, warnings_truncated=self.warnings_truncated)
 
 
-def convert(
-    source: ImportSource,
-    flavor: str = "auto",
-    *,
-    new_slug: Callable[[], str],
-    max_asset_bytes: int,
-) -> ImportResult:
+def convert(source: ImportSource, flavor: str = "auto", *,
+            new_slug: Callable[[], str], max_asset_bytes: int) -> ImportResult:
     """Plan an import. ``flavor`` is one of FLAVORS or 'auto'."""
     if flavor == "auto":
-        if source.has_obsidian_dir:
-            flavor = "obsidian"
-        elif _looks_like_wikijs(source):
-            flavor = "wikijs"
-        else:
-            flavor = "markdown"
+        flavor = ("obsidian" if source.has_obsidian_dir
+                  else "wikijs" if _looks_like_wikijs(source) else "markdown")
     if flavor not in FLAVORS:
         raise ImportFailed(f"Unknown source type: {flavor}")
     return _Converter(source, flavor, new_slug, max_asset_bytes).run()
