@@ -3,7 +3,7 @@ import hashlib
 import time
 from datetime import datetime, timedelta, timezone
 from fastapi import Depends, HTTPException, status, Request, Response
-from jose import JWTError, jwt
+import jwt
 import bcrypt
 
 from app.config import settings
@@ -245,7 +245,7 @@ async def resolve_request_credentials(request: Request) -> dict | None:
         payload = jwt.decode(token, settings.SECRET_KEY.get_secret_value(), algorithms=[ALGORITHM])
         user_id = int(payload["sub"])
         issued_at = int(payload.get("iat", 0))
-    except (JWTError, KeyError, ValueError, TypeError):
+    except (jwt.PyJWTError, KeyError, ValueError, TypeError):
         return None
 
     db = await get_db()
