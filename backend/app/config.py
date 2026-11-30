@@ -99,20 +99,6 @@ class Settings(BaseSettings):
     LDAP_GROUP_FILTER: str = "(&(objectClass=groupOfNames)(member={user_dn}))"
     LDAP_ADMIN_GROUPS: str = ""          # CNs that grant role=admin
 
-    # ── AI chat (optional, OpenAI-compatible) ──
-    # Default targets Gemini's OpenAI-compatible endpoint, but any provider
-    # that speaks the same wire format works (OpenAI, Ollama, Groq, DeepSeek…).
-    AI_ENABLED: bool = False
-    AI_BASE_URL: str = "https://generativelanguage.googleapis.com/v1beta/openai"
-    AI_API_KEY: SecretStr = SecretStr("")
-    AI_MODEL: str = "gemini-2.0-flash"
-    AI_MAX_CONTEXT_PAGES: int = 5       # top-K pages stuffed into the prompt
-    AI_EXCERPT_CHARS: int = 1500        # max chars per page content excerpt
-    AI_RATE_LIMIT_PER_HOUR: int = 20    # per-user request cap
-    # Legacy; kept as a read-only alias so existing deployments don't break.
-    # Use AI_API_KEY instead.
-    GEMINI_API_KEY: SecretStr = SecretStr("")
-
     # Dashboard / updates
     # Off by default so air-gapped installs never make an outbound call.
     CHECK_UPDATES: bool = False

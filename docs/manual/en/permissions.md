@@ -24,7 +24,7 @@ A page with no permissions set is open to everyone signed in (editors can edit, 
 
 Rules:
 
-- **Once a page has permissions, only the people listed can see it.** Anyone not listed (other than admins) can't see the page at all — it's absent from search, the page tree, the graph and AI chat
+- **Once a page has permissions, only the people listed can see it.** Anyone not listed (other than admins) can't see the page at all — it's absent from search, the page tree, the graph and MCP tools
 - **Sub-pages inherit from their parent.** A sub-page without its own permissions uses the nearest ancestor that has some; a sub-page with its own permissions uses those instead
 - **When several entries match the same person, the most permissive wins.** Read as a user plus write via a group means write
 - **Viewers are capped at read**; **admins bypass ACLs**
@@ -54,7 +54,7 @@ Public pages open in a clean read-only layout with no sign-in. Anonymous access 
 To let anyone read the whole wiki without signing in — public project docs, or a demo like this one — set `ANONYMOUS_READ=true` on the server. Signed-out visitors are treated as viewers:
 
 - they can browse the page tree, search, the graph, recent changes, and every page without permissions set
-- editing, comments, bookmarks, watching, AI chat and admin still require signing in
+- editing, comments, bookmarks, watching and admin still require signing in
 
 ## Sign-in methods
 

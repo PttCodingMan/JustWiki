@@ -153,7 +153,7 @@ async def page_graph(user=Depends(get_current_user)):
     visible_ids = {p["id"] for p in pages}
 
     # A page is a "star" if any visible page lists it as parent. Stars get
-    # special rendering on the frontend (galaxy mode).
+    # a larger, always-labelled node on the frontend graph.
     star_ids = {
         p["parent_id"] for p in pages if p["parent_id"] is not None and p["parent_id"] in visible_ids
     }

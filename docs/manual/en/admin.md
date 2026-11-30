@@ -144,4 +144,4 @@ Register `{public URL}/api/auth/oauth/{google|github|generic}/callback` as the r
 With OIDC or LDAP enabled the site must be served over HTTPS (`COOKIE_SECURE=true` or an `https://` public URL), otherwise it refuses to start.
 :::
 
-AI chat settings are in [[en-ai|AI Chat]]; anonymous reading is in [[en-permissions|Permissions & Accounts]].
+Anonymous reading is in [[en-permissions|Permissions & Accounts]]; connecting AI tools over MCP is in the [[en-developer|Developer Guide]].

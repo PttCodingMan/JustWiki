@@ -47,14 +47,14 @@ cd frontend && npm test -- src/path/to/file.test.jsx
 - **Schemas**: `schemas.py` — shared Pydantic request/response models
 - **Database**: `database.py` — schema DDL and FTS5 search index setup; first-launch welcome pages and default templates are markdown files in `app/seed/`; startup-time migrations live in `migrations.py` and record applied versions in the `schema_migrations` ledger so each migration runs once per DB
 - **MCP**: `mcp_server.py` — MCP server at `/mcp` (Streamable HTTP, stateless, official `mcp` SDK). Accepts only `jwk_` API tokens; write tools also need the token's `write` scope; tools run as the token owner and must call the same services the routers use (ACL via `services/acl.py`), never their own queries. Tools open their own `request_db_context()` because stateless MCP requests run in the session manager's task group, not the HTTP request's task
-- **Routers**: One file per domain — `pages.py`, `search.py`, `media.py`, `versions.py`, `tags.py`, `templates.py`, `users.py`, `diagrams.py`, `comments.py`, `bookmarks.py`, `activity.py`, `backup.py`, `export.py`, `imports.py`, `auth_router.py`, `oauth_router.py`, `tokens.py`, `trash.py`, `notifications.py`, `watch.py`, `public.py`, `dashboard.py`, `acl.py`, `groups.py`, `ai.py`, `reviews.py`
+- **Routers**: One file per domain — `pages.py`, `search.py`, `media.py`, `versions.py`, `tags.py`, `templates.py`, `users.py`, `diagrams.py`, `comments.py`, `bookmarks.py`, `activity.py`, `backup.py`, `export.py`, `imports.py`, `auth_router.py`, `oauth_router.py`, `tokens.py`, `trash.py`, `notifications.py`, `watch.py`, `public.py`, `dashboard.py`, `acl.py`, `groups.py`, `reviews.py`
 - **Services**: `search.py` (FTS5 indexing, CJK segmentation), `wikilink.py` (backlink tracking), `acl.py` (permission resolution — single source of truth, routers must use these helpers; `load_page_access` is `page_dep` for non-FastAPI callers), `page_queries.py` (ACL-filtered page reads shared by the pages router and MCP tools), `page_writes.py` (page create/update — permission checks, optimistic lock, versioning, indexing, notifications — shared by the pages router and MCP tools), `media_ref.py` (tracks which pages reference each media file), `diagram_ref.py`, `notifications.py` (fan-out to watchers on page events), `oidc.py` (OIDC client + provider config), `ldap_auth.py` (LDAP bind + attribute mapping), `accounts.py` (username derivation + SSO/LDAP user provisioning shared with invites), `page_review.py` (periodic review status + the hourly due-reminder loop started in the app lifespan), `md_import.py` (pure Markdown/Obsidian/HackMD/Wiki.js → JustWiki conversion used by `routers/imports.py`; rewrites links to random slugs, plans media, never touches the DB), `html_to_md.py` (stdlib HTML → Markdown for imported WYSIWYG pages)
 - **Deps**: Python 3.11+, managed with `uv`
 
 ### Frontend (`frontend/src/`)
 
 - **Framework**: React 19, Vite 8, Tailwind CSS 4
-- **State**: Zustand stores in `store/` — one per domain (useAuth, usePages, useTags, useBookmarks, useTheme, useSearch, useActivity, useNotifications, usePermissions, useGroups, useChat)
+- **State**: Zustand stores in `store/` — one per domain (useAuth, usePages, useTags, useBookmarks, useTheme, useSearch, useActivity, useNotifications, usePermissions, useGroups)
 - **API client**: `api/client.js` — Axios instance with interceptors, 401 redirect to login
 - **Routing**: React Router v7 in `App.jsx`, PrivateRoute wrapper for auth
 - **Keyboard shortcuts**: `hooks/useKeyboard.jsx` (Ctrl+E edit, Ctrl+K search, etc.)
@@ -95,7 +95,6 @@ All endpoints under `/api/`. Vite dev server proxies `/api` to `localhost:8000`.
 - Auth: `/api/auth/login`, `/api/auth/me`
 - API tokens: `GET/POST/DELETE /api/auth/tokens` — personal Bearer tokens (plaintext returned only on create)
 - SSO: `GET /api/auth/providers`, `GET /api/auth/oauth/{provider}/login`, `GET /api/auth/oauth/{provider}/callback`
-- AI chat: `/api/ai/*` — RAG over the wiki, scoped to the caller's ACL (only pages they can read are retrievable)
 - ACL: `/api/acl/pages/{page_id}` (GET/PUT page-level access rules)
 - Groups: `/api/groups` (admin-only CRUD + membership)
 - Trash: `/api/trash` (list/restore/purge soft-deleted pages)
@@ -117,7 +116,7 @@ Resolution logic (in `services/acl.py` — routers must use these helpers, never
 - To resolve: walk the `parent_id` chain, find the shallowest ancestor with any ACL row (the "anchor", `find_acl_anchor`), and take the most-permissive matching row. If no anchor exists, the page is open by default (write for editors, read for viewers) and its creator gets `manage` on it. Inside a restricted space only explicit `manage` grants count.
 - `PUT /acl` refuses a change that would drop the caller's own `manage` (the ACL dialog pre-adds the current user as `manage` on a page's first rules); `DELETE /acl` (re-open the page) doesn't.
 - `viewer` role is capped at `read` even when ACL grants write or manage.
-- When `ANONYMOUS_READ=true` (env), unauthenticated requests get a synthetic guest user (`id=0`, `role=viewer`, `anonymous=True`) instead of 401. ACL still gates everything — guests can only read pages with no ACL anchor (the open-default set). All write/personal endpoints (bookmarks, comments POST, watch, profile, tokens, AI) reject the guest via `auth.require_real_user`; admin endpoints reject via `require_admin`. `/api/auth/me` keeps returning 401 for unauthenticated requests so the frontend can distinguish guest from logged-in.
+- When `ANONYMOUS_READ=true` (env), unauthenticated requests get a synthetic guest user (`id=0`, `role=viewer`, `anonymous=True`) instead of 401. ACL still gates everything — guests can only read pages with no ACL anchor (the open-default set). All write/personal endpoints (bookmarks, comments POST, watch, profile, tokens) reject the guest via `auth.require_real_user`; admin endpoints reject via `require_admin`. `/api/auth/me` keeps returning 401 for unauthenticated requests so the frontend can distinguish guest from logged-in.
 - Frontend: `usePermissions` store caches per-slug; seeded from `effective_permission` on page-view responses. Helper functions `canEdit` (write+), `canRead`, `canManageAcl` (manage+, also gates the public-sharing menu) are exported from the store file.
 
 ## Themes

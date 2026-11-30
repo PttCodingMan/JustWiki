@@ -49,8 +49,8 @@
 ### LDAP
 ### 個人 API Token
 
-## AI 問答
+## AI 工具（MCP）
 
-### RAG 檢索
+### /mcp 伺服器
 ### 權限敏感
-### 自選模型
+### Claude Code / Cursor

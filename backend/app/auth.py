@@ -300,7 +300,7 @@ async def require_real_user(user=Depends(get_current_user)):
     """Reject the synthetic anonymous user.
 
     Use on endpoints that don't go through ACL (bookmarks, comments POST,
-    tokens, notifications, watch, profile, password, ai). ACL-gated writes
+    tokens, notifications, watch, profile, password). ACL-gated writes
     don't need this — viewer cap turns them into 403 automatically.
     """
     if user.get("anonymous"):

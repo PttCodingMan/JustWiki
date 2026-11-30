@@ -1,7 +1,6 @@
 import { create } from 'zustand'
 import api from '../api/client'
 import useSettings from './useSettings'
-import useChat from './useChat'
 import { setGuestMode } from '../lib/authState'
 
 // Synthetic user used when ANONYMOUS_READ is on and the visitor has no
@@ -31,9 +30,6 @@ const useAuth = create((set) => ({
   logout: async () => {
     await api.post('/auth/logout').catch(() => {})
     setGuestMode(false)
-    // Drop per-user client state that would otherwise linger for the next
-    // account signing in on the same tab (SPA logout does no full reload).
-    useChat.getState().reset()
     set({ user: null, isAuthenticated: false })
   },
 

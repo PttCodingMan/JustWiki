@@ -319,13 +319,12 @@ JustWiki 提供頁面層級的權限控制：
 
 ---
 
-## AI 問答（可選功能）
+## AI 工具（MCP）
 
-啟用 `AI_ENABLED=true` 後，側邊欄會出現 **AI 助理**：
+JustWiki 在 `/mcp` 提供 MCP 伺服器，讓 Claude Code、Cursor 等 AI 工具直接搜尋、閱讀與編輯 wiki：
 
-- **RAG 檢索** — 以 wiki 頁面為知識來源，回答底部會列出引用的頁面
-- **權限敏感** — 模型只能讀到你本人有權閱讀的頁面，不會越權洩漏
-- **自選模型** — 相容於任何 OpenAI 介面的服務（OpenAI、Gemini、Ollama、Groq、DeepSeek 等）
+- **用 API Token 驗證** — 在 **個人資料 → API Tokens** 建立後，以 `Authorization: Bearer jwk_…` 送出；只需要查資料時用唯讀 token 即可
+- **權限敏感** — 工具以 token 擁有者的身分執行，只看得到他有權閱讀的頁面
 
 ---
 

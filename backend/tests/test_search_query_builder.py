@@ -1,8 +1,8 @@
 """Unit tests for app.services.search query builders.
 
 These keep the retrieval contract honest at the function level, independent
-of the SQLite layer. The integration tests in test_search.py and test_ai.py
-verify end-to-end behavior.
+of the SQLite layer. The integration tests in test_search.py verify
+end-to-end behavior.
 """
 
 from app.services.search import build_fts_query, build_like_words

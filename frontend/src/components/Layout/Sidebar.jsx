@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next'
 import usePages from '../../store/usePages'
 import useBookmarks from '../../store/useBookmarks'
 import useAuth from '../../store/useAuth'
-import useChat from '../../store/useChat'
 import AppFooter from '../AppFooter'
 import ConfirmDialog from '../ConfirmDialog'
 
@@ -348,8 +347,6 @@ export default function Sidebar() {
   const tree = usePages((s) => s.tree)
   const bookmarks = useBookmarks((s) => s.bookmarks)
   const user = useAuth((s) => s.user)
-  const aiStatus = useChat((s) => s.aiStatus)
-  const checkAiStatus = useChat((s) => s.checkStatus)
   const { pathname } = useLocation()
   const navigate = useNavigate()
   // viewer covers both real viewers and the synthetic guest, since both
@@ -361,10 +358,6 @@ export default function Sidebar() {
   const navigateRef = useRef(navigate)
   useEffect(() => { navigateRef.current = navigate })
   const go = useCallback((to) => navigateRef.current(to), [])
-
-  useEffect(() => {
-    if (aiStatus === null) checkAiStatus()
-  }, [aiStatus, checkAiStatus])
 
   return (
     <aside className="w-[var(--sidebar-width)] min-w-[var(--sidebar-width)] h-full bg-sidebar dark:bg-sidebar-dark border-r border-hairline flex flex-col">
@@ -380,14 +373,6 @@ export default function Sidebar() {
           >
             {t('sidebar.graphView')}
           </NavItem>
-          {aiStatus?.enabled && (
-            <NavItem
-              to="/chat"
-              icon={<><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" /><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" /></>}
-            >
-              {t('sidebar.aiChat')}
-            </NavItem>
-          )}
           {!user?.anonymous && (
             <NavItem
               to="/reviews"

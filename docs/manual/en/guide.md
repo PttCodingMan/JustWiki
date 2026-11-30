@@ -29,7 +29,6 @@ JustWiki is a lightweight, self-hosted wiki for small teams. It is Markdown-firs
 **Teams**
 - [[en-collaboration|Collaboration]] — comments, watching, version history, concurrent edits, periodic review
 - [[en-permissions|Permissions & Accounts]] — roles, page ACLs, groups, public pages, SSO, API tokens
-- [[en-ai|AI Chat]] — a Q&A assistant grounded in your wiki
 
 **Operations**
 - [[en-admin|Admin Guide]] — site settings, users, webhooks, backups, import and export

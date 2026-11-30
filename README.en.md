@@ -16,7 +16,7 @@ A lightweight, self-hosted wiki for small teams. Markdown-first, and all your da
 
 **📖 Documentation and live demo: <https://codingman.cc/JustWiki/>**
 
-Features, how-tos, permissions, SSO, AI chat and administration are all covered in the documentation, which is itself a read-only JustWiki. This README only covers deployment.
+Features, how-tos, permissions, SSO, MCP and administration are all covered in the documentation, which is itself a read-only JustWiki. This README only covers deployment.
 
 ## Quick start (Docker Compose)
 
@@ -123,11 +123,10 @@ Everything is configured in `.env`; run `docker compose up -d` after a change to
 | `TRUST_PROXY` | Set to `true` behind a reverse proxy | `false` |
 | `COOKIE_SECURE` | Force secure cookies (automatic with an https public URL) | `false` |
 | `ANONYMOUS_READ` | Let signed-out visitors read the whole wiki | `false` |
-| `AI_ENABLED` | Turn on AI chat (also needs `AI_API_KEY` etc.) | `false` |
 | `OIDC_ENABLED` / `LDAP_ENABLED` | Turn on SSO / LDAP sign-in (requires HTTPS) | `false` |
 | `CHECK_UPDATES` | Let the dashboard check ghcr.io for new versions | `false` |
 
-For AI chat, SSO and LDAP details see [AI Chat](https://codingman.cc/JustWiki/page/Tw2agRKS) and the [Admin Guide](https://codingman.cc/JustWiki/page/pkXTD5C3) in the documentation.
+For SSO and LDAP details see the [Admin Guide](https://codingman.cc/JustWiki/page/pkXTD5C3) in the documentation.
 
 ## Data and backups
 
