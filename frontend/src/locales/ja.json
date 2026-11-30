@@ -791,7 +791,10 @@
       "actions": "操作"
     },
     "restore": "復元",
-    "deleteForever": "完全に削除"
+    "deleteForever": "完全に削除",
+    "preview": "プレビュー",
+    "previewEmpty": "このページには内容がありません。",
+    "close": "閉じる"
   },
   "searchResults": {
     "heading": "検索",

@@ -791,7 +791,10 @@
       "actions": "작업"
     },
     "restore": "복원",
-    "deleteForever": "영구 삭제"
+    "deleteForever": "영구 삭제",
+    "preview": "미리보기",
+    "previewEmpty": "이 페이지에는 내용이 없습니다.",
+    "close": "닫기"
   },
   "searchResults": {
     "heading": "검색",

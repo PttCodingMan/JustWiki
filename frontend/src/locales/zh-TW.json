@@ -791,7 +791,10 @@
       "actions": "操作"
     },
     "restore": "還原",
-    "deleteForever": "永久刪除"
+    "deleteForever": "永久刪除",
+    "preview": "預覽",
+    "previewEmpty": "此頁面沒有內容。",
+    "close": "關閉"
   },
   "searchResults": {
     "heading": "搜尋",
