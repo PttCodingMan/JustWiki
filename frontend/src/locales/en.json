@@ -836,12 +836,14 @@
       "version": "Version",
       "runtime": "Runtime",
       "usersSub": "{{count}} users",
-      "sqliteSub": "SQLite {{version}}"
+      "sqliteSub": "SQLite {{version}}",
+      "pythonValue": "Python {{version}}"
     },
     "version": {
       "upToDate": "Up to date",
       "latest": "Latest: {{version}}",
       "checkFailed": "Check failed",
+      "noRelease": "No release published yet",
       "disabled": "Update check disabled"
     }
   },

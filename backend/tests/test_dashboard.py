@@ -28,7 +28,7 @@ async def test_stats_shape(admin_client):
         "user_count",
         "app_version",
         "latest_version",
-        "check_updates_enabled",
+        "update_check_status",
         "python_version",
         "sqlite_version",
     }
@@ -46,7 +46,7 @@ async def test_stats_shape(admin_client):
     assert data["storage"]["disk_total_bytes"] > 0
     assert data["page_count"] >= 0
     assert data["user_count"] >= 1
-    assert data["check_updates_enabled"] is False
+    assert data["update_check_status"] == "disabled"
     assert data["latest_version"] is None
 
 
@@ -59,7 +59,7 @@ async def test_latest_version_cache(admin_client, monkeypatch):
 
     async def fake_fetch():
         call_count["n"] += 1
-        return "9.9.9"
+        return "ok", "9.9.9"
 
     monkeypatch.setattr(dashboard_module, "_fetch_latest_version", fake_fetch)
     monkeypatch.setattr(dashboard_module, "_LATEST_VERSION_CACHE", None)
@@ -71,4 +71,5 @@ async def test_latest_version_cache(admin_client, monkeypatch):
     assert res2.status_code == 200
     assert res1.json()["latest_version"] == "9.9.9"
     assert res2.json()["latest_version"] == "9.9.9"
+    assert res1.json()["update_check_status"] == "ok"
     assert call_count["n"] == 1

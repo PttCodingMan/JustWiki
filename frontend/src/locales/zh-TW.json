@@ -834,12 +834,14 @@
       "version": "版本",
       "runtime": "執行環境",
       "usersSub": "{{count}} 位使用者",
-      "sqliteSub": "SQLite {{version}}"
+      "sqliteSub": "SQLite {{version}}",
+      "pythonValue": "Python {{version}}"
     },
     "version": {
       "upToDate": "已是最新",
       "latest": "最新版：{{version}}",
       "checkFailed": "檢查失敗",
+      "noRelease": "尚未發佈正式版本",
       "disabled": "已停用更新檢查"
     }
   },

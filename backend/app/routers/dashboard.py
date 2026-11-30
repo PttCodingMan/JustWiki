@@ -4,7 +4,7 @@ Exposes GET /api/dashboard/stats with:
   - storage { disk_total_bytes, disk_used_bytes, db_size_bytes, media_size_bytes }
     for the stacked storage bar
   - page_count / user_count
-  - app_version / latest_version / check_updates_enabled for the update
+  - app_version / latest_version / update_check_status for the update
     status card
   - python_version / sqlite_version for the runtime info card
 
@@ -31,7 +31,7 @@ import re
 import shutil
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends
 
@@ -44,8 +44,10 @@ logger = logging.getLogger("justwiki.dashboard")
 
 router = APIRouter(prefix="/api/dashboard", tags=["dashboard"])
 
-# In-process cache for the remote version lookup. Tuple of (expires_at, value).
-_LATEST_VERSION_CACHE: tuple[float, str | None] | None = None
+UpdateCheckStatus = Literal["disabled", "failed", "no_release", "ok"]
+
+# In-process cache for the remote version lookup. Tuple of (expires_at, status, version).
+_LATEST_VERSION_CACHE: tuple[float, UpdateCheckStatus, str | None] | None = None
 _LATEST_VERSION_TTL_SECONDS = 15 * 60
 _SEMVER_RE = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
 
@@ -97,11 +99,13 @@ def _disk_usage() -> tuple[int | None, int | None]:
         return None, None
 
 
-async def _fetch_latest_version() -> str | None:
+async def _fetch_latest_version() -> tuple[UpdateCheckStatus, str | None]:
     """Query ghcr.io for the highest semver tag on the backend image.
 
     Uses the Docker Registry v2 API (anonymous-accessible for public
-    packages). Returns None on any failure — never raises.
+    packages). Never raises: an unreachable or erroring registry is
+    "failed", while a reachable one without any semver tag is "no_release"
+    (e.g. an image that has only been built from branches so far).
     """
     import httpx
 
@@ -113,20 +117,20 @@ async def _fetch_latest_version() -> str | None:
                 params={"scope": f"repository:{image}:pull", "service": "ghcr.io"},
             )
             if token_resp.status_code != 200:
-                return None
+                return "failed", None
             token = token_resp.json().get("token")
             if not token:
-                return None
+                return "failed", None
 
             tags_resp = await client.get(
                 f"https://ghcr.io/v2/{image}/tags/list",
                 headers={"Authorization": f"Bearer {token}"},
             )
             if tags_resp.status_code != 200:
-                return None
+                return "failed", None
             tags = tags_resp.json().get("tags") or []
     except (httpx.HTTPError, ValueError):
-        return None
+        return "failed", None
 
     semver: list[tuple[tuple[int, int, int], str]] = []
     for tag in tags:
@@ -134,21 +138,21 @@ async def _fetch_latest_version() -> str | None:
         if m:
             semver.append(((int(m[1]), int(m[2]), int(m[3])), tag))
     if not semver:
-        return None
+        return "no_release", None
     semver.sort(key=lambda t: t[0])
-    return semver[-1][1]
+    return "ok", semver[-1][1]
 
 
-async def _get_latest_version_cached() -> str | None:
+async def _get_latest_version_cached() -> tuple[UpdateCheckStatus, str | None]:
     global _LATEST_VERSION_CACHE
     if not settings.CHECK_UPDATES:
-        return None
+        return "disabled", None
     now = time.monotonic()
     if _LATEST_VERSION_CACHE and _LATEST_VERSION_CACHE[0] > now:
-        return _LATEST_VERSION_CACHE[1]
-    value = await _fetch_latest_version()
-    _LATEST_VERSION_CACHE = (now + _LATEST_VERSION_TTL_SECONDS, value)
-    return value
+        return _LATEST_VERSION_CACHE[1], _LATEST_VERSION_CACHE[2]
+    status, version = await _fetch_latest_version()
+    _LATEST_VERSION_CACHE = (now + _LATEST_VERSION_TTL_SECONDS, status, version)
+    return status, version
 
 
 @router.get("/stats")
@@ -167,7 +171,7 @@ async def dashboard_stats(user=Depends(require_admin)) -> dict[str, Any]:
     user_rows = await db.execute_fetchall("SELECT COUNT(*) AS c FROM users")
     user_count = int(user_rows[0]["c"]) if user_rows else 0
 
-    latest_version = await _get_latest_version_cached()
+    update_check_status, latest_version = await _get_latest_version_cached()
 
     return {
         "storage": {
@@ -180,7 +184,7 @@ async def dashboard_stats(user=Depends(require_admin)) -> dict[str, Any]:
         "user_count": user_count,
         "app_version": __version__,
         "latest_version": latest_version,
-        "check_updates_enabled": settings.CHECK_UPDATES,
+        "update_check_status": update_check_status,
         "python_version": sys.version.split()[0],
         "sqlite_version": sqlite3.sqlite_version,
     }
