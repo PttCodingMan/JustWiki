@@ -170,7 +170,7 @@ describe('PageVersions', () => {
 
     fireEvent.click(within(versionCard(1)).getByRole('button', { name: 'Revert' }))
     expect(screen.getByText('Revert to v1?')).toBeInTheDocument()
-    const dialog = screen.getByText('Revert to v1?').parentElement
+    const dialog = screen.getByRole('dialog')
     fireEvent.click(within(dialog).getByRole('button', { name: 'Revert' }))
 
     await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent(`/page/${SLUG}`))
@@ -196,7 +196,7 @@ describe('PageVersions', () => {
     await screen.findByText('Versions (2)')
 
     fireEvent.click(within(versionCard(1)).getByRole('button', { name: 'Revert' }))
-    const dialog = screen.getByText('Revert to v1?').parentElement
+    const dialog = screen.getByRole('dialog')
     fireEvent.click(within(dialog).getByRole('button', { name: 'Revert' }))
     await waitFor(() => expect(alert).toHaveBeenCalledWith('base_version_stale'))
 
