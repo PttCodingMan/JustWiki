@@ -866,7 +866,7 @@
     "give": "Thank {{author}}",
     "given": "You thanked {{author}}",
     "withdraw": "Withdraw",
-    "seal": "✓",
+    "seal": "",
     "failed": "Could not send your thanks",
     "withdrawFailed": "Could not withdraw your thanks",
     "from": "{{names}} thanked you",

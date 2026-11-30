@@ -2239,9 +2239,10 @@ mark {
   margin-right: 0.75rem;
   border: 1px dashed color-mix(in oklab, var(--color-text-tertiary) 70%, transparent);
   border-radius: 9999px;
-  transition: border-color 0.2s;
+  /* 收回時等印面抬起（120ms）後才浮出虛線，兩者不會疊在一起 */
+  transition: border-color 0.2s 0.1s;
 }
-.thanks-seal.is-inked { border-color: transparent; }
+.thanks-seal.is-inked { border-color: transparent; transition-delay: 0s; }
 .thanks-seal-defs { position: absolute; }
 /* 印面。落下（進場）比抬起（收回）慢，收回要即時；
    動作偏好減少時由全站的 prefers-reduced-motion 規則關掉過場。 */
@@ -2269,6 +2270,7 @@ mark {
   transition: opacity 0.08s, transform 0.32s var(--ease-out-expo);
 }
 .thanks-seal-ink.is-wide { font-size: 0.6875rem; letter-spacing: -0.03em; }
+.thanks-seal-check { width: 0.9375rem; height: 0.9375rem; }
 /* 印泥質感只在高解析度螢幕上加：一般螢幕上 15px 的字一加粗、一打斑點就糊成一團。 */
 @media (min-resolution: 2dppx) {
   .thanks-seal-ink {

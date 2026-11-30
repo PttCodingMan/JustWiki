@@ -30,7 +30,12 @@ function ThanksSeal({ inked }) {
         </filter>
       </svg>
       <span className={`thanks-seal-ink ${text.length > 1 ? 'is-wide' : ''}`} style={{ '--ink-filter': `url(#${filterId})` }}>
-        {text}
+        {/* 沒有適合刻成印面的單字的語系（英文）留空，改刻一個勾；字元 ✓ 的字形重心偏左下，放不正 */}
+        {text || (
+          <svg className="thanks-seal-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M3.5 8.5l3 3 6-7" />
+          </svg>
+        )}
       </span>
     </span>
   )
