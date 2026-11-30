@@ -17,6 +17,7 @@ import { ReviewBanner, ReviewSettingsDialog } from '../components/PageReview'
 import { stripBrTags } from '../lib/markdown'
 import api from '../api/client'
 import { IS_DEMO } from '../lib/demoApi'
+import PageStamp from '../components/PageStamp'
 import useDismiss from '../hooks/useDismiss'
 
 // Walk the sidebar tree to find the chain of ancestors for a slug so the
@@ -512,6 +513,8 @@ export default function PageView() {
         </header>
 
         <PageBody page={page} onHeadings={handleHeadings} />
+
+        {!isGuest && <PageStamp initialStamped={new URLSearchParams(window.location.search).has('stamped')} me={user?.display_name || user?.username || '你'} />}
 
         {/* Backlinks */}
         {backlinks.length > 0 && (

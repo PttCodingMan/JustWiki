@@ -2212,3 +2212,58 @@ mark {
 @media (max-width: 1023px) {
   .markdown-viewer { padding-bottom: 5rem; }
 }
+
+/* ── Page stamp (prototype) ──
+   A seal at the end of the article: dashed pencil outline until pressed,
+   then vermilion seal ink, slightly askew like a real hand stamp. */
+.page-stamp {
+  margin-top: 4rem;
+  padding-top: 2rem;
+  border-top: 1px solid var(--color-hairline);
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+}
+.page-stamp-seal {
+  flex-shrink: 0;
+  width: 4.5rem;
+  height: 4.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px dashed var(--color-text-tertiary);
+  border-radius: 6px;
+  color: var(--color-text-tertiary);
+  font-family: var(--font-display);
+  font-size: 1rem;
+  transition: border-color 0.15s, color 0.15s, transform 0.2s var(--ease-spring);
+  cursor: pointer;
+}
+.page-stamp-seal:hover {
+  border-color: color-mix(in oklab, var(--stamp) 70%, transparent);
+  color: var(--stamp);
+  transform: rotate(-3deg);
+}
+.page-stamp-seal-inner {
+  padding: 0.35rem 0.3rem;
+  line-height: 1.15;
+}
+.page-stamp-seal.is-stamped {
+  border: 2.5px solid var(--stamp);
+  color: var(--stamp);
+  transform: rotate(-6deg);
+  opacity: 0.9;
+  background: color-mix(in oklab, var(--stamp) 6%, transparent);
+}
+.page-stamp-seal.is-stamped .page-stamp-seal-inner {
+  border: 1px solid var(--stamp);
+  border-radius: 2px;
+  font-weight: 700;
+  font-size: 1.05rem;
+  letter-spacing: 0.06em;
+  writing-mode: vertical-rl;
+}
+.animate-stamp { animation: page-stamp-land 0.35s var(--ease-out-expo) backwards; }
+@keyframes page-stamp-land {
+  from { opacity: 0; transform: rotate(-6deg) scale(1.4); }
+}
