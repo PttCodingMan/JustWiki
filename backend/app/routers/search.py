@@ -1,6 +1,6 @@
 import html
 import re
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from app.auth import get_current_user
 from app.database import get_db
 from app.services.markdown_text import markdown_to_plain
@@ -26,12 +26,15 @@ def make_snippet(text: str, query: str, max_len: int = 200) -> str:
 
 @router.get("")
 async def search_pages(
-    q: str = Query(..., min_length=1),
+    q: str = "",
     tag: str | None = None,
     page: int = Query(1, ge=1),
     per_page: int = Query(20, ge=1, le=100),
     user=Depends(get_current_user),
 ):
+    # A tag alone is a valid query (browse by tag); otherwise q is required.
+    if not q.strip() and not tag:
+        raise HTTPException(status_code=422, detail="q or tag is required")
     db = await get_db()
     rows, total = await search_readable_pages(db, user, q, tag, page, per_page)
 

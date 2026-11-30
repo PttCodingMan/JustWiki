@@ -1,0 +1,502 @@
+// Behavioural tests for PageEdit: load/redirect, save + conflict handling,
+// drafts, diagrams, media picker and preview. The Milkdown editor is replaced
+// by a light mock exposing the same imperative handle and callbacks.
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { forwardRef, useImperativeHandle, useEffect } from 'react'
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
+import { MemoryRouter, Routes, Route } from 'react-router-dom'
+
+const h = vi.hoisted(() => ({
+  pagesStore: null,
+  authStore: { user: { id: 1, role: 'editor' } },
+  editorApi: null,
+  editorProps: null,
+  editorMounts: 0,
+}))
+
+vi.mock('../store/usePages', () => ({ default: (sel) => (sel ? sel(h.pagesStore) : h.pagesStore) }))
+vi.mock('../store/useAuth', () => ({ default: () => h.authStore }))
+vi.mock('../components/Editor/Editor', () => ({
+  default: forwardRef(function MockEditor(props, ref) {
+    useImperativeHandle(ref, () => h.editorApi)
+    useEffect(() => {
+      h.editorMounts += 1
+    }, [])
+    useEffect(() => {
+      h.editorProps = props
+    })
+    return (
+      <div data-testid="editor" data-default={props.defaultValue} data-delay={String(props.changeDelay)}>
+        <button type="button" onClick={() => props.onChange('changed body')}>edit-body</button>
+        <button type="button" onClick={() => props.onDrawioOpen()}>open-drawio</button>
+        <button type="button" onClick={() => props.onMediaPickerOpen()}>open-media</button>
+        <button type="button" onClick={() => props.onTabOut()}>tab-out</button>
+      </div>
+    )
+  }),
+}))
+vi.mock('../components/Editor/MediaPickerModal', () => ({
+  default: ({ open, onClose, onInsert }) =>
+    open ? (
+      <div data-testid="media-picker">
+        <button type="button" onClick={() => onInsert('![x](/m.png)')}>pick-media</button>
+        <button type="button" onClick={onClose}>close-media</button>
+      </div>
+    ) : null,
+}))
+vi.mock('../components/DrawioModal', () => ({
+  default: ({ open, xml, onSave, onClose }) =>
+    open ? (
+      <div data-testid="drawio" data-xml={xml}>
+        <button type="button" onClick={() => onSave({ xml: '<new/>', svg: '<svg id="s"/>' })}>save-drawio</button>
+        <button type="button" onClick={onClose}>close-drawio</button>
+      </div>
+    ) : null,
+}))
+vi.mock('../components/Viewer/MarkdownViewer', () => ({
+  default: ({ content }) => <div data-testid="md-preview">{content}</div>,
+}))
+vi.mock('../components/MindmapView', () => ({
+  default: ({ content, layout }) => <div data-testid="mindmap" data-layout={layout}>{content}</div>,
+}))
+vi.mock('../components/MindmapLayoutSelect', () => ({
+  default: ({ value, onChange }) => (
+    <select aria-label="layout" value={value} onChange={(e) => onChange(e.target.value)}>
+      <option value="lr">lr</option>
+      <option value="tb">tb</option>
+    </select>
+  ),
+}))
+vi.mock('../lib/drafts', () => ({
+  loadDraft: vi.fn(() => null),
+  saveDraft: vi.fn(),
+  clearDraft: vi.fn(),
+  pruneDrafts: vi.fn(),
+}))
+vi.mock('../api/client', () => ({
+  default: { get: vi.fn(), put: vi.fn(), post: vi.fn() },
+}))
+
+import api from '../api/client'
+import { loadDraft, clearDraft, pruneDrafts } from '../lib/drafts'
+import PageEdit from './PageEdit'
+
+const SLUG = 'Xk3p9QaZ'
+const basePage = {
+  id: 1,
+  slug: SLUG,
+  title: 'Deploy guide',
+  content_md: 'body',
+  version: 3,
+  page_type: 'document',
+  is_public: false,
+  effective_permission: 'write',
+}
+
+let confirmMock
+beforeEach(() => {
+  vi.clearAllMocks()
+  h.editorMounts = 0
+  h.editorApi = { getMarkdown: vi.fn(() => null), insertText: vi.fn(), focus: vi.fn() }
+  h.pagesStore = {
+    getPage: vi.fn(async () => ({ ...basePage })),
+    updatePage: vi.fn(async () => ({ ...basePage, version: 4 })),
+    fetchTree: vi.fn(async () => {}),
+  }
+  h.authStore = { user: { id: 1, role: 'editor' } }
+  api.get.mockResolvedValue({ data: {} })
+  api.put.mockResolvedValue({ data: {} })
+  confirmMock = vi.fn(() => true)
+  vi.stubGlobal('confirm', confirmMock)
+  window.confirm = confirmMock
+})
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
+
+function renderEdit() {
+  return render(
+    <MemoryRouter initialEntries={[`/page/${SLUG}/edit`]}>
+      <Routes>
+        <Route path="/page/:slug/edit" element={<PageEdit />} />
+        <Route path="/page/:slug" element={<div>viewing page</div>} />
+        <Route path="/" element={<div>home page</div>} />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+async function ready() {
+  renderEdit()
+  await screen.findByTestId('editor')
+}
+
+const saveBtn = () => screen.getByRole('button', { name: 'Save' })
+
+describe('PageEdit loading', () => {
+  it('shows a loading skeleton first', () => {
+    h.pagesStore.getPage = vi.fn(() => new Promise(() => {}))
+    renderEdit()
+    expect(screen.getByLabelText('Loading...')).toHaveAttribute('aria-busy', 'true')
+  })
+
+  it('bounces read-only users to the view page', async () => {
+    h.pagesStore.getPage.mockResolvedValue({ ...basePage, effective_permission: 'read' })
+    renderEdit()
+    expect(await screen.findByText('viewing page')).toBeInTheDocument()
+  })
+
+  it('goes home when the page cannot be loaded', async () => {
+    h.pagesStore.getPage.mockRejectedValue(new Error('404'))
+    renderEdit()
+    expect(await screen.findByText('home page')).toBeInTheDocument()
+  })
+
+  it('passes the page content and slug to the editor and prunes drafts', async () => {
+    await ready()
+    expect(screen.getByTestId('editor')).toHaveAttribute('data-default', 'body')
+    expect(h.editorProps.pageSlug).toBe(SLUG)
+    expect(screen.getByTestId('editor')).toHaveAttribute('data-delay', 'undefined')
+    expect(pruneDrafts).toHaveBeenCalled()
+  })
+
+  it('warns when editing a public page', async () => {
+    h.pagesStore.getPage.mockResolvedValue({ ...basePage, is_public: true })
+    await ready()
+    expect(screen.getByText(/publicly accessible/)).toBeInTheDocument()
+  })
+})
+
+describe('PageEdit saving', () => {
+  it('saves live editor markdown with <br> tags normalized and returns to the page', async () => {
+    h.editorApi.getMarkdown.mockReturnValue('line1<br>line2')
+    await ready()
+    fireEvent.click(screen.getByText('edit-body'))
+    fireEvent.click(saveBtn())
+    expect(await screen.findByText('viewing page')).toBeInTheDocument()
+    const [slug, payload] = h.pagesStore.updatePage.mock.calls[0]
+    expect(slug).toBe(SLUG)
+    expect(payload).toEqual({ title: 'Deploy guide', content_md: 'line1  \nline2', base_version: 3 })
+    expect(h.pagesStore.fetchTree).toHaveBeenCalled()
+    expect(clearDraft).toHaveBeenCalledWith(1, SLUG)
+  })
+
+  it('falls back to the debounced content when the editor has no markdown', async () => {
+    await ready()
+    fireEvent.click(screen.getByText('edit-body'))
+    fireEvent.keyDown(window, { key: 's', metaKey: true })
+    await screen.findByText('viewing page')
+    expect(h.pagesStore.updatePage.mock.calls[0][1].content_md).toBe('changed body')
+  })
+
+  it('ignores a background tree refresh failure', async () => {
+    h.pagesStore.fetchTree.mockRejectedValue(new Error('x'))
+    await ready()
+    fireEvent.click(saveBtn())
+    expect(await screen.findByText('viewing page')).toBeInTheDocument()
+  })
+
+  it('shows "Saving..." and ignores repeated saves while in flight', async () => {
+    let resolve
+    h.pagesStore.updatePage.mockReturnValue(new Promise((r) => { resolve = r }))
+    await ready()
+    fireEvent.click(saveBtn())
+    expect(screen.getByRole('toolbar')).toHaveTextContent('Saving...')
+    fireEvent.keyDown(window, { key: 's', ctrlKey: true })
+    expect(h.pagesStore.updatePage).toHaveBeenCalledTimes(1)
+    await act(async () => resolve({ ...basePage, version: 4 }))
+    expect(await screen.findByText('viewing page')).toBeInTheDocument()
+  })
+
+  it.each([
+    [{ response: { status: 500, data: { detail: 'db locked' } } }, 'db locked'],
+    [{ response: { status: 400, data: { detail: { message: 'bad title' } } } }, 'bad title'],
+    [new Error('Network Error'), 'Network Error'],
+    [{}, 'Save failed'],
+  ])('shows a save error (%#)', async (err, text) => {
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    h.pagesStore.updatePage.mockRejectedValue(err)
+    await ready()
+    fireEvent.click(saveBtn())
+    expect(await screen.findByText(text)).toBeInTheDocument()
+    expect(saveBtn()).not.toBeDisabled()
+    errSpy.mockRestore()
+  })
+})
+
+describe('PageEdit edit conflicts', () => {
+  const conflictErr = (detail) => ({ response: { status: 409, data: { detail } } })
+  let errSpy
+  beforeEach(() => {
+    errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+  })
+  afterEach(() => errSpy.mockRestore())
+
+  async function toConflict(detail = { current_version: 5, your_version: 3, message: 'Someone else saved.' }) {
+    h.pagesStore.updatePage.mockRejectedValueOnce(conflictErr(detail))
+    await ready()
+    fireEvent.click(screen.getByText('edit-body'))
+    fireEvent.click(saveBtn())
+    await screen.findByText('⚠ Edit conflict')
+  }
+
+  it('shows the server versions and message', async () => {
+    await toConflict()
+    expect(screen.getByText(/Someone else saved\. \(server version 5, your version 3\)/)).toBeInTheDocument()
+  })
+
+  it('uses a default message when the server gives none', async () => {
+    await toConflict(null)
+    expect(screen.getByText(/This page was modified by someone else/)).toBeInTheDocument()
+  })
+
+  it('reloads the latest version and remounts the editor when discarding mine', async () => {
+    await toConflict()
+    h.pagesStore.getPage.mockResolvedValue({ ...basePage, title: 'Newer', content_md: 'server body', version: 5, mindmap_layout: 'tb' })
+    const mountsBefore = h.editorMounts
+    fireEvent.click(screen.getByText('Discard mine & load latest'))
+    await waitFor(() => expect(screen.queryByText('⚠ Edit conflict')).toBeNull())
+    expect(confirmMock).toHaveBeenCalledWith('Discard your changes and load the latest version?')
+    expect(screen.getByDisplayValue('Newer')).toBeInTheDocument()
+    expect(screen.getByTestId('editor')).toHaveAttribute('data-default', 'server body')
+    expect(h.editorMounts).toBe(mountsBefore + 1)
+    // Nothing is dirty after reloading
+    expect(screen.getByRole('toolbar')).toHaveTextContent('No changes yet')
+    // The next save uses the reloaded version
+    fireEvent.change(screen.getByDisplayValue('Newer'), { target: { value: 'Newer 2' } })
+    fireEvent.click(saveBtn())
+    await screen.findByText('viewing page')
+    expect(h.pagesStore.updatePage.mock.calls.at(-1)[1].base_version).toBe(5)
+  })
+
+  it('keeps my edits when the reload confirm is declined', async () => {
+    await toConflict()
+    confirmMock.mockReturnValue(false)
+    fireEvent.click(screen.getByText('Discard mine & load latest'))
+    await waitFor(() => expect(confirmMock).toHaveBeenCalled())
+    expect(screen.getByText('⚠ Edit conflict')).toBeInTheDocument()
+  })
+
+  it('logs a failed reload', async () => {
+    await toConflict()
+    h.pagesStore.getPage.mockRejectedValue(new Error('offline'))
+    fireEvent.click(screen.getByText('Discard mine & load latest'))
+    await waitFor(() => expect(errSpy).toHaveBeenCalledWith('Failed to reload:', expect.any(Error)))
+  })
+
+  it('overwrites with mine after showing a size summary', async () => {
+    await toConflict()
+    h.pagesStore.getPage.mockResolvedValue({ ...basePage, content_md: 'abc', version: 6 })
+    fireEvent.click(screen.getByText('Overwrite with mine'))
+    await screen.findByText('viewing page')
+    expect(confirmMock.mock.calls[0][0]).toContain('overwrite 3 chars of server content with 12 chars')
+    expect(h.pagesStore.updatePage.mock.calls.at(-1)[1].base_version).toBe(6)
+  })
+
+  it('says when the server content matches mine', async () => {
+    await toConflict()
+    h.pagesStore.getPage.mockResolvedValue({ ...basePage, content_md: 'changed body', version: 6 })
+    confirmMock.mockReturnValue(false)
+    fireEvent.click(screen.getByText('Overwrite with mine'))
+    await waitFor(() => expect(confirmMock).toHaveBeenCalled())
+    expect(confirmMock.mock.calls[0][0]).toContain('Server content matches yours')
+    expect(h.pagesStore.updatePage).toHaveBeenCalledTimes(1)
+    expect(screen.getByText('⚠ Edit conflict')).toBeInTheDocument()
+  })
+
+  it('handles empty content on both sides', async () => {
+    h.pagesStore.getPage.mockResolvedValueOnce({ ...basePage, content_md: '' })
+    h.pagesStore.updatePage.mockRejectedValueOnce(conflictErr({}))
+    await ready()
+    fireEvent.change(screen.getByDisplayValue('Deploy guide'), { target: { value: 'T2' } })
+    fireEvent.click(saveBtn())
+    await screen.findByText('⚠ Edit conflict')
+    h.pagesStore.getPage.mockResolvedValue({ ...basePage, content_md: null, version: 9 })
+    confirmMock.mockReturnValue(false)
+    fireEvent.click(screen.getByText('Overwrite with mine'))
+    await waitFor(() => expect(confirmMock).toHaveBeenCalled())
+    expect(confirmMock.mock.calls[0][0]).toContain('Server content matches yours')
+  })
+
+  it('reports when the latest version cannot be fetched for overwrite', async () => {
+    await toConflict()
+    h.pagesStore.getPage.mockRejectedValue(new Error('offline'))
+    fireEvent.click(screen.getByText('Overwrite with mine'))
+    expect(await screen.findByText('Could not fetch latest server version. Try again.')).toBeInTheDocument()
+  })
+})
+
+describe('PageEdit cancel and keyboard', () => {
+  it('cancels straight back to the page when clean', async () => {
+    await ready()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(await screen.findByText('viewing page')).toBeInTheDocument()
+    expect(confirmMock).not.toHaveBeenCalled()
+  })
+
+  it('asks before cancelling dirty edits', async () => {
+    await ready()
+    fireEvent.click(screen.getByText('edit-body'))
+    confirmMock.mockReturnValue(false)
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(confirmMock).toHaveBeenCalledWith('You have unsaved changes. Leave without saving?')
+    expect(screen.getByTestId('editor')).toBeInTheDocument()
+    confirmMock.mockReturnValue(true)
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(await screen.findByText('viewing page')).toBeInTheDocument()
+    expect(clearDraft).toHaveBeenCalled()
+  })
+
+  it('Tab from the title focuses the editor; editor tab-out focuses Save', async () => {
+    await ready()
+    const title = screen.getByDisplayValue('Deploy guide')
+    fireEvent.keyDown(title, { key: 'Tab', shiftKey: true })
+    fireEvent.keyDown(title, { key: 'a' })
+    expect(h.editorApi.focus).not.toHaveBeenCalled()
+    fireEvent.keyDown(title, { key: 'Tab' })
+    expect(h.editorApi.focus).toHaveBeenCalled()
+    fireEvent.click(screen.getByText('tab-out'))
+    expect(document.activeElement).toBe(saveBtn())
+  })
+})
+
+describe('PageEdit drafts', () => {
+  const draft = { title: 'Draft title', content: 'draft body', mindmapLayout: undefined, baseVersion: 2, savedAt: Date.now() }
+
+  it('clears a draft identical to the server copy without offering it', async () => {
+    loadDraft.mockReturnValue({ title: 'Deploy guide', content: 'body', savedAt: 1 })
+    await ready()
+    expect(clearDraft).toHaveBeenCalledWith(1, SLUG)
+    expect(screen.queryByText('Unsaved draft found')).toBeNull()
+  })
+
+  it('offers a differing draft and restores it into the editor', async () => {
+    loadDraft.mockReturnValue(draft)
+    await ready()
+    expect(screen.getByText('Unsaved draft found')).toBeInTheDocument()
+    expect(screen.getByText(/draft is based on v2, current is v3/)).toBeInTheDocument()
+    fireEvent.click(screen.getByText('Restore draft'))
+    expect(screen.queryByText('Unsaved draft found')).toBeNull()
+    expect(screen.getByDisplayValue('Draft title')).toBeInTheDocument()
+    expect(screen.getByTestId('editor')).toHaveAttribute('data-default', 'draft body')
+    // Saving uses the draft's base version so a stale draft hits the 409 flow
+    fireEvent.click(saveBtn())
+    await screen.findByText('viewing page')
+    expect(h.pagesStore.updatePage.mock.calls[0][1].base_version).toBe(2)
+  })
+
+  it('restores a draft without a base version and keeps the page version', async () => {
+    loadDraft.mockReturnValue({ ...draft, baseVersion: null, mindmapLayout: 'tb' })
+    await ready()
+    expect(screen.queryByText(/draft is based on/)).toBeNull()
+    fireEvent.click(screen.getByText('Restore draft'))
+    fireEvent.click(saveBtn())
+    await screen.findByText('viewing page')
+    expect(h.pagesStore.updatePage.mock.calls[0][1].base_version).toBe(3)
+  })
+
+  it('discards an offered draft', async () => {
+    loadDraft.mockReturnValue({ ...draft, baseVersion: 3 })
+    await ready()
+    expect(screen.queryByText(/draft is based on/)).toBeNull()
+    clearDraft.mockClear()
+    fireEvent.click(screen.getByText('Discard draft'))
+    expect(clearDraft).toHaveBeenCalledWith(1, SLUG)
+    expect(screen.queryByText('Unsaved draft found')).toBeNull()
+    expect(screen.getByDisplayValue('Deploy guide')).toBeInTheDocument()
+  })
+})
+
+describe('PageEdit preview', () => {
+  it('toggles a live markdown preview for documents', async () => {
+    await ready()
+    expect(screen.queryByTestId('md-preview')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Show preview' }))
+    expect(screen.getByTestId('md-preview')).toHaveTextContent('body')
+    expect(screen.getByText('Preview')).toBeInTheDocument()
+    fireEvent.click(screen.getByText('edit-body'))
+    expect(screen.getByTestId('md-preview')).toHaveTextContent('changed body')
+    fireEvent.click(screen.getByRole('button', { name: 'Hide preview' }))
+    expect(screen.queryByTestId('md-preview')).toBeNull()
+  })
+
+  it('shows the mindmap preview by default and saves its layout', async () => {
+    h.pagesStore.getPage.mockResolvedValue({ ...basePage, page_type: 'mindmap', mindmap_layout: 'lr' })
+    await ready()
+    expect(screen.getByTestId('editor')).toHaveAttribute('data-delay', '60')
+    expect(screen.getByText('Mindmap preview')).toBeInTheDocument()
+    expect(screen.getByTestId('mindmap')).toHaveAttribute('data-layout', 'lr')
+    fireEvent.change(screen.getByLabelText('layout'), { target: { value: 'tb' } })
+    expect(screen.getByTestId('mindmap')).toHaveAttribute('data-layout', 'tb')
+    expect(screen.getByRole('toolbar')).toHaveTextContent('Unsaved changes')
+    fireEvent.click(saveBtn())
+    await screen.findByText('viewing page')
+    expect(h.pagesStore.updatePage.mock.calls[0][1].mindmap_layout).toBe('tb')
+  })
+})
+
+describe('PageEdit diagrams and media', () => {
+  it('previews each referenced diagram once and edits an existing one', async () => {
+    h.pagesStore.getPage.mockResolvedValue({
+      ...basePage,
+      content_md: '::drawio[5]\n\n::drawio\\[6\\]\n\n::drawio[5]',
+    })
+    api.get.mockImplementation((url) =>
+      url === '/diagrams/5'
+        ? Promise.resolve({ data: { id: 5, xml_data: '<x5/>', svg_cache: '<svg data-testid="svg5"></svg>' } })
+        : Promise.reject(new Error('gone')),
+    )
+    await ready()
+    expect(screen.getByText('Diagrams in this page (click to edit)')).toBeInTheDocument()
+    await waitFor(() => expect(document.querySelector('.diagram-edit-preview-svg svg')).not.toBeNull())
+    expect(api.get).toHaveBeenCalledTimes(2)
+    expect(screen.getByText('Loading diagram #6...')).toBeInTheDocument()
+
+    // Clicking a diagram without data does nothing
+    fireEvent.click(screen.getByText('Loading diagram #6...'))
+    expect(screen.queryByTestId('drawio')).toBeNull()
+
+    fireEvent.click(document.querySelector('.diagram-edit-preview-svg'))
+    expect(screen.getByTestId('drawio')).toHaveAttribute('data-xml', '<x5/>')
+    fireEvent.click(screen.getByText('save-drawio'))
+    await waitFor(() => expect(screen.queryByTestId('drawio')).toBeNull())
+    expect(api.put).toHaveBeenCalledWith('/diagrams/5', { xml_data: '<new/>', svg_cache: '<svg id="s"/>' })
+
+    // Close without saving
+    fireEvent.click(document.querySelector('.diagram-edit-preview-svg'))
+    fireEvent.click(screen.getByText('close-drawio'))
+    expect(screen.queryByTestId('drawio')).toBeNull()
+  })
+
+  it('creates a new diagram from the slash command and inserts its directive', async () => {
+    api.post.mockResolvedValue({ data: { id: 42, name: 'D' } })
+    await ready()
+    fireEvent.click(screen.getByText('open-drawio'))
+    expect(screen.getByTestId('drawio')).toHaveAttribute('data-xml', '')
+    fireEvent.click(screen.getByText('save-drawio'))
+    await waitFor(() => expect(h.editorApi.insertText).toHaveBeenCalledWith('\n::drawio[42]\n'))
+    expect(api.post).toHaveBeenCalledWith('/diagrams', expect.objectContaining({ xml_data: '<new/>', page_id: 1 }))
+    expect(api.put).toHaveBeenCalledWith('/diagrams/42', { svg_cache: '<svg id="s"/>' })
+    expect(screen.queryByTestId('drawio')).toBeNull()
+  })
+
+  it('logs and closes when saving a diagram fails', async () => {
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    api.post.mockRejectedValue(new Error('nope'))
+    await ready()
+    fireEvent.click(screen.getByText('open-drawio'))
+    fireEvent.click(screen.getByText('save-drawio'))
+    await waitFor(() => expect(errSpy).toHaveBeenCalledWith('Failed to save diagram:', expect.any(Error)))
+    expect(screen.queryByTestId('drawio')).toBeNull()
+    errSpy.mockRestore()
+  })
+
+  it('opens the media picker and inserts the picked snippet', async () => {
+    await ready()
+    fireEvent.click(screen.getByText('open-media'))
+    fireEvent.click(screen.getByText('pick-media'))
+    expect(h.editorApi.insertText).toHaveBeenCalledWith('\n![x](/m.png)\n')
+    fireEvent.click(screen.getByText('close-media'))
+    expect(screen.queryByTestId('media-picker')).toBeNull()
+  })
+})

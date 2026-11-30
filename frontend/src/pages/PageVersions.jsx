@@ -199,9 +199,9 @@ export default function PageVersions() {
                     setSelectedV1(null)
                   } else if (selectedV2 === v.version_num) {
                     setSelectedV2(null)
-                  } else if (!selectedV1) {
+                  } else if (selectedV1 == null) {
                     setSelectedV1(v.version_num)
-                  } else if (!selectedV2) {
+                  } else if (selectedV2 == null) {
                     setSelectedV2(v.version_num)
                   } else {
                     setSelectedV1(selectedV2)

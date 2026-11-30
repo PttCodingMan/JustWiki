@@ -123,6 +123,7 @@ export default function AclManager({ slug, open, onClose }) {
   const handleClear = async () => {
     if (!confirm(t('acl.confirmClear'))) return
     setSaving(true)
+    setError('')
     try {
       await api.delete(`/pages/${slug}/acl`)
       // Clearing the whole cache (not just this slug): changing this page's

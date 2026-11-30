@@ -84,7 +84,7 @@ class Settings(BaseSettings):
 
     # ── LDAP / Active Directory (optional) ──
     LDAP_ENABLED: bool = False
-    LDAP_SERVER: str = ""                # must be ldaps:// unless TLS disabled
+    LDAP_SERVER: str = ""                # must be ldaps:// (plain ldap:// is always rejected)
     LDAP_TLS_VERIFY: bool = True
     LDAP_BIND_DN: str = ""
     LDAP_BIND_PASSWORD: SecretStr = SecretStr("")

@@ -319,6 +319,7 @@
       "add": "追加",
       "addFailed": "メンバーの追加に失敗しました",
       "removeFailed": "メンバーの削除に失敗しました",
+      "loadMembersFailed": "グループのメンバーを読み込めませんでした",
       "remove": "削除"
     },
     "media": {

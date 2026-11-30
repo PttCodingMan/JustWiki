@@ -186,9 +186,15 @@ def _fetch_oidc_userinfo(provider: str, token) -> UserInfo:
     email = (userinfo.get("email") or "").lower()
     if not email:
         raise OAuthAccessError("no_email", "IdP did not return an email address.")
+    # `sub` is the identity key in auth_identities. Without it every such
+    # login would collapse onto one (provider, "None") identity and sign in
+    # as whichever account linked it first.
+    subject = userinfo.get("sub")
+    if subject is None or str(subject).strip() == "":
+        raise OAuthAccessError("oauth_failed", "IdP did not return a subject (sub) claim.")
     return UserInfo(
         provider=provider,
-        subject=str(userinfo.get("sub")),
+        subject=str(subject),
         email=email,
         email_verified=bool(userinfo.get("email_verified", False)),
         display_name=userinfo.get("name") or userinfo.get("preferred_username") or "",

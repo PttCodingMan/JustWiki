@@ -15,7 +15,7 @@ export default function SearchResults() {
   const [searchParams, setSearchParams] = useSearchParams()
   const q = searchParams.get('q') || ''
   const tag = searchParams.get('tag') || ''
-  const { results, total, loading, search } = useSearch()
+  const { results, total, loading, search, clearSearch } = useSearch()
   const { allTags, fetchAllTags } = useTags()
   const [selectedTag, setSelectedTag] = useState(tag)
   const [draft, setDraft] = useState(q)
@@ -25,13 +25,20 @@ export default function SearchResults() {
     setDraft(q)
   }, [q])
 
+  // Same for the tag filter (back/forward, or a tag chip linked from Home).
+  useEffect(() => {
+    setSelectedTag(tag)
+  }, [tag])
+
   useEffect(() => {
     fetchAllTags()
   }, [fetchAllTags])
 
+  // A tag alone is a valid query — Home's tag chips link to /search?q=&tag=…
   useEffect(() => {
-    if (q) search(q, selectedTag || null)
-  }, [q, selectedTag, search])
+    if (q || selectedTag) search(q, selectedTag || null)
+    else clearSearch()
+  }, [q, selectedTag, search, clearSearch])
 
   const submit = (e) => {
     e.preventDefault()
@@ -90,7 +97,7 @@ export default function SearchResults() {
         <div className="space-y-3" aria-busy="true" aria-label={t('searchResults.searching')}>{[0, 1, 2].map((i) => <div key={i} className="skeleton h-24 rounded-lg" />)}</div>
       ) : results.length === 0 ? (
         <div className="text-center py-20 font-display text-2xl text-text-secondary">
-          {t('searchResults.noResults', { q })}
+          {t('searchResults.noResults', { q: q || (selectedTag ? `#${selectedTag}` : '') })}
         </div>
       ) : (
         <ol className="border-t border-border">

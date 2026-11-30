@@ -321,6 +321,7 @@
       "add": "Add",
       "addFailed": "Failed to add member",
       "removeFailed": "Failed to remove member",
+      "loadMembersFailed": "Failed to load group members",
       "remove": "Remove"
     },
     "media": {

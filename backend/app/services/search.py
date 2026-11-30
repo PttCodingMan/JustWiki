@@ -282,21 +282,52 @@ async def _search_like(db, words, tag, readable_json, per_page, offset):
     return rows, total
 
 
+async def _list_by_tag(db, tag, readable_json, per_page, offset):
+    """Browse every readable page carrying ``tag`` (no search terms)."""
+    where = """
+        FROM pages p
+        JOIN page_tags pt ON pt.page_id = p.id
+        JOIN tags t ON t.id = pt.tag_id
+        WHERE t.name = ? AND p.deleted_at IS NULL
+          AND p.id IN (SELECT value FROM json_each(?))
+    """
+    count_rows = await db.execute_fetchall(
+        f"SELECT COUNT(DISTINCT p.id) as cnt {where}", (tag, readable_json)
+    )
+    rows = await db.execute_fetchall(
+        f"""SELECT DISTINCT p.id, p.slug, p.title, p.content_md, p.updated_at,
+                   p.view_count, p.page_type
+            {where}
+            ORDER BY p.updated_at DESC
+            LIMIT ? OFFSET ?""",
+        (tag, readable_json, per_page, offset),
+    )
+    return rows, count_rows[0]["cnt"]
+
+
 async def search_readable_pages(
     db, user: dict, q: str, tag: str | None, page: int, per_page: int
 ) -> tuple[list, int]:
-    """Search the pages ``user`` can read. Returns ``(rows, total)``."""
+    """Search the pages ``user`` can read. Returns ``(rows, total)``.
+
+    With no usable search terms but a ``tag``, lists every readable page with
+    that tag (the Home page's tag chips link here with an empty query).
+    """
     offset = (page - 1) * per_page
 
     fts_query = build_fts_query(q)
     like_words = build_like_words(q)
-    if fts_query is None and not like_words:
+    tag_only = fts_query is None and not like_words
+    if tag_only and not tag:
         return [], 0
 
     readable = await list_readable_page_ids(db, user)
     if not readable:
         return [], 0
     readable_json = json.dumps(list(readable))
+
+    if tag_only:
+        return await _list_by_tag(db, tag, readable_json, per_page, offset)
 
     rows: list = []
     total = 0

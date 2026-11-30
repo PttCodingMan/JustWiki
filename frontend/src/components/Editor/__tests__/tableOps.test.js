@@ -282,3 +282,41 @@ describe('addColumn', () => {
     ])
   })
 })
+
+describe('deleteColumn on ragged tables', () => {
+  it('leaves rows that are too short for the column untouched', () => {
+    const doc = docNode(
+      tableNode(
+        headerRow(th('A'), th('B')),
+        bodyRow(td('1'), td('2')),
+        bodyRow(td('short'))
+      )
+    )
+    const state = stateInCell(doc, 1, 1)
+    const loc = locateTable(state)
+    const { table } = apply(state, deleteColumn(state, loc))
+    expect(describeTable(table).rows.map((r) => r.cells.map((c) => c.text))).toEqual([
+      ['A'],
+      ['1'],
+      ['short'],
+    ])
+  })
+
+  it('keeps a short header row as the surviving header', () => {
+    const doc = docNode(
+      tableNode(
+        headerRow(th('A')),
+        bodyRow(td('1'), td('2')),
+        bodyRow(td('3'), td('4'))
+      )
+    )
+    const state = stateInCell(doc, 1, 1)
+    const loc = locateTable(state)
+    const { table } = apply(state, deleteColumn(state, loc))
+    expect(describeTable(table).rows.map((r) => r.cells.map((c) => c.text))).toEqual([
+      ['A'],
+      ['1'],
+      ['3'],
+    ])
+  })
+})

@@ -170,9 +170,13 @@ function createMathNodeView(displayMode, tag) {
         if (editing) commit(editor.value)
       })
       dom.appendChild(editor)
+      const input = editor
       requestAnimationFrame(() => {
-        editor.focus()
-        editor.select()
+        // The view may have been destroyed (editor = null) or the edit
+        // finished before this frame ran.
+        if (editor !== input) return
+        input.focus()
+        input.select()
       })
     }
 
@@ -206,8 +210,11 @@ function createMathNodeView(displayMode, tag) {
   }
 }
 
-export const mathBlockView = $view(mathBlockSchema, createMathNodeView(true, 'div'))
-export const mathInlineView = $view(mathInlineSchema, createMathNodeView(false, 'span'))
+// Pass the `$node` plugin (`.node`), not the `$nodeSchema` composite: the
+// composite copies `.id` before the plugin has run, so it is `undefined` and
+// the view would be registered under no node name and never used.
+export const mathBlockView = $view(mathBlockSchema.node, createMathNodeView(true, 'div'))
+export const mathInlineView = $view(mathInlineSchema.node, createMathNodeView(false, 'span'))
 
 export const math = [
   remarkMathPlugin,

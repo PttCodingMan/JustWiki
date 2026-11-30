@@ -1018,16 +1018,30 @@ function GroupsSection() {
     }
   }
 
+  const setGroupExpanded = (id, open) => {
+    // Functional update: expanding B while A's members are still loading must
+    // not resurrect the pre-click set and collapse A again.
+    setExpanded((prev) => {
+      const next = new Set(prev)
+      if (open) next.add(id)
+      else next.delete(id)
+      return next
+    })
+  }
+
   const toggle = async (group) => {
-    const next = new Set(expanded)
-    if (next.has(group.id)) {
-      next.delete(group.id)
-    } else {
-      next.add(group.id)
-      await fetchMembers(group.id)
-    }
-    setExpanded(next)
     setActiveGroupId(group.id)
+    if (expanded.has(group.id)) {
+      setGroupExpanded(group.id, false)
+      return
+    }
+    try {
+      await fetchMembers(group.id)
+    } catch (err) {
+      alert(err?.response?.data?.detail || t('admin.groups.loadMembersFailed'))
+      return
+    }
+    setGroupExpanded(group.id, true)
   }
 
   const runUserSearch = async (q) => {

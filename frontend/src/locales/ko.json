@@ -319,6 +319,7 @@
       "add": "추가",
       "addFailed": "구성원 추가에 실패했습니다",
       "removeFailed": "구성원 제거에 실패했습니다",
+      "loadMembersFailed": "그룹 멤버를 불러오지 못했습니다",
       "remove": "제거"
     },
     "media": {
