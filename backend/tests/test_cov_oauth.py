@@ -297,6 +297,16 @@ def test_oidc_userinfo_without_email_rejected(token):
     assert exc.value.code == "no_email"
 
 
+@pytest.mark.parametrize("sub", [None, "", "  "])
+def test_oidc_userinfo_without_subject_rejected(sub):
+    userinfo = {"email": "a@x.com"}
+    if sub is not None:
+        userinfo["sub"] = sub
+    with pytest.raises(OAuthAccessError) as exc:
+        _fetch_oidc_userinfo("google", {"userinfo": userinfo})
+    assert exc.value.code == "oauth_failed"
+
+
 def test_oauth_access_error_message():
     e = OAuthAccessError("code_only")
     assert str(e) == "code_only" and e.detail == ""

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
-import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useNavigate } from 'react-router-dom'
 
 vi.mock('../api/client', () => ({
   default: { get: vi.fn() },
@@ -125,6 +125,64 @@ describe('SearchResults rendering', () => {
       expect(api.get).toHaveBeenCalledWith('/search', {
         params: { q: 'deploy', page: 1, per_page: 20, tag: 'ops' },
       }),
+    )
+  })
+
+  it('lists a tag on its own when linked from Home with an empty query', async () => {
+    serve({ results: [hit], tags: [{ id: 1, name: 'ops', page_count: 1 }] })
+    renderAt('/search?q=&tag=ops')
+    await waitFor(() =>
+      expect(api.get).toHaveBeenCalledWith('/search', {
+        params: { q: '', page: 1, per_page: 20, tag: 'ops' },
+      }),
+    )
+    expect(await screen.findByRole('link', { name: /Deploy guide/ })).toBeInTheDocument()
+
+    // Dropping the tag with no query leaves nothing to search for.
+    fireEvent.click(screen.getByRole('button', { name: 'All' }))
+    await waitFor(() => expect(screen.queryByRole('link', { name: /Deploy guide/ })).toBeNull())
+    expect(searchedQueries()).toEqual([''])
+  })
+
+  it('names the tag when a tag-only listing is empty', async () => {
+    serve({ tags: [{ id: 1, name: 'ops', page_count: 0 }] })
+    renderAt('/search?tag=ops')
+    expect(await screen.findByText('No results found for "#ops"')).toBeInTheDocument()
+  })
+
+  it('follows the URL when its tag changes while the page is open', async () => {
+    serve({ tags: [{ id: 1, name: 'ops', page_count: 1 }, { id: 2, name: 'dev', page_count: 1 }] })
+    function Nav() {
+      const navigate = useNavigate()
+      return (
+        <>
+          <button onClick={() => navigate('/search?q=deploy&tag=dev')}>go-dev</button>
+          <button onClick={() => navigate('/search?q=deploy')}>go-none</button>
+        </>
+      )
+    }
+    render(
+      <MemoryRouter initialEntries={['/search?q=deploy&tag=ops']}>
+        <Nav />
+        <Routes>
+          <Route path="/search" element={<SearchResults />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    await waitFor(() =>
+      expect(api.get).toHaveBeenLastCalledWith('/search', {
+        params: { q: 'deploy', page: 1, per_page: 20, tag: 'ops' },
+      }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'go-dev' }))
+    await waitFor(() =>
+      expect(api.get).toHaveBeenLastCalledWith('/search', {
+        params: { q: 'deploy', page: 1, per_page: 20, tag: 'dev' },
+      }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'go-none' }))
+    await waitFor(() =>
+      expect(api.get).toHaveBeenLastCalledWith('/search', { params: { q: 'deploy', page: 1, per_page: 20 } }),
     )
   })
 

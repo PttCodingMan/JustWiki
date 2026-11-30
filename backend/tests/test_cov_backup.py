@@ -5,6 +5,7 @@ Media is redirected to a per-test tmp dir so the dev data/media folder is
 never touched. Successful restores re-install a snapshot of the live test
 DB taken in the same test, so later tests see the same data.
 """
+import contextlib
 import io
 import sqlite3
 import zipfile
@@ -250,5 +251,28 @@ async def test_restore_writes_safety_copy(admin_client, media_dir, safety_copy):
     res = await admin_client.post("/api/backup/restore", files=_upload(snapshot.content))
     assert res.status_code == 200
     assert safety_copy.exists()
-    with sqlite3.connect(str(safety_copy)) as conn:
+    with contextlib.closing(sqlite3.connect(str(safety_copy))) as conn:
         assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+
+
+@pytest.mark.asyncio
+async def test_restore_migrates_the_restored_file(admin_client, media_dir, safety_copy, tmp_path):
+    """init_db after a restore must run against the restored DB, not the old
+    file still held by the request's reader: a table missing from the backup
+    is recreated in the live file right away, not at the next restart."""
+    snapshot = await admin_client.get("/api/backup")
+    with zipfile.ZipFile(io.BytesIO(snapshot.content)) as zf:
+        db_bytes = zf.read("just-wiki.db")
+    old_db = tmp_path / "old.db"
+    old_db.write_bytes(db_bytes)
+    with contextlib.closing(sqlite3.connect(str(old_db))) as conn:
+        conn.execute("DROP TABLE view_dedup")
+        conn.commit()
+
+    res = await admin_client.post(
+        "/api/backup/restore", files=_upload(_zip({"just-wiki.db": old_db.read_bytes()}))
+    )
+    assert res.status_code == 200
+    with contextlib.closing(sqlite3.connect(settings.DB_PATH)) as conn:
+        tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    assert "view_dedup" in tables

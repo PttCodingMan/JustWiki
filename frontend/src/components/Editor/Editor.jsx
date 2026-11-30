@@ -334,10 +334,15 @@ class WikilinkMenu {
     this.filtered.forEach((page, i) => {
       const item = document.createElement('div')
       item.className = 'wikilink-menu-item' + (i === this.selectedIndex ? ' active' : '')
-      item.innerHTML = `
-        <span class="wikilink-menu-title">${page.title}</span>
-        <span class="wikilink-menu-slug">/${page.slug}</span>
-      `
+      // Page titles are user-controlled — build nodes with textContent so a
+      // title containing markup can't inject HTML into the menu.
+      const title = document.createElement('span')
+      title.className = 'wikilink-menu-title'
+      title.textContent = page.title
+      const slug = document.createElement('span')
+      slug.className = 'wikilink-menu-slug'
+      slug.textContent = `/${page.slug}`
+      item.append(title, slug)
       item.addEventListener('mouseenter', () => {
         this.selectedIndex = i
         this.render()

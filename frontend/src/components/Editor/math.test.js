@@ -117,6 +117,26 @@ describe('math node view', () => {
     expect(typeof mathInlineView.view).toBe('function')
   })
 
+  it('registers the views under the math node names so the editor uses them', () => {
+    // Regression: passing the $nodeSchema composite registered both views
+    // under `undefined`, so math was never click-to-edit in the editor.
+    const views = env.view.someProp('nodeViews')
+    expect(Object.keys(views)).toEqual(expect.arrayContaining(['math_block', 'math_inline']))
+    const mounted = env.view.dom.querySelector('.math-block-node')
+    expect(mounted).not.toBeNull()
+    expect(mounted.contentEditable).toBe('false')
+    expect(env.view.dom.querySelector('.math-inline-node')).not.toBeNull()
+  })
+
+  it('a pending focus is dropped if the view was destroyed first', async () => {
+    const nv = blockView()
+    document.body.appendChild(nv.dom)
+    nv.dom.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))
+    nv.destroy()
+    await new Promise((r) => requestAnimationFrame(r))
+    nv.dom.remove()
+  })
+
   it('paints rendered math and a placeholder when empty', () => {
     const nv = blockView()
     expect(nv.dom.tagName).toBe('DIV')

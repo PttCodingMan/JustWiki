@@ -443,6 +443,19 @@ describe('Editor wikilink autocomplete', () => {
     expect(wikiMenu().querySelectorAll('.wikilink-menu-item')).toHaveLength(1)
   })
 
+  it('renders page titles and slugs as text, not HTML', async () => {
+    const evil = { id: 99, slug: 'evl99999', title: '<img src=x onerror="alert(1)"><b>Bold</b>' }
+    api.get.mockImplementation((url) => (url === '/pages' ? Promise.resolve({ data: [evil] }) : Promise.resolve({ data: [] })))
+    const { view } = await mount()
+    setParagraph(view, '')
+    typeAtCursor(view, '[[')
+    const row = wikiMenu().querySelector('.wikilink-menu-item')
+    expect(row.querySelector('img')).toBeNull()
+    expect(row.querySelector('b')).toBeNull()
+    expect(row.querySelector('.wikilink-menu-title').textContent).toBe(evil.title)
+    expect(row.querySelector('.wikilink-menu-slug').textContent).toBe('/evl99999')
+  })
+
   it('does not touch the menu during composition', async () => {
     const { view } = await mount()
     setParagraph(view, '')

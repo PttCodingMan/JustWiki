@@ -242,3 +242,36 @@ async def test_search_snippet_separates_list_items(auth_client):
     response = await auth_client.get("/api/search", params={"q": "Markdown"})
     snippet = next(r["snippet"] for r in response.json()["results"] if r["title"] == "Feature map")
     assert snippet == "Editing · <mark>Markdown</mark> · Slash commands · Search"
+
+
+@pytest.mark.asyncio
+async def test_search_by_tag_alone(auth_client):
+    """Home's tag chips link to /search?q=&tag=… — a tag with no query lists
+    every readable page carrying that tag."""
+    tagged = (await auth_client.post("/api/pages", json={
+        "title": "Tag Only A", "content_md": "alpha",
+    })).json()["slug"]
+    other = (await auth_client.post("/api/pages", json={
+        "title": "Tag Only B", "content_md": "beta",
+    })).json()["slug"]
+    await auth_client.post(f"/api/pages/{tagged}/tags", json={"name": "tagonlychip"})
+
+    for q in ("", "  "):
+        res = await auth_client.get("/api/search", params={"q": q, "tag": "tagonlychip"})
+        assert res.status_code == 200
+        slugs = [r["slug"] for r in res.json()["results"]]
+        assert slugs == [tagged]
+        assert other not in slugs
+        assert res.json()["total"] == 1
+
+    # Soft-deleted pages drop out of the tag listing.
+    await auth_client.delete(f"/api/pages/{tagged}")
+    res = await auth_client.get("/api/search", params={"tag": "tagonlychip"})
+    assert res.json()["results"] == []
+
+
+@pytest.mark.asyncio
+async def test_search_requires_query_or_tag(auth_client):
+    for params in ({}, {"q": ""}, {"q": "   "}):
+        res = await auth_client.get("/api/search", params=params)
+        assert res.status_code == 422
