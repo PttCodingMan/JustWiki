@@ -223,6 +223,21 @@ describe('AclManager', () => {
     expect(await screen.findByText('Failed to clear ACL')).toBeInTheDocument()
   })
 
+  it('hides an earlier error while clearing', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    api.put.mockRejectedValue({ response: { data: { detail: 'Save broke' } } })
+    let finish
+    api.delete.mockImplementation(() => new Promise((r) => { finish = r }))
+    render(<AclManager slug="pg" open />)
+    await screen.findByText('Explicit grants')
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    expect(await screen.findByText('Save broke')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear all (revert to inheritance)' }))
+    await waitFor(() => expect(screen.queryByText('Save broke')).toBeNull())
+    await act(async () => finish({}))
+  })
+
   it('closes from the × and Cancel buttons', async () => {
     const onClose = vi.fn()
     render(<AclManager slug="pg" open onClose={onClose} />)

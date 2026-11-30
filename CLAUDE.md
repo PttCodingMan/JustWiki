@@ -89,7 +89,7 @@ Format: `[[slug]]` or `[[slug|display text]]`. Parsed on both backend (backlink 
 All endpoints under `/api/`. Vite dev server proxies `/api` to `localhost:8000`. Key routes:
 
 - Pages CRUD: `/api/pages`, `/api/pages/{slug}`, `/api/pages/tree`, `/api/pages/graph` (content/title edits require `base_version`)
-- Versions: `/api/pages/{slug}/versions`, `/api/pages/{slug}/diff/{v1}/{v2}`
+- Versions: `/api/pages/{slug}/versions`, `/api/pages/{slug}/diff?v1=&v2=`
 - Permission check: `GET /api/pages/{slug}/my-permission` → `{permission: 'admin'|'write'|'read'|'none'}`
 - Search: `/api/search?q=...&tag=...` (`q` or `tag` required; a tag alone lists every readable page with that tag)
 - Media upload: `POST /api/media/upload` (20MB limit)

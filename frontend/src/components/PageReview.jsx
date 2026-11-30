@@ -34,6 +34,9 @@ export function ReviewBanner({ review, writable, onVerify }) {
     setBusy(true)
     try {
       await onVerify()
+    } catch {
+      // Callers report their own errors (PageView does); just don't let a
+      // rejection escape the click handler unhandled.
     } finally {
       setBusy(false)
     }

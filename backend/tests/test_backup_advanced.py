@@ -1,9 +1,19 @@
 import pytest
-import io
-import zipfile
+from pathlib import Path
+
+from app.config import settings
+
+
+@pytest.fixture
+def pre_restore_cleanup():
+    """Restore leaves a <db>.pre-restore safety copy next to the test DB;
+    remove it so runs don't accumulate files in the temp dir."""
+    yield
+    Path(settings.DB_PATH).with_suffix(".db.pre-restore").unlink(missing_ok=True)
+
 
 @pytest.mark.asyncio
-async def test_backup_and_restore(admin_client, db):
+async def test_backup_and_restore(admin_client, db, pre_restore_cleanup):
     # 1. Create something to backup
     await admin_client.post("/api/pages", json={
         "title": "Before Backup",

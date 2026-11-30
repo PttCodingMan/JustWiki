@@ -54,11 +54,11 @@ class LdapUser:
 
 
 def _require_tls(server_url: str) -> None:
-    """Reject plain `ldap://` unless the operator explicitly opted out of TLS.
+    """Require `ldaps://`; plain `ldap://` is always rejected.
 
     We can't silently downgrade because every login would then send the
-    password in clear. The one "skip TLS" escape hatch is turning off
-    LDAP_TLS_VERIFY — and even then ldaps:// is still required.
+    password in clear. LDAP_TLS_VERIFY=false only skips certificate
+    verification — ldaps:// is still required.
     """
     if not server_url.lower().startswith("ldaps://") and not server_url.lower().startswith("ldap://"):
         raise LdapError(f"LDAP_SERVER must start with ldaps:// or ldap:// (got '{server_url}')")

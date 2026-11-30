@@ -103,6 +103,24 @@ describe('NotificationBell', () => {
     expect(screen.queryByText('Ann updated “Doc”')).toBeNull()
   })
 
+  it('still opens the page when marking it read fails', async () => {
+    api.post.mockRejectedValue(new Error('down'))
+    renderBell()
+    fireEvent.click(bell())
+    fireEvent.click(await screen.findByText('Ann updated “Doc”'))
+    await waitFor(() => expect(screen.getByTestId('loc')).toHaveTextContent('/page/doc1'))
+    expect(screen.queryByText('Ann updated “Doc”')).toBeNull()
+  })
+
+  it('keeps items unread when mark-all-read fails', async () => {
+    api.post.mockRejectedValue(new Error('down'))
+    renderBell()
+    fireEvent.click(bell())
+    fireEvent.click(await screen.findByText('Mark all read'))
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/notifications/read-all'))
+    expect(screen.getByText('Mark all read')).toBeInTheDocument()
+  })
+
   it('does not re-mark read items, and stays put for items without a page', async () => {
     renderBell()
     fireEvent.click(bell())

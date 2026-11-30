@@ -85,6 +85,17 @@ describe('ReviewBanner', () => {
   })
 })
 
+describe('ReviewBanner verify failures', () => {
+  it('re-enables the button when onVerify rejects', async () => {
+    const onVerify = vi.fn(() => Promise.reject(new Error('nope')))
+    inRouter(<ReviewBanner review={{ ...baseReview, status: 'due_soon' }} writable onVerify={onVerify} />)
+    const btn = screen.getByRole('button', { name: 'Mark as verified' })
+    await act(async () => fireEvent.click(btn))
+    expect(onVerify).toHaveBeenCalled()
+    expect(btn).toBeEnabled()
+  })
+})
+
 describe('ReviewSettingsDialog', () => {
   beforeEach(() => {
     vi.clearAllMocks()

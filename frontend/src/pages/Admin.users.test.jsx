@@ -559,6 +559,31 @@ describe('Groups', () => {
     await waitFor(() => expect(window.alert).toHaveBeenCalledWith(message))
   })
 
+  it('keeps both groups open when the second is expanded before the first loads', async () => {
+    let releaseFirst
+    getRoutes['/groups/1/members'] = () => new Promise((resolve) => { releaseFirst = () => resolve({ data: members }) })
+    await renderAdmin()
+    fireEvent.click(await card().findByText('Engineering'))
+    await waitFor(() => expect(releaseFirst).toBeDefined())
+    fireEvent.click(card().getByText('Empty'))
+    expect(await card().findByText('No members yet.')).toBeInTheDocument()
+
+    releaseFirst()
+    expect(await card().findByText('Alice A')).toBeInTheDocument()
+    expect(card().getByText('No members yet.')).toBeInTheDocument()
+  })
+
+  it.each([
+    [apiError('Group gone'), 'Group gone'],
+    [new Error('x'), 'Failed to load group members'],
+  ])('alerts and stays collapsed when members fail to load (%#)', async (err, message) => {
+    getRoutes['/groups/1/members'] = () => Promise.reject(err)
+    await renderAdmin()
+    fireEvent.click(await card().findByText('Engineering'))
+    await waitFor(() => expect(window.alert).toHaveBeenCalledWith(message))
+    expect(card().queryByText('Members')).not.toBeInTheDocument()
+  })
+
   it('shows a placeholder for a group without members', async () => {
     await renderAdmin()
     fireEvent.click(await card().findByText('Empty'))

@@ -169,4 +169,46 @@ describe('SearchModal', () => {
     expect(input()).toHaveValue('')
     expect(screen.queryByText('Alpha')).toBeNull()
   })
+
+  it('reopens without updating the store during render', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    // Another subscriber to the search store, like the SearchResults page
+    // rendered behind the modal in Layout.
+    function OtherSubscriber() {
+      useSearch((st) => st.results)
+      return null
+    }
+    const ui = (isOpen) => (
+      <MemoryRouter>
+        <OtherSubscriber />
+        <SearchModal isOpen={isOpen} onClose={() => {}} />
+      </MemoryRouter>
+    )
+    const { rerender } = render(ui(false))
+    rerender(ui(true))
+    await searchFor('alpha')
+    rerender(ui(false))
+    rerender(ui(true))
+    expect(screen.queryByText('Alpha')).toBeNull()
+    expect(errors.mock.calls.flat().join(' ')).not.toMatch(/Cannot update a component/)
+    errors.mockRestore()
+  })
+
+  it('drops a search still waiting out its debounce when closed', () => {
+    vi.useFakeTimers()
+    try {
+      const ui = (isOpen) => (
+        <MemoryRouter>
+          <SearchModal isOpen={isOpen} onClose={() => {}} />
+        </MemoryRouter>
+      )
+      const { rerender } = render(ui(true))
+      fireEvent.change(input(), { target: { value: 'alpha' } })
+      rerender(ui(false))
+      vi.advanceTimersByTime(1000)
+      expect(api.get).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })

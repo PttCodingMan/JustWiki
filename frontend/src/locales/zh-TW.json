@@ -319,6 +319,7 @@
       "add": "新增",
       "addFailed": "新增成員失敗",
       "removeFailed": "移除成員失敗",
+      "loadMembersFailed": "無法載入群組成員",
       "remove": "移除"
     },
     "media": {
