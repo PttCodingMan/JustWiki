@@ -1,6 +1,6 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, createEvent } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import Sidebar from './Sidebar'
 import usePages from '../../store/usePages'
@@ -226,4 +226,223 @@ describe('Sidebar Component', () => {
     fireEvent.click(link)
     expect(screen.getByTestId('loc').textContent).toBe('/page/child')
   })
+
+  describe('drag and drop', () => {
+    let movePage
+    beforeEach(() => {
+      movePage = vi.fn(() => Promise.resolve())
+      mockStore(useAuth, { user: { role: 'editor' } })
+      mockStore(usePages, {
+        tree: [
+          { id: 1, title: 'Root Page', slug: 'root', children: [] },
+          { id: 2, title: 'Parent Page', slug: 'parent', children: [
+            { id: 3, title: 'Child Page', slug: 'child', children: [] },
+          ] },
+        ],
+        movePage,
+        deletePage: vi.fn(),
+        fetchTree: vi.fn(),
+      })
+    })
+
+    const rowOf = (title) => {
+      const row = screen.getByText(title).closest('[draggable="true"]')
+      row.getBoundingClientRect = () => ({ top: 0, height: 100 })
+      return row
+    }
+    // jsdom has no DragEvent, so clientY must be attached by hand.
+    const dragOver = (row, clientY, dataTransfer = {}) => {
+      const ev = createEvent.dragOver(row, { dataTransfer })
+      Object.defineProperty(ev, 'clientY', { value: clientY })
+      fireEvent(row, ev)
+    }
+    const payload = (data) => ({ getData: () => (typeof data === 'string' ? data : JSON.stringify(data)) })
+
+    function dragOnto(title, clientY, data) {
+      const row = rowOf(title)
+      const over = { dropEffect: null }
+      dragOver(row, clientY, over)
+      expect(over.dropEffect).toBe('move')
+      fireEvent.drop(row, { dataTransfer: payload(data) })
+      return row
+    }
+
+    it('writes the dragged page into the drag payload', () => {
+      render(<MemoryRouter><Sidebar /></MemoryRouter>)
+      const setData = vi.fn()
+      const dt = { setData, effectAllowed: null }
+      fireEvent.dragStart(rowOf('Child Page'), { dataTransfer: dt })
+      expect(JSON.parse(setData.mock.calls[0][1])).toEqual({ slug: 'child', id: 3, parentId: 2 })
+      expect(dt.effectAllowed).toBe('move')
+    })
+
+    it('shows a drop indicator for each zone and clears it on leave', () => {
+      render(<MemoryRouter><Sidebar /></MemoryRouter>)
+      const row = rowOf('Root Page')
+      dragOver(row, 10)
+      expect(row.className).toContain('inset_0_2px_0')
+      dragOver(row, 90)
+      expect(row.className).toContain('inset_0_-2px_0')
+      dragOver(row, 50)
+      expect(row.className).toContain('bg-primary-soft')
+      fireEvent.dragLeave(row)
+      expect(row.className).not.toContain('bg-primary-soft')
+    })
+
+    it('moves a page inside, before, or after the target', async () => {
+      render(<MemoryRouter><Sidebar /></MemoryRouter>)
+      const moving = { slug: 'child', id: 3, parentId: 2 }
+      dragOnto('Root Page', 50, moving)
+      await waitFor(() => expect(movePage).toHaveBeenLastCalledWith('child', 1, 0))
+      dragOnto('Parent Page', 10, moving)
+      await waitFor(() => expect(movePage).toHaveBeenLastCalledWith('child', null, 1))
+      dragOnto('Root Page', 90, moving)
+      await waitFor(() => expect(movePage).toHaveBeenLastCalledWith('child', null, 1))
+      expect(movePage).toHaveBeenCalledTimes(3)
+    })
+
+    it('ignores drops onto itself and unreadable payloads', () => {
+      render(<MemoryRouter><Sidebar /></MemoryRouter>)
+      dragOnto('Root Page', 50, { slug: 'root', id: 1, parentId: null })
+      dragOnto('Root Page', 50, 'not json')
+      expect(movePage).not.toHaveBeenCalled()
+    })
+
+    it('alerts when the move is refused', async () => {
+      const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {})
+      movePage.mockRejectedValueOnce({ response: { data: { detail: 'Would change access' } } })
+      render(<MemoryRouter><Sidebar /></MemoryRouter>)
+      dragOnto('Root Page', 50, { slug: 'child', id: 3 })
+      await waitFor(() => expect(alertSpy).toHaveBeenCalledWith('Would change access'))
+      movePage.mockRejectedValueOnce(new Error('x'))
+      dragOnto('Root Page', 50, { slug: 'child', id: 3 })
+      await waitFor(() => expect(alertSpy).toHaveBeenCalledWith('Could not move the page.'))
+      alertSpy.mockRestore()
+    })
+
+    it('does not make rows draggable for viewers', () => {
+      mockStore(useAuth, { user: { role: 'viewer' } })
+      render(<MemoryRouter><Sidebar /></MemoryRouter>)
+      expect(screen.getByText('Root Page').closest('[draggable="true"]')).toBeNull()
+    })
+  })
+
+  describe('page actions', () => {
+    let deletePage, fetchTree
+    const LocationProbe = () => <div data-testid="loc">{useLocation().pathname + useLocation().search}</div>
+
+    beforeEach(() => {
+      deletePage = vi.fn(() => Promise.resolve())
+      fetchTree = vi.fn(() => Promise.resolve())
+      mockStore(useAuth, { user: { role: 'editor' } })
+      mockStore(usePages, {
+        tree: [
+          { id: 1, title: 'Root Page', slug: 'root', children: [] },
+          { id: 2, title: 'Parent Page', slug: 'parent', children: [
+            { id: 3, title: 'Child Page', slug: 'child', children: [] },
+          ] },
+        ],
+        movePage: vi.fn(),
+        deletePage,
+        fetchTree,
+      })
+    })
+
+    const renderAt = (path) => render(
+      <MemoryRouter initialEntries={[path]}>
+        <Sidebar />
+        <LocationProbe />
+      </MemoryRouter>,
+    )
+    const openMenu = (title) => fireEvent.click(screen.getByRole('button', { name: `Page actions for ${title}` }))
+
+    it('navigates to new-subpage and edit', () => {
+      renderAt('/')
+      openMenu('Parent Page')
+      fireEvent.click(screen.getByRole('menuitem', { name: 'New subpage' }))
+      expect(screen.getByTestId('loc')).toHaveTextContent('/new?parent=2')
+      expect(screen.queryByRole('menu')).toBeNull()
+      openMenu('Child Page')
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Edit' }))
+      expect(screen.getByTestId('loc')).toHaveTextContent('/page/child/edit')
+    })
+
+    it('deletes after confirmation and goes home when the page was open', async () => {
+      renderAt('/page/child')
+      openMenu('Parent Page')
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }))
+      fireEvent.click(screen.getAllByRole('button').find((b) => b.className.includes('bg-red-600')))
+      await waitFor(() => expect(screen.getByTestId('loc')).toHaveTextContent(/^\/$/))
+      expect(deletePage).toHaveBeenCalledWith('parent')
+      expect(fetchTree).toHaveBeenCalled()
+      expect(screen.queryByRole('dialog')).toBeNull()
+    })
+
+    it('stays on the current page after deleting an unrelated page', async () => {
+      renderAt('/page/child')
+      openMenu('Root Page')
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }))
+      fireEvent.click(screen.getAllByRole('button').find((b) => b.className.includes('bg-red-600')))
+      await waitFor(() => expect(fetchTree).toHaveBeenCalled())
+      expect(screen.getByTestId('loc')).toHaveTextContent('/page/child')
+    })
+
+    it('cancels the delete confirmation', () => {
+      renderAt('/')
+      openMenu('Root Page')
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(deletePage).not.toHaveBeenCalled()
+    })
+
+    it('logs a failed delete', async () => {
+      const err = vi.spyOn(console, 'error').mockImplementation(() => {})
+      deletePage.mockRejectedValueOnce(new Error('nope'))
+      renderAt('/')
+      openMenu('Root Page')
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }))
+      fireEvent.click(screen.getAllByRole('button').find((b) => b.className.includes('bg-red-600')))
+      await waitFor(() => expect(err).toHaveBeenCalledWith('Delete failed:', expect.any(Error)))
+      expect(fetchTree).not.toHaveBeenCalled()
+      err.mockRestore()
+    })
+
+    it('collapses and expands a parent row', () => {
+      renderAt('/')
+      const toggle = screen.getByRole('button', { name: 'Parent Page' })
+      expect(toggle).toHaveAttribute('aria-expanded', 'true')
+      fireEvent.click(toggle)
+      expect(screen.queryByText('Child Page')).toBeNull()
+      fireEvent.click(toggle)
+      expect(screen.getByText('Child Page')).toBeInTheDocument()
+    })
+  })
+
+  it('shows an empty-tree hint', () => {
+    mockStore(usePages, { tree: [], movePage: vi.fn(), deletePage: vi.fn(), fetchTree: vi.fn() })
+    render(<MemoryRouter><Sidebar /></MemoryRouter>)
+    expect(screen.getByText('No pages yet')).toBeInTheDocument()
+  })
+
+  it('highlights the active quick link and bookmark', () => {
+    render(
+      <MemoryRouter initialEntries={['/page/bookmarked']}>
+        <Sidebar />
+      </MemoryRouter>,
+    )
+    expect(screen.getByText('Bookmarked Page').closest('a')).toHaveClass('bg-sidebar-active')
+    expect(screen.getByText('Recent Changes').closest('a')).not.toHaveClass('bg-sidebar-active')
+  })
+
+  it('highlights the quick link for the current route', () => {
+    render(
+      <MemoryRouter initialEntries={['/activity']}>
+        <Sidebar />
+      </MemoryRouter>,
+    )
+    expect(screen.getByText('Recent Changes').closest('a')).toHaveClass('bg-sidebar-active')
+    expect(screen.getByText('Graph View').closest('a')).not.toHaveClass('bg-sidebar-active')
+  })
 })
+
