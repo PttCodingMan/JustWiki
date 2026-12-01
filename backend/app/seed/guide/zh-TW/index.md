@@ -71,7 +71,7 @@ JustWiki 是一套**輕量、自架**的團隊 Wiki。所有資料就是*一個 
 
 ```bash
 docker run -d --name justwiki -p 3000:8000 -v ./data:/app/data \
-  -e SECRET_KEY=<隨機字串> -e ADMIN_PASS=<強密碼> \
+  -e SECRET_KEY="<隨機字串>" -e ADMIN_PASS="<強密碼>" \
   ghcr.io/pttcodingman/justwiki:latest
 ```
 

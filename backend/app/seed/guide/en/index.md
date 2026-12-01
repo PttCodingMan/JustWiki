@@ -71,7 +71,7 @@ Add a language name after the three backticks for syntax highlighting:
 
 ```bash
 docker run -d --name justwiki -p 3000:8000 -v ./data:/app/data \
-  -e SECRET_KEY=<random string> -e ADMIN_PASS=<strong password> \
+  -e SECRET_KEY="<random string>" -e ADMIN_PASS="<strong password>" \
   ghcr.io/pttcodingman/justwiki:latest
 ```
 
