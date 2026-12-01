@@ -4,7 +4,7 @@
  * Input:   `{ text, image, children: [...] }` tree produced by `renderMindmap`.
  * Output:  `{ nodes, edges, viewBox }` that `MindmapView` turns into JSX SVG.
  *
- * Three layout strategies are exposed via `layoutMindmap(tree, { layout })`:
+ * Layout strategies exposed via `layoutMindmap(tree, { layout })`:
  *
  *   - `'lr'` (default, XMind logic-chart style): root on the left, children
  *     stacked vertically on the right. Per-depth widths are equalized so all
@@ -12,6 +12,8 @@
  *   - `'rl'`: mirror of LR — root on the right, children spread to the left.
  *     Geometrically the same walker as LR with x-axis sign flipped, then
  *     translated so the bbox lives in positive viewBox coordinates.
+ *   - `'both'` (XMind mind map): root in the middle, first-level branches
+ *     split between an LR right side and a mirrored left side.
  *   - `'radial'`: subtree-local radial / "Gource-style". Each parent is the
  *     center of its own children's fan-out — non-root nodes spread their
  *     descendants in the angular slice that points outward from the
@@ -329,47 +331,16 @@ function translateNodes(nodes, dx, dy) {
 // Orthogonal layout (LR / RL)
 // -----------------------------------------------------------------------------
 
-function positionY(node, topY) {
-  node.y = topY + node.subtreeH / 2
-  let cursor = topY
-  for (const c of node.children) {
-    positionY(c, cursor)
-    cursor += c.subtreeH + LAYOUT.GAP_Y
-  }
-}
-
-/**
- * LR / RL layout. Internally always lays out left-to-right (positive x grows
- * with depth); for `dir === 'rl'` the final pass mirrors x around the bbox
- * center so the root ends up on the right. Returns nodes / edges with
- * coordinates already in viewBox space (origin at (0,0)).
- */
-function layoutOrthogonal(tree, { dir = 'lr', font } = {}) {
+function prepareTree(tree, font) {
   const root = cloneTree(tree)
   const flat = []
   annotate(root, 0, null, flat, { n: 0 })
-
   measureRectsAndEqualizeChildHeights(root, font)
-  positionY(root, LAYOUT.PAD_T)
+  return { root, flat }
+}
 
-  // Per-depth width equalization.
-  const colMaxW = []
-  for (const n of flat) {
-    const d = n._depth
-    if (colMaxW[d] === undefined || n.rectW > colMaxW[d]) colMaxW[d] = n.rectW
-  }
-  for (const n of flat) n.rectW = colMaxW[n._depth]
-  const colCenterX = []
-  if (colMaxW.length > 0) {
-    colCenterX[0] = LAYOUT.PAD_L + colMaxW[0] / 2
-    for (let d = 1; d < colMaxW.length; d++) {
-      colCenterX[d] =
-        colCenterX[d - 1] + colMaxW[d - 1] / 2 + LAYOUT.RANK_GAP + colMaxW[d] / 2
-    }
-  }
-  for (const n of flat) n.x = colCenterX[n._depth]
-
-  const nodes = flat.map((n) => ({
+function toLayoutNode(n) {
+  return {
     id: n._id,
     depth: n._depth,
     text: n.text,
@@ -380,45 +351,149 @@ function layoutOrthogonal(tree, { dir = 'lr', font } = {}) {
     y: n.y,
     w: n.rectW,
     h: n.rectH,
-  }))
-  const byId = new Map(nodes.map((n) => [n.id, n]))
+  }
+}
 
-  // Mirror around the bbox horizontal center for RL. We mirror BEFORE viewBox
-  // translation so the post-pass still anchors to (0,0).
-  if (dir === 'rl') {
-    const bb = unionBboxOfNodes(nodes)
-    const mid = (bb.minX + bb.maxX) / 2
-    for (const n of nodes) n.x = 2 * mid - n.x
+/**
+ * Turn the positioned internal nodes into the public `{ nodes, edges,
+ * viewBox }` shape: translate so the bbox top-left lands at (PAD_L, PAD_T),
+ * then let `buildEdges(nodes, flat)` draw connectors on the final
+ * coordinates. `nodes[i]` corresponds to `flat[i]`.
+ */
+function finishLayout(flat, buildEdges) {
+  const nodes = flat.map(toLayoutNode)
+  const bbox = unionBboxOfNodes(nodes)
+  translateNodes(nodes, LAYOUT.PAD_L - bbox.minX, LAYOUT.PAD_T - bbox.minY)
+  const finalBbox = unionBboxOfNodes(nodes)
+  return {
+    nodes,
+    edges: buildEdges(nodes, flat),
+    viewBox: [0, 0, finalBbox.maxX + LAYOUT.PAD_R, finalBbox.maxY + LAYOUT.PAD_B],
+  }
+}
+
+function parentChildPairs(nodes, flat) {
+  return flat
+    .filter((n) => n._parentId !== null)
+    .map((n) => ({ parent: nodes[n._parentId], child: nodes[n._id] }))
+}
+
+function stackHeight(children) {
+  if (children.length === 0) return 0
+  return children.reduce((s, c) => s + c.subtreeH, 0) + LAYOUT.GAP_Y * (children.length - 1)
+}
+
+function positionY(node, topY) {
+  node.y = topY + node.subtreeH / 2
+  let cursor = topY
+  for (const c of node.children) {
+    positionY(c, cursor)
+    cursor += c.subtreeH + LAYOUT.GAP_Y
+  }
+}
+
+function collectDescendants(children, out = []) {
+  for (const c of children) {
+    out.push(c)
+    collectDescendants(c.children, out)
+  }
+  return out
+}
+
+/**
+ * Place `children` (and their subtrees) to the right of `root`, which sits at
+ * x = 0. Widths are equalized per depth among the root and these subtrees
+ * only. Returns the placed nodes, root included.
+ */
+function placeRightward(root, children) {
+  root.y = (children.length === 0 ? root.rectH : stackHeight(children)) / 2
+  let cursor = 0
+  for (const c of children) {
+    positionY(c, cursor)
+    cursor += c.subtreeH + LAYOUT.GAP_Y
   }
 
-  // Translate so bbox top-left lands at (PAD_L, PAD_T) — keeps the existing
-  // top-left padding contract that the SVG renderer relies on.
-  const bbox = unionBboxOfNodes(nodes)
-  const dx = LAYOUT.PAD_L - bbox.minX
-  const dy = LAYOUT.PAD_T - bbox.minY
-  translateNodes(nodes, dx, dy)
+  const placed = [root, ...collectDescendants(children)]
+  const colMaxW = []
+  for (const n of placed) {
+    const d = n._depth
+    if (colMaxW[d] === undefined || n.rectW > colMaxW[d]) colMaxW[d] = n.rectW
+  }
+  for (const n of placed) n.rectW = colMaxW[n._depth]
+  const colCenterX = [0]
+  for (let d = 1; d < colMaxW.length; d++) {
+    colCenterX[d] = colCenterX[d - 1] + colMaxW[d - 1] / 2 + LAYOUT.RANK_GAP + colMaxW[d] / 2
+  }
+  for (const n of placed) n.x = colCenterX[n._depth]
+  return placed
+}
 
-  const edges = []
-  for (const n of flat) {
-    if (n._parentId === null) continue
-    const parent = byId.get(n._parentId)
-    const child = byId.get(n._id)
-    // Anchor at the inner edge: parent's right + child's left (LR), or the
-    // mirror (RL — parent's left + child's right).
-    const parentSide = dir === 'rl' ? parent.x - parent.w / 2 : parent.x + parent.w / 2
-    const childSide = dir === 'rl' ? child.x + child.w / 2 : child.x - child.w / 2
-    edges.push({
+/**
+ * Elbow connectors anchored at the facing sides: a child right of its parent
+ * links parent-right → child-left, a child on the left the mirror. That one
+ * rule covers LR, RL and maps with branches on both sides.
+ */
+function orthogonalEdges(nodes, flat) {
+  return parentChildPairs(nodes, flat).map(({ parent, child }) => {
+    const dir = child.x > parent.x ? 1 : -1
+    return {
       id: `e${parent.id}-${child.id}`,
       fromId: parent.id,
       toId: child.id,
-      d: buildOrthogonalEdge(parentSide, parent.y, childSide, child.y, LAYOUT.CORNER_R),
-    })
-  }
+      d: buildOrthogonalEdge(
+        parent.x + (dir * parent.w) / 2,
+        parent.y,
+        child.x - (dir * child.w) / 2,
+        child.y,
+        LAYOUT.CORNER_R,
+      ),
+    }
+  })
+}
 
-  const finalBbox = unionBboxOfNodes(nodes)
-  const width = finalBbox.maxX + LAYOUT.PAD_R
-  const height = finalBbox.maxY + LAYOUT.PAD_B
-  return { nodes, edges, viewBox: [0, 0, width, height] }
+/**
+ * LR / RL layout. Internally always lays out left-to-right; `'rl'` mirrors x
+ * so the root ends up on the right.
+ */
+function layoutLogic(tree, font, dir) {
+  const { root, flat } = prepareTree(tree, font)
+  placeRightward(root, root.children)
+  if (dir === 'rl') for (const n of flat) n.x = -n.x
+  return finishLayout(flat, orthogonalEdges)
+}
+
+// 右側放前 k 個分支，左側放其餘的；取兩側高度最接近的 k，同樣接近時讓右側多放一點（同 XMind）
+function bothSidesSplit(children) {
+  let best = 1
+  let bestDiff = Infinity
+  for (let k = 1; k <= children.length; k++) {
+    const diff = Math.abs(stackHeight(children.slice(0, k)) - stackHeight(children.slice(k)))
+    if (diff <= bestDiff) {
+      best = k
+      bestDiff = diff
+    }
+  }
+  return best
+}
+
+/**
+ * XMind's default mind map: root in the middle, first-level branches split
+ * between a right side and a left side, each laid out like LR (left side
+ * mirrored) and aligned on the root.
+ */
+function layoutBothSides(tree, font) {
+  const { root, flat } = prepareTree(tree, font)
+  const k = bothSidesSplit(root.children)
+  placeRightward(root, root.children.slice(0, k))
+  const rootY = root.y
+  const left = placeRightward(root, root.children.slice(k))
+  const dy = rootY - root.y
+  for (const n of left) {
+    n.x = -n.x
+    n.y += dy
+  }
+  root.x = 0
+  return finishLayout(flat, orthogonalEdges)
 }
 
 // -----------------------------------------------------------------------------
@@ -651,16 +726,21 @@ function layoutRadial(tree, font) {
 
 const KNOWN_LAYOUTS = new Set(MINDMAP_LAYOUTS)
 
+const LAYOUT_BUILDERS = {
+  lr: (tree, font) => layoutLogic(tree, font, 'lr'),
+  rl: (tree, font) => layoutLogic(tree, font, 'rl'),
+  both: layoutBothSides,
+  radial: layoutRadial,
+}
+
 /**
- * Compute layout for a mindmap tree. `options.layout` selects between the
- * orthogonal walker (LR / RL) and the radial walker. Unknown / missing
- * values fall back to `'lr'` so a stale frontend never explodes on a value
- * the backend introduced later.
+ * Compute layout for a mindmap tree. `options.layout` picks the structure
+ * (see `MINDMAP_LAYOUTS`). Unknown / missing values fall back to `'lr'` so a
+ * stale frontend never explodes on a value introduced later.
  */
 export function layoutMindmap(tree, options = {}) {
   const layout = KNOWN_LAYOUTS.has(options.layout) ? options.layout : 'lr'
   // 節點寬度要用實際繪製的字型量，否則換成手寫字型後文字會超出框
   const font = `${FONT_SIZE}px ${options.fontFamily || FONT_FAMILY}`
-  if (layout === 'radial') return layoutRadial(tree, font)
-  return layoutOrthogonal(tree, { dir: layout, font })
+  return LAYOUT_BUILDERS[layout](tree, font)
 }

@@ -147,6 +147,7 @@
     "editBlock": "Edit mindmap",
     "layout": {
       "label": "Layout",
+      "both": "Both sides",
       "lr": "Left to right",
       "rl": "Right to left",
       "radial": "Radial"

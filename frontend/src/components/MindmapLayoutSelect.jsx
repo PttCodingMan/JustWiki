@@ -1,12 +1,12 @@
 import { useTranslation } from 'react-i18next'
 import PickerDropdown from './PickerDropdown'
-
-const LAYOUT_OPTIONS = ['lr', 'rl', 'radial']
+import { DEFAULT_MINDMAP_LAYOUT, MINDMAP_LAYOUTS } from '../lib/mindmapBlock'
 
 function LayoutIcon({ layout, className }) {
   // 12×12 monogram icons that mirror what each layout does to the tree:
   //   LR — root left, branches right.
   //   RL — root right, branches left.
+  //   Both — root center, branches on both sides.
   //   Radial — root center, branches radiating.
   // Drawn with currentColor so the dropdown's text color carries through.
   switch (layout) {
@@ -28,6 +28,17 @@ function LayoutIcon({ layout, className }) {
           <path d="M8.6 6 L4.4 3.5 M8.6 6 L4.4 8.5" stroke="currentColor" strokeWidth="0.9" strokeLinecap="round" />
         </svg>
       )
+    case 'both':
+      return (
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true" className={className}>
+          <circle cx="6" cy="6" r="1.4" fill="currentColor" />
+          <circle cx="10.4" cy="3" r="1" fill="currentColor" />
+          <circle cx="10.4" cy="9" r="1" fill="currentColor" />
+          <circle cx="1.6" cy="3" r="1" fill="currentColor" />
+          <circle cx="1.6" cy="9" r="1" fill="currentColor" />
+          <path d="M7.3 6.6 L9.4 8.5 M7.3 5.4 L9.4 3.5 M4.7 5.4 L2.6 3.5 M4.7 6.6 L2.6 8.5" stroke="currentColor" strokeWidth="0.9" strokeLinecap="round" />
+        </svg>
+      )
     case 'radial':
     default:
       return (
@@ -45,7 +56,7 @@ function LayoutIcon({ layout, className }) {
 
 /**
  * Author-side picker for a ```mindmap block's layout, shown in the mindmap
- * dialog; emits a string `'lr' | 'rl' | 'radial'` via `onChange`. Writing it
+ * dialog; emits one of `MINDMAP_LAYOUTS` via `onChange`. Writing it
  * back to the block is the caller's job.
  */
 export default function MindmapLayoutSelect({ value, onChange }) {
@@ -53,8 +64,8 @@ export default function MindmapLayoutSelect({ value, onChange }) {
   return (
     <PickerDropdown
       label={t('mindmap.layout.label')}
-      value={LAYOUT_OPTIONS.includes(value) ? value : 'lr'}
-      options={LAYOUT_OPTIONS.map((id) => ({ id, label: t(`mindmap.layout.${id}`) }))}
+      value={MINDMAP_LAYOUTS.includes(value) ? value : DEFAULT_MINDMAP_LAYOUT}
+      options={MINDMAP_LAYOUTS.map((id) => ({ id, label: t(`mindmap.layout.${id}`) }))}
       onChange={onChange}
       renderIcon={(id, inList) => <LayoutIcon layout={id} className={inList ? 'shrink-0' : undefined} />}
     />

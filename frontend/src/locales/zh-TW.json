@@ -145,6 +145,7 @@
     "editBlock": "編輯心智圖",
     "layout": {
       "label": "佈局",
+      "both": "左右展開",
       "lr": "向右展開",
       "rl": "向左展開",
       "radial": "放射"

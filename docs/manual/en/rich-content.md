@@ -63,7 +63,12 @@ sequenceDiagram
 
 ## Mindmap blocks
 
-A code block tagged `mindmap` draws a mindmap inside the article, with Markdown headings or bullets setting the levels. A single `#` heading becomes the centre node; otherwise the centre reads "Mindmap". Nodes can carry images from the media library (`![alt](/api/media/...)`); click one to enlarge it. Put a layout after the tag: `lr` (left to right, the default), `rl` (right to left) or `radial`.
+A code block tagged `mindmap` draws a mindmap inside the article, with Markdown headings or bullets setting the levels. A single `#` heading becomes the centre node; otherwise the centre reads "Mindmap". Nodes can carry images from the media library (`![alt](/api/media/...)`); click one to enlarge it. Put a layout after the tag; the [[en-mindmap|Mindmap Example]] shows each one:
+
+- `lr`: left to right (the default)
+- `rl`: right to left
+- `both`: centre node in the middle, first-level branches split in source order, earlier ones on the right and later ones on the left
+- `radial`: radial
 
 ````
 ```mindmap radial

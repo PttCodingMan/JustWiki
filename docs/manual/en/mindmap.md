@@ -60,3 +60,25 @@ This is a regular article holding one mindmap block: an overview of JustWiki wri
 ### Permission-aware
 ### Claude Code / Cursor
 ```
+
+## Other structures
+
+Change the layout name and the same outline is drawn as a different structure.
+
+### both: both sides
+
+The centre node sits in the middle and first-level branches split between the two sides in source order: earlier ones on the right, later ones on the left, cut where the two sides come closest in height. Both sides read top to bottom.
+
+```mindmap both
+# Trip Prep
+## Documents
+### Passport
+### Visa
+## Luggage
+### Clothes
+### Toiletries
+## Transport
+### Flights
+### Airport transfer
+## Lodging
+```

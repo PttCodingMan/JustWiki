@@ -564,3 +564,90 @@ describe('wrapText', () => {
     expect(short.h).toBe(LAYOUT.NODE_H)
   })
 })
+
+function expectNoOverlap(nodes) {
+  for (let i = 0; i < nodes.length; i++) {
+    for (let j = i + 1; j < nodes.length; j++) {
+      const a = nodes[i]
+      const b = nodes[j]
+      const overlaps =
+        Math.abs(a.x - b.x) < (a.w + b.w) / 2 && Math.abs(a.y - b.y) < (a.h + b.h) / 2
+      expect(overlaps, `${a.text} overlaps ${b.text}`).toBe(false)
+    }
+  }
+}
+
+function expectViewBoxCovers({ nodes, viewBox }) {
+  for (const n of nodes) {
+    expect(n.x - n.w / 2).toBeGreaterThanOrEqual(0)
+    expect(n.y - n.h / 2).toBeGreaterThanOrEqual(0)
+    expect(n.x + n.w / 2).toBeLessThanOrEqual(viewBox[2])
+    expect(n.y + n.h / 2).toBeLessThanOrEqual(viewBox[3])
+  }
+}
+
+// 取出 path 的起點與終點座標
+function pathEnds(d) {
+  const nums = d.match(/-?\d+(\.\d+)?/g).map(Number)
+  return { start: [nums[0], nums[1]], end: [nums.at(-2), nums.at(-1)] }
+}
+
+const byText = (nodes, text) => nodes.find((n) => n.text === text)
+
+const manyBranches = node(
+  'Product overview',
+  Array.from({ length: 7 }, (_, i) =>
+    node(`Area ${i}`, Array.from({ length: (i % 3) + 1 }, (_, j) => leaf(`Feature item ${i}-${j}`))),
+  ),
+)
+
+describe('layoutMindmap — both sides', () => {
+  it('puts the first branches on the right and the rest on the left, each side top to bottom', () => {
+    const { nodes } = layoutMindmap(node('Root', ['a', 'b', 'c', 'd'].map(leaf)), { layout: 'both' })
+    const [root, a, b, c, d] = ['Root', 'a', 'b', 'c', 'd'].map((t) => byText(nodes, t))
+    expect(a.x).toBeGreaterThan(root.x)
+    expect(b.x).toBeGreaterThan(root.x)
+    expect(c.x).toBeLessThan(root.x)
+    expect(d.x).toBeLessThan(root.x)
+    expect(a.y).toBeLessThan(b.y)
+    expect(c.y).toBeLessThan(d.y)
+  })
+
+  it('splits where the two sides come closest in height', () => {
+    const big = node('big', ['b1', 'b2', 'b3', 'b4', 'b5'].map(leaf))
+    const small = ['s1', 's2', 's3', 's4', 's5'].map(leaf)
+    const { nodes } = layoutMindmap(node('Root', [big, ...small]), { layout: 'both' })
+    const root = byText(nodes, 'Root')
+    expect(byText(nodes, 'big').x).toBeGreaterThan(root.x)
+    for (const s of small) expect(byText(nodes, s.text).x).toBeLessThan(root.x)
+  })
+
+  it('draws a single branch exactly like left to right', () => {
+    const tree = node('Root', [node('only', [leaf('x'), leaf('y')])])
+    expect(layoutMindmap(tree, { layout: 'both' })).toEqual(layoutMindmap(tree, { layout: 'lr' }))
+  })
+
+  it('links each child from the parent side that faces it', () => {
+    const { nodes, edges } = layoutMindmap(node('Root', [leaf('right'), node('left', [leaf('far')])]), {
+      layout: 'both',
+    })
+    for (const e of edges) {
+      const parent = nodes[e.fromId]
+      const child = nodes[e.toId]
+      const dir = child.x > parent.x ? 1 : -1
+      const { start, end } = pathEnds(e.d)
+      expect(start[0]).toBeCloseTo(parent.x + (dir * parent.w) / 2)
+      expect(start[1]).toBeCloseTo(parent.y)
+      expect(end[0]).toBeCloseTo(child.x - (dir * child.w) / 2)
+      expect(end[1]).toBeCloseTo(child.y)
+    }
+    expect(byText(nodes, 'far').x).toBeLessThan(byText(nodes, 'left').x)
+  })
+
+  it('keeps the root first, avoids overlaps and fits the viewBox', () => {
+    const result = layoutMindmap(manyBranches, { layout: 'both' })
+    expect(result.nodes[0].text).toBe('Product overview')
+    expectNoOverlap(result.nodes)
+    expectViewBoxCovers(result)
+  })
+})
