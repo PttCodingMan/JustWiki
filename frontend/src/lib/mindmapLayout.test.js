@@ -706,7 +706,6 @@ describe('layoutMindmap — tree', () => {
 
 describe('layoutMindmap — org chart', () => {
   const outline = node('Root', [node('a', [leaf('a1'), leaf('a2')]), node('b', [leaf('b1')])])
-  const right = (n) => n.x + n.w / 2
 
   it('puts each depth on its own row below its parent', () => {
     const { nodes } = layoutMindmap(outline, { layout: 'org' })
