@@ -3,7 +3,8 @@ import logging
 import time
 from fastapi import APIRouter, HTTPException, Response, Depends, Request
 from app.schemas import LoginRequest, UserResponse
-from typing import Optional
+from datetime import datetime, timezone
+from typing import Literal, Optional
 from pydantic import BaseModel
 from app.auth import (
     hash_password,
@@ -18,7 +19,8 @@ from app.auth import (
 )
 from app.config import settings
 from app.database import get_db, write_transaction
-from app.services import site_settings
+from app.services import mailer, site_settings
+from app.services.email_digest import newest_notification_id
 from app.services.accounts import DISABLED_PASSWORD_HASH
 from app.services.client_ip import client_ip
 
@@ -166,13 +168,21 @@ class ProfileUpdateRequest(BaseModel):
     display_name: Optional[str] = None
     email: Optional[str] = None
     bio: Optional[str] = None
+    digest_frequency: Optional[Literal["off", "daily", "weekly"]] = None
+    # The UI language the digest is written in.
+    digest_language: Optional[Literal["en", "zh-TW", "ja", "ko"]] = None
+
+
+_PROFILE_COLUMNS = (
+    "id, username, role, display_name, email, bio, created_at, digest_frequency, digest_language"
+)
 
 
 @router.get("/profile")
 async def get_profile(user=Depends(require_real_user)):
     db = await get_db()
     rows = await db.execute_fetchall(
-        "SELECT id, username, role, display_name, email, bio, created_at FROM users WHERE id = ?",
+        f"SELECT {_PROFILE_COLUMNS} FROM users WHERE id = ?",
         (user["id"],),
     )
     return dict(rows[0])
@@ -186,12 +196,14 @@ async def update_profile(body: ProfileUpdateRequest, user=Depends(require_real_u
     if body.display_name is not None:
         updates.append("display_name = ?")
         values.append(body.display_name)
+    current = (await db.execute_fetchall(
+        "SELECT email, digest_frequency FROM users WHERE id = ?", (user["id"],)
+    ))[0]
+    email_after = (current["email"] or "").strip()
     if body.email is not None:
         email = body.email.strip()
-        current = await db.execute_fetchall(
-            "SELECT email FROM users WHERE id = ?", (user["id"],)
-        )
-        if email.lower() != (current[0]["email"] or "").lower():
+        email_after = email
+        if email.lower() != (current["email"] or "").lower():
             if email:
                 taken = await db.execute_fetchall(
                     "SELECT 1 FROM users WHERE LOWER(email) = ? AND id != ? "
@@ -213,6 +225,28 @@ async def update_profile(body: ProfileUpdateRequest, user=Depends(require_real_u
             )
         updates.append("bio = ?")
         values.append(body.bio)
+    if body.digest_language is not None:
+        updates.append("digest_language = ?")
+        values.append(body.digest_language)
+    frequency = body.digest_frequency
+    if frequency not in (None, "off"):
+        if not mailer.email_enabled():
+            raise HTTPException(status_code=400, detail="Email is not configured on this server")
+        if not email_after:
+            raise HTTPException(status_code=400, detail="Add an email address before turning on digests")
+    if not email_after and frequency is None and current["digest_frequency"] != "off":
+        # Nowhere to send it, so a digest left on would only look active.
+        frequency = "off"
+    if frequency is not None:
+        updates.append("digest_frequency = ?")
+        values.append(frequency)
+        if frequency != "off" and current["digest_frequency"] == "off":
+            # Start from now: older notifications and the current period
+            # are not part of the first digest.
+            updates.append("digest_after_id = ?")
+            values.append(await newest_notification_id(db, user["id"]))
+            updates.append("digest_sent_at = ?")
+            values.append(datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"))
 
     if not updates:
         raise HTTPException(status_code=400, detail="No fields to update")
@@ -224,7 +258,7 @@ async def update_profile(body: ProfileUpdateRequest, user=Depends(require_real_u
         )
 
     rows = await db.execute_fetchall(
-        "SELECT id, username, role, display_name, email, bio, created_at FROM users WHERE id = ?",
+        f"SELECT {_PROFILE_COLUMNS} FROM users WHERE id = ?",
         (user["id"],),
     )
     return dict(rows[0])

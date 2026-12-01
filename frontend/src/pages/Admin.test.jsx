@@ -110,11 +110,57 @@ describe('Admin access', () => {
     await renderAdmin()
     expect(screen.getByRole('heading', { level: 1, name: 'Admin' })).toBeInTheDocument()
     for (const title of [
-      'Site Settings', 'Users', 'Groups', 'Templates', 'Library', 'Webhooks',
+      'Site Settings', 'Email', 'Users', 'Groups', 'Templates', 'Library', 'Webhooks',
       'Import from Markdown', 'Backup & Restore', 'Site Export',
     ]) {
       expect(section(title)).toBeInTheDocument()
     }
+  })
+})
+
+describe('Email', () => {
+  beforeEach(() => {
+    useSettings.setState({ email_enabled: true, digest_hour: 8 })
+  })
+
+  it('explains how to turn email on when SMTP is not configured', async () => {
+    useSettings.setState({ email_enabled: false })
+    await renderAdmin()
+    const card = within(section('Email'))
+    expect(card.getByText(/SMTP_HOST/)).toBeInTheDocument()
+    expect(card.queryByRole('button', { name: 'Send test email' })).not.toBeInTheDocument()
+  })
+
+  it('saves the digest hour', async () => {
+    api.put.mockImplementation((url, body) => Promise.resolve({ data: { ...useSettings.getState(), ...body } }))
+    await renderAdmin()
+    const card = within(section('Email'))
+
+    fireEvent.change(card.getByLabelText('Digest send time (hour)'), { target: { value: '18' } })
+    fireEvent.click(card.getByRole('button', { name: 'Save' }))
+
+    expect(await card.findByText('Settings saved.')).toBeInTheDocument()
+    expect(api.put).toHaveBeenCalledWith('/settings', { digest_hour: 18 })
+    expect(useSettings.getState().digest_hour).toBe(18)
+  })
+
+  it('sends a test email and says where it went', async () => {
+    api.post.mockResolvedValue({ data: { sent_to: 'boss@example.test' } })
+    await renderAdmin()
+    const card = within(section('Email'))
+
+    fireEvent.click(card.getByRole('button', { name: 'Send test email' }))
+
+    expect(await card.findByText('Test email sent to boss@example.test.')).toBeInTheDocument()
+    expect(api.post).toHaveBeenCalledWith('/settings/test-email')
+  })
+
+  it('shows why the test email failed', async () => {
+    api.post.mockRejectedValue(apiError('Sending failed: relay down', 502))
+    await renderAdmin()
+    const card = within(section('Email'))
+    fireEvent.click(card.getByRole('button', { name: 'Send test email' }))
+    expect(await card.findByText('Sending failed: relay down')).toHaveClass('text-red-600')
   })
 })
 

@@ -1,6 +1,7 @@
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings
 from pathlib import Path
+from typing import Literal
 
 
 class Settings(BaseSettings):
@@ -98,6 +99,16 @@ class Settings(BaseSettings):
     LDAP_GROUP_BASE: str = ""
     LDAP_GROUP_FILTER: str = "(&(objectClass=groupOfNames)(member={user_dn}))"
     LDAP_ADMIN_GROUPS: str = ""          # CNs that grant role=admin
+
+    # ── Outgoing email (optional) ──
+    # Email digests stay hidden until SMTP_HOST is set. SMTP_FROM falls back
+    # to SMTP_USER, which is what most relays expect as the sender.
+    SMTP_HOST: str = ""
+    SMTP_PORT: int = 587
+    SMTP_USER: str = ""
+    SMTP_PASSWORD: SecretStr = SecretStr("")
+    SMTP_FROM: str = ""
+    SMTP_TLS: Literal["starttls", "ssl", "none"] = "starttls"
 
     # Dashboard / updates
     # Off by default so air-gapped installs never make an outbound call.

@@ -10,13 +10,14 @@ frontend can index by key without null-checks.
 """
 from typing import Optional
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from app.auth import require_admin
 from app.config import settings as app_settings
 from app.database import get_db, write_transaction
 from app.guide import read_guide_homes
+from app.services import mailer
 from app.services.site_settings import (
     BOOL_SETTINGS,
     INT_SETTINGS,
@@ -41,6 +42,7 @@ class SettingsResponse(BaseModel):
     session_auto_renew: bool
     max_upload_mb: int
     password_min_length: int
+    digest_hour: int
     # Server-side toggle, surfaced read-only so the frontend can decide
     # whether an unauthenticated visitor should be rendered as a guest
     # (Layout + read-only UI) or bounced to /login. Driven by the
@@ -50,6 +52,8 @@ class SettingsResponse(BaseModel):
     # With no home_page_slug, `/` opens the guide in the visitor's language.
     # Written by first-launch seeding, not editable through PUT.
     guide_home_slugs: dict[str, str]
+    # SMTP is configured, so the profile can offer email digests.
+    email_enabled: bool
 
 
 class SettingsUpdate(BaseModel):
@@ -62,6 +66,7 @@ class SettingsUpdate(BaseModel):
     session_auto_renew: Optional[bool] = None
     max_upload_mb: Optional[int] = _int_field("max_upload_mb")
     password_min_length: Optional[int] = _int_field("password_min_length")
+    digest_hour: Optional[int] = _int_field("digest_hour")
 
 
 async def _response() -> dict:
@@ -69,6 +74,7 @@ async def _response() -> dict:
         **(await read_all()),
         "anonymous_read": app_settings.ANONYMOUS_READ,
         "guide_home_slugs": await read_guide_homes(await get_db()),
+        "email_enabled": mailer.email_enabled(),
     }
 
 
@@ -102,3 +108,27 @@ async def update_settings(body: SettingsUpdate, _=Depends(require_admin)):
                 (key, value),
             )
     return await _response()
+
+
+@router.post("/test-email")
+async def send_test_email(user=Depends(require_admin)):
+    """Send a test message to the calling admin's own address."""
+    if not mailer.email_enabled():
+        raise HTTPException(status_code=400, detail="SMTP is not configured")
+    db = await get_db()
+    rows = await db.execute_fetchall("SELECT email FROM users WHERE id = ?", (user["id"],))
+    to = (rows[0]["email"] or "").strip() if rows else ""
+    if not to:
+        raise HTTPException(status_code=400, detail="Add an email address to your profile first")
+    site = (await read_all())["site_name"]
+    msg = mailer.build_message(
+        to,
+        f"{site}: test email",
+        f"This test message from {site} shows that outgoing email works.",
+    )
+    try:
+        await mailer.send_message(msg)
+    except Exception as exc:
+        # Admin-only, and the relay's own words are what they need to fix it.
+        raise HTTPException(status_code=502, detail=f"Sending failed: {exc}") from exc
+    return {"sent_to": to}

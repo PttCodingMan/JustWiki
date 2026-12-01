@@ -185,6 +185,8 @@ export default function Profile() {
         </form>
       </div>
 
+      <DigestCard profile={profile} onSaved={setProfile} />
+
       {/* API Tokens */}
       <ApiTokensCard role={profile.role} />
 
@@ -235,6 +237,71 @@ export default function Profile() {
           </div>
         </form>
       </div>
+    </div>
+  )
+}
+
+const DIGEST_FREQUENCIES = ['off', 'daily', 'weekly']
+const DIGEST_LANGUAGES = ['en', 'zh-TW', 'ja', 'ko']
+
+export function DigestCard({ profile, onSaved }) {
+  const { t, i18n } = useTranslation()
+  const emailEnabled = useSettings((s) => s.email_enabled)
+  const digestHour = useSettings((s) => s.digest_hour)
+  const [frequency, setFrequency] = useState(profile.digest_frequency)
+  const [saving, setSaving] = useState(false)
+  const [message, setMessage] = useState(null)
+
+  useEffect(() => { setFrequency(profile.digest_frequency) }, [profile.digest_frequency])
+
+  if (!emailEnabled) return null
+  const hasEmail = Boolean(profile.email)
+
+  const choose = async (next) => {
+    setFrequency(next)
+    setSaving(true)
+    setMessage(null)
+    const language = DIGEST_LANGUAGES.includes(i18n.resolvedLanguage) ? i18n.resolvedLanguage : 'en'
+    try {
+      const res = await api.put('/auth/profile', { digest_frequency: next, digest_language: language })
+      onSaved(res.data)
+      setMessage({ type: 'success', text: t('profile.digest.saved') })
+    } catch (err) {
+      setFrequency(profile.digest_frequency)
+      setMessage({ type: 'error', text: errDetail(err, t('profile.digest.failed')) })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="bg-surface rounded-2xl shadow-sm border border-hairline p-6">
+      <h2 className="section-title mb-1">{t('profile.digest.title')}</h2>
+      <p className="text-sm text-text-secondary mb-4">
+        {t('profile.digest.intro', { hour: String(digestHour).padStart(2, '0') })}
+      </p>
+      <fieldset className="flex flex-wrap gap-x-6 gap-y-2" disabled={saving}>
+        <legend className="sr-only">{t('profile.digest.title')}</legend>
+        {DIGEST_FREQUENCIES.map((value) => (
+          <label key={value} className="flex items-center gap-2 text-sm text-text">
+            <input
+              type="radio"
+              name="digest_frequency"
+              value={value}
+              checked={frequency === value}
+              disabled={value !== 'off' && !hasEmail}
+              onChange={() => choose(value)}
+            />
+            {t(`profile.digest.${value}`)}
+          </label>
+        ))}
+      </fieldset>
+      {!hasEmail && <p className="mt-3 text-xs text-text-secondary">{t('profile.digest.needEmail')}</p>}
+      {message && (
+        <p className={`mt-3 text-sm ${message.type === 'success' ? 'text-green-600' : 'text-red-600'}`}>
+          {message.text}
+        </p>
+      )}
     </div>
   )
 }

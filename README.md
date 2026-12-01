@@ -121,6 +121,8 @@ server {
 | `ANONYMOUS_READ` | 未登入也能閱讀整個 wiki | `false` |
 | `OIDC_ENABLED` / `LDAP_ENABLED` | 啟用 SSO / LDAP 登入（需要 HTTPS） | `false` |
 | `CHECK_UPDATES` | 儀表板向 ghcr.io 檢查新版本 | `false` |
+| `SMTP_HOST` 等 `SMTP_*` | 寄信伺服器；設定後可開啟 Email 摘要（見 `.env.example`） | 不寄信 |
+| `TZ` | 伺服器時區，決定摘要寄送時間 | `UTC` |
 
 SSO 與 LDAP 的詳細設定請看說明文件的 [管理員指南](https://codingman.cc/JustWiki/page/mjfkfJ8l)。
 

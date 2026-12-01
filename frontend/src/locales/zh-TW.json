@@ -157,6 +157,20 @@
     }
   },
   "admin": {
+    "email": {
+      "title": "Email",
+      "intro": "把還沒讀的通知整理成每日或每週摘要信，由每個人在個人設定中自行開啟。",
+      "disabledBefore": "Email 尚未啟用。在 .env 設定",
+      "disabledAfter": "等 SMTP_* 變數後重新啟動即可開啟。",
+      "digestHour": "摘要寄送時間（時）",
+      "digestHourHintBefore": "0–23，依伺服器的時區（",
+      "digestHourHintAfter": "變數）。每週摘要在週一的同一時間寄出。",
+      "test": "寄送測試信",
+      "testSending": "寄送中…",
+      "testSent": "已寄出測試信到 {{to}}。",
+      "testFailed": "無法寄出測試信。",
+      "testHint": "測試信會寄到你個人設定中的 email。"
+    },
     "title": "管理",
     "adminRequired": "需要管理員權限。",
     "site": {
@@ -624,6 +638,16 @@
     "unknownAuthor": "未知"
   },
   "profile": {
+    "digest": {
+      "title": "Email 摘要",
+      "intro": "把還沒讀的通知整理成一封信寄給你。每天 {{hour}}:00 寄出，每週摘要在週一寄出。",
+      "off": "不寄",
+      "daily": "每日",
+      "weekly": "每週",
+      "needEmail": "先在上方填寫並儲存 email，才能開啟摘要。",
+      "saved": "已儲存摘要設定。",
+      "failed": "無法儲存摘要設定。"
+    },
     "title": "個人檔案",
     "account": {
       "title": "帳號資訊",
@@ -925,5 +949,15 @@
     "empty": "還沒有頁面開啟複查。可從頁面的 ⋯ 選單 →「複查設定」開啟。",
     "emptyMine": "你目前沒有負責複查的頁面。",
     "failedLoad": "載入失敗。"
+  },
+  "unsubscribe": {
+    "title": "Email 摘要",
+    "confirmText": "要停止寄送 Email 摘要嗎？",
+    "confirm": "取消訂閱",
+    "done": "之後不會再寄 Email 摘要給你。",
+    "invalid": "這個取消訂閱連結無效。",
+    "profileHintBefore": "隨時可以在",
+    "profileLink": "個人設定",
+    "profileHintAfter": "中修改。"
   }
 }

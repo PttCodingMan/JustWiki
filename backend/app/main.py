@@ -28,8 +28,9 @@ from app.auth import (
 from app.services.accounts import DISABLED_PASSWORD_HASH
 from app.spa import install_spa
 from app.mcp_server import MCP_PATH, mcp_endpoint, mcp_session_manager
+from app.services.email_digest import digest_loop
 from app.services.page_review import review_reminder_loop
-from app.routers import auth_router, oauth_router, pages, media, templates, search, tags, activity, bookmarks, versions, diagrams, users, comments, backup, export, imports, trash, notifications, watch, public, dashboard, acl, groups, tokens, reviews, thanks, settings as settings_router
+from app.routers import auth_router, oauth_router, pages, media, templates, search, tags, activity, bookmarks, versions, diagrams, users, comments, backup, export, imports, trash, notifications, watch, public, dashboard, acl, groups, tokens, reviews, thanks, digest, settings as settings_router
 
 logger = logging.getLogger("justwiki")
 
@@ -238,12 +239,17 @@ async def lifespan(app: FastAPI):
         await _enforce_admin_password()
         await ensure_admin_exists()
         await seed_welcome_page(db)
-    reminders = asyncio.create_task(review_reminder_loop())
+    background = [
+        asyncio.create_task(review_reminder_loop()),
+        asyncio.create_task(digest_loop()),
+    ]
     async with mcp_session_manager():
         yield
-    reminders.cancel()
-    with contextlib.suppress(asyncio.CancelledError):
-        await reminders
+    for task in background:
+        task.cancel()
+    for task in background:
+        with contextlib.suppress(asyncio.CancelledError):
+            await task
     await close_db()
 
 
@@ -453,6 +459,7 @@ app.include_router(groups.router)
 app.include_router(tokens.router)
 app.include_router(reviews.router)
 app.include_router(thanks.router)
+app.include_router(digest.router)
 app.include_router(settings_router.router)
 
 
