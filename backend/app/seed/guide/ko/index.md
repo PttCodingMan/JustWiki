@@ -71,7 +71,7 @@ JustWiki는 팀을 위한 **가볍고 직접 호스팅하는** 위키입니다. 
 
 ```bash
 docker run -d --name justwiki -p 3000:8000 -v ./data:/app/data \
-  -e SECRET_KEY=<무작위 문자열> -e ADMIN_PASS=<강력한 비밀번호> \
+  -e SECRET_KEY="<무작위 문자열>" -e ADMIN_PASS="<강력한 비밀번호>" \
   ghcr.io/pttcodingman/justwiki:latest
 ```
 
