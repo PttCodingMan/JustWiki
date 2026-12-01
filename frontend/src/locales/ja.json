@@ -62,6 +62,7 @@
     "pageCreated": "{{actor}} が {{title}} を作成しました",
     "pageDeleted": "{{actor}} が {{title}} を削除しました",
     "reviewDue": "{{title}} のレビュー期限です",
+    "pageThanked": "{{actor}} さんが {{title}} にお礼しました",
     "fallback": "{{event}} {{title}}"
   },
   "theme": {
@@ -134,7 +135,14 @@
     "failedClear": "ACL のクリアに失敗しました"
   },
   "mindmap": {
-    "themeLabel": "マインドマップのテーマ",
+    "blockModal": {
+      "insertTitle": "マインドマップを挿入",
+      "editTitle": "マインドマップを編集",
+      "source": "マインドマップの内容",
+      "save": "保存",
+      "cancel": "キャンセル"
+    },
+    "editBlock": "マインドマップを編集",
     "layout": {
       "label": "レイアウト",
       "lr": "左から右",
@@ -431,6 +439,7 @@
       "callout-tip": { "label": "ヒント", "desc": ":::tip ブロック" },
       "callout-danger": { "label": "危険コールアウト", "desc": ":::danger ブロック" },
       "mermaid": { "label": "Mermaid 図", "desc": "mermaid チャートを挿入" },
+      "mindmap": { "label": "マインドマップ", "desc": "見出しや箇条書きから描くマインドマップを挿入" },
       "math": { "label": "数式", "desc": "KaTeX 数式ブロック" },
       "drawio": { "label": "Draw.io 図", "desc": "Draw.io 埋め込み" },
       "media": { "label": "メディアライブラリ", "desc": "アップロード済みのファイルから選択" }
@@ -523,7 +532,6 @@
     "diagramLoading": "図 #{{id}} を読み込み中…",
     "diagramOverlay": "クリックして Draw.io で編集",
     "preview": "プレビュー",
-    "mindmapPreview": "マインドマップのプレビュー",
     "showPreview": "プレビューを表示",
     "hidePreview": "プレビューを隠す",
     "cancel": "キャンセル",
@@ -687,19 +695,10 @@
   },
   "newPage": {
     "title": "新規ページ",
-    "type": {
-      "document": "📄 ドキュメント",
-      "mindmap": "🧠 マインドマップ"
-    },
-    "intro": {
-      "document": "テンプレートまたは空白ページから始めます",
-      "mindmap": "見出しや箇条書きで Markdown を書くと、ビューアがマインドマップとして表示します。"
-    },
+    "intro": "テンプレートまたは空白ページから始めます",
     "starter": {
       "blank": "空白ページ",
-      "blankSub": "ゼロから書き始める",
-      "mindmap": "マインドマップのひな形",
-      "mindmapSub": "テンプレート構成があらかじめ入っています"
+      "blankSub": "ゼロから書き始める"
     },
     "parent": {
       "missing": "親ページ #{{id}} が見つかりません。ルートページとして作成します。",
@@ -791,7 +790,10 @@
       "actions": "操作"
     },
     "restore": "復元",
-    "deleteForever": "完全に削除"
+    "deleteForever": "完全に削除",
+    "preview": "プレビュー",
+    "previewEmpty": "このページには内容がありません。",
+    "close": "閉じる"
   },
   "searchResults": {
     "heading": "検索",
@@ -799,8 +801,7 @@
     "resultCount_other": "{{count}} 件の結果",
     "all": "すべて",
     "searching": "検索中…",
-    "noResults": "「{{q}}」の結果は見つかりませんでした",
-    "mindmap": "マインドマップ"
+    "noResults": "「{{q}}」の結果は見つかりませんでした"
   },
   "dashboard": {
     "title": "ダッシュボード",
@@ -830,12 +831,14 @@
       "version": "バージョン",
       "runtime": "ランタイム",
       "usersSub": "{{count}} ユーザー",
-      "sqliteSub": "SQLite {{version}}"
+      "sqliteSub": "SQLite {{version}}",
+      "pythonValue": "Python {{version}}"
     },
     "version": {
       "upToDate": "最新です",
       "latest": "最新: {{version}}",
       "checkFailed": "確認に失敗しました",
+      "noRelease": "公開済みのリリースはまだありません",
       "disabled": "更新チェックは無効です"
     }
   },
@@ -857,6 +860,19 @@
   },
   "appFooter": {
     "sourceCode": "GitHub でソースコードを見る"
+  },
+  "thanks": {
+    "prompt": "このページは役に立ちましたか？",
+    "give": "{{author}} さんにお礼する",
+    "given": "{{author}} さんにお礼しました",
+    "withdraw": "取り消す",
+    "seal": "謝",
+    "failed": "お礼を送れませんでした",
+    "withdrawFailed": "お礼を取り消せませんでした",
+    "from": "{{names}} からお礼が届きました",
+    "fromMany": "{{first}}、{{second}} ほか {{rest}} 人からお礼が届きました",
+    "showAll": "一覧を見る",
+    "listLabel": "お礼をくれた人"
   },
   "review": {
     "settings": "レビュー設定",

@@ -1,5 +1,5 @@
 /**
- * Deterministic markdown → tree parser for `page_type='mindmap'` pages.
+ * Deterministic markdown → tree parser for ```mindmap blocks.
  *
  * The layout + SVG rendering lives in `mindmapLayout.js` and `MindmapView`;
  * this module's only job is to turn markdown prose into a nested
@@ -14,6 +14,8 @@
 import MarkdownIt from 'markdown-it'
 
 const MAX_BULLET_DEPTH = 4
+// Root label when the outline has no single `#` heading to use as its root.
+const DEFAULT_ROOT_TEXT = 'Mindmap'
 // Long labels wrap into a taller node box (see mindmapLayout.wrapText); this
 // cap is only a runaway guard for pathological paragraphs.
 const MAX_NODE_TEXT = 200
@@ -193,27 +195,26 @@ function attachToRoot(rootInfo, nodes) {
   return root
 }
 
-function buildFromHeadings(headings, title) {
+function buildFromHeadings(headings) {
   if (headings.length === 0) return null
-  const rootTitle = sanitize(title || '') || 'Mindmap'
   let rootInfo, rest
   const h1s = headings.filter((h) => h.level === 1)
   if (h1s.length === 1 && headings[0].level === 1) {
     rootInfo = { text: h1s[0].text, image: h1s[0].image || null }
     rest = headings.slice(1)
   } else {
-    rootInfo = { text: rootTitle, image: null }
+    rootInfo = { text: DEFAULT_ROOT_TEXT, image: null }
     rest = headings
   }
   if (rest.length === 0) return null
   return attachToRoot(rootInfo, buildLinearTree(rest))
 }
 
-function buildFromBullets(bullets, title, rootImage) {
+function buildFromBullets(bullets, rootTitle, rootImage) {
   if (bullets.length === 0) return null
   const capped = bullets.filter((b) => b.depth <= MAX_BULLET_DEPTH)
   if (capped.length === 0) return null
-  const rootText = sanitize(title || '') || 'Mindmap'
+  const rootText = rootTitle || DEFAULT_ROOT_TEXT
   const items = capped.map((b) => ({
     level: b.depth,
     text: b.text,
@@ -229,21 +230,21 @@ function buildFromBullets(bullets, title, rootImage) {
  * `image` (either `{ src, alt }` or `null`) so consumers can branch without
  * defensive checks.
  */
-export function renderMindmap(content, title = '') {
+export function renderMindmap(content) {
   const tokens = md.parse(content || '', {})
   const headings = collectHeadings(tokens)
-  const fromHeadings = buildFromHeadings(headings, title)
+  const fromHeadings = buildFromHeadings(headings)
   if (fromHeadings) return fromHeadings
 
   const onlyH1 = headings.length === 1 && headings[0].level === 1
-  const fallbackTitle = onlyH1 ? headings[0].text : title
+  const fallbackTitle = onlyH1 ? headings[0].text : ''
   const fallbackImage = onlyH1 ? headings[0].image || null : null
   const bullets = collectBullets(tokens)
   const fromBullets = buildFromBullets(bullets, fallbackTitle, fallbackImage)
   if (fromBullets) return fromBullets
 
   throw new MindmapParseError(
-    '心智圖頁面需要至少包含 heading 或 bullet list 結構',
+    '心智圖需要至少包含 heading 或 bullet list 結構',
   )
 }
 

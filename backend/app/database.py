@@ -87,8 +87,6 @@ CREATE TABLE IF NOT EXISTS pages (
     view_count  INTEGER DEFAULT 0,
     version     INTEGER NOT NULL DEFAULT 1,
     is_public   INTEGER NOT NULL DEFAULT 0,
-    page_type   TEXT NOT NULL DEFAULT 'document',
-    mindmap_layout TEXT,
     deleted_at  TIMESTAMP,
     created_by  INTEGER REFERENCES users(id),
     created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -170,6 +168,16 @@ CREATE TABLE IF NOT EXISTS bookmarks (
     user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     page_id    INTEGER NOT NULL REFERENCES pages(id) ON DELETE CASCADE,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (user_id, page_id)
+);
+
+-- 讀者向頁面作者（pages.created_by）道謝。page_version 記下道謝當時的版本，
+-- 頁面之後改版也不必清空，仍看得出謝的是哪一版。
+CREATE TABLE IF NOT EXISTS page_thanks (
+    user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    page_id      INTEGER NOT NULL REFERENCES pages(id) ON DELETE CASCADE,
+    page_version INTEGER NOT NULL,
+    created_at   TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (user_id, page_id)
 );
 
@@ -302,12 +310,12 @@ def _read_seed(name: str) -> str:
     return (_SEED_DIR / name).read_text(encoding="utf-8")
 
 
-# (seed file name, title, sort_order, page_type) — nested under the "getting-started" hub.
+# (seed file name, title, sort_order) — nested under the "getting-started" hub.
 WELCOME_PAGES = [
-    ("welcome", "Welcome to JustWiki", 0, "document"),
-    ("welcome-zh", "歡迎使用 JustWiki", 1, "document"),
-    ("welcome-mindmap", "JustWiki Feature Mindmap", 2, "mindmap"),
-    ("welcome-mindmap-zh", "JustWiki 功能心智圖", 3, "mindmap"),
+    ("welcome", "Welcome to JustWiki", 0),
+    ("welcome-zh", "歡迎使用 JustWiki", 1),
+    ("welcome-mindmap", "JustWiki Feature Mindmap", 2),
+    ("welcome-mindmap-zh", "JustWiki 功能心智圖", 3),
 ]
 
 # (name, description, file under app/seed/templates/)
@@ -813,7 +821,7 @@ async def rebuild_all_media_refs(db):
 
 
 # The "Getting Started" hub followed by the pages nested under it.
-GETTING_STARTED_PAGES = [("getting-started", "Getting Started", 0, "document"), *WELCOME_PAGES]
+GETTING_STARTED_PAGES = [("getting-started", "Getting Started", 0), *WELCOME_PAGES]
 
 
 async def insert_getting_started_pages(db, admin_id, slug_map, parent_id=None, sort_order=0):
@@ -833,17 +841,17 @@ async def insert_getting_started_pages(db, admin_id, slug_map, parent_id=None, s
     # are not silently dropped.
     hub_id = None
     seeded = []
-    for seed_name, title, page_sort_order, page_type in GETTING_STARTED_PAGES:
+    for seed_name, title, page_sort_order in GETTING_STARTED_PAGES:
         is_hub = hub_id is None  # the first page is the hub
         content = rewrite_page_slugs(_read_seed(f"{seed_name}.md"), slug_map)
         cursor = await db.execute(
-            """INSERT INTO pages (slug, title, content_md, parent_id, sort_order, created_by, page_type)
-               VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            """INSERT INTO pages (slug, title, content_md, parent_id, sort_order, created_by)
+               VALUES (?, ?, ?, ?, ?, ?)""",
             (
                 slug_map[seed_name], title, content,
                 parent_id if is_hub else hub_id,
                 sort_order if is_hub else page_sort_order,
-                admin_id, page_type,
+                admin_id,
             ),
         )
         page_id = cursor.lastrowid

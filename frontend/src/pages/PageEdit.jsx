@@ -8,19 +8,12 @@ import { canEdit } from '../store/usePermissions'
 import Editor from '../components/Editor/Editor'
 import { EditorModals, TitleInput } from '../components/Editor/EditorChrome'
 import MarkdownViewer from '../components/Viewer/MarkdownViewer'
-import MindmapView from '../components/MindmapView'
-import MindmapLayoutSelect from '../components/MindmapLayoutSelect'
 import { Notice } from '../components/ui'
 import useUnsavedWarning, { confirmDiscard } from '../hooks/useUnsavedWarning'
-import { useDrawio, useMediaPicker, useSaveShortcut } from '../hooks/useEditorPage'
+import { useDrawio, useMediaPicker, useMindmapBlock, useSaveShortcut } from '../hooks/useEditorPage'
 import useDraftAutosave from '../hooks/useDraftAutosave'
 import { clearDraft, loadDraft, pruneDrafts } from '../lib/drafts'
 import { stripBrTags } from '../lib/markdown'
-
-// Mindmap pages always show the live preview, so emit editor changes sooner
-// than the editor's 200ms default. The editor backs off automatically when
-// serializing a large doc gets expensive (see Editor/changeEmitter.js).
-const MINDMAP_CHANGE_DELAY = 60
 
 export default function PageEdit() {
   const { t } = useTranslation()
@@ -33,11 +26,10 @@ export default function PageEdit() {
   const [page, setPage] = useState(null)
   const [title, setTitle] = useState('')
   const [content, setContent] = useState('')
-  const [mindmapLayout, setMindmapLayout] = useState('lr')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [conflict, setConflict] = useState(null)  // { currentVersion } on 409
-  const [original, setOriginal] = useState({ title: '', content: '', mindmapLayout: 'lr' })
+  const [original, setOriginal] = useState({ title: '', content: '' })
   // Local draft found on load that differs from the server copy; the user
   // chooses to restore or discard it. Autosave pauses until they do.
   const [draftOffer, setDraftOffer] = useState(null)
@@ -52,18 +44,14 @@ export default function PageEdit() {
 
   const dirty =
     !!page &&
-    (title !== original.title ||
-      content !== original.content ||
-      mindmapLayout !== original.mindmapLayout)
+    (title !== original.title || content !== original.content)
 
-  // Preview state. Document pages default to off; mindmap pages default to
-  // on (set inside the page load effect below, so the initial render of a
-  // doc never triggers a split layout).
   const [showPreview, setShowPreview] = useState(false)
 
   const mediaPicker = useMediaPicker(editorRef)
   const drawio = useDrawio(editorRef, { pageId: page?.id, content })
   const { diagrams, diagramIds } = drawio
+  const mindmapBlock = useMindmapBlock(editorRef)
 
   useUnsavedWarning(dirty, t('pageEdit.unsavedWarning'))
 
@@ -74,7 +62,6 @@ export default function PageEdit() {
     dirty,
     title,
     content,
-    mindmapLayout,
     baseVersionRef,
   })
 
@@ -89,7 +76,6 @@ export default function PageEdit() {
     if (!draftOffer) return
     setTitle(draftOffer.title)
     setContent(draftOffer.content)
-    setMindmapLayout(draftOffer.mindmapLayout || 'lr')
     // Keep the version the draft was written against: if the page changed
     // since, saving hits the normal 409 conflict flow instead of silently
     // overwriting the newer version.
@@ -114,24 +100,16 @@ export default function PageEdit() {
       setPage(p)
       setTitle(p.title)
       setContent(p.content_md)
-      const initialLayout = p.mindmap_layout || 'lr'
-      setMindmapLayout(initialLayout)
-      setOriginal({ title: p.title, content: p.content_md, mindmapLayout: initialLayout })
+      setOriginal({ title: p.title, content: p.content_md })
       baseVersionRef.current = p.version
       pruneDrafts()
       const draft = loadDraft(user?.id, slug)
-      const differs = draft && (
-        draft.title !== p.title ||
-        draft.content !== p.content_md ||
-        (draft.mindmapLayout || 'lr') !== initialLayout
-      )
+      const differs = draft && (draft.title !== p.title || draft.content !== p.content_md)
       if (draft && !differs) clearDraft(user?.id, slug)
       setDraftOffer(differs ? draft : null)
-      // React Router keeps PageEdit mounted across slug transitions, so
-      // ALWAYS reset preview to the per-page default — not just the mindmap
-      // branch — otherwise opening a mindmap and then a doc leaves the doc
-      // stuck in split view.
-      setShowPreview(p.page_type === 'mindmap')
+      // React Router keeps PageEdit mounted across slug transitions; start
+      // every page with the preview closed.
+      setShowPreview(false)
     }).catch(() => {
       navigate('/')
     })
@@ -154,17 +132,12 @@ export default function PageEdit() {
         content_md: cleanContent,
         base_version: baseVersionRef.current,
       }
-      // Only include layout for mindmap pages — sending it for documents
-      // would be a no-op storage write and clutters activity logs.
-      if (page?.page_type === 'mindmap') {
-        payload.mindmap_layout = mindmapLayout
-      }
       const updated = await updatePage(slug, payload)
       baseVersionRef.current = updated.version
       // Refresh the sidebar in the background instead of making the user wait
       // an extra round trip before seeing the saved page.
       fetchTree().catch(() => {})
-      setOriginal({ title, content: cleanContent, mindmapLayout })
+      setOriginal({ title, content: cleanContent })
       setSaving(false)
       discardDraft()
       navigate(`/page/${slug}`)
@@ -186,21 +159,15 @@ export default function PageEdit() {
       }
       setSaving(false)
     }
-  }, [slug, title, content, mindmapLayout, page, saving, navigate, fetchTree, updatePage, t, discardDraft])
+  }, [slug, title, content, saving, navigate, fetchTree, updatePage, t, discardDraft])
 
   const handleReloadLatest = useCallback(async () => {
     try {
       const latest = await getPage(slug)
       if (confirm(t('pageEdit.conflict.confirmDiscard'))) {
-        const latestLayout = latest.mindmap_layout || 'lr'
         setTitle(latest.title)
         setContent(latest.content_md)
-        setMindmapLayout(latestLayout)
-        setOriginal({
-          title: latest.title,
-          content: latest.content_md,
-          mindmapLayout: latestLayout,
-        })
+        setOriginal({ title: latest.title, content: latest.content_md })
         baseVersionRef.current = latest.version
         // The editor is uncontrolled (reads defaultValue on mount only), so
         // remount it; otherwise it keeps showing — and handleSave, which reads
@@ -376,9 +343,10 @@ export default function PageEdit() {
               ref={editorRef}
               defaultValue={content}
               onChange={setContent}
-              changeDelay={page?.page_type === 'mindmap' ? MINDMAP_CHANGE_DELAY : undefined}
               onDrawioOpen={drawio.onOpen}
               onMediaPickerOpen={mediaPicker.onOpen}
+              onMindmapOpen={mindmapBlock.onOpen}
+              onMindmapEdit={mindmapBlock.edit}
               onTabOut={handleEditorTabOut}
               pageSlug={slug}
             />
@@ -422,24 +390,15 @@ export default function PageEdit() {
           <div className="edit-split-preview">
             <div className="bg-surface rounded-2xl shadow-sm border border-hairline min-h-[500px] p-6 sm:p-8 overflow-auto">
               <div className="flex items-center justify-between mb-4 pb-2 border-b border-border">
-                <span className="eyebrow">
-                  {page?.page_type === 'mindmap' ? t('pageEdit.mindmapPreview') : t('pageEdit.preview')}
-                </span>
-                {page?.page_type === 'mindmap' && (
-                  <MindmapLayoutSelect value={mindmapLayout} onChange={setMindmapLayout} />
-                )}
+                <span className="eyebrow">{t('pageEdit.preview')}</span>
               </div>
-              {page?.page_type === 'mindmap' ? (
-                <MindmapView content={content} title={title} layout={mindmapLayout} />
-              ) : (
-                <MarkdownViewer content={content} />
-              )}
+              <MarkdownViewer content={content} />
             </div>
           </div>
         )}
       </div>
 
-      <EditorModals drawio={drawio} mediaPicker={mediaPicker} />
+      <EditorModals drawio={drawio} mediaPicker={mediaPicker} mindmap={mindmapBlock} />
     </div>
   )
 }

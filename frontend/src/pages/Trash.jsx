@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next'
 import api from '../api/client'
 import useAsync from '../hooks/useAsync'
 import { Notice } from '../components/ui'
+import Modal from '../components/Modal'
+import { PageBody } from '../components/Viewer/PageParts'
 import { errDetail } from '../lib/ui'
 import useAuth from '../store/useAuth'
 import usePages from '../store/usePages'
@@ -15,6 +17,7 @@ export default function Trash() {
   )
   const [actionError, setActionError] = useState('')
   const [busySlug, setBusySlug] = useState(null)
+  const [preview, setPreview] = useState(null)
   const { user } = useAuth()
   const fetchTree = usePages((s) => s.fetchTree)
   const navigate = useNavigate()
@@ -26,6 +29,7 @@ export default function Trash() {
     setActionError('')
     try {
       await api.post(`/trash/${slug}/restore`)
+      setPreview(null)
       await fetchTree()
       await load()
     } catch (err) {
@@ -41,6 +45,7 @@ export default function Trash() {
     setActionError('')
     try {
       await api.delete(`/trash/${slug}`)
+      setPreview(null)
       await load()
     } catch (err) {
       setActionError(errDetail(err, t('trash.purgeFailed')))
@@ -87,7 +92,14 @@ export default function Trash() {
               {items.map((item) => (
                 <tr key={item.id} className="text-sm">
                   <td className="px-4 py-3">
-                    <div className="font-medium text-text">{item.title}</div>
+                    <button
+                      type="button"
+                      onClick={() => setPreview(item)}
+                      title={t('trash.preview')}
+                      className="font-medium text-text text-left hover:text-primary hover:underline"
+                    >
+                      {item.title}
+                    </button>
                   </td>
                   <td className="px-4 py-3 text-text-secondary">
                     {item.author_name ? (
@@ -129,6 +141,59 @@ export default function Trash() {
             </tbody>
           </table>
         </div>
+      )}
+
+      {preview && (
+        <Modal
+          onClose={() => setPreview(null)}
+          className="max-w-4xl max-h-[90vh] flex flex-col overflow-hidden"
+          aria-labelledby="trash-preview-title"
+        >
+          <div className="px-6 pt-5 pb-3 border-b border-hairline">
+            <span className="eyebrow">{t('trash.preview')}</span>
+            <h2 id="trash-preview-title" className="text-[19px] font-semibold tracking-tight text-text mt-1">
+              {preview.title}
+            </h2>
+            <p className="text-xs text-text-secondary mt-1">
+              {preview.author_name && <>{preview.author_name} · </>}
+              {t('trash.col.deleted')}: {preview.deleted_at ? new Date(preview.deleted_at).toLocaleString() : '—'}
+            </p>
+          </div>
+          <div className="px-6 py-4 overflow-y-auto flex-1 min-h-0">
+            {preview.content_md?.trim() ? (
+              <PageBody page={preview} />
+            ) : (
+              <p className="text-sm text-text-secondary">{t('trash.previewEmpty')}</p>
+            )}
+          </div>
+          <div className="flex justify-end gap-2 px-6 py-4 bg-bg/60 border-t border-hairline">
+            <button
+              type="button"
+              onClick={() => setPreview(null)}
+              className="h-9 px-4 rounded-[10px] text-[13px] font-medium text-text bg-surface border border-border shadow-xs hover:bg-surface-hover transition-colors"
+            >
+              {t('trash.close')}
+            </button>
+            {user?.role === 'admin' && (
+              <button
+                type="button"
+                onClick={() => handlePurge(preview.slug, preview.title)}
+                disabled={busySlug === preview.slug}
+                className="h-9 px-4 rounded-[10px] text-[13px] font-medium bg-red-600 hover:bg-red-700 text-white shadow-sm transition-colors disabled:opacity-50"
+              >
+                {t('trash.deleteForever')}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => handleRestore(preview.slug)}
+              disabled={busySlug === preview.slug}
+              className="h-9 px-4 rounded-[10px] text-[13px] font-medium btn-primary transition-colors disabled:opacity-50"
+            >
+              {t('trash.restore')}
+            </button>
+          </div>
+        </Modal>
       )}
     </div>
   )

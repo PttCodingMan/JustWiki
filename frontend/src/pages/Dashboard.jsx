@@ -125,14 +125,17 @@ export default function Dashboard() {
   const versionMatch = stats && stats.latest_version
     ? stats.app_version === stats.latest_version
     : null
+  const versionStatusKey = {
+    failed: 'dashboard.version.checkFailed',
+    no_release: 'dashboard.version.noRelease',
+    disabled: 'dashboard.version.disabled',
+  }
   const versionSub = stats
     ? stats.latest_version
       ? versionMatch
         ? t('dashboard.version.upToDate')
         : t('dashboard.version.latest', { version: stats.latest_version })
-      : stats.check_updates_enabled
-        ? t('dashboard.version.checkFailed')
-        : t('dashboard.version.disabled')
+      : t(versionStatusKey[stats.update_check_status])
     : null
 
   return (
@@ -182,7 +185,7 @@ export default function Dashboard() {
             />
             <StatCard
               title={t('dashboard.card.runtime')}
-              value={stats.python_version}
+              value={t('dashboard.card.pythonValue', { version: stats.python_version })}
               sub={t('dashboard.card.sqliteSub', { version: stats.sqlite_version })}
             />
           </div>

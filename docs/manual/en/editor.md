@@ -21,6 +21,7 @@ Type `/` in the editor to open the insert menu. Keep typing to filter, use â†‘ â
 | `/callout-tip` | Tip callout (`:::tip`) |
 | `/callout-danger` | Danger callout (`:::danger`) |
 | `/mermaid` | Mermaid diagram |
+| `/mindmap` | Mindmap block |
 | `/math` | KaTeX math block |
 | `/drawio` | Draw.io diagram |
 | `/media` | A file picked from the media library |

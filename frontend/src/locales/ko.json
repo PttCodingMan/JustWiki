@@ -62,6 +62,7 @@
     "pageCreated": "{{actor}}님이 {{title}}을(를) 만들었습니다",
     "pageDeleted": "{{actor}}님이 {{title}}을(를) 삭제했습니다",
     "reviewDue": "{{title}} 검토 기한입니다",
+    "pageThanked": "{{actor}}님이 {{title}}에 감사를 전했습니다",
     "fallback": "{{event}} {{title}}"
   },
   "theme": {
@@ -134,7 +135,14 @@
     "failedClear": "ACL 삭제에 실패했습니다"
   },
   "mindmap": {
-    "themeLabel": "마인드맵 테마",
+    "blockModal": {
+      "insertTitle": "마인드맵 삽입",
+      "editTitle": "마인드맵 편집",
+      "source": "마인드맵 내용",
+      "save": "저장",
+      "cancel": "취소"
+    },
+    "editBlock": "마인드맵 편집",
     "layout": {
       "label": "레이아웃",
       "lr": "왼쪽에서 오른쪽",
@@ -431,6 +439,7 @@
       "callout-tip": { "label": "팁", "desc": ":::tip 블록" },
       "callout-danger": { "label": "위험 콜아웃", "desc": ":::danger 블록" },
       "mermaid": { "label": "Mermaid 다이어그램", "desc": "mermaid 차트 삽입" },
+      "mindmap": { "label": "마인드맵", "desc": "제목이나 목록으로 그리는 마인드맵 삽입" },
       "math": { "label": "수식", "desc": "KaTeX 수식 블록" },
       "drawio": { "label": "Draw.io 다이어그램", "desc": "Draw.io 임베드" },
       "media": { "label": "미디어 라이브러리", "desc": "업로드된 파일에서 선택" }
@@ -523,7 +532,6 @@
     "diagramLoading": "다이어그램 #{{id}} 불러오는 중…",
     "diagramOverlay": "Draw.io에서 편집하려면 클릭",
     "preview": "미리보기",
-    "mindmapPreview": "마인드맵 미리보기",
     "showPreview": "미리보기 표시",
     "hidePreview": "미리보기 숨기기",
     "cancel": "취소",
@@ -687,19 +695,10 @@
   },
   "newPage": {
     "title": "새 페이지",
-    "type": {
-      "document": "📄 문서",
-      "mindmap": "🧠 마인드맵"
-    },
-    "intro": {
-      "document": "템플릿 또는 빈 페이지로 시작하세요",
-      "mindmap": "제목이나 목록으로 Markdown을 작성하면 뷰어가 마인드맵으로 렌더링합니다."
-    },
+    "intro": "템플릿 또는 빈 페이지로 시작하세요",
     "starter": {
       "blank": "빈 페이지",
-      "blankSub": "처음부터 작성",
-      "mindmap": "마인드맵 시작",
-      "mindmapSub": "템플릿 개요가 미리 채워져 있습니다"
+      "blankSub": "처음부터 작성"
     },
     "parent": {
       "missing": "부모 페이지 #{{id}}을(를) 찾을 수 없습니다 — 루트 페이지로 만듭니다.",
@@ -791,7 +790,10 @@
       "actions": "작업"
     },
     "restore": "복원",
-    "deleteForever": "영구 삭제"
+    "deleteForever": "영구 삭제",
+    "preview": "미리보기",
+    "previewEmpty": "이 페이지에는 내용이 없습니다.",
+    "close": "닫기"
   },
   "searchResults": {
     "heading": "검색",
@@ -799,8 +801,7 @@
     "resultCount_other": "{{count}}개 결과",
     "all": "전체",
     "searching": "검색 중…",
-    "noResults": "\"{{q}}\"에 대한 결과가 없습니다",
-    "mindmap": "마인드맵"
+    "noResults": "\"{{q}}\"에 대한 결과가 없습니다"
   },
   "dashboard": {
     "title": "대시보드",
@@ -830,12 +831,14 @@
       "version": "버전",
       "runtime": "런타임",
       "usersSub": "사용자 {{count}}명",
-      "sqliteSub": "SQLite {{version}}"
+      "sqliteSub": "SQLite {{version}}",
+      "pythonValue": "Python {{version}}"
     },
     "version": {
       "upToDate": "최신 상태입니다",
       "latest": "최신 버전: {{version}}",
       "checkFailed": "확인 실패",
+      "noRelease": "아직 게시된 릴리스가 없습니다",
       "disabled": "업데이트 확인이 비활성화됨"
     }
   },
@@ -857,6 +860,19 @@
   },
   "appFooter": {
     "sourceCode": "GitHub에서 소스 코드 보기"
+  },
+  "thanks": {
+    "prompt": "이 페이지가 도움이 되었나요?",
+    "give": "{{author}}님께 감사 표시",
+    "given": "{{author}}님께 감사를 전했습니다",
+    "withdraw": "취소",
+    "seal": "감사",
+    "failed": "감사를 전하지 못했습니다",
+    "withdrawFailed": "감사 표시를 취소하지 못했습니다",
+    "from": "{{names}}님이 감사를 전했습니다",
+    "fromMany": "{{first}}, {{second}}님 외 {{rest}}명이 감사를 전했습니다",
+    "showAll": "전체 보기",
+    "listLabel": "감사를 전한 사람"
   },
   "review": {
     "settings": "검토 설정",

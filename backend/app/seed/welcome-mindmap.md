@@ -1,3 +1,4 @@
+```mindmap lr
 # JustWiki Feature Overview
 
 ## Editing Experience
@@ -54,3 +55,4 @@
 ### MCP Server at /mcp
 ### Permission-aware
 ### Claude Code / Cursor
+```

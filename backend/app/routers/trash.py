@@ -23,7 +23,8 @@ async def list_trash(user=Depends(get_current_user)):
         raise HTTPException(status_code=403, detail="Viewers cannot view the trash")
     db = await get_db()
     base_sql = """
-        SELECT p.id, p.slug, p.title, p.content_md, p.parent_id, p.version,
+        SELECT p.id, p.slug, p.title, p.content_md,
+               p.parent_id, p.version,
                p.view_count, p.created_by, p.deleted_at, p.updated_at,
                u.username AS author_username,
                CASE WHEN u.display_name IS NOT NULL AND u.display_name != ''
@@ -50,7 +51,7 @@ async def restore_page(slug: str, user=Depends(get_current_user)):
     db = await get_db()
     row = await fetch_one_or_404(
         db,
-        """SELECT id, slug, title, content_md, parent_id, sort_order, page_type,
+        """SELECT id, slug, title, content_md, parent_id, sort_order,
                   version, view_count, is_public, created_by, deleted_at,
                   created_at, updated_at
            FROM pages WHERE slug = ? AND deleted_at IS NOT NULL""",
@@ -107,7 +108,7 @@ async def restore_page(slug: str, user=Depends(get_current_user)):
     # Return the fully re-hydrated page. Explicit column list so any future
     # `pages` column (e.g. an `internal_notes`) doesn't silently leak here.
     rows = await db.execute_fetchall(
-        """SELECT id, slug, title, content_md, parent_id, sort_order, page_type,
+        """SELECT id, slug, title, content_md, parent_id, sort_order,
                   version, view_count, is_public, created_by,
                   created_at, updated_at
            FROM pages WHERE id = ?""",

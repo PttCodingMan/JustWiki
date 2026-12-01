@@ -87,7 +87,7 @@ curl -H "Authorization: Bearer jwk_xxxxxxxx" https://wiki.example.com/api/pages/
 |--------|------|---------|
 | `GET` | `/api/pages/tree` | Page tree |
 | `GET` | `/api/pages/{slug}` | Read a page (including `content_md` and `version`) |
-| `POST` | `/api/pages` | Create a page: `title`, `content_md`, `parent_id`, `page_type`… |
+| `POST` | `/api/pages` | Create a page: `title`, `content_md`, `parent_id`, `template_id`… |
 | `PUT` | `/api/pages/{slug}` | Update a page |
 | `PATCH` | `/api/pages/{slug}/move` | Move a page |
 | `DELETE` | `/api/pages/{slug}` | Delete a page (to Trash) |

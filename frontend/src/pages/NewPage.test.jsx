@@ -1,8 +1,7 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
-import { MINDMAP_TEMPLATE } from '../lib/mindmap'
 
 const pagesStore = {
   tree: [],
@@ -17,6 +16,7 @@ const editor = {
   props: null,
   markdown: undefined,
   insertText: vi.fn(),
+  insertMindmap: vi.fn(),
   focus: vi.fn(),
 }
 const drawio = { props: null }
@@ -34,6 +34,7 @@ vi.mock('../components/Editor/Editor', async () => {
       useImperativeHandle(ref, () => ({
         getMarkdown: () => editor.markdown,
         insertText: editor.insertText,
+        insertMindmap: editor.insertMindmap,
         focus: editor.focus,
       }))
       return <div data-testid="editor">{props.defaultValue}</div>
@@ -104,6 +105,7 @@ beforeEach(() => {
   pagesStore.fetchTree.mockResolvedValue(undefined)
   editor.markdown = undefined
   editor.insertText.mockReset()
+  editor.insertMindmap.mockReset()
   editor.focus.mockReset()
   api.get.mockReset()
   api.post.mockReset()
@@ -134,20 +136,10 @@ describe('NewPage template picker', () => {
     expect(screen.getByRole('heading', { name: 'New Page' })).toBeInTheDocument()
   })
 
-  it('offers a prefilled starter instead of templates for mindmaps', async () => {
+  it('offers no page type to choose: every page is an article', async () => {
     renderNew()
     await screen.findByText('Meeting notes')
-    const mindmap = screen.getByRole('button', { name: /Mindmap$/ })
-    fireEvent.click(mindmap)
-    expect(mindmap).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.queryByText('Meeting notes')).not.toBeInTheDocument()
-    expect(screen.getByText(/the viewer renders a mindmap/)).toBeInTheDocument()
-
-    fireEvent.click(screen.getByRole('button', { name: /Mindmap starter/ }))
-    expect(editor.props.defaultValue).toBe(MINDMAP_TEMPLATE)
-    expect(screen.getByText('Blank page')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Use template' }))
-    expect(screen.getByRole('heading', { name: 'New Page' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Mindmap/ })).not.toBeInTheDocument()
   })
 
   it('sends viewers back home', async () => {
@@ -179,7 +171,6 @@ describe('NewPage creating a page', () => {
       content_md: 'line one  \nline two',
       template_id: 7,
       parent_id: null,
-      page_type: 'document',
     })
     expect(pagesStore.fetchTree).toHaveBeenCalled()
   })
@@ -326,6 +317,18 @@ describe('NewPage embeds', () => {
     await screen.findByTestId('drawio')
     act(() => drawio.props.onClose())
     await waitFor(() => expect(screen.queryByTestId('drawio')).not.toBeInTheDocument())
+  })
+
+  it('inserts a mindmap block written in the mindmap dialog', async () => {
+    await startBlank()
+    act(() => editor.props.onMindmapOpen())
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Mindmap source' }), {
+      target: { value: '# Plan\n## Build' },
+    })
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    expect(editor.insertMindmap).toHaveBeenCalledWith({ content: '# Plan\n## Build', layout: 'lr' })
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
   it('inserts media picked from the library', async () => {

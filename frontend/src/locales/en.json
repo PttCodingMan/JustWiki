@@ -63,6 +63,7 @@
     "pageCreated": "{{actor}} created {{title}}",
     "pageDeleted": "{{actor}} deleted {{title}}",
     "reviewDue": "Time to review {{title}}",
+    "pageThanked": "{{actor}} thanked you for {{title}}",
     "fallback": "{{event}} {{title}}"
   },
   "theme": {
@@ -136,7 +137,14 @@
     "failedClear": "Failed to clear ACL"
   },
   "mindmap": {
-    "themeLabel": "Mindmap theme",
+    "blockModal": {
+      "insertTitle": "Insert mindmap",
+      "editTitle": "Edit mindmap",
+      "source": "Mindmap source",
+      "save": "Save",
+      "cancel": "Cancel"
+    },
+    "editBlock": "Edit mindmap",
     "layout": {
       "label": "Layout",
       "lr": "Left to right",
@@ -433,6 +441,7 @@
       "callout-tip": { "label": "Tip Callout", "desc": ":::tip block" },
       "callout-danger": { "label": "Danger Callout", "desc": ":::danger block" },
       "mermaid": { "label": "Mermaid Diagram", "desc": "Insert mermaid chart" },
+      "mindmap": { "label": "Mindmap", "desc": "Insert a mindmap drawn from headings or bullets" },
       "math": { "label": "Math Formula", "desc": "KaTeX math block" },
       "drawio": { "label": "Draw.io Diagram", "desc": "Insert Draw.io embed" },
       "media": { "label": "Media Library", "desc": "Pick from uploaded files" }
@@ -525,7 +534,6 @@
     "diagramLoading": "Loading diagram #{{id}}...",
     "diagramOverlay": "Click to edit in Draw.io",
     "preview": "Preview",
-    "mindmapPreview": "Mindmap preview",
     "showPreview": "Show preview",
     "hidePreview": "Hide preview",
     "cancel": "Cancel",
@@ -689,19 +697,10 @@
   },
   "newPage": {
     "title": "New Page",
-    "type": {
-      "document": "📄 Document",
-      "mindmap": "🧠 Mindmap"
-    },
-    "intro": {
-      "document": "Start from a template or blank page",
-      "mindmap": "Write markdown with headings or bullets — the viewer renders a mindmap."
-    },
+    "intro": "Start from a template or blank page",
     "starter": {
       "blank": "Blank Page",
-      "blankSub": "Start from scratch",
-      "mindmap": "Mindmap starter",
-      "mindmapSub": "Prefilled with a template outline"
+      "blankSub": "Start from scratch"
     },
     "parent": {
       "missing": "Parent page #{{id}} not found — will create as a root page.",
@@ -793,7 +792,10 @@
       "actions": "Actions"
     },
     "restore": "Restore",
-    "deleteForever": "Delete forever"
+    "deleteForever": "Delete forever",
+    "preview": "Preview",
+    "previewEmpty": "This page has no content.",
+    "close": "Close"
   },
   "searchResults": {
     "heading": "Search",
@@ -801,8 +803,7 @@
     "resultCount_other": "{{count}} results found",
     "all": "All",
     "searching": "Searching...",
-    "noResults": "No results found for \"{{q}}\"",
-    "mindmap": "Mind map"
+    "noResults": "No results found for \"{{q}}\""
   },
   "dashboard": {
     "title": "Dashboard",
@@ -832,12 +833,14 @@
       "version": "Version",
       "runtime": "Runtime",
       "usersSub": "{{count}} users",
-      "sqliteSub": "SQLite {{version}}"
+      "sqliteSub": "SQLite {{version}}",
+      "pythonValue": "Python {{version}}"
     },
     "version": {
       "upToDate": "Up to date",
       "latest": "Latest: {{version}}",
       "checkFailed": "Check failed",
+      "noRelease": "No release published yet",
       "disabled": "Update check disabled"
     }
   },
@@ -859,6 +862,19 @@
   },
   "appFooter": {
     "sourceCode": "View source on GitHub"
+  },
+  "thanks": {
+    "prompt": "Did this page help?",
+    "give": "Thank {{author}}",
+    "given": "You thanked {{author}}",
+    "withdraw": "Withdraw",
+    "seal": "",
+    "failed": "Could not send your thanks",
+    "withdrawFailed": "Could not withdraw your thanks",
+    "from": "{{names}} thanked you",
+    "fromMany": "{{first}}, {{second}} and {{rest}} others thanked you",
+    "showAll": "See all",
+    "listLabel": "Everyone who thanked you"
   },
   "review": {
     "settings": "Review settings",

@@ -8,9 +8,8 @@ import Editor from '../components/Editor/Editor'
 import { EditorModals, TitleInput } from '../components/Editor/EditorChrome'
 import { Notice } from '../components/ui'
 import useUnsavedWarning, { confirmDiscard } from '../hooks/useUnsavedWarning'
-import { useDrawio, useMediaPicker, useSaveShortcut } from '../hooks/useEditorPage'
+import { useDrawio, useMediaPicker, useMindmapBlock, useSaveShortcut } from '../hooks/useEditorPage'
 import { stripBrTags } from '../lib/markdown'
-import { MINDMAP_TEMPLATE } from '../lib/mindmap'
 
 function findNodeById(nodes, id) {
   for (const node of nodes) {
@@ -46,7 +45,6 @@ export default function NewPage() {
   )
   const [title, setTitle] = useState('')
   const [content, setContent] = useState('')
-  const [pageType, setPageType] = useState('document')
   const [templates, setTemplates] = useState([])
   const [selectedTemplate, setSelectedTemplate] = useState(null)
   const [showTemplates, setShowTemplates] = useState(true)
@@ -63,6 +61,7 @@ export default function NewPage() {
 
   const mediaPicker = useMediaPicker(editorRef)
   const drawio = useDrawio(editorRef)
+  const mindmapBlock = useMindmapBlock(editorRef)
 
   useUnsavedWarning(dirty, t('pageEdit.unsavedWarning'))
 
@@ -94,10 +93,7 @@ export default function NewPage() {
 
   const skipTemplates = () => {
     setSelectedTemplate(null)
-    // Mindmaps without a starter skeleton are easy to get wrong (the
-    // parser requires at least one heading or bullet). Prefilling gives
-    // new users a working page they can edit away from.
-    setContent(pageType === 'mindmap' ? MINDMAP_TEMPLATE : '')
+    setContent('')
     setEditorKey((k) => k + 1)
     setShowTemplates(false)
   }
@@ -113,7 +109,6 @@ export default function NewPage() {
         content_md: stripBrTags(liveMarkdown != null ? liveMarkdown : content),
         template_id: selectedTemplate?.id,
         parent_id: parentMissing ? null : parentId,
-        page_type: pageType,
       })
       // Refresh the sidebar in the background; the new row shows up (and its
       // ancestors expand) as soon as the tree arrives.
@@ -125,7 +120,7 @@ export default function NewPage() {
       setError(err?.response?.data?.detail || err.message || t('newPage.createFailed'))
       setSaving(false)
     }
-  }, [title, content, saving, selectedTemplate, parentId, parentMissing, pageType, createPage, fetchTree, navigate, t])
+  }, [title, content, saving, selectedTemplate, parentId, parentMissing, createPage, fetchTree, navigate, t])
 
   useSaveShortcut(handleSave)
 
@@ -172,25 +167,7 @@ export default function NewPage() {
         <h1 className="font-display text-[2.6rem] sm:text-[3.6rem] leading-[1.02] tracking-[-0.025em] text-text mb-8">{t('newPage.title')}</h1>
         {parentHint}
 
-        <div className="inline-flex p-1 mb-6 rounded-xl bg-surface-hover/70 ring-1 ring-inset ring-hairline">
-          {['document', 'mindmap'].map((type) => (
-            <button
-              key={type}
-              type="button"
-              onClick={() => setPageType(type)}
-              aria-pressed={pageType === type}
-              className={`h-8 px-4 rounded-[9px] text-[13px] font-medium transition-all duration-200 ${
-                pageType === type ? 'bg-surface text-text shadow-sm' : 'text-text-secondary hover:text-text'
-              }`}
-            >
-              {t(`newPage.type.${type}`)}
-            </button>
-          ))}
-        </div>
-
-        <p className="text-text-secondary mb-6">
-          {pageType === 'mindmap' ? t('newPage.intro.mindmap') : t('newPage.intro.document')}
-        </p>
+        <p className="text-text-secondary mb-6">{t('newPage.intro')}</p>
         <div className="grid sm:grid-cols-2 gap-3 mb-4">
           <button
             onClick={skipTemplates}
@@ -199,14 +176,10 @@ export default function NewPage() {
             <span className="mb-4 w-10 h-10 rounded-xl flex items-center justify-center bg-primary text-primary-text shadow-sm transition-transform duration-300 group-hover:rotate-90" style={{ transitionTimingFunction: 'var(--ease-spring)' }}>
               <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
             </span>
-            <div className="font-semibold text-text">
-              {pageType === 'mindmap' ? t('newPage.starter.mindmap') : t('newPage.starter.blank')}
-            </div>
-            <div className="text-sm text-text-secondary mt-1">
-              {pageType === 'mindmap' ? t('newPage.starter.mindmapSub') : t('newPage.starter.blankSub')}
-            </div>
+            <div className="font-semibold text-text">{t('newPage.starter.blank')}</div>
+            <div className="text-sm text-text-secondary mt-1">{t('newPage.starter.blankSub')}</div>
           </button>
-          {pageType === 'document' && templates.map((tmpl) => (
+          {templates.map((tmpl) => (
             <button
               key={tmpl.id}
               onClick={() => selectTemplate(tmpl)}
@@ -270,11 +243,13 @@ export default function NewPage() {
           onChange={setContent}
           onDrawioOpen={drawio.onOpen}
           onMediaPickerOpen={mediaPicker.onOpen}
+          onMindmapOpen={mindmapBlock.onOpen}
+          onMindmapEdit={mindmapBlock.edit}
           onTabOut={handleEditorTabOut}
         />
       </div>
 
-      <EditorModals drawio={drawio} mediaPicker={mediaPicker} />
+      <EditorModals drawio={drawio} mediaPicker={mediaPicker} mindmap={mindmapBlock} />
     </div>
   )
 }

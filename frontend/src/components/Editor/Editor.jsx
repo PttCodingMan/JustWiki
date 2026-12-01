@@ -1,4 +1,5 @@
-import { useEffect, useRef, forwardRef, useImperativeHandle } from 'react'
+import { useEffect, useRef, useState, forwardRef, useImperativeHandle } from 'react'
+import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { Editor as MilkdownEditor, rootCtx, defaultValueCtx, commandsCtx, serializerCtx, editorViewCtx } from '@milkdown/kit/core'
 import { commonmark, headingSchema, blockquoteSchema, hrSchema, bulletListSchema, orderedListSchema, codeBlockSchema, insertImageCommand } from '@milkdown/kit/preset/commonmark'
@@ -19,6 +20,10 @@ import { tableTooltip } from './tableTooltip'
 import { tablePasteExpand } from './tablePasteExpand'
 import { isStrayPostCompositionEnter, NO_COMPOSITION } from './imeGuard'
 import { createChangeEmitter } from './changeEmitter'
+import { codeBlockWithMeta } from './codeBlockMeta'
+import { insertMindmapBlock, replaceMindmapBlockAt } from './mindmapBlock'
+import { createMindmapNodeViews, mindmapKeys, mindmapTrailingParagraph, selectMindmapAt } from './mindmapNodeView'
+import MindmapView from '../MindmapView'
 
 const SLASH_ITEM_DEFS = [
   { id: 'h1', icon: 'H1' },
@@ -34,6 +39,7 @@ const SLASH_ITEM_DEFS = [
   { id: 'callout-tip', icon: '\u2713' },
   { id: 'callout-danger', icon: '\u2715' },
   { id: 'mermaid', icon: '\u25C7' },
+  { id: 'mindmap', icon: '\u2442' },
   { id: 'math', icon: '\u03A3' },
   { id: 'drawio', icon: '\u25A1' },
   { id: 'media', icon: '\u{1F5BC}' },
@@ -48,7 +54,7 @@ function buildSlashItems(t) {
   }))
 }
 
-function executeSlashCommand(ctx, id, view, drawioHandlerRef, mediaHandlerRef) {
+function executeSlashCommand(ctx, id, view, drawioHandlerRef, mediaHandlerRef, mindmapHandlerRef) {
   const commands = ctx.get(commandsCtx)
   commands.call(clearTextInCurrentBlockCommand.key)
 
@@ -89,6 +95,11 @@ function executeSlashCommand(ctx, id, view, drawioHandlerRef, mediaHandlerRef) {
     return
   }
 
+  if (id === 'mindmap') {
+    if (mindmapHandlerRef?.current) mindmapHandlerRef.current()
+    return
+  }
+
   switch (id) {
     case 'h1':
       commands.call(setBlockTypeCommand.key, { nodeType: headingSchema.type(ctx), attrs: { level: 1 } })
@@ -118,11 +129,12 @@ function executeSlashCommand(ctx, id, view, drawioHandlerRef, mediaHandlerRef) {
 }
 
 class SlashMenuView {
-  constructor(ctx, view, drawioHandlerRef, editorViewRef, mediaHandlerRef, items) {
+  constructor(ctx, view, drawioHandlerRef, editorViewRef, mediaHandlerRef, mindmapHandlerRef, items) {
     this.ctx = ctx
     this.view = view
     this.drawioHandlerRef = drawioHandlerRef
     this.mediaHandlerRef = mediaHandlerRef
+    this.mindmapHandlerRef = mindmapHandlerRef
     this.editorViewRef = editorViewRef
     this.items = items
     editorViewRef.current = view
@@ -187,7 +199,7 @@ class SlashMenuView {
       event.preventDefault()
       const item = this.filteredItems[this.selectedIndex]
       if (item) {
-        executeSlashCommand(this.ctx, item.id, this.view, this.drawioHandlerRef, this.mediaHandlerRef)
+        executeSlashCommand(this.ctx, item.id, this.view, this.drawioHandlerRef, this.mediaHandlerRef, this.mindmapHandlerRef)
         this.provider.hide()
       }
       return true
@@ -218,7 +230,7 @@ class SlashMenuView {
       el.addEventListener('mousedown', (e) => {
         e.preventDefault()
         e.stopPropagation()
-        executeSlashCommand(this.ctx, item.id, this.view, this.drawioHandlerRef, this.mediaHandlerRef)
+        executeSlashCommand(this.ctx, item.id, this.view, this.drawioHandlerRef, this.mediaHandlerRef, this.mindmapHandlerRef)
         this.provider.hide()
       })
       this.content.appendChild(el)
@@ -485,7 +497,17 @@ class MentionMenu extends CursorMenu {
 
 const mentionPluginKey = new PluginKey('mention-autocomplete')
 
-const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeDelay, onDrawioOpen, onMediaPickerOpen, onTabOut, pageSlug = null }, ref) {
+/** A ```mindmap block as the editor shows it: the drawn map, clicked to edit. */
+function EditorMindmap({ block, onEdit }) {
+  const { t } = useTranslation()
+  return (
+    <div role="button" aria-label={t('mindmap.editBlock')} title={t('mindmap.editBlock')} className="cursor-pointer" onClick={onEdit}>
+      <MindmapView content={block.content} layout={block.layout} />
+    </div>
+  )
+}
+
+const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeDelay, onDrawioOpen, onMediaPickerOpen, onMindmapOpen, onMindmapEdit, onTabOut, pageSlug = null }, ref) {
   const { t } = useTranslation()
   const editorRef = useRef(null)
   const containerRef = useRef(null)
@@ -493,6 +515,11 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
   const changeDelayRef = useRef(changeDelay)
   const drawioHandlerRef = useRef(onDrawioOpen)
   const mediaHandlerRef = useRef(onMediaPickerOpen)
+  const mindmapHandlerRef = useRef(onMindmapOpen)
+  const onMindmapEditRef = useRef(onMindmapEdit)
+  const mindmapPosOfRef = useRef(null)
+  // id -> { dom, block } for every ```mindmap block the editor currently draws
+  const [mindmapNodes, setMindmapNodes] = useState({})
   const onTabOutRef = useRef(onTabOut)
   const editorViewRef = useRef(null)
   // The slash menu and wikilink menu both render plain DOM (not React),
@@ -533,6 +560,14 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
   }, [onMediaPickerOpen])
 
   useEffect(() => {
+    mindmapHandlerRef.current = onMindmapOpen || null
+  }, [onMindmapOpen])
+
+  useEffect(() => {
+    onMindmapEditRef.current = onMindmapEdit || null
+  }, [onMindmapEdit])
+
+  useEffect(() => {
     onTabOutRef.current = onTabOut || null
   }, [onTabOut])
 
@@ -548,6 +583,16 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
       const view = editorViewRef.current
       if (!view) return
       view.focus()
+    },
+    insertMindmap(block) {
+      const view = editorViewRef.current
+      if (!view) return
+      insertMindmapBlock(view, block)
+    },
+    updateMindmap(id, block) {
+      const view = editorViewRef.current
+      if (!view) return
+      replaceMindmapBlockAt(view, mindmapPosOfRef.current?.(id), block)
     },
     getMarkdown() {
       const editor = editorRef.current
@@ -566,6 +611,18 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
 
     let cancelled = false
     const slash = slashFactory('slash-menu')
+    const mindmapNodeViews = createMindmapNodeViews({
+      mount: (id, dom, block) => setMindmapNodes((prev) => ({ ...prev, [id]: { dom, block } })),
+      update: (id, block) =>
+        setMindmapNodes((prev) => (prev[id] ? { ...prev, [id]: { ...prev[id], block } } : prev)),
+      unmount: (id) =>
+        setMindmapNodes((prev) => {
+          const next = { ...prev }
+          delete next[id]
+          return next
+        }),
+    })
+    mindmapPosOfRef.current = mindmapNodeViews.posOf
 
     // Create wikilink plugin per editor instance to avoid stale DOM references
     const wikilinkMenu = new WikilinkMenu(wikilinkEmptyRef.current)
@@ -799,7 +856,7 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
           let slashMenuView = null
           ctx.set(slash.key, {
             view: (editorView) => {
-              slashMenuView = new SlashMenuView(ctx, editorView, drawioHandlerRef, editorViewRef, mediaHandlerRef, slashItemsRef.current)
+              slashMenuView = new SlashMenuView(ctx, editorView, drawioHandlerRef, editorViewRef, mediaHandlerRef, mindmapHandlerRef, slashItemsRef.current)
               return slashMenuView
             },
             props: {
@@ -811,6 +868,10 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
         })
         .use(tablePasteExpand)
         .use(commonmark)
+        .use(codeBlockWithMeta)
+        .use(mindmapNodeViews.view)
+        .use(mindmapTrailingParagraph)
+        .use(mindmapKeys)
         .use(gfm)
         .use(math)
         .use(calloutDecorations)
@@ -892,7 +953,22 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
   }, [])
 
   return (
-    <div className="milkdown" ref={containerRef} />
+    <>
+      <div className="milkdown" ref={containerRef} />
+      {Object.entries(mindmapNodes).map(([id, { dom, block }]) =>
+        createPortal(
+          <EditorMindmap
+            block={block}
+            onEdit={() => {
+              if (editorViewRef.current) selectMindmapAt(editorViewRef.current, mindmapPosOfRef.current?.(id))
+              onMindmapEditRef.current?.(id, block)
+            }}
+          />,
+          dom,
+          id,
+        ),
+      )}
+    </>
   )
 })
 

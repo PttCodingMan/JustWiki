@@ -22,8 +22,8 @@ JustWiki is a lightweight, self-hosted wiki for small teams. It is Markdown-firs
 - [[en-links|Links & Embeds]] — wikilinks, backlinks, transclusion, @mentions
 
 **Organizing & browsing**
-- [[en-organize|Organizing Pages]] — hierarchy, tags, templates, page types
-- [[en-mindmap|Mindmap Page]] — a live mindmap page example
+- [[en-organize|Organizing Pages]] — hierarchy, tags, templates
+- [[en-mindmap|Mindmap Example]] — a live mindmap block in an article
 - [[en-browse|Search & Browse]] — full-text search, graph, activity, bookmarks, themes, language
 
 **Teams**

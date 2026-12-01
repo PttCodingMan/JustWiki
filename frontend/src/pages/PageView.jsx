@@ -14,6 +14,7 @@ import Comments from '../components/Comments'
 import ConfirmDialog from '../components/ConfirmDialog'
 import AclManager from '../components/AclManager'
 import { ReviewBanner, ReviewSettingsDialog } from '../components/PageReview'
+import PageThanks from '../components/PageThanks'
 import { stripBrTags } from '../lib/markdown'
 import api from '../api/client'
 import { IS_DEMO } from '../lib/demoApi'
@@ -512,6 +513,14 @@ export default function PageView() {
         </header>
 
         <PageBody page={page} onHeadings={handleHeadings} />
+
+        <PageThanks
+          key={page.id}
+          slug={slug}
+          authorName={page.author_name}
+          thanks={page.thanks}
+          onError={setToast}
+        />
 
         {/* Backlinks */}
         {backlinks.length > 0 && (

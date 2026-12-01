@@ -16,6 +16,7 @@ const items = [
   { id: 3, event: 'page.deleted', actor_name: 'Bo', page_title: null, page_slug: null, created_at: T, read_at: null },
   { id: 4, event: 'page.review_due', page_title: 'Old', page_slug: 'old1', created_at: T, read_at: T },
   { id: 5, event: 'custom.thing', page_title: 'X', page_slug: 'x1', created_at: T, read_at: T },
+  { id: 6, event: 'page.thanked', actor_name: 'Cy', page_title: 'Guide', page_slug: 'g1', created_at: T, read_at: null },
 ]
 
 function Location() {
@@ -66,6 +67,7 @@ describe('NotificationBell', () => {
     expect(screen.getByText('Bo deleted')).toBeInTheDocument()
     expect(screen.getByText('Time to review “Old”')).toBeInTheDocument()
     expect(screen.getByText('custom.thing “X”')).toBeInTheDocument()
+    expect(screen.getByText('Cy thanked you for “Guide”')).toBeInTheDocument()
     expect(bell()).toHaveAttribute('aria-expanded', 'true')
   })
 

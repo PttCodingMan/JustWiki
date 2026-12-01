@@ -13,6 +13,7 @@ from urllib.parse import urlsplit, urlunsplit
 import httpx
 
 from app.database import write_transaction
+from app.services.acl import resolve_page_permission
 
 logger = logging.getLogger("justwiki.notifications")
 
@@ -217,6 +218,47 @@ async def notify_review_due(db, page: dict, recipient_ids: list[int], changes: d
         await _fire_webhooks(db, event, _payload(event, page, None, changes))
     except Exception as exc:  # pragma: no cover — guardrail
         logger.warning("notify_review_due failed: %s", exc)
+
+
+PAGE_THANKED = "page.thanked"
+
+
+async def notify_page_thanked(db, page: dict, actor: dict) -> None:
+    """通知頁面作者：``actor`` 向他道謝。
+
+    必須在呼叫端的 write_transaction 裡執行，存在檢查和寫入才會看到同一份狀態。
+    """
+    # 道謝是私人訊息，只寫站內通知，不送 webhook。
+    # 同一位讀者對同一頁，作者清單裡最多一則：已有（不論已讀未讀）就不再發，
+    # 反覆按「道謝／收回」才不會洗版。
+    author_id = page["created_by"]
+    try:
+        existing = await db.execute_fetchall(
+            """SELECT 1 FROM notifications
+               WHERE user_id = ? AND page_id = ? AND actor_id = ? AND event = ?""",
+            (author_id, page["id"], actor["id"], PAGE_THANKED),
+        )
+        if existing:
+            return
+        rows = await db.execute_fetchall(
+            "SELECT id, role FROM users WHERE id = ? AND deleted_at IS NULL AND is_active = 1",
+            (author_id,),
+        )
+        if not rows or await resolve_page_permission(db, dict(rows[0]), page["id"]) == "none":
+            return
+        await _insert_notifications(db, [author_id], PAGE_THANKED, page, actor["id"])
+    except Exception as exc:  # pragma: no cover — guardrail
+        logger.warning("notify_page_thanked failed: %s", exc)
+
+
+async def withdraw_thanks_notification(db, page_id: int, actor_id: int) -> None:
+    # 作者還沒讀的就一起刪掉；已讀的留著，之後再道謝也不會重發。
+    async with write_transaction(db):
+        await db.execute(
+            """DELETE FROM notifications
+               WHERE page_id = ? AND actor_id = ? AND event = ? AND read_at IS NULL""",
+            (page_id, actor_id, PAGE_THANKED),
+        )
 
 
 async def _post_many(urls: list[str], payload: dict) -> None:

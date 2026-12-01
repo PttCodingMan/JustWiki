@@ -1,3 +1,8 @@
+# Mindmap Example
+
+This is a regular article holding one mindmap block: an overview of JustWiki written as Markdown headings. Edit this page and click the map to see its source. For the syntax, see [[en-rich-content|Rich Content]].
+
+```mindmap lr
 # JustWiki Feature Overview
 
 ## Editing Experience
@@ -54,3 +59,4 @@
 ### MCP Server at /mcp
 ### Permission-aware
 ### Claude Code / Cursor
+```

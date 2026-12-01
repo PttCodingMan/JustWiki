@@ -62,6 +62,7 @@
     "pageCreated": "{{actor}} 建立了 {{title}}",
     "pageDeleted": "{{actor}} 刪除了 {{title}}",
     "reviewDue": "{{title}} 該複查了",
+    "pageThanked": "{{actor}} 謝謝你寫的 {{title}}",
     "fallback": "{{event}} {{title}}"
   },
   "theme": {
@@ -134,7 +135,14 @@
     "failedClear": "清除權限失敗"
   },
   "mindmap": {
-    "themeLabel": "心智圖主題",
+    "blockModal": {
+      "insertTitle": "插入心智圖",
+      "editTitle": "編輯心智圖",
+      "source": "心智圖內容",
+      "save": "儲存",
+      "cancel": "取消"
+    },
+    "editBlock": "編輯心智圖",
     "layout": {
       "label": "佈局",
       "lr": "向右展開",
@@ -431,6 +439,7 @@
       "callout-tip": { "label": "小提示", "desc": ":::tip 區塊" },
       "callout-danger": { "label": "危險提示", "desc": ":::danger 區塊" },
       "mermaid": { "label": "Mermaid 圖表", "desc": "插入 mermaid 圖" },
+      "mindmap": { "label": "心智圖", "desc": "插入由標題或清單畫成的心智圖" },
       "math": { "label": "數學公式", "desc": "KaTeX 數學區塊" },
       "drawio": { "label": "Draw.io 圖表", "desc": "插入 Draw.io 嵌入" },
       "media": { "label": "媒體庫", "desc": "從已上傳檔案中選擇" }
@@ -523,7 +532,6 @@
     "diagramLoading": "載入圖表 #{{id}}…",
     "diagramOverlay": "點擊以在 Draw.io 中編輯",
     "preview": "預覽",
-    "mindmapPreview": "心智圖預覽",
     "showPreview": "顯示預覽",
     "hidePreview": "隱藏預覽",
     "cancel": "取消",
@@ -687,19 +695,10 @@
   },
   "newPage": {
     "title": "新增頁面",
-    "type": {
-      "document": "📄 文件",
-      "mindmap": "🧠 心智圖"
-    },
-    "intro": {
-      "document": "從範本或空白頁面開始",
-      "mindmap": "用 Markdown 標題或項目符號撰寫，預覽會渲染成心智圖。"
-    },
+    "intro": "從範本或空白頁面開始",
     "starter": {
       "blank": "空白頁面",
-      "blankSub": "從頭開始撰寫",
-      "mindmap": "心智圖起始",
-      "mindmapSub": "預填的範本大綱"
+      "blankSub": "從頭開始撰寫"
     },
     "parent": {
       "missing": "找不到父頁面 #{{id}}，將以根頁面建立。",
@@ -791,7 +790,10 @@
       "actions": "操作"
     },
     "restore": "還原",
-    "deleteForever": "永久刪除"
+    "deleteForever": "永久刪除",
+    "preview": "預覽",
+    "previewEmpty": "此頁面沒有內容。",
+    "close": "關閉"
   },
   "searchResults": {
     "heading": "搜尋",
@@ -799,8 +801,7 @@
     "resultCount_other": "找到 {{count}} 筆結果",
     "all": "全部",
     "searching": "搜尋中…",
-    "noResults": "找不到「{{q}}」的結果",
-    "mindmap": "心智圖"
+    "noResults": "找不到「{{q}}」的結果"
   },
   "dashboard": {
     "title": "儀表板",
@@ -830,12 +831,14 @@
       "version": "版本",
       "runtime": "執行環境",
       "usersSub": "{{count}} 位使用者",
-      "sqliteSub": "SQLite {{version}}"
+      "sqliteSub": "SQLite {{version}}",
+      "pythonValue": "Python {{version}}"
     },
     "version": {
       "upToDate": "已是最新",
       "latest": "最新版：{{version}}",
       "checkFailed": "檢查失敗",
+      "noRelease": "尚未發佈正式版本",
       "disabled": "已停用更新檢查"
     }
   },
@@ -857,6 +860,19 @@
   },
   "appFooter": {
     "sourceCode": "在 GitHub 檢視原始碼"
+  },
+  "thanks": {
+    "prompt": "這篇幫上忙了？",
+    "give": "向 {{author}} 道謝",
+    "given": "已向 {{author}} 道謝",
+    "withdraw": "收回",
+    "seal": "謝",
+    "failed": "道謝沒有送出",
+    "withdrawFailed": "收回道謝失敗",
+    "from": "{{names}} 向你道謝",
+    "fromMany": "{{first}}、{{second}} 等 {{total}} 人向你道謝",
+    "showAll": "查看名單",
+    "listLabel": "向你道謝的人"
   },
   "review": {
     "settings": "複查設定",

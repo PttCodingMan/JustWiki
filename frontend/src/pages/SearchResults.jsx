@@ -109,9 +109,6 @@ export default function SearchResults() {
               >
                 <div className="flex items-baseline gap-3">
                   <span className="font-semibold text-[17px] text-text group-hover:text-primary transition-colors">{r.title}</span>
-                  {r.page_type === 'mindmap' && (
-                    <span className="shrink-0 text-xs text-text-secondary">{t('searchResults.mindmap')}</span>
-                  )}
                 </div>
                 <div
                   className="text-[15px] leading-relaxed text-text-secondary mt-1.5 line-clamp-2"

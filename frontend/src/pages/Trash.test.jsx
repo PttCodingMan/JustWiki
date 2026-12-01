@@ -6,6 +6,9 @@ let authStore = { user: { id: 1, role: 'admin' } }
 const pagesStore = { fetchTree: vi.fn() }
 vi.mock('../store/useAuth', () => ({ default: () => authStore }))
 vi.mock('../store/usePages', () => ({ default: (sel) => (sel ? sel(pagesStore) : pagesStore) }))
+vi.mock('../components/Viewer/MarkdownViewer', () => ({
+  default: ({ content }) => <div data-testid="md-viewer">{content}</div>,
+}))
 vi.mock('../api/client', () => ({
   default: { get: vi.fn(), post: vi.fn(), delete: vi.fn() },
 }))
@@ -21,9 +24,17 @@ const items = [
     author_name: 'Alice',
     author_username: 'alice',
     deleted_at: '2026-11-20T10:00:00',
+    content_md: '# Plan\n\nkeep this?',
   },
-  { id: 2, slug: 'bbbb2222', title: 'Imported', author_name: 'Legacy', author_username: null, deleted_at: null },
-  { id: 3, slug: 'cccc3333', title: 'Orphan', author_name: null, deleted_at: '2026-11-21T10:00:00' },
+  { id: 2, slug: 'bbbb2222', title: 'Imported', author_name: 'Legacy', author_username: null, deleted_at: null, content_md: '   ' },
+  {
+    id: 3,
+    slug: 'cccc3333',
+    title: 'Orphan',
+    author_name: null,
+    deleted_at: '2026-11-21T10:00:00',
+    content_md: '# Root',
+  },
 ]
 
 function renderTrash() {
@@ -162,5 +173,83 @@ describe('Trash', () => {
     await screen.findByText('Old plan')
     fireEvent.click(screen.getByRole('button', { name: '← Back' }))
     expect(await screen.findByText('previous page')).toBeInTheDocument()
+  })
+
+  describe('preview', () => {
+    function openPreview(title) {
+      fireEvent.click(within(row(title)).getByRole('button', { name: title }))
+      return screen.getByRole('dialog')
+    }
+
+    it('shows a trashed page\'s content without restoring it', async () => {
+      renderTrash()
+      await screen.findByText('Old plan')
+      const dialog = openPreview('Old plan')
+      expect(within(dialog).getByRole('heading', { name: 'Old plan' })).toBeInTheDocument()
+      expect(within(dialog).getByTestId('md-viewer')).toHaveTextContent('keep this?')
+      expect(within(dialog).getByText(/Alice ·/)).toBeInTheDocument()
+      expect(api.post).not.toHaveBeenCalled()
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+
+    it('closes on Escape', async () => {
+      renderTrash()
+      await screen.findByText('Old plan')
+      openPreview('Old plan')
+      fireEvent.keyDown(document, { key: 'Escape' })
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+
+    it('says when the page is empty', async () => {
+      renderTrash()
+      await screen.findByText('Imported')
+      const dialog = openPreview('Imported')
+      expect(within(dialog).getByText('This page has no content.')).toBeInTheDocument()
+      expect(within(dialog).getByText(/Deleted: —/)).toBeInTheDocument()
+    })
+
+    it('restores from the preview and closes it', async () => {
+      api.post.mockResolvedValue({})
+      renderTrash()
+      await screen.findByText('Old plan')
+      const dialog = openPreview('Old plan')
+      api.get.mockResolvedValue({ data: { items: items.slice(1) } })
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Restore' }))
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      expect(api.post).toHaveBeenCalledWith('/trash/aaaa1111/restore')
+      await waitFor(() => expect(screen.queryByText('Old plan')).not.toBeInTheDocument())
+    })
+
+    it('keeps the preview open when the restore fails', async () => {
+      api.post.mockRejectedValueOnce({ response: { data: { detail: 'No write access' } } })
+      renderTrash()
+      await screen.findByText('Old plan')
+      const dialog = openPreview('Old plan')
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Restore' }))
+      expect(await screen.findByText('No write access')).toBeInTheDocument()
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+    })
+
+    it('purges from the preview after confirmation', async () => {
+      vi.spyOn(window, 'confirm').mockReturnValue(true)
+      api.delete.mockResolvedValue({})
+      renderTrash()
+      await screen.findByText('Old plan')
+      const dialog = openPreview('Old plan')
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Delete forever' }))
+      await waitFor(() => expect(api.delete).toHaveBeenCalledWith('/trash/aaaa1111'))
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    })
+
+    it('hides permanent deletion from non-admins', async () => {
+      authStore = { user: { id: 2, role: 'editor' } }
+      renderTrash()
+      await screen.findByText('Old plan')
+      const dialog = openPreview('Old plan')
+      expect(within(dialog).queryByRole('button', { name: 'Delete forever' })).not.toBeInTheDocument()
+      expect(within(dialog).getByRole('button', { name: 'Restore' })).toBeInTheDocument()
+    })
   })
 })

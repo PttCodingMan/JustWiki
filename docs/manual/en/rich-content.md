@@ -61,6 +61,32 @@ sequenceDiagram
     Wiki-->>User: Saved
 ```
 
+## Mindmap blocks
+
+A code block tagged `mindmap` draws a mindmap inside the article, with Markdown headings or bullets setting the levels. A single `#` heading becomes the centre node; otherwise the centre reads "Mindmap". Nodes can carry images from the media library (`![alt](/api/media/...)`); click one to enlarge it. Put a layout after the tag: `lr` (left to right, the default), `rl` (right to left) or `radial`.
+
+````
+```mindmap radial
+# Release
+## Build
+### Write tests
+### Implement
+## Review
+## Ship
+```
+````
+
+```mindmap radial
+# Release
+## Build
+### Write tests
+### Implement
+## Review
+## Ship
+```
+
+Type `/mindmap` in the editor to open the mindmap dialog: source on the left, live preview on the right; Tab / Shift+Tab indent and outdent list lines. The editor draws the mindmap too; click it to reopen the dialog. For a bigger example, see the [[en-mindmap|Mindmap Example]].
+
 ## Math (KaTeX)
 
 Inline math uses single dollar signs: `$E = mc^2$` → $E = mc^2$

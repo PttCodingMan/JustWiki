@@ -30,15 +30,6 @@ Pick a template when creating a page to keep team docs consistent. Four ship by 
 
 Admins can add, edit and delete templates in **Admin → Templates**; the whole team shares the same set.
 
-## Page types
-
-When creating a page, choose its type:
-
-- **📄 Document** — a regular Markdown page
-- **🧠 Mindmap** — written as Markdown headings or bullet lists and rendered as a mindmap. Readers can switch its color theme and layout (expand right, expand left, radial)
-
-See the [[en-mindmap|mindmap page example]].
-
 ## Deleting and the Trash
 
 Deleted pages aren't gone right away — they move to **Trash** (in the sidebar):

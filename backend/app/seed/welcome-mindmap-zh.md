@@ -1,3 +1,4 @@
+```mindmap lr
 # JustWiki 功能總覽
 
 ## 編輯體驗
@@ -54,3 +55,4 @@
 ### /mcp 伺服器
 ### 權限敏感
 ### Claude Code / Cursor
+```

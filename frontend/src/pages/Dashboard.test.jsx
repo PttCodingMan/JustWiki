@@ -22,7 +22,7 @@ function makeStats(overrides = {}) {
     user_count: 7,
     app_version: '1.4.0',
     latest_version: '1.4.0',
-    check_updates_enabled: true,
+    update_check_status: 'ok',
     python_version: '3.12.1',
     sqlite_version: '3.45.0',
     storage: {
@@ -88,7 +88,7 @@ describe('Dashboard', () => {
     expect(screen.getByText('7 users')).toBeInTheDocument()
     expect(screen.getByText('1.4.0')).toBeInTheDocument()
     expect(screen.getByText('Up to date')).toBeInTheDocument()
-    expect(screen.getByText('3.12.1')).toBeInTheDocument()
+    expect(screen.getByText('Python 3.12.1')).toBeInTheDocument()
     expect(screen.getByText('SQLite 3.45.0')).toBeInTheDocument()
   })
 
@@ -158,8 +158,9 @@ describe('Dashboard', () => {
 
   it.each([
     [{ latest_version: '2.0.0' }, 'Latest: 2.0.0'],
-    [{ latest_version: null, check_updates_enabled: true }, 'Check failed'],
-    [{ latest_version: null, check_updates_enabled: false }, 'Update check disabled'],
+    [{ latest_version: null, update_check_status: 'failed' }, 'Check failed'],
+    [{ latest_version: null, update_check_status: 'no_release' }, 'No release published yet'],
+    [{ latest_version: null, update_check_status: 'disabled' }, 'Update check disabled'],
   ])('describes the version status for %o', async (overrides, expected) => {
     api.get.mockResolvedValue({ data: makeStats(overrides) })
     render(<Dashboard />)

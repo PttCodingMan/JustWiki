@@ -267,13 +267,9 @@ JustWiki ships with multiple built-in themes (Light, Dark, Lavender, Forest, and
 
 ---
 
-## Page Types
+## Mindmaps
 
-Beyond plain Markdown document pages, JustWiki supports other page types:
-
-- **Mindmap** — renders Markdown headings or bullet lists into a left-to-right mindmap on the fly; readers can switch color palettes
-
-When creating a page, toggle **📄 Document / 🧠 Mindmap** at the top. Example: [[welcome-mindmap|JustWiki Feature Mindmap]]
+Type `/mindmap` in the editor to drop a mindmap into any page: write headings or bullets, pick a layout, and it is drawn right inside the article. Click it in the editor to change it. Example: [[welcome-mindmap|JustWiki Feature Mindmap]]
 
 ---
 
