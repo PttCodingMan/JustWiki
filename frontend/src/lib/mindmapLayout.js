@@ -216,16 +216,17 @@ export function buildOrthogonalEdge(x0, y0, x1, y1, radius) {
   if (y0 === y1) return `M${fmt(x0)},${fmt(y0)} L${fmt(x1)},${fmt(y1)}`
   const mx = (x0 + x1) / 2
   const sign = y1 > y0 ? 1 : -1
+  const hSign = x1 > x0 ? 1 : -1
   const r = Math.max(
     0,
     Math.min(radius, Math.abs(mx - x0), Math.abs(mx - x1), Math.abs(y1 - y0) / 2),
   )
   return [
     `M${fmt(x0)},${fmt(y0)}`,
-    `L${fmt(mx - r)},${fmt(y0)}`,
+    `L${fmt(mx - hSign * r)},${fmt(y0)}`,
     `Q${fmt(mx)},${fmt(y0)} ${fmt(mx)},${fmt(y0 + sign * r)}`,
     `L${fmt(mx)},${fmt(y1 - sign * r)}`,
-    `Q${fmt(mx)},${fmt(y1)} ${fmt(mx + r)},${fmt(y1)}`,
+    `Q${fmt(mx)},${fmt(y1)} ${fmt(mx + hSign * r)},${fmt(y1)}`,
     `L${fmt(x1)},${fmt(y1)}`,
   ].join(' ')
 }

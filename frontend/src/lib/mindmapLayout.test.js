@@ -76,6 +76,13 @@ describe('buildEdgePath', () => {
     expect(up).toContain('Q50,0 56,0')
   })
 
+  it('bends toward the child when the edge runs right to left', () => {
+    const d = buildEdgePath(100, 0, 0, 80, 6)
+    expect(d).toContain('L56,0') // mx + r：從右邊進入轉角
+    expect(d).toContain('Q50,80 44,80') // 轉角後繼續往左
+    expect(d).toContain('L0,80')
+  })
+
   it('clamps radius so it never exceeds half the vertical drop', () => {
     // |y1 - y0|/2 = 1, radius 6 → clamped to 1.
     const d = buildEdgePath(0, 0, 100, 2, 6)
