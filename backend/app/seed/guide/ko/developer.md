@@ -113,34 +113,7 @@ curl -X PUT https://wiki.example.com/api/pages/aB3xK9pQ \
 
 ## MCP
 
-JustWiki는 `/mcp`에서 [MCP](https://modelcontextprotocol.io/)(Streamable HTTP)를 제공하므로, Claude Code나 Cursor 같은 AI 도구가 위키를 직접 검색하고 읽을 수 있습니다. 인증에는 위의 API 토큰을 사용하며, 도구는 토큰 소유자로 실행되어 그 사용자가 읽을 수 있는 페이지만 봅니다.
-
-Claude Code에서는:
-
-```bash
-claude mcp add --transport http justwiki https://wiki.example.com/mcp \
-  --header "Authorization: Bearer jwk_xxxxxxxx"
-```
-
-다른 클라이언트에서는 MCP 서버 URL을 `https://wiki.example.com/mcp`로 지정하고 같은 `Authorization` 헤더를 추가하세요. 현재는 사용자 지정 헤더를 보낼 수 있는 클라이언트만 지원하며, OAuth 로그인은 지원하지 않습니다.
-
-도구:
-
-| 도구 | 하는 일 |
-|------|---------|
-| `search_pages` | 전문 검색. 일치하는 구절과 함께 페이지를 반환 |
-| `read_page` | 페이지의 Markdown 내용과 버전 번호 |
-| `list_child_pages` | 페이지의 하위 페이지. slug가 없으면 최상위 페이지 |
-| `get_backlinks` | 해당 페이지로 링크하는 페이지 |
-| `create_page` | 페이지 만들기. 상위 페이지 지정 가능 |
-| `update_page` | 페이지 제목 또는 전체 내용 교체 |
-| `edit_page` | 페이지에서 유일한 텍스트 한 부분을 교체 |
-
-쓰기 도구 세 개에는 읽기/쓰기 토큰이 필요합니다. `update_page`와 `edit_page`는 읽어 온 `base_version`을 받으며, 그 뒤 페이지가 바뀌었다면 거부됩니다. REST API와 같은 낙관적 잠금입니다. 모든 변경은 평소처럼 페이지 기록에 남고 구독자에게 알림이 갑니다.
-
-MCP로 페이지를 읽은 것은 조회수에 포함되지 않습니다.
-
-저장소의 `skills/justwiki/`는 Claude Code에 이 도구들을 잘 쓰는 법(링크 걸기, 안전한 편집, 태그·삭제·되돌리기를 위한 REST 대체 경로)을 알려 주는 에이전트 스킬입니다. `~/.claude/skills/`에 복사하면 활성화됩니다.
+AI 도구 연결, 도구 목록, 스킬 설치는 [[mcp|AI 도구(MCP)]]에 있습니다.
 
 ## 이 가이드와 온라인 데모
 

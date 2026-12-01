@@ -144,4 +144,4 @@ JustWiki は SQLite を WAL モードで使っています。サーバー上で�
 OIDC や LDAP を有効にした場合、サイトは HTTPS で提供する必要があります（`COOKIE_SECURE=true` または `https://` の公開 URL）。そうでない場合は起動しません。
 :::
 
-匿名閲覧については [[permissions|権限とアカウント]]、MCP による AI ツールとの連携については [[developer|開発者ガイド]] を参照してください。
+匿名閲覧については [[permissions|権限とアカウント]]、MCP による AI ツールとの連携については [[mcp|AI ツール（MCP）]] を参照してください。

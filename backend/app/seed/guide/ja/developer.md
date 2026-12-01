@@ -113,34 +113,7 @@ curl -X PUT https://wiki.example.com/api/pages/aB3xK9pQ \
 
 ## MCP
 
-JustWiki は `/mcp` で [MCP](https://modelcontextprotocol.io/)（Streamable HTTP）を提供しているので、Claude Code や Cursor などの AI ツールから Wiki を直接検索して読めます。認証には上記の API トークンを使います。ツールはトークンの所有者として動作し、そのユーザーが閲覧できるページしか見えません。
-
-Claude Code の場合：
-
-```bash
-claude mcp add --transport http justwiki https://wiki.example.com/mcp \
-  --header "Authorization: Bearer jwk_xxxxxxxx"
-```
-
-ほかのクライアントでは、MCP サーバーの URL に `https://wiki.example.com/mcp` を指定し、同じ `Authorization` ヘッダーを追加します。現時点では、カスタムヘッダーを送れるクライアントのみに対応しており、OAuth でのログインには対応していません。
-
-ツール：
-
-| ツール | 内容 |
-|--------|------|
-| `search_pages` | 全文検索。一致した抜粋とともにページを返します |
-| `read_page` | ページの Markdown の内容とバージョン番号 |
-| `list_child_pages` | ページの子ページ。slug を指定しなければ最上位のページ |
-| `get_backlinks` | あるページにリンクしているページ |
-| `create_page` | ページを作成（親ページの指定も可） |
-| `update_page` | ページのタイトル、または内容全体を置き換える |
-| `edit_page` | ページ内の一意なテキストを 1 か所置き換える |
-
-書き込み用の 3 つのツールには、読み書きのトークンが必要です。`update_page` と `edit_page` は読み込んだときの `base_version` を受け取り、その後ページが変更されていれば拒否されます。REST API と同じ楽観的ロックです。すべての変更はページの履歴に残り、通常どおり購読者に通知されます。
-
-MCP 経由でページを読んでも、閲覧数にはカウントされません。
-
-リポジトリの `skills/justwiki/` は、Claude Code にこれらのツールの上手な使い方（リンクの張り方、安全な編集、タグ・削除・巻き戻しでの REST へのフォールバック）を教えるエージェントスキルです。`~/.claude/skills/` にコピーすると有効になります。
+AI ツールの接続、ツール一覧、スキルのインストールは [[mcp|AI ツール（MCP）]] を参照してください。
 
 ## このガイドとオンラインデモ
 
