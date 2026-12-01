@@ -21,6 +21,21 @@ describe('MindmapView', () => {
     expect(paths.length).toBe(2)
   })
 
+  it('marks each timeline event on the axis with a dot', () => {
+    const md = `# Plan\n\n## Q1\n\n## Q2\n\n## Q3\n`
+    const { container } = render(<MindmapView content={md} layout="timeline" />)
+    const dots = container.querySelectorAll('svg[role="img"] .mindmap-markers circle')
+    expect(dots.length).toBe(3)
+  })
+
+  it('draws the timeline axis heavier than the event stems', () => {
+    const md = `# Plan\n\n## Q1\n\n## Q2\n`
+    const { container } = render(<MindmapView content={md} layout="timeline" />)
+    const paths = [...container.querySelectorAll('svg[role="img"] .mindmap-edges path')]
+    const widths = paths.map((p) => Number(p.getAttribute('stroke-width') || 1.5))
+    expect(Math.max(...widths)).toBeGreaterThan(Math.min(...widths))
+  })
+
   it('labels each node with the parsed text', () => {
     const md = `# Root\n\n## Child\n`
     const { container } = render(<MindmapView content={md} />)

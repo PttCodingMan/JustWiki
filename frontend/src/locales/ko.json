@@ -145,8 +145,14 @@
     "editBlock": "마인드맵 편집",
     "layout": {
       "label": "레이아웃",
+      "both": "양쪽으로",
       "lr": "왼쪽에서 오른쪽",
       "rl": "오른쪽에서 왼쪽",
+      "brace": "괄호도",
+      "tree": "트리",
+      "org": "조직도",
+      "timeline": "타임라인",
+      "fishbone": "피시본",
       "radial": "방사형"
     }
   },

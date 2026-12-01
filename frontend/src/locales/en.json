@@ -147,8 +147,14 @@
     "editBlock": "Edit mindmap",
     "layout": {
       "label": "Layout",
+      "both": "Both sides",
       "lr": "Left to right",
       "rl": "Right to left",
+      "brace": "Brace",
+      "tree": "Tree",
+      "org": "Org chart",
+      "timeline": "Timeline",
+      "fishbone": "Fishbone",
       "radial": "Radial"
     }
   },

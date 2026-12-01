@@ -145,8 +145,14 @@
     "editBlock": "編輯心智圖",
     "layout": {
       "label": "佈局",
+      "both": "左右展開",
       "lr": "向右展開",
       "rl": "向左展開",
+      "brace": "括號圖",
+      "tree": "樹狀",
+      "org": "組織圖",
+      "timeline": "時間軸",
+      "fishbone": "魚骨圖",
       "radial": "放射"
     }
   },
