@@ -112,6 +112,12 @@ export const LAYOUT = Object.freeze({
   FISH_BONE_MIN: 40,
   FISH_STEP: 48,
   FISH_GAP: 24,
+  // Trunk lines (timeline axis, fishbone spine) end in an open arrowhead
+  // ARROW_L long and 2 × ARROW_W wide; the timeline axis runs AXIS_TAIL past
+  // the last node so the arrow has room.
+  ARROW_L: 9,
+  ARROW_W: 5,
+  AXIS_TAIL: 14,
 })
 
 // -----------------------------------------------------------------------------
@@ -738,16 +744,29 @@ function layoutBraceMap(tree, font) {
 
 const timelineStemX = (event) => event.x - event.w / 2 + LAYOUT.TREE_INDENT / 2
 
+/**
+ * Horizontal trunk from `x0` to `tip` on row `y`, ending in an open
+ * arrowhead at `tip` that points right.
+ */
+export function buildArrowLine(x0, tip, y) {
+  const back = tip - LAYOUT.ARROW_L
+  return [
+    `M${fmt(x0)},${fmt(y)} L${fmt(tip)},${fmt(y)}`,
+    `M${fmt(back)},${fmt(y - LAYOUT.ARROW_W)} L${fmt(tip)},${fmt(y)} L${fmt(back)},${fmt(y + LAYOUT.ARROW_W)}`,
+  ].join(' ')
+}
+
 function timelineEdges(nodes, flat) {
   const root = nodes[0]
   const edges = []
   if (root && flat[0].children.length > 0) {
-    const end = Math.max(...nodes.map((n) => n.x + n.w / 2))
+    const end = Math.max(...nodes.map((n) => n.x + n.w / 2)) + LAYOUT.AXIS_TAIL
     edges.push({
       id: 'axis',
       fromId: root.id,
       toId: null,
-      d: `M${fmt(root.x + root.w / 2)},${fmt(root.y)} L${fmt(end)},${fmt(root.y)}`,
+      trunk: true,
+      d: buildArrowLine(root.x + root.w / 2, end, root.y),
     })
   }
   for (const { parent, child } of parentChildPairs(nodes, flat)) {
@@ -816,11 +835,17 @@ function fishboneEdges(nodes, flat) {
   const root = nodes[0]
   const edges = []
   if (flat[0].children.length > 0) {
+    // 箭頭尖端停在魚頭左緣前一點，不要戳進框裡
     edges.push({
       id: 'spine',
       fromId: root.id,
       toId: null,
-      d: `M${fmt(root.x - root.w / 2)},${fmt(root.y)} L${fmt(Math.min(...nodes.map((n) => n.x - n.w / 2)))},${fmt(root.y)}`,
+      trunk: true,
+      d: buildArrowLine(
+        Math.min(...nodes.map((n) => n.x - n.w / 2)),
+        root.x - root.w / 2 - LAYOUT.ARROW_W / 2,
+        root.y,
+      ),
     })
   }
   for (const n of flat) {

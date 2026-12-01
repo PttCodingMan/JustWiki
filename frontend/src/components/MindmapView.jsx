@@ -18,6 +18,8 @@ import useTheme from '../store/useTheme'
  */
 
 const MIN_READABLE_SCALE = 10 / LAYOUT.FONT_SIZE
+// 時間軸主軸、魚骨主骨撐起整張圖的結構，比一般連線（1.5）粗
+const TRUNK_STROKE = 2.5
 
 function levelStyle(depth) {
   const n = Math.min(depth, 4)
@@ -141,7 +143,11 @@ function MindmapView({ content, layout: layoutStrategy }) {
         >
           <g className="mindmap-edges" fill="none" stroke="var(--mindmap-edge)" strokeWidth="1.5">
             {layout.edges.map((e) => (
-              <path key={e.id} d={e.d} />
+              <path
+                key={e.id}
+                d={e.d}
+                {...(e.trunk && { strokeWidth: TRUNK_STROKE, strokeLinecap: 'round', strokeLinejoin: 'round' })}
+              />
             ))}
           </g>
           <g className="mindmap-markers" fill="var(--mindmap-edge)">

@@ -601,6 +601,23 @@ function pathEnds(d) {
 
 const byText = (nodes, text) => nodes.find((n) => n.text === text)
 
+function pathPoints(d) {
+  const nums = d.match(/-?\d+(\.\d+)?/g).map(Number)
+  return nums.filter((_, i) => i % 2 === 0).map((x, i) => [x, nums[i * 2 + 1]])
+}
+
+// 箭頭尖端：path 裡最靠右的點
+const arrowTip = (d) => pathPoints(d).reduce((a, p) => (p[0] > a[0] ? p : a))
+
+// 尖端左側上下各有一條箭頭翼，dir = 1 表示箭頭朝右
+function expectArrow(d, tip, dir) {
+  const points = pathPoints(d)
+  for (const sy of [-1, 1]) {
+    const wing = [tip[0] - dir * LAYOUT.ARROW_L, tip[1] + sy * LAYOUT.ARROW_W]
+    expect(points.some((p) => Math.abs(p[0] - wing[0]) < 0.01 && Math.abs(p[1] - wing[1]) < 0.01)).toBe(true)
+  }
+}
+
 const manyBranches = node(
   'Product overview',
   Array.from({ length: 7 }, (_, i) =>
@@ -845,10 +862,13 @@ describe('layoutMindmap — timeline', () => {
     const events = ['e1', 'e2', 'e3', 'e4'].map((t) => byText(nodes, t))
     expect(markers.map((m) => [m.x, m.y])).toEqual(events.map((e) => [stemX(e), root.y]))
     const axis = edges.find((e) => e.id === 'axis')
-    const { start, end } = pathEnds(axis.d)
+    expect(axis.trunk).toBe(true)
+    const { start } = pathEnds(axis.d)
     expect(start).toEqual([right(root), root.y])
-    expect(end[1]).toBe(root.y)
-    expect(end[0]).toBeGreaterThanOrEqual(Math.max(...markers.map((m) => m.x)))
+    const tip = arrowTip(axis.d)
+    expect(tip[1]).toBe(root.y)
+    expect(tip[0]).toBeGreaterThan(Math.max(...nodes.map(right)))
+    expectArrow(axis.d, tip, 1)
   })
 
   it('links each event to its dot with a stem', () => {
@@ -897,10 +917,15 @@ describe('layoutMindmap — fishbone', () => {
     const root = byText(nodes, 'Problem')
     for (const n of nodes) expect(right(n)).toBeLessThanOrEqual(right(root))
     const spine = edges.find((e) => e.id === 'spine')
-    const { start, end } = pathEnds(spine.d)
-    expect(start).toEqual([left(root), root.y])
-    expect(end[1]).toBe(root.y)
-    expect(end[0]).toBeLessThanOrEqual(Math.min(...nodes.map(left)) + 0.01)
+    expect(spine.trunk).toBe(true)
+    const { start } = pathEnds(spine.d)
+    expect(start[1]).toBe(root.y)
+    expect(start[0]).toBeLessThanOrEqual(Math.min(...nodes.map(left)) + 0.01)
+    const tip = arrowTip(spine.d)
+    expect(tip[1]).toBe(root.y)
+    expect(tip[0]).toBeLessThan(left(root))
+    expect(tip[0]).toBeGreaterThan(left(root) - LAYOUT.ARROW_L)
+    expectArrow(spine.d, tip, 1)
   })
 
   it('alternates big bones above and below, the first nearest the head', () => {
