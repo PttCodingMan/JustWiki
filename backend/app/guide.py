@@ -30,6 +30,7 @@ GUIDE_PAGES = [
     ("browse", "index"),
     ("collaboration", "index"),
     ("permissions", "index"),
+    ("mcp", "index"),
     ("admin", "index"),
     ("developer", "index"),
 ]

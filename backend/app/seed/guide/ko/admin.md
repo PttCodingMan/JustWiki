@@ -144,4 +144,4 @@ JustWiki는 SQLite를 WAL 모드로 사용합니다. 서버에서 데이터베�
 OIDC나 LDAP를 켜면 사이트를 HTTPS로 제공해야 합니다(`COOKIE_SECURE=true` 또는 `https://` 공개 URL). 그렇지 않으면 시작되지 않습니다.
 :::
 
-익명 읽기는 [[permissions|권한과 계정]]에, MCP로 AI 도구를 연결하는 방법은 [[developer|개발자 가이드]]에 있습니다.
+익명 읽기는 [[permissions|권한과 계정]]에, MCP로 AI 도구를 연결하는 방법은 [[mcp|AI 도구(MCP)]]에 있습니다.

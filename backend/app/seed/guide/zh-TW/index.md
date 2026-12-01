@@ -197,10 +197,14 @@ graph LR
 - [[collaboration|協作]]：留言、訂閱通知、版本歷史、定期複查
 - [[permissions|權限與帳號]]：角色、頁面權限、群組、SSO、API Token
 
+**AI**
+
+- [[mcp|AI 工具（MCP）]]：讓 Claude Code 等 AI 工具搜尋、閱讀、編輯 wiki
+
 **維運**
 
 - [[admin|管理員指南]]：網站設定、使用者、備份、匯入與匯出
-- [[developer|開發者指南]]：技術堆疊、本地開發、API、MCP
+- [[developer|開發者指南]]：技術堆疊、本地開發、API
 
 :::tip
 這份導覽是 JustWiki 內建的頁面，可以自由修改。用不到時，刪除這一頁，整棵導覽會一起移到回收桶。

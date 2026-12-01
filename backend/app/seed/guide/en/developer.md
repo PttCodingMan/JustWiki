@@ -113,34 +113,7 @@ Re-read the latest content, merge, and send again. Omitting `base_version` retur
 
 ## MCP
 
-JustWiki serves [MCP](https://modelcontextprotocol.io/) (Streamable HTTP) at `/mcp`, so AI tools such as Claude Code or Cursor can search and read the wiki directly. It authenticates with the API tokens above; tools run as the token's owner and only see pages that user can read.
-
-With Claude Code:
-
-```bash
-claude mcp add --transport http justwiki https://wiki.example.com/mcp \
-  --header "Authorization: Bearer jwk_xxxxxxxx"
-```
-
-For other clients, set the MCP server URL to `https://wiki.example.com/mcp` and add the same `Authorization` header. Only clients that can send a custom header are supported for now; OAuth sign-in is not.
-
-Tools:
-
-| Tool | What it does |
-|------|--------------|
-| `search_pages` | Full-text search; returns pages with a matching snippet |
-| `read_page` | A page's Markdown content and version number |
-| `list_child_pages` | A page's children; without a slug, the top-level pages |
-| `get_backlinks` | Pages that link to a page |
-| `create_page` | Create a page, optionally under a parent |
-| `update_page` | Replace a page's title or its whole content |
-| `edit_page` | Replace one unique piece of text in a page |
-
-The three write tools need a read & write token. `update_page` and `edit_page` take the `base_version` you read and are rejected if the page changed since, the same optimistic lock as the REST API. Every change is kept in the page history and notifies watchers as usual.
-
-Reading a page through MCP does not count as a view.
-
-The repository's `skills/justwiki/` is an agent skill that teaches Claude Code how to use these tools well (linking, safe edits, REST fallbacks for tags, delete and revert). Copy it to `~/.claude/skills/` to enable it.
+Connecting AI tools, the tool list and installing the agent skill are in [[mcp|AI Tools (MCP)]].
 
 ## This guide and the online demo
 
