@@ -32,14 +32,15 @@ function LayoutIcon({ layout, className }) {
         </svg>
       )
     case 'both':
+      // 用直角分支而不是斜線：四條斜線會變成 ×，在選單裡像「關閉」
       return (
         <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true" className={className}>
           <circle cx="6" cy="6" r="1.4" fill="currentColor" />
-          <circle cx="10.4" cy="3" r="1" fill="currentColor" />
-          <circle cx="10.4" cy="9" r="1" fill="currentColor" />
-          <circle cx="1.6" cy="3" r="1" fill="currentColor" />
-          <circle cx="1.6" cy="9" r="1" fill="currentColor" />
-          <path d="M7.3 6.6 L9.4 8.5 M7.3 5.4 L9.4 3.5 M4.7 5.4 L2.6 3.5 M4.7 6.6 L2.6 8.5" stroke="currentColor" strokeWidth="0.9" strokeLinecap="round" />
+          <circle cx="10.8" cy="3" r="1" fill="currentColor" />
+          <circle cx="10.8" cy="9" r="1" fill="currentColor" />
+          <circle cx="1.2" cy="3" r="1" fill="currentColor" />
+          <circle cx="1.2" cy="9" r="1" fill="currentColor" />
+          <path d="M7.4 6 H8.6 M9.8 3 H8.6 V9 H9.8 M4.6 6 H3.4 M2.2 3 H3.4 V9 H2.2" stroke="currentColor" strokeWidth="0.9" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       )
     case 'brace':
