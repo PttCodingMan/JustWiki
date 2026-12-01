@@ -7,6 +7,7 @@ function LayoutIcon({ layout, className }) {
   //   LR — root left, branches right.
   //   RL — root right, branches left.
   //   Both — root center, branches on both sides.
+  //   Brace — root left, a brace grouping the branches.
   //   Tree — root top-left, children indented below.
   //   Org — root on top, children in a row below.
   //   Radial — root center, branches radiating.
@@ -39,6 +40,16 @@ function LayoutIcon({ layout, className }) {
           <circle cx="1.6" cy="3" r="1" fill="currentColor" />
           <circle cx="1.6" cy="9" r="1" fill="currentColor" />
           <path d="M7.3 6.6 L9.4 8.5 M7.3 5.4 L9.4 3.5 M4.7 5.4 L2.6 3.5 M4.7 6.6 L2.6 8.5" stroke="currentColor" strokeWidth="0.9" strokeLinecap="round" />
+        </svg>
+      )
+    case 'brace':
+      return (
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true" className={className}>
+          <circle cx="1.8" cy="6" r="1.3" fill="currentColor" />
+          <circle cx="10.2" cy="2" r="1" fill="currentColor" />
+          <circle cx="10.2" cy="6" r="1" fill="currentColor" />
+          <circle cx="10.2" cy="10" r="1" fill="currentColor" />
+          <path d="M8 1.5 Q6.2 1.5 6.2 3.2 V4.8 Q6.2 6 4.6 6 Q6.2 6 6.2 7.2 V8.8 Q6.2 10.5 8 10.5" stroke="currentColor" strokeWidth="0.9" strokeLinecap="round" />
         </svg>
       )
     case 'tree':

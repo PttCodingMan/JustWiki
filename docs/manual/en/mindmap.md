@@ -112,3 +112,18 @@ The centre node sits on top, each level shares a row, and every parent is centre
 ### Support
 ### Marketing
 ```
+
+### brace: brace map
+
+Placed like `lr`, but instead of one line per child, each parent groups all its children with a single brace. It suits "what is this made of" breakdowns.
+
+```mindmap brace
+# Computer
+## Case
+### CPU
+### Memory
+### Storage
+## Peripherals
+### Monitor
+### Keyboard
+```

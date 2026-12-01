@@ -18,6 +18,8 @@
  *     depth indented from its parent like a file explorer.
  *   - `'org'` (XMind org chart): root on top, one row per depth, each parent
  *     centered over its children.
+ *   - `'brace'` (XMind brace map): placed like LR, but each parent reaches
+ *     its children through one `{` spanning them instead of one edge each.
  *   - `'radial'`: subtree-local radial / "Gource-style". Each parent is the
  *     center of its own children's fan-out — non-root nodes spread their
  *     descendants in the angular slice that points outward from the
@@ -78,6 +80,11 @@ export const LAYOUT = Object.freeze({
   // rows. Edges turn on a bus at half ORG_RANK_GAP.
   ORG_GAP_X: 16,
   ORG_RANK_GAP: 40,
+  // Brace map: the brace's ends sit BRACE_GAP left of the children, its tip
+  // BRACE_W further left; BRACE_R rounds its four bends.
+  BRACE_GAP: 8,
+  BRACE_W: 16,
+  BRACE_R: 8,
 })
 
 // -----------------------------------------------------------------------------
@@ -620,6 +627,57 @@ function layoutOrgChart(tree, font) {
   )
 }
 
+/**
+ * A `{` opening rightward: ends at x `xEnd` on rows `y0` / `y1`, tip at
+ * `(xEnd - BRACE_W, tipY)`, preceded by a leader from the parent's right edge
+ * `(x0, tipY)` to the tip.
+ */
+export function buildBraceEdge(x0, tipY, xEnd, y0, y1) {
+  const tipX = xEnd - LAYOUT.BRACE_W
+  const spine = xEnd - LAYOUT.BRACE_W / 2
+  const r = Math.max(0, Math.min(LAYOUT.BRACE_R, (tipY - y0) / 2, (y1 - tipY) / 2))
+  return [
+    `M${fmt(x0)},${fmt(tipY)} L${fmt(tipX)},${fmt(tipY)}`,
+    `M${fmt(xEnd)},${fmt(y0)}`,
+    `Q${fmt(spine)},${fmt(y0)} ${fmt(spine)},${fmt(y0 + r)}`,
+    `L${fmt(spine)},${fmt(tipY - r)}`,
+    `Q${fmt(spine)},${fmt(tipY)} ${fmt(tipX)},${fmt(tipY)}`,
+    `Q${fmt(spine)},${fmt(tipY)} ${fmt(spine)},${fmt(tipY + r)}`,
+    `L${fmt(spine)},${fmt(y1 - r)}`,
+    `Q${fmt(spine)},${fmt(y1)} ${fmt(xEnd)},${fmt(y1)}`,
+  ].join(' ')
+}
+
+function braceEdges(nodes, flat) {
+  return flat
+    .filter((n) => n.children.length > 0)
+    .map((n) => {
+      const parent = nodes[n._id]
+      const kids = n.children.map((c) => nodes[c._id])
+      const first = kids[0]
+      const last = kids[kids.length - 1]
+      const parentRight = parent.x + parent.w / 2
+      const childLeft = first.x - first.w / 2
+      const d =
+        kids.length === 1
+          ? `M${fmt(parentRight)},${fmt(parent.y)} L${fmt(childLeft)},${fmt(first.y)}`
+          : buildBraceEdge(
+              parentRight,
+              parent.y,
+              childLeft - LAYOUT.BRACE_GAP,
+              first.y - first.h / 2,
+              last.y + last.h / 2,
+            )
+      return { id: `b${parent.id}`, fromId: parent.id, toId: null, d }
+    })
+}
+
+function layoutBraceMap(tree, font) {
+  const { root, flat } = prepareTree(tree, font)
+  placeRightward(root, root.children)
+  return finishLayout(flat, braceEdges)
+}
+
 // -----------------------------------------------------------------------------
 // Radial layout (subtree-local / "Gource-style")
 // -----------------------------------------------------------------------------
@@ -856,6 +914,7 @@ const LAYOUT_BUILDERS = {
   both: layoutBothSides,
   tree: layoutTreeChart,
   org: layoutOrgChart,
+  brace: layoutBraceMap,
   radial: layoutRadial,
 }
 

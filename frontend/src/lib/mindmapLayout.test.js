@@ -747,3 +747,47 @@ describe('layoutMindmap — org chart', () => {
     expectViewBoxCovers(result)
   })
 })
+
+describe('layoutMindmap — brace map', () => {
+  const outline = node('Root', [node('a', [leaf('a1'), leaf('a2'), leaf('a3')]), leaf('b')])
+  const right = (n) => n.x + n.w / 2
+  const coords = (d) => {
+    const nums = d.match(/-?\d+(\.\d+)?/g).map(Number)
+    return { xs: nums.filter((_, i) => i % 2 === 0), ys: nums.filter((_, i) => i % 2 === 1) }
+  }
+
+  it('places nodes exactly like left to right', () => {
+    const brace = layoutMindmap(outline, { layout: 'brace' })
+    const lr = layoutMindmap(outline, { layout: 'lr' })
+    expect(brace.nodes).toEqual(lr.nodes)
+    expect(brace.viewBox).toEqual(lr.viewBox)
+  })
+
+  it('draws one brace per parent spanning its children, starting at the parent', () => {
+    const { nodes, edges } = layoutMindmap(outline, { layout: 'brace' })
+    expect(edges.map((e) => nodes[e.fromId].text)).toEqual(['Root', 'a'])
+    const a = byText(nodes, 'a')
+    const [a1, a3] = ['a1', 'a3'].map((t) => byText(nodes, t))
+    const brace = edges.find((e) => e.fromId === a.id)
+    const { start } = pathEnds(brace.d)
+    expect(start[0]).toBeCloseTo(right(a))
+    expect(start[1]).toBeCloseTo(a.y)
+    const { xs, ys } = coords(brace.d)
+    expect(Math.min(...ys)).toBeCloseTo(top(a1))
+    expect(Math.max(...ys)).toBeCloseTo(bottom(a3))
+    expect(Math.max(...xs)).toBeLessThan(left(a1))
+  })
+
+  it('links a lone child with a straight line', () => {
+    const { nodes, edges } = layoutMindmap(node('Root', [leaf('only')]), { layout: 'brace' })
+    expect(edges).toHaveLength(1)
+    expect(edges[0].d).not.toContain('Q')
+    expect(pathEnds(edges[0].d).end[0]).toBeCloseTo(left(byText(nodes, 'only')))
+  })
+
+  it('avoids overlaps and fits the viewBox', () => {
+    const result = layoutMindmap(manyBranches, { layout: 'brace' })
+    expectNoOverlap(result.nodes)
+    expectViewBoxCovers(result)
+  })
+})
