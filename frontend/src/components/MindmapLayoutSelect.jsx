@@ -8,6 +8,7 @@ function LayoutIcon({ layout, className }) {
   //   RL — root right, branches left.
   //   Both — root center, branches on both sides.
   //   Tree — root top-left, children indented below.
+  //   Org — root on top, children in a row below.
   //   Radial — root center, branches radiating.
   // Drawn with currentColor so the dropdown's text color carries through.
   switch (layout) {
@@ -47,6 +48,15 @@ function LayoutIcon({ layout, className }) {
           <circle cx="8.6" cy="6" r="1.1" fill="currentColor" />
           <circle cx="8.6" cy="10" r="1.1" fill="currentColor" />
           <path d="M2.5 3.6 V10 H7.3 M2.5 6 H7.3" stroke="currentColor" strokeWidth="0.9" strokeLinecap="round" />
+        </svg>
+      )
+    case 'org':
+      return (
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true" className={className}>
+          <circle cx="6" cy="2.2" r="1.4" fill="currentColor" />
+          <circle cx="2.2" cy="9.8" r="1.1" fill="currentColor" />
+          <circle cx="9.8" cy="9.8" r="1.1" fill="currentColor" />
+          <path d="M6 3.6 V6 M2.2 8.5 V6 H9.8 V8.5" stroke="currentColor" strokeWidth="0.9" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       )
     case 'radial':

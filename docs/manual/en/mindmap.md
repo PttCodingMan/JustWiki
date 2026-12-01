@@ -98,3 +98,17 @@ The centre node sits at the top left, one node per row in outline order, each le
 ### Frontend
 ### Backend
 ```
+
+### org: org chart
+
+The centre node sits on top, each level shares a row, and every parent is centred over its children. It reads best with few levels and few nodes per level.
+
+```mindmap org
+# CEO
+## Product
+### Design
+### Engineering
+## Operations
+### Support
+### Marketing
+```

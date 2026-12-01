@@ -151,6 +151,7 @@
       "lr": "Left to right",
       "rl": "Right to left",
       "tree": "Tree",
+      "org": "Org chart",
       "radial": "Radial"
     }
   },

@@ -13,7 +13,7 @@
  *   - Transclusion:     ![[slug]]
  *   - KaTeX:            inline `$...$` and block `$$...$$`
  *   - Mermaid:          ```mermaid code fences
- *   - Mindmap:          ```mindmap [lr|rl|both|tree|radial] code fences
+ *   - Mindmap:          ```mindmap [lr|rl|both|tree|org|radial] code fences
  *   - Draw.io embed:    ::drawio[id]
  *   - GFM task lists:   - [ ] / - [x]
  */

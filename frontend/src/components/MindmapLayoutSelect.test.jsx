@@ -34,7 +34,7 @@ describe('MindmapLayoutSelect', () => {
   it('offers every structure, each with its own icon', () => {
     render(<MindmapLayoutSelect value="lr" onChange={() => {}} />)
     fireEvent.click(trigger())
-    const labels = ['Both sides', 'Left to right', 'Right to left', 'Tree', 'Radial']
+    const labels = ['Both sides', 'Left to right', 'Right to left', 'Tree', 'Org chart', 'Radial']
     const options = labels.map((label) => screen.getAllByText(label).at(-1).closest('button'))
     const icons = options.map((btn) => btn.querySelector('svg').innerHTML)
     expect(new Set(icons).size).toBe(labels.length)

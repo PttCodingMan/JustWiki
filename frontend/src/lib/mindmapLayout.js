@@ -16,6 +16,8 @@
  *     split between an LR right side and a mirrored left side.
  *   - `'tree'` (XMind tree chart): one node per row in outline order, each
  *     depth indented from its parent like a file explorer.
+ *   - `'org'` (XMind org chart): root on top, one row per depth, each parent
+ *     centered over its children.
  *   - `'radial'`: subtree-local radial / "Gource-style". Each parent is the
  *     center of its own children's fan-out — non-root nodes spread their
  *     descendants in the angular slice that points outward from the
@@ -72,6 +74,10 @@ export const LAYOUT = Object.freeze({
   // The edge trunk drops from half that distance, so the stub into the child
   // is TREE_INDENT / 2 long.
   TREE_INDENT: 28,
+  // Org chart: horizontal gap between sibling subtrees, vertical gap between
+  // rows. Edges turn on a bus at half ORG_RANK_GAP.
+  ORG_GAP_X: 16,
+  ORG_RANK_GAP: 40,
 })
 
 // -----------------------------------------------------------------------------
@@ -543,6 +549,77 @@ function layoutTreeChart(tree, font) {
   return finishLayout(flat, treeEdges)
 }
 
+/**
+ * Rounded elbow from a parent's bottom `(x0, y0)` to a child's top `(x1, y1)`,
+ * running horizontally along `busY`. Siblings share the bus, so together they
+ * read as one connector forking down. Straight drop when x matches.
+ */
+export function buildVerticalEdge(x0, y0, x1, y1, busY, radius) {
+  if (x0 === x1) return `M${fmt(x0)},${fmt(y0)} L${fmt(x1)},${fmt(y1)}`
+  const sign = x1 > x0 ? 1 : -1
+  const r = Math.max(0, Math.min(radius, Math.abs(x1 - x0) / 2, busY - y0, y1 - busY))
+  return [
+    `M${fmt(x0)},${fmt(y0)}`,
+    `L${fmt(x0)},${fmt(busY - r)}`,
+    `Q${fmt(x0)},${fmt(busY)} ${fmt(x0 + sign * r)},${fmt(busY)}`,
+    `L${fmt(x1 - sign * r)},${fmt(busY)}`,
+    `Q${fmt(x1)},${fmt(busY)} ${fmt(x1)},${fmt(busY + r)}`,
+    `L${fmt(x1)},${fmt(y1)}`,
+  ].join(' ')
+}
+
+function measureOrgWidths(node) {
+  for (const c of node.children) measureOrgWidths(c)
+  node.childrenW =
+    node.children.length === 0
+      ? 0
+      : node.children.reduce((s, c) => s + c.subtreeW, 0) +
+        LAYOUT.ORG_GAP_X * (node.children.length - 1)
+  node.subtreeW = Math.max(node.rectW, node.childrenW)
+}
+
+function placeOrgX(node, left) {
+  node.x = left + node.subtreeW / 2
+  let cursor = left + (node.subtreeW - node.childrenW) / 2
+  for (const c of node.children) {
+    placeOrgX(c, cursor)
+    cursor += c.subtreeW + LAYOUT.ORG_GAP_X
+  }
+}
+
+/**
+ * Each subtree gets its own horizontal band (`subtreeW`), so sibling subtrees
+ * never overlap; nodes of one depth share a row centered on the row's
+ * tallest node.
+ */
+function layoutOrgChart(tree, font) {
+  const { root, flat } = prepareTree(tree, font)
+  measureOrgWidths(root)
+  placeOrgX(root, 0)
+
+  const rowH = []
+  for (const n of flat) rowH[n._depth] = Math.max(rowH[n._depth] || 0, n.rectH)
+  const rowTop = [0]
+  for (let d = 1; d < rowH.length; d++) rowTop[d] = rowTop[d - 1] + rowH[d - 1] + LAYOUT.ORG_RANK_GAP
+  for (const n of flat) n.y = rowTop[n._depth] + rowH[n._depth] / 2
+
+  return finishLayout(flat, (nodes, f) =>
+    parentChildPairs(nodes, f).map(({ parent, child }) => ({
+      id: `e${parent.id}-${child.id}`,
+      fromId: parent.id,
+      toId: child.id,
+      d: buildVerticalEdge(
+        parent.x,
+        parent.y + parent.h / 2,
+        child.x,
+        child.y - child.h / 2,
+        child.y - rowH[child.depth] / 2 - LAYOUT.ORG_RANK_GAP / 2,
+        LAYOUT.CORNER_R,
+      ),
+    })),
+  )
+}
+
 // -----------------------------------------------------------------------------
 // Radial layout (subtree-local / "Gource-style")
 // -----------------------------------------------------------------------------
@@ -778,6 +855,7 @@ const LAYOUT_BUILDERS = {
   rl: (tree, font) => layoutLogic(tree, font, 'rl'),
   both: layoutBothSides,
   tree: layoutTreeChart,
+  org: layoutOrgChart,
   radial: layoutRadial,
 }
 

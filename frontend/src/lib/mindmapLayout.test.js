@@ -696,3 +696,54 @@ describe('layoutMindmap — tree', () => {
     expectViewBoxCovers(result)
   })
 })
+
+describe('layoutMindmap — org chart', () => {
+  const outline = node('Root', [node('a', [leaf('a1'), leaf('a2')]), node('b', [leaf('b1')])])
+  const right = (n) => n.x + n.w / 2
+
+  it('puts each depth on its own row below its parent', () => {
+    const { nodes } = layoutMindmap(outline, { layout: 'org' })
+    const [root, a, b, a1, a2, b1] = ['Root', 'a', 'b', 'a1', 'a2', 'b1'].map((t) => byText(nodes, t))
+    expect(a.y).toBeCloseTo(b.y)
+    expect(a1.y).toBeCloseTo(b1.y)
+    expect(a2.y).toBeCloseTo(b1.y)
+    expect(top(a)).toBeGreaterThan(bottom(root))
+    expect(top(a1)).toBeGreaterThan(bottom(a))
+  })
+
+  it('centers each parent over its children', () => {
+    const { nodes } = layoutMindmap(outline, { layout: 'org' })
+    const [root, a, b, a1, a2, b1] = ['Root', 'a', 'b', 'a1', 'a2', 'b1'].map((t) => byText(nodes, t))
+    expect(a.x).toBeCloseTo((left(a1) + right(a2)) / 2)
+    expect(b.x).toBeCloseTo(b1.x)
+    expect(root.x).toBeCloseTo((left(a1) + right(b1)) / 2)
+  })
+
+  it('runs edges from parent bottom to child top through one shared bus per parent', () => {
+    const { nodes, edges } = layoutMindmap(outline, { layout: 'org' })
+    expect(edges).toHaveLength(5)
+    for (const e of edges) {
+      const parent = nodes[e.fromId]
+      const child = nodes[e.toId]
+      const { start, end } = pathEnds(e.d)
+      expect(start[0]).toBeCloseTo(parent.x)
+      expect(start[1]).toBeCloseTo(bottom(parent))
+      expect(end[0]).toBeCloseTo(child.x)
+      expect(end[1]).toBeCloseTo(top(child))
+      const busY = top(child) - LAYOUT.ORG_RANK_GAP / 2
+      const ys = e.d.match(/-?\d+(\.\d+)?/g).map(Number).filter((_, i) => i % 2 === 1)
+      if (child.x !== parent.x) expect(ys.some((y) => Math.abs(y - busY) < 0.01)).toBe(true)
+    }
+  })
+
+  it('draws a lone child as a straight drop', () => {
+    const { edges } = layoutMindmap(node('Root', [leaf('only')]), { layout: 'org' })
+    expect(edges[0].d).not.toContain('Q')
+  })
+
+  it('keeps sibling subtrees apart and fits the viewBox', () => {
+    const result = layoutMindmap(manyBranches, { layout: 'org' })
+    expectNoOverlap(result.nodes)
+    expectViewBoxCovers(result)
+  })
+})
