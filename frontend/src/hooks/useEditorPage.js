@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import api from '../api/client'
+import { MINDMAP_TEMPLATE } from '../lib/mindmap'
+import { DEFAULT_MINDMAP_LAYOUT } from '../lib/mindmapBlock'
 
 // Ctrl/Cmd+S calls `onSave` while the page is mounted.
 export function useSaveShortcut(onSave) {
@@ -24,6 +26,28 @@ export function useMediaPicker(editorRef) {
     editorRef.current?.insertText(`\n${snippet}\n`)
   }, [editorRef])
   return { open, onOpen, onClose, onInsert }
+}
+
+// Open state for MindmapBlockModal. `id` is null for a new block, else the
+// editor's id for the ```mindmap block being edited (see Editor.updateMindmap).
+export function useMindmapBlock(editorRef) {
+  const [editing, setEditing] = useState(null) // { id, content, layout } or null
+  const onOpen = useCallback(() => {
+    setEditing({ id: null, content: MINDMAP_TEMPLATE, layout: DEFAULT_MINDMAP_LAYOUT })
+  }, [])
+  const edit = useCallback((id, block) => setEditing({ id, ...block }), [])
+  // 關掉視窗後回到編輯器，剛點過的心智圖仍是選取狀態，可以直接用鍵盤刪除或繼續打字
+  const onClose = useCallback(() => {
+    setEditing(null)
+    editorRef.current?.focus()
+  }, [editorRef])
+  const onSave = useCallback((block) => {
+    if (editing?.id == null) editorRef.current?.insertMindmap(block)
+    else editorRef.current?.updateMindmap(editing.id, block)
+    setEditing(null)
+    editorRef.current?.focus()
+  }, [editing, editorRef])
+  return { open: editing !== null, isNew: editing?.id == null, initial: editing, onOpen, edit, onClose, onSave }
 }
 
 // Diagrams referenced by `::drawio[id]` in `content`, each listed once (a

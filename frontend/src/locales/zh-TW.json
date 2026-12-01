@@ -135,11 +135,24 @@
     "failedClear": "清除權限失敗"
   },
   "mindmap": {
-    "themeLabel": "心智圖主題",
+    "blockModal": {
+      "insertTitle": "插入心智圖",
+      "editTitle": "編輯心智圖",
+      "source": "心智圖內容",
+      "save": "儲存",
+      "cancel": "取消"
+    },
+    "editBlock": "編輯心智圖",
     "layout": {
       "label": "佈局",
+      "both": "左右展開",
       "lr": "向右展開",
       "rl": "向左展開",
+      "brace": "括號圖",
+      "tree": "樹狀",
+      "org": "組織圖",
+      "timeline": "時間軸",
+      "fishbone": "魚骨圖",
       "radial": "放射"
     }
   },
@@ -155,7 +168,7 @@
       "homeSlug": "首頁 slug",
       "homeSlugPlaceholder": "welcome",
       "homeSlugHintBefore": "造訪",
-      "homeSlugHintAfter": "會導向此頁面，留空則顯示頁面列表。",
+      "homeSlugHintAfter": "會導向此頁面。留空時開啟訪客語言的內建導覽，導覽刪除後則顯示頁面列表。",
       "loginTitle": "登入頁標題",
       "loginSubtitle": "登入頁副標題",
       "loginSubtitlePlaceholder": "Just clone, run, and write.",
@@ -432,6 +445,7 @@
       "callout-tip": { "label": "小提示", "desc": ":::tip 區塊" },
       "callout-danger": { "label": "危險提示", "desc": ":::danger 區塊" },
       "mermaid": { "label": "Mermaid 圖表", "desc": "插入 mermaid 圖" },
+      "mindmap": { "label": "心智圖", "desc": "插入由標題或清單畫成的心智圖" },
       "math": { "label": "數學公式", "desc": "KaTeX 數學區塊" },
       "drawio": { "label": "Draw.io 圖表", "desc": "插入 Draw.io 嵌入" },
       "media": { "label": "媒體庫", "desc": "從已上傳檔案中選擇" }
@@ -524,7 +538,6 @@
     "diagramLoading": "載入圖表 #{{id}}…",
     "diagramOverlay": "點擊以在 Draw.io 中編輯",
     "preview": "預覽",
-    "mindmapPreview": "心智圖預覽",
     "showPreview": "顯示預覽",
     "hidePreview": "隱藏預覽",
     "cancel": "取消",
@@ -586,6 +599,8 @@
       "makePublicLabel": "設為公開",
       "deleteTitle": "要刪除此頁面嗎？",
       "deleteBody": "此動作無法復原，反向連結與留言都會一併消失。",
+      "deleteSubpages_one": "底下的 {{count}} 個子頁面也會一起移到回收桶。",
+      "deleteSubpages_other": "底下的 {{count}} 個子頁面也會一起移到回收桶。",
       "deleteLabel": "刪除",
       "cancel": "取消"
     }
@@ -688,19 +703,10 @@
   },
   "newPage": {
     "title": "新增頁面",
-    "type": {
-      "document": "📄 文件",
-      "mindmap": "🧠 心智圖"
-    },
-    "intro": {
-      "document": "從範本或空白頁面開始",
-      "mindmap": "用 Markdown 標題或項目符號撰寫，預覽會渲染成心智圖。"
-    },
+    "intro": "從範本或空白頁面開始",
     "starter": {
       "blank": "空白頁面",
-      "blankSub": "從頭開始撰寫",
-      "mindmap": "心智圖起始",
-      "mindmapSub": "預填的範本大綱"
+      "blankSub": "從頭開始撰寫"
     },
     "parent": {
       "missing": "找不到父頁面 #{{id}}，將以根頁面建立。",
@@ -785,6 +791,10 @@
     "restoreFailed": "還原失敗",
     "purgeFailed": "永久刪除失敗",
     "confirmPurge": "永久刪除「{{title}}」？此動作無法復原。",
+    "subpages_one": "＋{{count}} 個子頁面",
+    "subpages_other": "＋{{count}} 個子頁面",
+    "confirmPurgeTree_one": "永久刪除「{{title}}」和底下 {{count}} 個子頁面？此動作無法復原。",
+    "confirmPurgeTree_other": "永久刪除「{{title}}」和底下 {{count}} 個子頁面？此動作無法復原。",
     "col": {
       "title": "標題",
       "author": "作者",
@@ -803,8 +813,7 @@
     "resultCount_other": "找到 {{count}} 筆結果",
     "all": "全部",
     "searching": "搜尋中…",
-    "noResults": "找不到「{{q}}」的結果",
-    "mindmap": "心智圖"
+    "noResults": "找不到「{{q}}」的結果"
   },
   "dashboard": {
     "title": "儀表板",

@@ -87,9 +87,8 @@ CREATE TABLE IF NOT EXISTS pages (
     view_count  INTEGER DEFAULT 0,
     version     INTEGER NOT NULL DEFAULT 1,
     is_public   INTEGER NOT NULL DEFAULT 0,
-    page_type   TEXT NOT NULL DEFAULT 'document',
-    mindmap_layout TEXT,
     deleted_at  TIMESTAMP,
+    deleted_with_id INTEGER,
     created_by  INTEGER REFERENCES users(id),
     created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -311,14 +310,6 @@ _SEED_DIR = Path(__file__).parent / "seed"
 def _read_seed(name: str) -> str:
     return (_SEED_DIR / name).read_text(encoding="utf-8")
 
-
-# (seed file name, title, sort_order, page_type) — nested under the "getting-started" hub.
-WELCOME_PAGES = [
-    ("welcome", "Welcome to JustWiki", 0, "document"),
-    ("welcome-zh", "歡迎使用 JustWiki", 1, "document"),
-    ("welcome-mindmap", "JustWiki Feature Mindmap", 2, "mindmap"),
-    ("welcome-mindmap-zh", "JustWiki 功能心智圖", 3, "mindmap"),
-]
 
 # (name, description, file under app/seed/templates/)
 DEFAULT_TEMPLATES = [
@@ -822,59 +813,8 @@ async def rebuild_all_media_refs(db):
     await db.execute(f"PRAGMA user_version = {current | 0x1}")
 
 
-# The "Getting Started" hub followed by the pages nested under it.
-GETTING_STARTED_PAGES = [("getting-started", "Getting Started", 0, "document"), *WELCOME_PAGES]
-
-
-async def insert_getting_started_pages(db, admin_id, slug_map, parent_id=None, sort_order=0):
-    """Insert the first-launch "Getting Started" pages.
-
-    ``slug_map`` maps each seed name in GETTING_STARTED_PAGES to its slug.
-    The hub goes under ``parent_id`` (a root by default) at ``sort_order``.
-    Also used by scripts/build_static_demo.py, which passes fixed slugs and
-    nests the hub under the demo home page. Does not commit.
-    """
-    from app.services.page_slug import rewrite_page_slugs
-    from app.services.search import rebuild_search_index
-    from app.services.wikilink import parse_and_update_backlinks
-
-    # Parent is inserted first so the children's parent_id resolves;
-    # wikilinks are parsed in a second pass so cross-links between siblings
-    # are not silently dropped.
-    hub_id = None
-    seeded = []
-    for seed_name, title, page_sort_order, page_type in GETTING_STARTED_PAGES:
-        is_hub = hub_id is None  # the first page is the hub
-        content = rewrite_page_slugs(_read_seed(f"{seed_name}.md"), slug_map)
-        cursor = await db.execute(
-            """INSERT INTO pages (slug, title, content_md, parent_id, sort_order, created_by, page_type)
-               VALUES (?, ?, ?, ?, ?, ?, ?)""",
-            (
-                slug_map[seed_name], title, content,
-                parent_id if is_hub else hub_id,
-                sort_order if is_hub else page_sort_order,
-                admin_id, page_type,
-            ),
-        )
-        page_id = cursor.lastrowid
-        if is_hub:
-            hub_id = page_id
-
-        await db.execute(
-            """INSERT INTO page_versions (page_id, title, content_md, edited_by, version_num)
-               VALUES (?, ?, ?, ?, 1)""",
-            (page_id, title, content, admin_id),
-        )
-
-        await rebuild_search_index(db, page_id, title, content)
-        seeded.append((page_id, content))
-
-    for page_id, content in seeded:
-        await parse_and_update_backlinks(db, page_id, content)
-
-
 async def seed_welcome_page(db):
-    """Create a welcome/guide page on first launch when no pages exist."""
+    """Create the built-in guide (app/guide.py) on first launch when no pages exist."""
     # Ensure logo.png exists in media directory (independent of whether pages exist)
     import shutil
     import os
@@ -920,25 +860,10 @@ async def seed_welcome_page(db):
     )
     admin_id = admin_rows[0]["id"] if admin_rows else None
 
+    from app.guide import insert_guide
     from app.services.page_slug import new_page_slug
 
-    slug_map = {seed_name: new_page_slug() for seed_name, *_ in GETTING_STARTED_PAGES}
-    await insert_getting_started_pages(db, admin_id, slug_map)
-
-    # Pin Getting Started as the default landing page so first-time visitors
-    # see the guide instead of an empty "All Pages" list. Admins can clear
-    # this in Admin → Site Settings. Only set when no override exists yet,
-    # so an operator who deliberately blanked it isn't undone on the next
-    # boot if all pages happen to be deleted and re-seeded.
-    existing = await db.execute_fetchall(
-        "SELECT 1 FROM site_settings WHERE key = 'home_page_slug'"
-    )
-    if not existing:
-        await db.execute(
-            "INSERT INTO site_settings (key, value) VALUES ('home_page_slug', ?)",
-            (slug_map["getting-started"],),
-        )
-
+    await insert_guide(db, admin_id, lambda lang, name: new_page_slug())
     await db.commit()
 
 

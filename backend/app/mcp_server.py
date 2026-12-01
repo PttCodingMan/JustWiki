@@ -67,7 +67,6 @@ class SearchResults(BaseModel):
 class PageContent(PageRef):
     content_md: str
     version: int
-    page_type: str
     updated_at: str | None
     author_name: str | None
 
@@ -152,7 +151,6 @@ async def read_page(slug: str, ctx: Context) -> PageContent:
         title=page["title"],
         content_md=page["content_md"],
         version=page["version"],
-        page_type=page["page_type"],
         updated_at=page["updated_at"],
         author_name=page["author_name"],
     )

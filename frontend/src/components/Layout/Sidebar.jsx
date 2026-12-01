@@ -7,6 +7,7 @@ import useAuth from '../../store/useAuth'
 import AppFooter from '../AppFooter'
 import ConfirmDialog from '../ConfirmDialog'
 import useDismiss from '../../hooks/useDismiss'
+import { countDescendants } from '../../lib/pageTree'
 
 // Memoized and deliberately free of router/store subscriptions: with a few
 // hundred pages, re-rendering every row on each navigation or tree refetch
@@ -110,6 +111,8 @@ const TreeNode = memo(function TreeNode({ node, depth = 0, parentId = null, inde
       console.error('Delete failed:', err)
     }
   }
+
+  const descendantCount = deleteConfirmOpen ? countDescendants([node], node.slug) : 0
 
   const dropIndicatorClass =
     dropPosition === 'before' ? 'shadow-[inset_0_2px_0_var(--color-primary)]' :
@@ -238,6 +241,9 @@ const TreeNode = memo(function TreeNode({ node, depth = 0, parentId = null, inde
             <>
               <div className="font-medium text-text mb-1">&quot;{node.title}&quot;</div>
               <div>{t('pageView.confirm.deleteBody')}</div>
+              {descendantCount > 0 && (
+                <div className="mt-1">{t('pageView.confirm.deleteSubpages', { count: descendantCount })}</div>
+              )}
             </>
           }
           confirmLabel={t('pageView.confirm.deleteLabel')}

@@ -1,6 +1,5 @@
 import { Link } from 'react-router-dom'
 import MarkdownViewer from './MarkdownViewer'
-import MindmapView from '../MindmapView'
 
 /** Author initial bubble + name (linked to the profile when `username` is set). */
 export function AuthorChip({ name, username }) {
@@ -23,13 +22,7 @@ export function AuthorChip({ name, username }) {
   )
 }
 
-/** A page's body: the mindmap for mindmap pages, else rendered markdown. */
+/** A page's body: its rendered markdown. */
 export function PageBody({ page, ...viewerProps }) {
-  return page.page_type === 'mindmap' ? (
-    <div className="bg-surface rounded-2xl shadow-sm border border-hairline p-4 sm:p-6">
-      <MindmapView content={page.content_md} title={page.title} layout={page.mindmap_layout || 'lr'} />
-    </div>
-  ) : (
-    <MarkdownViewer content={page.content_md} {...viewerProps} />
-  )
+  return <MarkdownViewer content={page.content_md} {...viewerProps} />
 }

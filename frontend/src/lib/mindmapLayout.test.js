@@ -76,6 +76,13 @@ describe('buildEdgePath', () => {
     expect(up).toContain('Q50,0 56,0')
   })
 
+  it('bends toward the child when the edge runs right to left', () => {
+    const d = buildEdgePath(100, 0, 0, 80, 6)
+    expect(d).toContain('L56,0') // mx + r：從右邊進入轉角
+    expect(d).toContain('Q50,80 44,80') // 轉角後繼續往左
+    expect(d).toContain('L0,80')
+  })
+
   it('clamps radius so it never exceeds half the vertical drop', () => {
     // |y1 - y0|/2 = 1, radius 6 → clamped to 1.
     const d = buildEdgePath(0, 0, 100, 2, 6)
@@ -562,5 +569,429 @@ describe('wrapText', () => {
     })
     const short = nodes.find((n) => n.text === '短')
     expect(short.h).toBe(LAYOUT.NODE_H)
+  })
+})
+
+function expectNoOverlap(nodes) {
+  for (let i = 0; i < nodes.length; i++) {
+    for (let j = i + 1; j < nodes.length; j++) {
+      const a = nodes[i]
+      const b = nodes[j]
+      const overlaps =
+        Math.abs(a.x - b.x) < (a.w + b.w) / 2 && Math.abs(a.y - b.y) < (a.h + b.h) / 2
+      expect(overlaps, `${a.text} overlaps ${b.text}`).toBe(false)
+    }
+  }
+}
+
+function expectViewBoxCovers({ nodes, viewBox }) {
+  for (const n of nodes) {
+    expect(n.x - n.w / 2).toBeGreaterThanOrEqual(0)
+    expect(n.y - n.h / 2).toBeGreaterThanOrEqual(0)
+    expect(n.x + n.w / 2).toBeLessThanOrEqual(viewBox[2])
+    expect(n.y + n.h / 2).toBeLessThanOrEqual(viewBox[3])
+  }
+}
+
+// 取出 path 的起點與終點座標
+function pathEnds(d) {
+  const nums = d.match(/-?\d+(\.\d+)?/g).map(Number)
+  return { start: [nums[0], nums[1]], end: [nums.at(-2), nums.at(-1)] }
+}
+
+const byText = (nodes, text) => nodes.find((n) => n.text === text)
+
+function pathPoints(d) {
+  const nums = d.match(/-?\d+(\.\d+)?/g).map(Number)
+  return nums.filter((_, i) => i % 2 === 0).map((x, i) => [x, nums[i * 2 + 1]])
+}
+
+// 箭頭尖端：path 裡最靠右的點
+const arrowTip = (d) => pathPoints(d).reduce((a, p) => (p[0] > a[0] ? p : a))
+
+// 尖端左側上下各有一條箭頭翼，dir = 1 表示箭頭朝右
+function expectArrow(d, tip, dir) {
+  const points = pathPoints(d)
+  for (const sy of [-1, 1]) {
+    const wing = [tip[0] - dir * LAYOUT.ARROW_L, tip[1] + sy * LAYOUT.ARROW_W]
+    expect(points.some((p) => Math.abs(p[0] - wing[0]) < 0.01 && Math.abs(p[1] - wing[1]) < 0.01)).toBe(true)
+  }
+}
+
+const manyBranches = node(
+  'Product overview',
+  Array.from({ length: 7 }, (_, i) =>
+    node(`Area ${i}`, Array.from({ length: (i % 3) + 1 }, (_, j) => leaf(`Feature item ${i}-${j}`))),
+  ),
+)
+
+describe('layoutMindmap — both sides', () => {
+  it('puts the first branches on the right and the rest on the left, each side top to bottom', () => {
+    const { nodes } = layoutMindmap(node('Root', ['a', 'b', 'c', 'd'].map(leaf)), { layout: 'both' })
+    const [root, a, b, c, d] = ['Root', 'a', 'b', 'c', 'd'].map((t) => byText(nodes, t))
+    expect(a.x).toBeGreaterThan(root.x)
+    expect(b.x).toBeGreaterThan(root.x)
+    expect(c.x).toBeLessThan(root.x)
+    expect(d.x).toBeLessThan(root.x)
+    expect(a.y).toBeLessThan(b.y)
+    expect(c.y).toBeLessThan(d.y)
+  })
+
+  it('splits where the two sides come closest in height', () => {
+    const big = node('big', ['b1', 'b2', 'b3', 'b4', 'b5'].map(leaf))
+    const small = ['s1', 's2', 's3', 's4', 's5'].map(leaf)
+    const { nodes } = layoutMindmap(node('Root', [big, ...small]), { layout: 'both' })
+    const root = byText(nodes, 'Root')
+    expect(byText(nodes, 'big').x).toBeGreaterThan(root.x)
+    for (const s of small) expect(byText(nodes, s.text).x).toBeLessThan(root.x)
+  })
+
+  it('draws a single branch exactly like left to right', () => {
+    const tree = node('Root', [node('only', [leaf('x'), leaf('y')])])
+    expect(layoutMindmap(tree, { layout: 'both' })).toEqual(layoutMindmap(tree, { layout: 'lr' }))
+  })
+
+  it('links each child from the parent side that faces it', () => {
+    const { nodes, edges } = layoutMindmap(node('Root', [leaf('right'), node('left', [leaf('far')])]), {
+      layout: 'both',
+    })
+    for (const e of edges) {
+      const parent = nodes[e.fromId]
+      const child = nodes[e.toId]
+      const dir = child.x > parent.x ? 1 : -1
+      const { start, end } = pathEnds(e.d)
+      expect(start[0]).toBeCloseTo(parent.x + (dir * parent.w) / 2)
+      expect(start[1]).toBeCloseTo(parent.y)
+      expect(end[0]).toBeCloseTo(child.x - (dir * child.w) / 2)
+      expect(end[1]).toBeCloseTo(child.y)
+    }
+    expect(byText(nodes, 'far').x).toBeLessThan(byText(nodes, 'left').x)
+  })
+
+  it('keeps the root first, avoids overlaps and fits the viewBox', () => {
+    const result = layoutMindmap(manyBranches, { layout: 'both' })
+    expect(result.nodes[0].text).toBe('Product overview')
+    expectNoOverlap(result.nodes)
+    expectViewBoxCovers(result)
+  })
+})
+
+const left = (n) => n.x - n.w / 2
+const top = (n) => n.y - n.h / 2
+const bottom = (n) => n.y + n.h / 2
+
+describe('layoutMindmap — tree', () => {
+  const outline = node('Root', [node('a', [leaf('a1'), leaf('a2')]), leaf('b')])
+
+  it('indents each child one step right of its parent and aligns left edges per depth', () => {
+    const { nodes } = layoutMindmap(outline, { layout: 'tree' })
+    const [root, a, a1, a2, b] = ['Root', 'a', 'a1', 'a2', 'b'].map((t) => byText(nodes, t))
+    expect(left(a)).toBeCloseTo(left(root) + LAYOUT.TREE_INDENT)
+    expect(left(a1)).toBeCloseTo(left(a) + LAYOUT.TREE_INDENT)
+    expect(left(a2)).toBeCloseTo(left(a1))
+    expect(left(b)).toBeCloseTo(left(a))
+  })
+
+  it('stacks nodes top to bottom in outline order', () => {
+    const { nodes } = layoutMindmap(outline, { layout: 'tree' })
+    const order = ['Root', 'a', 'a1', 'a2', 'b'].map((t) => byText(nodes, t))
+    for (let i = 1; i < order.length; i++) {
+      expect(top(order[i])).toBeGreaterThanOrEqual(bottom(order[i - 1]) + LAYOUT.GAP_Y)
+    }
+  })
+
+  it('drops each edge from under the parent and turns into the child from the left', () => {
+    const { nodes, edges } = layoutMindmap(outline, { layout: 'tree' })
+    expect(edges).toHaveLength(4)
+    for (const e of edges) {
+      const parent = nodes[e.fromId]
+      const child = nodes[e.toId]
+      const { start, end } = pathEnds(e.d)
+      expect(start[0]).toBeCloseTo(left(parent) + LAYOUT.TREE_INDENT / 2)
+      expect(start[1]).toBeCloseTo(bottom(parent))
+      expect(end[0]).toBeCloseTo(left(child))
+      expect(end[1]).toBeCloseTo(child.y)
+    }
+  })
+
+  it('avoids overlaps and fits the viewBox', () => {
+    const result = layoutMindmap(manyBranches, { layout: 'tree' })
+    expectNoOverlap(result.nodes)
+    expectViewBoxCovers(result)
+  })
+})
+
+describe('layoutMindmap — org chart', () => {
+  const outline = node('Root', [node('a', [leaf('a1'), leaf('a2')]), node('b', [leaf('b1')])])
+
+  it('puts each depth on its own row below its parent', () => {
+    const { nodes } = layoutMindmap(outline, { layout: 'org' })
+    const [root, a, b, a1, a2, b1] = ['Root', 'a', 'b', 'a1', 'a2', 'b1'].map((t) => byText(nodes, t))
+    expect(a.y).toBeCloseTo(b.y)
+    expect(a1.y).toBeCloseTo(b1.y)
+    expect(a2.y).toBeCloseTo(b1.y)
+    expect(top(a)).toBeGreaterThan(bottom(root))
+    expect(top(a1)).toBeGreaterThan(bottom(a))
+  })
+
+  it('centers each parent between its first and last child', () => {
+    const { nodes } = layoutMindmap(outline, { layout: 'org' })
+    const [root, a, b, a1, a2, b1] = ['Root', 'a', 'b', 'a1', 'a2', 'b1'].map((t) => byText(nodes, t))
+    expect(a.x).toBeCloseTo((a1.x + a2.x) / 2)
+    expect(b.x).toBeCloseTo(b1.x)
+    expect(root.x).toBeCloseTo((a.x + b.x) / 2)
+  })
+
+  it('keeps a wide parent clear of its neighbours when its children are lopsided', () => {
+    const lopsided = node('Root', [
+      node('A parent with a rather long label', [leaf('x'), node('big', ['p', 'q', 'r', 's', 't'].map(leaf))]),
+      node('Another long parent label here', [leaf('y')]),
+    ])
+    expectNoOverlap(layoutMindmap(lopsided, { layout: 'org' }).nodes)
+  })
+
+  it('runs edges from parent bottom to child top through one shared bus per parent', () => {
+    const { nodes, edges } = layoutMindmap(outline, { layout: 'org' })
+    expect(edges).toHaveLength(5)
+    for (const e of edges) {
+      const parent = nodes[e.fromId]
+      const child = nodes[e.toId]
+      const { start, end } = pathEnds(e.d)
+      expect(start[0]).toBeCloseTo(parent.x)
+      expect(start[1]).toBeCloseTo(bottom(parent))
+      expect(end[0]).toBeCloseTo(child.x)
+      expect(end[1]).toBeCloseTo(top(child))
+      const busY = top(child) - LAYOUT.ORG_RANK_GAP / 2
+      const ys = e.d.match(/-?\d+(\.\d+)?/g).map(Number).filter((_, i) => i % 2 === 1)
+      if (child.x !== parent.x) expect(ys.some((y) => Math.abs(y - busY) < 0.01)).toBe(true)
+    }
+  })
+
+  it('draws a lone child as a straight drop', () => {
+    const { edges } = layoutMindmap(node('Root', [leaf('only')]), { layout: 'org' })
+    expect(edges[0].d).not.toContain('Q')
+  })
+
+  it('keeps sibling subtrees apart and fits the viewBox', () => {
+    const result = layoutMindmap(manyBranches, { layout: 'org' })
+    expectNoOverlap(result.nodes)
+    expectViewBoxCovers(result)
+  })
+})
+
+describe('layoutMindmap — brace map', () => {
+  const outline = node('Root', [node('a', [leaf('a1'), leaf('a2'), leaf('a3')]), leaf('b')])
+  const right = (n) => n.x + n.w / 2
+  const coords = (d) => {
+    const nums = d.match(/-?\d+(\.\d+)?/g).map(Number)
+    return { xs: nums.filter((_, i) => i % 2 === 0), ys: nums.filter((_, i) => i % 2 === 1) }
+  }
+
+  it('places nodes exactly like left to right', () => {
+    const brace = layoutMindmap(outline, { layout: 'brace' })
+    const lr = layoutMindmap(outline, { layout: 'lr' })
+    expect(brace.nodes).toEqual(lr.nodes)
+    expect(brace.viewBox).toEqual(lr.viewBox)
+  })
+
+  it('draws one brace per parent spanning its children, starting at the parent', () => {
+    const { nodes, edges } = layoutMindmap(outline, { layout: 'brace' })
+    expect(edges.map((e) => nodes[e.fromId].text)).toEqual(['Root', 'a'])
+    const a = byText(nodes, 'a')
+    const [a1, a3] = ['a1', 'a3'].map((t) => byText(nodes, t))
+    const brace = edges.find((e) => e.fromId === a.id)
+    const { start } = pathEnds(brace.d)
+    expect(start[0]).toBeCloseTo(right(a))
+    expect(start[1]).toBeCloseTo(a.y)
+    const { xs, ys } = coords(brace.d)
+    expect(Math.min(...ys)).toBeCloseTo(top(a1))
+    expect(Math.max(...ys)).toBeCloseTo(bottom(a3))
+    expect(Math.max(...xs)).toBeLessThan(left(a1))
+  })
+
+  it('links a lone child with a straight line', () => {
+    const { nodes, edges } = layoutMindmap(node('Root', [leaf('only')]), { layout: 'brace' })
+    expect(edges).toHaveLength(1)
+    expect(edges[0].d).not.toContain('Q')
+    expect(pathEnds(edges[0].d).end[0]).toBeCloseTo(left(byText(nodes, 'only')))
+  })
+
+  it('avoids overlaps and fits the viewBox', () => {
+    const result = layoutMindmap(manyBranches, { layout: 'brace' })
+    expectNoOverlap(result.nodes)
+    expectViewBoxCovers(result)
+  })
+})
+
+describe('layoutMindmap — timeline', () => {
+  const outline = node('Plan', [
+    node('e1', [leaf('c1'), leaf('c2')]),
+    node('e2', [leaf('d1')]),
+    leaf('e3'),
+    leaf('e4'),
+  ])
+  const right = (n) => n.x + n.w / 2
+  const stemX = (n) => left(n) + LAYOUT.TREE_INDENT / 2
+
+  it('runs events along the axis in source order, alternating above and below', () => {
+    const { nodes } = layoutMindmap(outline, { layout: 'timeline' })
+    const [root, e1, e2, e3, e4] = ['Plan', 'e1', 'e2', 'e3', 'e4'].map((t) => byText(nodes, t))
+    expect(bottom(e1)).toBeLessThan(root.y)
+    expect(top(e2)).toBeGreaterThan(root.y)
+    expect(bottom(e3)).toBeLessThan(root.y)
+    expect(top(e4)).toBeGreaterThan(root.y)
+    expect(right(root)).toBeLessThan(left(e1))
+    expect(left(e1)).toBeLessThan(left(e2))
+    expect(left(e2)).toBeLessThan(left(e3))
+    expect(left(e3)).toBeLessThan(left(e4))
+  })
+
+  it('grows each event outline away from the axis, indented like a tree', () => {
+    const { nodes } = layoutMindmap(outline, { layout: 'timeline' })
+    const [e1, c1, c2, e2, d1] = ['e1', 'c1', 'c2', 'e2', 'd1'].map((t) => byText(nodes, t))
+    expect(bottom(c1)).toBeLessThan(top(e1))
+    expect(bottom(c2)).toBeLessThan(top(c1))
+    expect(left(c1)).toBeCloseTo(left(e1) + LAYOUT.TREE_INDENT)
+    expect(top(d1)).toBeGreaterThan(bottom(e2))
+    expect(left(d1)).toBeCloseTo(left(e2) + LAYOUT.TREE_INDENT)
+  })
+
+  it('draws the axis from the root and a dot where each event stem meets it', () => {
+    const { nodes, edges, markers } = layoutMindmap(outline, { layout: 'timeline' })
+    const root = byText(nodes, 'Plan')
+    const events = ['e1', 'e2', 'e3', 'e4'].map((t) => byText(nodes, t))
+    expect(markers.map((m) => [m.x, m.y])).toEqual(events.map((e) => [stemX(e), root.y]))
+    const axis = edges.find((e) => e.id === 'axis')
+    expect(axis.trunk).toBe(true)
+    const { start } = pathEnds(axis.d)
+    expect(start).toEqual([right(root), root.y])
+    const tip = arrowTip(axis.d)
+    expect(tip[1]).toBe(root.y)
+    expect(tip[0]).toBeGreaterThan(Math.max(...nodes.map(right)))
+    expectArrow(axis.d, tip, 1)
+  })
+
+  it('links each event to its dot with a stem', () => {
+    const { nodes, edges } = layoutMindmap(outline, { layout: 'timeline' })
+    const root = byText(nodes, 'Plan')
+    for (const t of ['e1', 'e2', 'e3', 'e4']) {
+      const ev = byText(nodes, t)
+      const stem = edges.find((e) => e.toId === ev.id)
+      const { start, end } = pathEnds(stem.d)
+      expect(start).toEqual([stemX(ev), root.y])
+      expect(end[0]).toBeCloseTo(stemX(ev))
+      expect(end[1]).toBeCloseTo(ev.y < root.y ? bottom(ev) : top(ev))
+    }
+  })
+
+  it('avoids overlaps and fits the viewBox', () => {
+    const result = layoutMindmap(manyBranches, { layout: 'timeline' })
+    expectNoOverlap(result.nodes)
+    expectViewBoxCovers(result)
+  })
+})
+
+describe('layoutMindmap — fishbone', () => {
+  const outline = node('Problem', [
+    node('b1', [node('r1', [leaf('g1')]), leaf('r2')]),
+    node('b2', [leaf('r3')]),
+    leaf('b3'),
+    node('b4', [leaf('r4'), leaf('r5')]),
+  ])
+  const right = (n) => n.x + n.w / 2
+  const boneOf = (edges, n) => edges.find((e) => e.toId === n.id)
+
+  // 直線 path 經過的點（只有 M / L 的 path）
+  function segmentPoints(d, steps = 40) {
+    const { start, end } = pathEnds(d)
+    return Array.from({ length: steps - 1 }, (_, i) => {
+      const t = (i + 1) / steps
+      return [start[0] + (end[0] - start[0]) * t, start[1] + (end[1] - start[1]) * t]
+    })
+  }
+  const inside = (n, [x, y]) =>
+    Math.abs(x - n.x) < n.w / 2 - 0.5 && Math.abs(y - n.y) < n.h / 2 - 0.5
+
+  it('puts the head on the right with the spine running left from it', () => {
+    const { nodes, edges } = layoutMindmap(outline, { layout: 'fishbone' })
+    const root = byText(nodes, 'Problem')
+    for (const n of nodes) expect(right(n)).toBeLessThanOrEqual(right(root))
+    const spine = edges.find((e) => e.id === 'spine')
+    expect(spine.trunk).toBe(true)
+    const { start } = pathEnds(spine.d)
+    expect(start[1]).toBe(root.y)
+    expect(start[0]).toBeLessThanOrEqual(Math.min(...nodes.map(left)) + 0.01)
+    const tip = arrowTip(spine.d)
+    expect(tip[1]).toBe(root.y)
+    expect(tip[0]).toBeLessThan(left(root))
+    expect(tip[0]).toBeGreaterThan(left(root) - LAYOUT.ARROW_L)
+    expectArrow(spine.d, tip, 1)
+  })
+
+  it('alternates big bones above and below, the first nearest the head', () => {
+    const { nodes, edges } = layoutMindmap(outline, { layout: 'fishbone' })
+    const root = byText(nodes, 'Problem')
+    const bones = ['b1', 'b2', 'b3', 'b4'].map((t) => byText(nodes, t))
+    expect(bottom(bones[0])).toBeLessThan(root.y)
+    expect(top(bones[1])).toBeGreaterThan(root.y)
+    expect(bottom(bones[2])).toBeLessThan(root.y)
+    expect(top(bones[3])).toBeGreaterThan(root.y)
+    const junctions = bones.map((b) => pathEnds(boneOf(edges, b).d).start)
+    for (const [, y] of junctions) expect(y).toBe(root.y)
+    expect(junctions[0][0]).toBeLessThan(left(root))
+    for (let i = 1; i < junctions.length; i++) {
+      expect(junctions[i][0]).toBeLessThan(junctions[i - 1][0])
+    }
+  })
+
+  it('slants each big bone outward and to the left, ending at its node', () => {
+    const { nodes, edges } = layoutMindmap(outline, { layout: 'fishbone' })
+    const root = byText(nodes, 'Problem')
+    for (const t of ['b1', 'b2', 'b3', 'b4']) {
+      const b = byText(nodes, t)
+      const { start, end } = pathEnds(boneOf(edges, b).d)
+      expect(end[0]).toBeLessThan(start[0])
+      expect(end[0]).toBeCloseTo(b.x)
+      expect(end[1]).toBeCloseTo(b.y < root.y ? bottom(b) : top(b))
+    }
+  })
+
+  it('attaches small bones to the big bone with horizontal lines, ordered outward', () => {
+    const { nodes, edges } = layoutMindmap(outline, { layout: 'fishbone' })
+    const root = byText(nodes, 'Problem')
+    const b1 = byText(nodes, 'b1')
+    const bone = pathEnds(boneOf(edges, b1).d)
+    for (const t of ['r1', 'r2']) {
+      const r = byText(nodes, t)
+      const { start, end } = pathEnds(boneOf(edges, r).d)
+      expect(start[1]).toBeCloseTo(r.y)
+      expect(end[1]).toBeCloseTo(r.y)
+      expect(end[0]).toBeCloseTo(right(r))
+      // 起點落在大骨那條斜線上
+      const t0 = (start[1] - bone.start[1]) / (bone.end[1] - bone.start[1])
+      expect(start[0]).toBeCloseTo(bone.start[0] + (bone.end[0] - bone.start[0]) * t0)
+    }
+    const [r1, r2] = ['r1', 'r2'].map((t) => byText(nodes, t))
+    expect(Math.abs(r1.y - root.y)).toBeLessThan(Math.abs(r2.y - root.y))
+  })
+
+  it('hangs deeper levels under their small bone like a tree', () => {
+    const { nodes } = layoutMindmap(outline, { layout: 'fishbone' })
+    const [r1, g1] = ['r1', 'g1'].map((t) => byText(nodes, t))
+    expect(top(g1)).toBeGreaterThan(bottom(r1))
+    expect(left(g1)).toBeCloseTo(left(r1) + LAYOUT.TREE_INDENT)
+  })
+
+  it('never runs a bone through a node, avoids overlaps and fits the viewBox', () => {
+    const result = layoutMindmap(manyBranches, { layout: 'fishbone' })
+    expectNoOverlap(result.nodes)
+    expectViewBoxCovers(result)
+    const straight = result.edges.filter((e) => !e.d.includes('Q'))
+    expect(straight.length).toBeGreaterThan(0)
+    for (const e of straight) {
+      for (const p of segmentPoints(e.d)) {
+        for (const n of result.nodes) expect(inside(n, p), `${e.id} crosses ${n.text}`).toBe(false)
+      }
+    }
   })
 })

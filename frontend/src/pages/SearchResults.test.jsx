@@ -63,11 +63,10 @@ describe('SearchResults rendering', () => {
     snippet: 'How to <mark>deploy</mark><script>alert(1)</script><img src=x onerror=alert(1)>',
     view_count: 3,
     updated_at: '2026-11-20T10:00:00',
-    page_type: 'document',
   }
 
   it('lists hits with a sanitized, highlighted snippet', async () => {
-    serve({ results: [hit, { ...hit, id: 2, slug: 'mm', title: 'Plan', page_type: 'mindmap', snippet: null }] })
+    serve({ results: [hit, { ...hit, id: 2, slug: 'mm', title: 'Plan', snippet: null }] })
     renderAt('/search?q=deploy')
     const link = await screen.findByRole('link', { name: /Deploy guide/ })
     expect(link).toHaveAttribute('href', '/page/Ab12Cd34')
@@ -76,8 +75,6 @@ describe('SearchResults rendering', () => {
     expect(link.querySelector('script')).toBeNull()
     expect(link.querySelector('img')).toBeNull()
     expect(link).toHaveTextContent('3 views')
-    expect(screen.getByRole('link', { name: /Plan/ })).toHaveTextContent('Mind map')
-    expect(link).not.toHaveTextContent('Mind map')
   })
 
   it('says when nothing matched', async () => {

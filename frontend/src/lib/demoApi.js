@@ -97,7 +97,6 @@ async function search(params = {}) {
     snippet: makeSnippet(p.content_md || '', words),
     updated_at: p.updated_at,
     view_count: p.view_count,
-    page_type: p.page_type,
   }))
   return { results, total: hits.length, page, per_page: perPage }
 }

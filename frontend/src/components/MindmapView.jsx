@@ -1,9 +1,6 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { useTranslation } from 'react-i18next'
-import PickerDropdown from './PickerDropdown'
 import { renderMindmap, MindmapParseError } from '../lib/mindmap'
 import { layoutMindmap, LAYOUT, clearMeasureCache } from '../lib/mindmapLayout'
-import useMindmapTheme, { mindmapThemes } from '../store/useMindmapTheme'
 import useTheme from '../store/useTheme'
 
 /**
@@ -14,27 +11,23 @@ import useTheme from '../store/useTheme'
  *
  * The renderer has no Mermaid / DOMParser / dangerouslySetInnerHTML: the text
  * goes straight into React's `<text>` element so XSS is impossible, and the
- * layout functions are pure so theme / palette changes re-render instantly.
+ * layout functions are pure so theme changes re-render instantly.
  *
- * Palettes (see `useMindmapTheme`) can be chosen per-reader via the dropdown
- * at the top-right of the diagram. `classic` defers to the wiki theme; other
- * palettes override node fill/stroke/text with their own color scale.
+ * Node and edge colours come from the `--mindmap-*` CSS variables, which
+ * follow the active wiki theme (see index.css).
  */
 
 const MIN_READABLE_SCALE = 10 / LAYOUT.FONT_SIZE
+// 時間軸主軸、魚骨主骨撐起整張圖的結構，比一般連線（1.5）粗
+const TRUNK_STROKE = 2.5
 
-function levelStyle(palette, depth) {
-  if (palette.useWikiTheme) {
-    const n = Math.min(depth, 4)
-    return {
-      fill: `var(--mindmap-lv${n}-fill)`,
-      stroke: `var(--mindmap-lv${n}-stroke)`,
-      text: `var(--mindmap-lv${n}-text)`,
-    }
+function levelStyle(depth) {
+  const n = Math.min(depth, 4)
+  return {
+    fill: `var(--mindmap-lv${n}-fill)`,
+    stroke: `var(--mindmap-lv${n}-stroke)`,
+    text: `var(--mindmap-lv${n}-text)`,
   }
-  const levels = palette.levels
-  const idx = Math.min(depth, levels.length - 1)
-  return levels[idx]
 }
 
 // 節點文字跟維基標題用同一套字型（手帳主題是手寫體）；閱讀字型偏好也會換掉它
@@ -70,30 +63,7 @@ function useFontLoadVersion(family, text) {
   return version
 }
 
-function ThemeDropdown({ value, onChange }) {
-  const { t } = useTranslation()
-  const swatches = (id, inList) => (
-    <span className={`flex gap-0.5${inList ? ' shrink-0' : ''}`}>
-      {mindmapThemes[id].preview.map((c, i) => (
-        <span key={i} className={`${inList ? 'w-3 h-3' : 'w-2.5 h-2.5'} rounded-full border border-border`} style={{ background: c }} />
-      ))}
-    </span>
-  )
-  return (
-    <PickerDropdown
-      label={t('mindmap.themeLabel')}
-      value={mindmapThemes[value] ? value : 'classic'}
-      options={Object.entries(mindmapThemes).map(([id, theme]) => ({ id, label: theme.name }))}
-      onChange={onChange}
-      renderIcon={swatches}
-      menuWidth="min-w-[220px]"
-    />
-  )
-}
-
-function MindmapView({ content, title, layout: layoutStrategy }) {
-  const mindmapTheme = useMindmapTheme((s) => s.theme)
-  const setMindmapTheme = useMindmapTheme((s) => s.setTheme)
+function MindmapView({ content, layout: layoutStrategy }) {
   const wikiTheme = useTheme((s) => s.theme)
   const readingFont = useTheme((s) => s.font)
   const [displayFont, setDisplayFont] = useState(readDisplayFont)
@@ -104,12 +74,12 @@ function MindmapView({ content, title, layout: layoutStrategy }) {
 
   const parsed = useMemo(() => {
     try {
-      return { tree: renderMindmap(content || '', title || ''), error: '' }
+      return { tree: renderMindmap(content || ''), error: '' }
     } catch (e) {
       if (e instanceof MindmapParseError) return { tree: null, error: e.message }
       throw e
     }
-  }, [content, title])
+  }, [content])
 
   const allText = useMemo(() => (parsed.tree ? collectText(parsed.tree) : ''), [parsed.tree])
   const fontLoadVersion = useFontLoadVersion(displayFont, allText)
@@ -154,22 +124,13 @@ function MindmapView({ content, title, layout: layoutStrategy }) {
   }
   if (!layout) return null
 
-  const palette = mindmapThemes[mindmapTheme] || mindmapThemes.classic
-  const edgeStroke = palette.useWikiTheme ? 'var(--mindmap-edge)' : palette.edge
-
   return (
-    <div className="mindmap-container" data-mindmap-theme={mindmapTheme}>
-      {/* Toolbar sits above the SVG in normal flow so it never covers the
-          mindmap — absolute positioning over the diagram obscured root nodes
-          on narrow screens. */}
-      <div className="flex justify-end mb-3">
-        <ThemeDropdown value={mindmapTheme} onChange={setMindmapTheme} />
-      </div>
+    <div className="mindmap-container">
       {/* 縮到容器寬度時字最小約 10px，再小就看不清楚；比這更寬的圖改成左右捲動 */}
       <div className="overflow-x-auto" ref={scrollRef}>
         <svg
           role="img"
-          aria-label={title ? `Mindmap: ${title}` : 'Mindmap'}
+          aria-label="Mindmap"
           viewBox={layout.viewBox.join(' ')}
           width={layout.viewBox[2]}
           height={layout.viewBox[3]}
@@ -180,14 +141,23 @@ function MindmapView({ content, title, layout: layoutStrategy }) {
             height: 'auto',
           }}
         >
-          <g className="mindmap-edges" fill="none" stroke={edgeStroke} strokeWidth="1.5">
+          <g className="mindmap-edges" fill="none" stroke="var(--mindmap-edge)" strokeWidth="1.5">
             {layout.edges.map((e) => (
-              <path key={e.id} d={e.d} />
+              <path
+                key={e.id}
+                d={e.d}
+                {...(e.trunk && { strokeWidth: TRUNK_STROKE, strokeLinecap: 'round', strokeLinejoin: 'round' })}
+              />
+            ))}
+          </g>
+          <g className="mindmap-markers" fill="var(--mindmap-edge)">
+            {layout.markers.map((m) => (
+              <circle key={m.id} cx={m.x} cy={m.y} r={LAYOUT.MARKER_R} />
             ))}
           </g>
           <g className="mindmap-nodes" fontFamily={displayFont} fontSize={LAYOUT.FONT_SIZE}>
             {layout.nodes.map((n) => {
-              const s = levelStyle(palette, n.depth)
+              const s = levelStyle(n.depth)
               const hasImage = !!n.image
               const lines = n.lines && n.lines.length > 0 ? n.lines : n.text ? [n.text] : []
               const hasText = lines.length > 0

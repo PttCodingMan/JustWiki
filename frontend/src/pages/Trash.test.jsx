@@ -9,9 +9,6 @@ vi.mock('../store/usePages', () => ({ default: (sel) => (sel ? sel(pagesStore) :
 vi.mock('../components/Viewer/MarkdownViewer', () => ({
   default: ({ content }) => <div data-testid="md-viewer">{content}</div>,
 }))
-vi.mock('../components/MindmapView', () => ({
-  default: ({ content, layout }) => <div data-testid="mindmap" data-layout={layout}>{content}</div>,
-}))
 vi.mock('../api/client', () => ({
   default: { get: vi.fn(), post: vi.fn(), delete: vi.fn() },
 }))
@@ -28,18 +25,16 @@ const items = [
     author_username: 'alice',
     deleted_at: '2026-11-20T10:00:00',
     content_md: '# Plan\n\nkeep this?',
-    page_type: 'document',
   },
   { id: 2, slug: 'bbbb2222', title: 'Imported', author_name: 'Legacy', author_username: null, deleted_at: null, content_md: '   ' },
   {
     id: 3,
+    descendant_count: 2,
     slug: 'cccc3333',
     title: 'Orphan',
     author_name: null,
     deleted_at: '2026-11-21T10:00:00',
     content_md: '# Root',
-    page_type: 'mindmap',
-    mindmap_layout: 'radial',
   },
 ]
 
@@ -141,6 +136,24 @@ describe('Trash', () => {
     expect(api.get).toHaveBeenCalledTimes(2)
   })
 
+  it('marks a trashed tree with its subpage count', async () => {
+    renderTrash()
+    await screen.findByText('Old plan')
+    expect(within(row('Orphan')).getByText('+ 2 subpages')).toBeInTheDocument()
+    expect(within(row('Old plan')).queryByText(/subpage/)).not.toBeInTheDocument()
+  })
+
+  it('warns that purging a tree removes its subpages too', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    api.delete.mockResolvedValue({})
+    renderTrash()
+    await screen.findByText('Orphan')
+    fireEvent.click(within(row('Orphan')).getByRole('button', { name: 'Delete forever' }))
+    expect(confirm).toHaveBeenCalledWith(
+      'Permanently delete "Orphan" and its 2 subpages? This cannot be undone.',
+    )
+  })
+
   it('does nothing when the purge is not confirmed', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(false)
     renderTrash()
@@ -206,14 +219,6 @@ describe('Trash', () => {
       openPreview('Old plan')
       fireEvent.keyDown(document, { key: 'Escape' })
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-    })
-
-    it('renders mindmap pages as a mindmap', async () => {
-      renderTrash()
-      await screen.findByText('Orphan')
-      const dialog = openPreview('Orphan')
-      expect(within(dialog).getByTestId('mindmap')).toHaveAttribute('data-layout', 'radial')
-      expect(within(dialog).queryByTestId('md-viewer')).not.toBeInTheDocument()
     })
 
     it('says when the page is empty', async () => {

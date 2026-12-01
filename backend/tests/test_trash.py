@@ -25,8 +25,6 @@ async def test_delete_is_soft(auth_client):
     # ...with what the trash preview needs to render it before restoring
     item = next(i for i in res.json()["items"] if i["slug"] == slug)
     assert item["content_md"] == "body"
-    assert item["page_type"] == "document"
-    assert "mindmap_layout" in item
 
 
 @pytest.mark.asyncio

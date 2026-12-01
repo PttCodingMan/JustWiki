@@ -9,7 +9,6 @@ const page = {
   title: 'Deploy guide',
   content_md: 'body',
   version: 3,
-  page_type: 'document',
   is_public: false,
   effective_permission: 'write',
 }

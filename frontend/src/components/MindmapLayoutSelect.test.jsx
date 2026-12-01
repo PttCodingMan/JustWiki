@@ -31,6 +31,15 @@ describe('MindmapLayoutSelect', () => {
     expect(screen.queryByText('Left to right')).toBeNull()
   })
 
+  it('offers every structure, each with its own icon', () => {
+    render(<MindmapLayoutSelect value="lr" onChange={() => {}} />)
+    fireEvent.click(trigger())
+    const labels = ['Both sides', 'Left to right', 'Right to left', 'Brace', 'Tree', 'Org chart', 'Timeline', 'Fishbone', 'Radial']
+    const options = labels.map((label) => screen.getAllByText(label).at(-1).closest('button'))
+    const icons = options.map((btn) => btn.querySelector('svg').innerHTML)
+    expect(new Set(icons).size).toBe(labels.length)
+  })
+
   it('closes on Escape and on outside click', () => {
     render(
       <div>

@@ -447,6 +447,179 @@ async def _m018_welcome_ai_chat_to_mcp(db: aiosqlite.Connection) -> None:
         logger.info("Replaced the AI chat section on %d welcome page(s)", rewritten)
 
 
+_MINDMAP_LAYOUTS = ("lr", "rl", "radial")
+
+
+def _mindmap_page_to_block(content: str, title: str, layout: str | None) -> str:
+    """Wrap a mindmap page's outline in the ```mindmap fence articles use.
+
+    A mindmap page drew its root from the page title unless the outline
+    opened with its only `#` heading (see frontend lib/mindmap.js). A fence
+    has no title, so in that case the title is written in as the `#` root
+    and any existing `#` headings move one level down; the tree stays the
+    same because levels are relative to the shallowest heading.
+    """
+    from markdown_it import MarkdownIt
+
+    tokens = MarkdownIt("commonmark").parse(content or "")
+    headings = [
+        (int(tok.tag[1]), tok.map, tokens[i + 1].content)
+        for i, tok in enumerate(tokens)
+        if tok.type == "heading_open" and tokens[i + 1].content.strip()
+    ]
+    h1_count = sum(1 for level, _, _ in headings if level == 1)
+    owns_root = bool(headings) and headings[0][0] == 1 and h1_count == 1
+
+    body = (content or "").strip("\n")
+    if not owns_root and title.strip():
+        lines = body.split("\n")
+        if h1_count:
+            # 由後往前改，前面標題的行號才不會被位移
+            for level, (start, end), text in reversed(headings):
+                lines[start:end] = [f"{'#' * min(level + 1, 6)} {text}"]
+        body = f"# {title.strip()}\n\n" + "\n".join(lines).strip("\n")
+
+    longest_run = max((len(run) for run in re.findall(r"`+", body)), default=0)
+    fence = "`" * max(3, longest_run + 1)
+    layout = layout if layout in _MINDMAP_LAYOUTS else "lr"
+    return f"{fence}mindmap {layout}\n{body}\n{fence}\n"
+
+
+# The welcome pages told people to pick the Mindmap page type when creating a
+# page. `{example}` is the seeded wikilink to the feature mindmap, whose slug
+# differs per wiki.
+_PAGE_TYPES_WELCOME_SECTIONS = (
+    (
+        "## Page Types\n\n"
+        "Beyond plain Markdown document pages, JustWiki supports other page types:\n\n"
+        "- **Mindmap** — renders Markdown headings or bullet lists into a left-to-right mindmap "
+        "on the fly; readers can switch color palettes\n\n"
+        "When creating a page, toggle **📄 Document / 🧠 Mindmap** at the top. "
+        "Example: {example}",
+        "## Mindmaps\n\nType `/mindmap` in the editor to drop a mindmap into any page: "
+        "write headings or bullets, pick a layout, and it is drawn right inside the article. "
+        "Click it in the editor to change it. Example: {example}",
+    ),
+    (
+        "## 頁面類型\n\n"
+        "除了一般的 Markdown 文件頁面，JustWiki 也支援其他頁面類型：\n\n"
+        "- **Mindmap（心智圖）** — 把 Markdown 標題或項目清單即時渲染成左右分支的心智圖，"
+        "讀者可以切換不同配色方案\n\n"
+        "建立頁面時從上方的 **📄 Document / 🧠 Mindmap** 切換即可。範例：{example}",
+        "## 心智圖\n\n在編輯器打 `/mindmap` 就能在任何頁面放進心智圖：用標題或清單寫內容、"
+        "選好版面，圖會直接畫在文章裡；在編輯器點圖即可修改。範例：{example}",
+    ),
+)
+
+# Same "untouched section" rule as _AI_CHAT_WELCOME_PATTERNS.
+_PAGE_TYPES_WELCOME_PATTERNS = tuple(
+    (
+        re.compile(
+            r"(?:^|(?<=\n))"
+            + re.escape(old).replace(re.escape("{example}"), r"(?P<example>\[\[[^\]\n]+\]\])")
+            + r"(?=\n\n|\n?\Z)"
+        ),
+        new,
+    )
+    for old, new in _PAGE_TYPES_WELCOME_SECTIONS
+)
+
+
+async def _rewrite_page_types_welcome_sections(db: aiosqlite.Connection, has_index: bool) -> None:
+    """Swap the seeded "page types" section, as a versioned edit (see m018)."""
+    from app.services.search import rebuild_search_index
+
+    rows = await db.execute_fetchall(
+        "SELECT id, title, content_md, version, deleted_at FROM pages "
+        "WHERE content_md LIKE '%Document / 🧠 Mindmap%'"
+    )
+    for row in rows:
+        old_content = row["content_md"] or ""
+        content = old_content
+        for pattern, new in _PAGE_TYPES_WELCOME_PATTERNS:
+            content = pattern.sub(
+                lambda m, new=new: new.format(example=m["example"]), content, count=1
+            )
+        if content == old_content:
+            continue
+        await db.execute(
+            """INSERT INTO page_versions (page_id, title, content_md, edited_by, version_num)
+               SELECT ?, ?, ?, NULL, COALESCE(MAX(version_num), 0) + 1
+               FROM page_versions WHERE page_id = ?""",
+            (row["id"], row["title"], old_content, row["id"]),
+        )
+        await db.execute(
+            "UPDATE pages SET content_md = ?, version = ?, updated_at = CURRENT_TIMESTAMP "
+            "WHERE id = ?",
+            (content, row["version"] + 1, row["id"]),
+        )
+        if has_index and row["deleted_at"] is None:
+            await rebuild_search_index(db, row["id"], row["title"], content)
+
+
+async def _m019_mindmap_pages_to_blocks(db: aiosqlite.Connection) -> None:
+    """Turn every mindmap page into an article holding a ```mindmap block.
+
+    Mindmaps now live inside articles, so the separate page type and its
+    layout column go away. Each mindmap page, including its version history
+    and pages in the trash, is rewritten in place (no new version: the
+    history is converted too, so reverting keeps rendering a mindmap).
+    Live pages are re-indexed for the same reason as in m018. The seeded
+    welcome pages' section on picking the Mindmap page type is rewritten
+    too, where it is still as seeded.
+    """
+    from app.services.search import rebuild_search_index
+
+    has_index = bool(await db.execute_fetchall(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'search_index'"
+    ))
+    await _rewrite_page_types_welcome_sections(db, has_index)
+
+    if await _column_exists(db, "pages", "page_type"):
+        has_layout = await _column_exists(db, "pages", "mindmap_layout")
+        layout_col = "mindmap_layout" if has_layout else "NULL AS mindmap_layout"
+        pages = await db.execute_fetchall(
+            f"SELECT id, title, content_md, {layout_col}, deleted_at FROM pages "
+            "WHERE page_type = 'mindmap'"
+        )
+        for page in pages:
+            content = _mindmap_page_to_block(page["content_md"], page["title"], page["mindmap_layout"])
+            await db.execute("UPDATE pages SET content_md = ? WHERE id = ?", (content, page["id"]))
+            versions = await db.execute_fetchall(
+                "SELECT id, title, content_md FROM page_versions WHERE page_id = ?", (page["id"],)
+            )
+            for version in versions:
+                await db.execute(
+                    "UPDATE page_versions SET content_md = ? WHERE id = ?",
+                    (
+                        _mindmap_page_to_block(
+                            version["content_md"], version["title"], page["mindmap_layout"]
+                        ),
+                        version["id"],
+                    ),
+                )
+            if has_index and page["deleted_at"] is None:
+                await rebuild_search_index(db, page["id"], page["title"], content)
+        if pages:
+            logger.info("Converted %d mindmap page(s) into articles", len(pages))
+
+    await db.execute("DROP INDEX IF EXISTS idx_pages_type")
+    for column in ("page_type", "mindmap_layout"):
+        if await _column_exists(db, "pages", column):
+            await db.execute(f"ALTER TABLE pages DROP COLUMN {column}")
+
+
+async def _m020_page_deleted_with(db: aiosqlite.Connection) -> None:
+    """Add `deleted_with_id`: the page whose deletion took this one to the trash.
+
+    Deleting a page trashes its whole subtree; the descendants point at that
+    page so the trash can list, restore and purge the tree as one item.
+    Pages trashed before this keep NULL and stay separate items.
+    """
+    if not await _column_exists(db, "pages", "deleted_with_id"):
+        await db.execute("ALTER TABLE pages ADD COLUMN deleted_with_id INTEGER")
+
+
 MIGRATIONS: list[Migration] = [
     (1, "user_profile_columns", _m001_user_profile_columns),
     (2, "user_soft_delete", _m002_user_soft_delete),
@@ -466,6 +639,8 @@ MIGRATIONS: list[Migration] = [
     (16, "acl_manage_permission", _m016_acl_manage_permission),
     (17, "api_token_scope", _m017_api_token_scope),
     (18, "welcome_ai_chat_to_mcp", _m018_welcome_ai_chat_to_mcp),
+    (19, "mindmap_pages_to_blocks", _m019_mindmap_pages_to_blocks),
+    (20, "page_deleted_with", _m020_page_deleted_with),
 ]
 
 
@@ -480,6 +655,8 @@ _INDEX_INVARIANTS = (
     "CREATE INDEX IF NOT EXISTS idx_users_deleted ON users(deleted_at)",
     "CREATE INDEX IF NOT EXISTS idx_pages_deleted ON pages(deleted_at)",
     "CREATE INDEX IF NOT EXISTS idx_pages_public ON pages(slug) WHERE is_public = 1",
+    "CREATE INDEX IF NOT EXISTS idx_pages_deleted_with ON pages(deleted_with_id) "
+    "WHERE deleted_with_id IS NOT NULL",
     # SQLite can't express "column-level UNIQUE only when non-NULL" in a
     # plain CREATE TABLE; the partial unique index is the standard workaround
     # and matches what groups.ldap_dn needs.
@@ -489,7 +666,6 @@ _INDEX_INVARIANTS = (
     # without this. Declared in SCHEMA_SQL but that's skipped on upgrades
     # where the backfill marks m006 as already applied.
     "CREATE INDEX IF NOT EXISTS idx_auth_identities_user ON auth_identities(user_id)",
-    "CREATE INDEX IF NOT EXISTS idx_pages_type ON pages(page_type)",
 )
 
 

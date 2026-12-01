@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import useAuth from './store/useAuth'
 import useTheme from './store/useTheme'
 import useSettings from './store/useSettings'
+import useHomeSlug from './hooks/useHomeSlug'
 import Layout from './components/Layout/Layout'
 import Login from './pages/Login'
 import Home from './pages/Home'
@@ -61,7 +62,7 @@ function AuthGate() {
   const { t } = useTranslation()
   const { user, loading } = useAuth()
   const location = useLocation()
-  const homeSlug = useSettings((s) => s.home_page_slug)
+  const homeSlug = useHomeSlug()
   const settingsLoaded = useSettings((s) => s.loaded)
 
   if (loading || !settingsLoaded) {

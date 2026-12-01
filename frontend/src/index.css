@@ -1328,6 +1328,24 @@ mark {
   border-radius: 14px;
   background: var(--color-surface);
 }
+.mindmap-block {
+  margin: 1em 0;
+  padding: 1.25em;
+  border: 1px solid var(--color-hairline);
+  border-radius: 14px;
+  background: var(--color-surface);
+}
+.mindmap-node-view {
+  /* 選取整個區塊時，瀏覽器的原生選取會把 SVG 文字反白 */
+  user-select: none;
+}
+.mindmap-node-view:hover {
+  border-color: var(--color-border);
+}
+.mindmap-node-view.ProseMirror-selectednode {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
 .mermaid-loading {
   color: var(--color-text-tertiary);
   font-size: 0.85em;
@@ -2080,14 +2098,12 @@ mark {
   article { max-width: 100% !important; }
   .bg-surface { background: transparent !important; box-shadow: none !important; border: none !important; }
   a { color: inherit; text-decoration: none; }
-  pre, code, table, img, .mermaid-block { break-inside: avoid; page-break-inside: avoid; }
+  pre, code, table, img, .mermaid-block, .mindmap-block { break-inside: avoid; page-break-inside: avoid; }
   @page { margin: 1.5cm; }
 }
 
-/* ── Mindmap (classic palette) ──────────────────────────────────────────
- * The `classic` mindmap palette inherits from the active wiki theme via
- * these CSS variables; the other palettes in `useMindmapTheme.js` paint
- * inline colors directly and do not read these vars.
+/* ── Mindmap ────────────────────────────────────────────────────────────
+ * Mindmaps follow the active wiki theme through these CSS variables.
  *
  * lv0 is the root, filled with the theme's ink; lv1 sits on the sage marker
  * that also highlights wikilinks; lv2..lv4 are paper cards fading through

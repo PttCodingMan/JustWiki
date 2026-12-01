@@ -24,7 +24,6 @@ export default function useDraftAutosave({
   dirty,
   title,
   content,
-  mindmapLayout,
   baseVersionRef,
 }) {
   const pendingRef = useRef(null)
@@ -52,11 +51,11 @@ export default function useDraftAutosave({
     pendingRef.current = {
       userId,
       slug,
-      data: { title, content, mindmapLayout, baseVersion: baseVersionRef.current },
+      data: { title, content, baseVersion: baseVersionRef.current },
     }
     const id = setTimeout(flush, AUTOSAVE_DELAY)
     return () => clearTimeout(id)
-  }, [enabled, dirty, userId, slug, title, content, mindmapLayout, baseVersionRef, flush])
+  }, [enabled, dirty, userId, slug, title, content, baseVersionRef, flush])
 
   useEffect(() => {
     window.addEventListener('pagehide', flush)

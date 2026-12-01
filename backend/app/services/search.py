@@ -173,7 +173,7 @@ async def _search_fts(db, fts_query, tag, readable_json, per_page, offset):
         total = count_rows[0]["cnt"]
 
         search_sql = """
-            SELECT DISTINCT p.id, p.slug, p.title, p.content_md, p.updated_at, p.view_count, p.page_type
+            SELECT DISTINCT p.id, p.slug, p.title, p.content_md, p.updated_at, p.view_count
             FROM search_index
             JOIN pages p ON CAST(search_index.page_id AS INTEGER) = p.id
             JOIN page_tags pt ON pt.page_id = p.id
@@ -198,7 +198,7 @@ async def _search_fts(db, fts_query, tag, readable_json, per_page, offset):
         total = count_rows[0]["cnt"]
 
         search_sql = """
-            SELECT p.id, p.slug, p.title, p.content_md, p.updated_at, p.view_count, p.page_type
+            SELECT p.id, p.slug, p.title, p.content_md, p.updated_at, p.view_count
             FROM search_index
             JOIN pages p ON CAST(search_index.page_id AS INTEGER) = p.id
             WHERE search_index MATCH ? AND p.deleted_at IS NULL
@@ -244,7 +244,7 @@ async def _search_like(db, words, tag, readable_json, per_page, offset):
         total = count_rows[0]["cnt"]
 
         search_sql = f"""
-            SELECT DISTINCT p.id, p.slug, p.title, p.content_md, p.updated_at, p.view_count, p.page_type
+            SELECT DISTINCT p.id, p.slug, p.title, p.content_md, p.updated_at, p.view_count
             FROM pages p
             JOIN page_tags pt ON pt.page_id = p.id
             JOIN tags t ON t.id = pt.tag_id
@@ -269,7 +269,7 @@ async def _search_like(db, words, tag, readable_json, per_page, offset):
         total = count_rows[0]["cnt"]
 
         search_sql = f"""
-            SELECT p.id, p.slug, p.title, p.content_md, p.updated_at, p.view_count, p.page_type
+            SELECT p.id, p.slug, p.title, p.content_md, p.updated_at, p.view_count
             FROM pages p
             WHERE {like_clauses} AND p.deleted_at IS NULL
               AND p.id IN (SELECT value FROM json_each(?))
@@ -296,7 +296,7 @@ async def _list_by_tag(db, tag, readable_json, per_page, offset):
     )
     rows = await db.execute_fetchall(
         f"""SELECT DISTINCT p.id, p.slug, p.title, p.content_md, p.updated_at,
-                   p.view_count, p.page_type
+                   p.view_count
             {where}
             ORDER BY p.updated_at DESC
             LIMIT ? OFFSET ?""",

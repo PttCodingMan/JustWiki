@@ -275,3 +275,17 @@ async def test_search_requires_query_or_tag(auth_client):
     for params in ({}, {"q": ""}, {"q": "   "}):
         res = await auth_client.get("/api/search", params=params)
         assert res.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_search_finds_text_inside_an_article_mindmap_block(auth_client):
+    created = await auth_client.post("/api/pages", json={
+        "title": "Roadmap",
+        "content_md": "Intro\n\n```mindmap radial\n# Launch\n## Zephyrine rollout\n```\n",
+    })
+    slug = created.json()["slug"]
+
+    response = await auth_client.get("/api/search", params={"q": "Zephyrine"})
+    assert response.status_code == 200
+    result = next(r for r in response.json()["results"] if r["slug"] == slug)
+    assert "<mark>Zephyrine</mark> rollout" in result["snippet"]

@@ -1,5 +1,6 @@
 import DrawioModal from '../DrawioModal'
 import MediaPickerModal from './MediaPickerModal'
+import MindmapBlockModal from '../MindmapBlockModal'
 
 /** Page title field; Tab (without Shift) moves focus into the editor. */
 export function TitleInput({ editorRef, className, ...props }) {
@@ -18,12 +19,19 @@ export function TitleInput({ editorRef, className, ...props }) {
   )
 }
 
-/** The draw.io and media-library modals an editor page opens. */
-export function EditorModals({ drawio, mediaPicker }) {
+/** The draw.io, media-library and mindmap modals an editor page opens. */
+export function EditorModals({ drawio, mediaPicker, mindmap }) {
   return (
     <>
       <DrawioModal open={drawio.open} xml={drawio.xml} onSave={drawio.onSave} onClose={drawio.onClose} />
       <MediaPickerModal open={mediaPicker.open} onClose={mediaPicker.onClose} onInsert={mediaPicker.onInsert} />
+      <MindmapBlockModal
+        open={mindmap.open}
+        initial={mindmap.initial}
+        isNew={mindmap.isNew}
+        onSave={mindmap.onSave}
+        onClose={mindmap.onClose}
+      />
     </>
   )
 }

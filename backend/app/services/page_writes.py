@@ -142,9 +142,9 @@ async def create_page(db, user: dict, body: PageCreate) -> dict:
             candidate = new_page_slug()
             try:
                 cursor = await db.execute(
-                    """INSERT INTO pages (slug, title, content_md, parent_id, sort_order, version, page_type, mindmap_layout, created_by)
-                       VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?)""",
-                    (candidate, body.title, content, body.parent_id, body.sort_order, body.page_type, body.mindmap_layout, user["id"]),
+                    """INSERT INTO pages (slug, title, content_md, parent_id, sort_order, version, created_by)
+                       VALUES (?, ?, ?, ?, ?, 1, ?)""",
+                    (candidate, body.title, content, body.parent_id, body.sort_order, user["id"]),
                 )
                 slug = candidate
                 page_id = cursor.lastrowid
@@ -229,29 +229,17 @@ async def update_page(db, ctx: PageAccess, body: PageUpdate) -> dict:
             status_code=403,
             detail="Only the page owner or someone with manage permission can change public sharing",
         )
-    current_page_type = current.get("page_type") or "document"
-    page_type = body.page_type if body.page_type is not None else current_page_type
-    # mindmap_layout is `Optional[Literal[...]]` — explicit NULL is meaningful
-    # (revert to default), so distinguish "field not in payload" from
-    # "field set to None" via model_fields_set, like parent_id above.
-    current_mindmap_layout = current.get("mindmap_layout")
-    mindmap_layout = (
-        body.mindmap_layout
-        if "mindmap_layout" in body.model_fields_set
-        else current_mindmap_layout
-    )
-
     content_changed = body.content_md is not None and body.content_md != current["content_md"]
     title_changed = body.title is not None and body.title != current["title"]
     public_changed = body.is_public is not None and bool(body.is_public) != current_is_public
 
-    # is_public / page_type changes do NOT bump version (metadata, not content)
+    # is_public changes do NOT bump version (metadata, not content)
     new_version = current["version"] + 1 if (content_changed or title_changed) else current["version"]
 
     versioned_edit = content_changed or title_changed
     async with write_transaction(db):
         # Save current state as a version before updating (only if content/title actually changed).
-        # Publicity/page_type toggles are metadata, not content, so they don't create a version.
+        # Publicity toggles are metadata, not content, so they don't create a version.
         if versioned_edit:
             await save_version(db, current["id"], current["title"], current["content_md"], user["id"])
 
@@ -265,14 +253,14 @@ async def update_page(db, ctx: PageAccess, body: PageUpdate) -> dict:
         where_sql = "WHERE slug = ?"
         params = [
             title, content, parent_id, sort_order, 1 if is_public else 0,
-            page_type, mindmap_layout, new_version, slug,
+            new_version, slug,
         ]
         if versioned_edit:
             where_sql = "WHERE slug = ? AND version = ?"
             params.append(current["version"])
         cursor = await db.execute(
             f"""UPDATE pages SET title = ?, content_md = ?, parent_id = ?, sort_order = ?,
-               is_public = ?, page_type = ?, mindmap_layout = ?, version = ?,
+               is_public = ?, version = ?,
                updated_at = CURRENT_TIMESTAMP {where_sql}""",
             params,
         )

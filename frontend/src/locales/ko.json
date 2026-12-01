@@ -135,11 +135,24 @@
     "failedClear": "ACL 삭제에 실패했습니다"
   },
   "mindmap": {
-    "themeLabel": "마인드맵 테마",
+    "blockModal": {
+      "insertTitle": "마인드맵 삽입",
+      "editTitle": "마인드맵 편집",
+      "source": "마인드맵 내용",
+      "save": "저장",
+      "cancel": "취소"
+    },
+    "editBlock": "마인드맵 편집",
     "layout": {
       "label": "레이아웃",
+      "both": "양쪽으로",
       "lr": "왼쪽에서 오른쪽",
       "rl": "오른쪽에서 왼쪽",
+      "brace": "괄호도",
+      "tree": "트리",
+      "org": "조직도",
+      "timeline": "타임라인",
+      "fishbone": "피시본",
       "radial": "방사형"
     }
   },
@@ -155,7 +168,7 @@
       "homeSlug": "홈페이지 slug",
       "homeSlugPlaceholder": "welcome",
       "homeSlugHintBefore": "다음 경로 방문 시",
-      "homeSlugHintAfter": "이 페이지로 이동합니다. 비워두면 페이지 목록을 표시합니다.",
+      "homeSlugHintAfter": "이 페이지로 이동합니다. 비워두면 방문자 언어의 기본 가이드를 열고, 가이드를 삭제한 뒤에는 페이지 목록을 표시합니다.",
       "loginTitle": "로그인 제목",
       "loginSubtitle": "로그인 부제목",
       "loginSubtitlePlaceholder": "Just clone, run, and write.",
@@ -432,6 +445,7 @@
       "callout-tip": { "label": "팁", "desc": ":::tip 블록" },
       "callout-danger": { "label": "위험 콜아웃", "desc": ":::danger 블록" },
       "mermaid": { "label": "Mermaid 다이어그램", "desc": "mermaid 차트 삽입" },
+      "mindmap": { "label": "마인드맵", "desc": "제목이나 목록으로 그리는 마인드맵 삽입" },
       "math": { "label": "수식", "desc": "KaTeX 수식 블록" },
       "drawio": { "label": "Draw.io 다이어그램", "desc": "Draw.io 임베드" },
       "media": { "label": "미디어 라이브러리", "desc": "업로드된 파일에서 선택" }
@@ -524,7 +538,6 @@
     "diagramLoading": "다이어그램 #{{id}} 불러오는 중…",
     "diagramOverlay": "Draw.io에서 편집하려면 클릭",
     "preview": "미리보기",
-    "mindmapPreview": "마인드맵 미리보기",
     "showPreview": "미리보기 표시",
     "hidePreview": "미리보기 숨기기",
     "cancel": "취소",
@@ -586,6 +599,8 @@
       "makePublicLabel": "공개로 변경",
       "deleteTitle": "이 페이지를 삭제할까요?",
       "deleteBody": "이 작업은 되돌릴 수 없으며, 백링크와 댓글도 함께 사라집니다.",
+      "deleteSubpages_one": "하위 페이지 {{count}}개도 함께 휴지통으로 이동합니다.",
+      "deleteSubpages_other": "하위 페이지 {{count}}개도 함께 휴지통으로 이동합니다.",
       "deleteLabel": "삭제",
       "cancel": "취소"
     }
@@ -688,19 +703,10 @@
   },
   "newPage": {
     "title": "새 페이지",
-    "type": {
-      "document": "📄 문서",
-      "mindmap": "🧠 마인드맵"
-    },
-    "intro": {
-      "document": "템플릿 또는 빈 페이지로 시작하세요",
-      "mindmap": "제목이나 목록으로 Markdown을 작성하면 뷰어가 마인드맵으로 렌더링합니다."
-    },
+    "intro": "템플릿 또는 빈 페이지로 시작하세요",
     "starter": {
       "blank": "빈 페이지",
-      "blankSub": "처음부터 작성",
-      "mindmap": "마인드맵 시작",
-      "mindmapSub": "템플릿 개요가 미리 채워져 있습니다"
+      "blankSub": "처음부터 작성"
     },
     "parent": {
       "missing": "부모 페이지 #{{id}}을(를) 찾을 수 없습니다 — 루트 페이지로 만듭니다.",
@@ -785,6 +791,10 @@
     "restoreFailed": "복원에 실패했습니다",
     "purgeFailed": "영구 삭제에 실패했습니다",
     "confirmPurge": "「{{title}}」을(를) 영구 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.",
+    "subpages_one": "+ 하위 페이지 {{count}}개",
+    "subpages_other": "+ 하위 페이지 {{count}}개",
+    "confirmPurgeTree_one": "「{{title}}」과(와) 하위 페이지 {{count}}개를 영구 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.",
+    "confirmPurgeTree_other": "「{{title}}」과(와) 하위 페이지 {{count}}개를 영구 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.",
     "col": {
       "title": "제목",
       "author": "작성자",
@@ -803,8 +813,7 @@
     "resultCount_other": "{{count}}개 결과",
     "all": "전체",
     "searching": "검색 중…",
-    "noResults": "\"{{q}}\"에 대한 결과가 없습니다",
-    "mindmap": "마인드맵"
+    "noResults": "\"{{q}}\"에 대한 결과가 없습니다"
   },
   "dashboard": {
     "title": "대시보드",

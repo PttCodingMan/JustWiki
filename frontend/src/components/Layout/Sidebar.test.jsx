@@ -387,6 +387,20 @@ describe('Sidebar Component', () => {
       expect(screen.getByTestId('loc')).toHaveTextContent('/page/child')
     })
 
+    it('warns that the subpages go to the trash too', () => {
+      renderAt('/')
+      openMenu('Parent Page')
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }))
+      expect(screen.getByText('Its subpage will move to the trash with it.')).toBeInTheDocument()
+    })
+
+    it('does not mention subpages for a page without any', () => {
+      renderAt('/')
+      openMenu('Root Page')
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }))
+      expect(screen.queryByText(/move to the trash with it/)).toBeNull()
+    })
+
     it('cancels the delete confirmation', () => {
       renderAt('/')
       openMenu('Root Page')

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import usePages from '../store/usePages'
 import useTags from '../store/useTags'
 import useSettings from '../store/useSettings'
+import useHomeSlug from '../hooks/useHomeSlug'
 
 const PER_PAGE = 20
 
@@ -12,7 +13,7 @@ export default function Home() {
   const { pages, total, loading, fetchPages } = usePages()
   const { allTags, fetchAllTags } = useTags()
   const siteName = useSettings((s) => s.site_name)
-  const homeSlug = useSettings((s) => s.home_page_slug)
+  const homeSlug = useHomeSlug()
   const settingsLoaded = useSettings((s) => s.loaded)
   const [page, setPage] = useState(1)
 
