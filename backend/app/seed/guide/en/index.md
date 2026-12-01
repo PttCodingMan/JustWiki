@@ -197,10 +197,14 @@ All nine layouts and the full syntax: [[mindmap|Mindmaps]]; the page tree, tags 
 - [[collaboration|Collaboration]]: comments, watching, version history, periodic review
 - [[permissions|Permissions & Accounts]]: roles, page permissions, groups, SSO, API tokens
 
+**AI**
+
+- [[mcp|AI Tools (MCP)]]: let Claude Code and other AI tools search, read and edit the wiki
+
 **Operations**
 
 - [[admin|Admin Guide]]: site settings, users, backups, import and export
-- [[developer|Developer Guide]]: tech stack, local development, API, MCP
+- [[developer|Developer Guide]]: tech stack, local development, API
 
 :::tip
 This guide is a set of ordinary JustWiki pages, so edit it as you like. When you no longer need it, delete this page and the whole guide moves to the trash with it.

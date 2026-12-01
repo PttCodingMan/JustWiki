@@ -113,34 +113,7 @@ curl -X PUT https://wiki.example.com/api/pages/aB3xK9pQ \
 
 ## MCP
 
-JustWiki 在 `/mcp` 提供 [MCP](https://modelcontextprotocol.io/)（Streamable HTTP），讓 Claude Code、Cursor 等 AI 工具直接搜尋、閱讀 wiki。用上面的 API 金鑰驗證，工具以金鑰擁有者的身分執行，只看得到他有權閱讀的頁面。
-
-以 Claude Code 為例：
-
-```bash
-claude mcp add --transport http justwiki https://wiki.example.com/mcp \
-  --header "Authorization: Bearer jwk_xxxxxxxx"
-```
-
-其他客戶端在 MCP 設定裡填入網址 `https://wiki.example.com/mcp`，並加上同樣的 `Authorization` 標頭。目前只支援能自訂標頭的客戶端，還不支援 OAuth 登入。
-
-提供的工具：
-
-| 工具 | 說明 |
-|------|------|
-| `search_pages` | 全文搜尋，回傳頁面與命中片段 |
-| `read_page` | 讀取頁面的 Markdown 內容與版本號 |
-| `list_child_pages` | 列出某頁的子頁面；不給 slug 則列出最上層頁面 |
-| `get_backlinks` | 列出連到某頁的頁面 |
-| `create_page` | 建立頁面，可指定父頁面 |
-| `update_page` | 取代頁面的標題或整份內容 |
-| `edit_page` | 把頁面中唯一出現的一段文字換成新文字 |
-
-後三個寫入工具需要讀寫金鑰。`update_page` 與 `edit_page` 要帶讀取時的版本號 `base_version`，期間頁面被別人改過就會拒絕，和 REST API 的樂觀鎖相同。每次修改都會留下版本歷史，也會照常通知訂閱者。
-
-透過 MCP 讀取頁面不會計入瀏覽次數。
-
-repo 裡的 `skills/justwiki/` 是給 AI agent 的 skill，教 Claude Code 正確使用這些工具（連結寫法、安全編輯、標籤／刪除／還原改用 REST）。複製到 `~/.claude/skills/` 即可啟用。
+接上 AI 工具、工具清單與安裝 skill 見 [[mcp|AI 工具（MCP）]]。
 
 ## 這份導覽與線上 demo
 
