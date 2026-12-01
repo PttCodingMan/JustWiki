@@ -96,7 +96,7 @@ graph LR
     A --> F[Notify watchers]
 ```
 
-Callouts, code, math, Mermaid and Draw.io: [[rich-content|Rich Content]]
+Callouts, code, math, Mermaid and Draw.io: [[rich-content|Rich Content]]; diagram types and layouts: [[mermaid|Mermaid Diagrams]]
 
 ## Mindmaps
 
@@ -184,6 +184,7 @@ All nine layouts and the full syntax: [[mindmap|Mindmaps]]; the page tree, tags 
 - [[quick-start|Quick Start]]: your first page, the UI, shortcuts
 - [[editor|The Editor]]: WYSIWYG, slash commands, images, drafts
 - [[rich-content|Rich Content]]: callouts, Mermaid, KaTeX, Draw.io, code
+- [[mermaid|Mermaid Diagrams]]: flowcharts, sequence, class, ER, Gantt and more, plus layouts
 - [[mindmap|Mindmaps]]: mindmaps, org charts, timelines, fishbones and more
 - [[links|Links & Embeds]]: wikilinks, backlinks, embeds, @mentions
 

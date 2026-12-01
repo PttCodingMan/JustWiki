@@ -59,6 +59,8 @@ sequenceDiagram
     Wiki-->>使用者: 儲存成功
 ```
 
+所有圖表類型、版面配置與更多範例：[[mermaid|Mermaid 圖表]]
+
 ## 心智圖、時間軸、魚骨圖
 
 用 `mindmap` 標記的程式碼區塊會把 Markdown 大綱畫成圖：心智圖、組織圖、時間軸、魚骨圖等九種結構，寫法與範例請看 [[mindmap|心智圖]]。
