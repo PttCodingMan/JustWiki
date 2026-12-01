@@ -1,6 +1,6 @@
 # 관리자 가이드
 
-이 페이지는 JustWiki를 운영하는 사람을 위한 것입니다. 설치와 배포는 [GitHub의 README](https://github.com/PttCodingMan/JustWiki/blob/main/README.en.md)에서 다루고, 여기서는 설치를 마친 뒤의 일상적인 관리를 설명합니다.
+이 페이지는 JustWiki를 운영하는 사람을 위한 것입니다. 설치와 배포는 [[install|설치와 배포]]에서 다루고, 여기서는 설치를 마친 뒤의 일상적인 관리를 설명합니다.
 
 관리자는 사이드바의 **관리**에서 아래 기능에 접근합니다.
 

@@ -175,6 +175,10 @@ All nine layouts and the full syntax: [[mindmap|Mindmaps]]; the page tree, tags 
 
 ## Where to next
 
+**Getting started**
+
+- [[install|Installation]]: Docker Compose, docker run, upgrades and backups
+
 **Writing**
 
 - [[quick-start|Quick Start]]: your first page, the UI, shortcuts

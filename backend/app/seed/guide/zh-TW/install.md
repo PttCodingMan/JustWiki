@@ -1,0 +1,117 @@
+# 安裝與部署
+
+JustWiki 是單一個 Docker image，網頁與 API 由同一個容器提供，所有資料都放在掛載進去的 `data` 資料夾。
+
+## 前置需求
+
+- **Docker**：用 Compose 部署時另外需要 Docker Compose
+- **CPU 架構**：image 提供 `linux/amd64` 與 `linux/arm64`，Docker 會自動挑選符合的版本
+  - `amd64`：一般的 Intel、AMD 伺服器與電腦
+  - `arm64`：樹莓派 4、5（需安裝 64 位元系統）、ARM 雲端主機、Apple Silicon 的 Mac（透過 Docker Desktop）
+  - 不支援 32 位元的 ARM 系統
+- **硬體**：1 vCPU、512 MB 記憶體就夠用
+
+## 準備設定檔
+
+建立一個資料夾，之後的檔案與資料都放在這裡：
+
+```bash
+mkdir justwiki && cd justwiki
+```
+
+在裡面建立 `.env`：
+
+```bash
+SECRET_KEY=<隨機字串>
+ADMIN_PASS=<強密碼>
+PUBLIC_BASE_URL=http://localhost:3000
+```
+
+`SECRET_KEY` 用來簽署登入憑證，可以用 `openssl rand -hex 32` 產生。第一次啟動時會用 `admin` 與 `ADMIN_PASS` 建立管理員帳號。
+
+:::info
+`SECRET_KEY` 還是預設值、或管理員密碼還是 `admin` 時，JustWiki 會拒絕啟動，原因會印在容器的 log 裡。
+:::
+
+## 用 Docker Compose
+
+在同一個資料夾建立 `docker-compose.yml`：
+
+```yaml
+services:
+  justwiki:
+    image: ghcr.io/pttcodingman/justwiki:latest
+    ports:
+      - "3000:8000"
+    volumes:
+      - ./data:/app/data
+    env_file: .env
+    restart: unless-stopped
+```
+
+啟動：
+
+```bash
+docker compose up -d
+```
+
+打開 <http://localhost:3000>，用 `admin` 與你設定的 `ADMIN_PASS` 登入。看不到畫面時，用 `docker compose logs justwiki` 查看原因。
+
+## 用 docker run
+
+不想用 Compose，也可以用同一份 `.env` 直接啟動容器：
+
+```bash
+docker run -d --name justwiki --restart unless-stopped \
+  -p 3000:8000 -v ./data:/app/data --env-file .env \
+  ghcr.io/pttcodingman/justwiki:latest
+```
+
+看 log 用 `docker logs justwiki`。
+
+## 升級
+
+資料庫結構會在啟動時自動升級，升級前建議先備份 `data` 資料夾。
+
+用 Compose：
+
+```bash
+docker compose pull
+docker compose up -d
+```
+
+用 docker run：先拉新版、移除舊容器，再用原本的指令啟動，資料都在 `data` 裡不會受影響。
+
+```bash
+docker pull ghcr.io/pttcodingman/justwiki:latest
+docker rm -f justwiki
+```
+
+## 資料與備份
+
+所有資料都在 `data` 資料夾：
+
+| 路徑 | 內容 |
+|------|------|
+| `data/just-wiki.db` | SQLite 資料庫，旁邊可能有 `-wal`、`-shm` 檔 |
+| `data/media/` | 上傳的圖片與檔案 |
+
+停止容器後複製整個 `data` 就是完整備份；搬到新機器時，放好 `.env`、`docker-compose.yml` 與 `data` 再啟動即可。也可以在網頁上的 **管理 → 備份與還原** 下載與還原備份，詳見 [[admin|管理員指南]]。
+
+## 用網域對外開放
+
+:::warning
+從其他機器或用網域連進來時，還要做三件事：
+
+1. **走 HTTPS**：在前面放一個 TLS reverse proxy（Caddy、Traefik、nginx 等），否則登入 cookie 會以明文傳送
+2. **設定對外網址**：在 `.env` 把 `PUBLIC_BASE_URL` 改成對外網址，並把同一個網址加進 `ALLOWED_ORIGINS`，否則編輯、留言等寫入請求會被擋下
+3. **信任 proxy**：在 `.env` 加上 `TRUST_PROXY=true`，讓登入速率限制以真正的訪客 IP 計算
+:::
+
+```bash
+PUBLIC_BASE_URL=https://wiki.example.com
+ALLOWED_ORIGINS=https://wiki.example.com
+TRUST_PROXY=true
+```
+
+修改 `.env` 後重新執行 `docker compose up -d`（或移除容器後重新 `docker run`）才會生效。SSO、LDAP 與其他設定請看 [[admin|管理員指南]]。

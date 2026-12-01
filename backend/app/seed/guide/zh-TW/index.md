@@ -175,6 +175,10 @@ graph LR
 
 ## 接下來
 
+**開始**
+
+- [[install|安裝與部署]]：Docker Compose、docker run、升級與備份
+
 **寫作**
 
 - [[quick-start|快速上手]]：第一頁、介面、快捷鍵

@@ -19,6 +19,7 @@ GUIDE_LANGUAGES = ("en", "zh-TW", "ja", "ko")
 # and link to each other as [[name]] or [[name|text]].
 GUIDE_PAGES = [
     ("index", None),
+    ("install", "index"),
     ("quick-start", "index"),
     ("shortcuts", "quick-start"),
     ("editor", "index"),

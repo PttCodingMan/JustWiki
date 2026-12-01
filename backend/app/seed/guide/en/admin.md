@@ -1,6 +1,6 @@
 # Admin Guide
 
-This page is for whoever runs JustWiki. Installation and deployment are covered in the [README on GitHub](https://github.com/PttCodingMan/JustWiki/blob/main/README.en.md); this covers day-to-day administration once it's up.
+This page is for whoever runs JustWiki. Installation and deployment are covered in [[install|Installation]]; this covers day-to-day administration once it's up.
 
 Admins reach the following from **Admin** in the sidebar.
 

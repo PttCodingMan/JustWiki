@@ -175,6 +175,10 @@ graph LR
 
 ## 다음 단계
 
+**시작하기**
+
+- [[install|설치와 배포]]: Docker Compose, docker run, 업그레이드와 백업
+
 **작성**
 
 - [[quick-start|빠른 시작]]: 첫 페이지, 화면 구성, 단축키

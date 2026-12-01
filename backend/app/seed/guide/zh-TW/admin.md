@@ -1,6 +1,6 @@
 # 管理員指南
 
-這頁給負責維運 JustWiki 的管理員。安裝與部署步驟請看 GitHub 上的 [README](https://github.com/PttCodingMan/JustWiki)；這裡說明裝好之後的日常管理。
+這頁給負責維運 JustWiki 的管理員。安裝與部署步驟請看 [[install|安裝與部署]]；這裡說明裝好之後的日常管理。
 
 管理員從側邊欄的 **管理** 進入以下功能。
 
