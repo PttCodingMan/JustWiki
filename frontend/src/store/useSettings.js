@@ -11,6 +11,7 @@ const DEFAULTS = {
   login_title: 'JustWiki',
   login_subtitle: 'Just clone, run, and write.',
   home_page_slug: '',
+  guide_home_slugs: {},
   footer_text: 'Powered by JustWiki',
   session_days: 1,
   session_auto_renew: false,

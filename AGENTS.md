@@ -105,8 +105,10 @@ Login is rate-limited to **5 attempts/IP/60s**. Back off on HTTP 429.
 | viewer | ✅        | ❌         | ❌              | ❌            |
 
 `viewer` is capped at read even if an ACL grants write. `admin` bypasses all
-ACL checks. The creator or an admin may delete a page. Only admins may purge
-(hard-delete) from the trash.
+ACL checks. The creator or an admin may delete a page; deleting takes its
+whole subtree to the trash, so a non-admin also needs to be the creator of,
+and have write on, every subpage. Only admins may purge (hard-delete) from
+the trash.
 
 ## Resource reference
 
@@ -123,7 +125,7 @@ All routes are authenticated unless noted.
 | GET    | `/api/pages/{slug}`          | Read one page (also bumps view count)     |
 | PUT    | `/api/pages/{slug}`          | Update (requires `base_version` on edits) |
 | PATCH  | `/api/pages/{slug}/move`     | Change `parent_id` / `sort_order`         |
-| DELETE | `/api/pages/{slug}`          | Soft-delete (moves to trash)              |
+| DELETE | `/api/pages/{slug}`          | Soft-delete with its subtree (to trash)   |
 | GET    | `/api/pages/{slug}/children` | Direct children                           |
 | GET    | `/api/pages/{slug}/backlinks`| Incoming wikilinks                        |
 
@@ -190,7 +192,9 @@ a person's gesture, so `POST` and `DELETE` refuse personal API tokens with
 ### Trash — `/api/trash`
 
 `GET /api/trash` (your own items; admin sees all), `POST /api/trash/{slug}/restore`,
-`DELETE /api/trash/{slug}` (admin-only hard delete).
+`DELETE /api/trash/{slug}` (admin-only hard delete). A page deleted with its
+subtree is one item with `descendant_count`; restoring or purging it covers
+the whole tree, and its subpages can't be restored or purged alone (409).
 
 ### Templates — `/api/templates`
 

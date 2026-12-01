@@ -170,7 +170,7 @@
       "homeSlug": "Home page slug",
       "homeSlugPlaceholder": "welcome",
       "homeSlugHintBefore": "Visiting",
-      "homeSlugHintAfter": "redirects to this page. Leave empty to show the page list.",
+      "homeSlugHintAfter": "redirects to this page. Leave empty to open the built-in guide in the visitor's language, or the page list once the guide is deleted.",
       "loginTitle": "Login title",
       "loginSubtitle": "Login subtitle",
       "loginSubtitlePlaceholder": "Just clone, run, and write.",
@@ -601,6 +601,8 @@
       "makePublicLabel": "Make public",
       "deleteTitle": "Delete this page?",
       "deleteBody": "This cannot be undone. Backlinks and comments will be lost.",
+      "deleteSubpages_one": "Its subpage will move to the trash with it.",
+      "deleteSubpages_other": "Its {{count}} subpages will move to the trash with it.",
       "deleteLabel": "Delete",
       "cancel": "Cancel"
     }
@@ -791,6 +793,10 @@
     "restoreFailed": "Restore failed",
     "purgeFailed": "Purge failed",
     "confirmPurge": "Permanently delete \"{{title}}\"? This cannot be undone.",
+    "subpages_one": "+ {{count}} subpage",
+    "subpages_other": "+ {{count}} subpages",
+    "confirmPurgeTree_one": "Permanently delete \"{{title}}\" and its subpage? This cannot be undone.",
+    "confirmPurgeTree_other": "Permanently delete \"{{title}}\" and its {{count}} subpages? This cannot be undone.",
     "col": {
       "title": "Title",
       "author": "Author",

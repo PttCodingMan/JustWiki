@@ -1,6 +1,7 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
-import { MemoryRouter, Routes, Route } from 'react-router-dom'
+import { MemoryRouter, Routes, Route, useParams } from 'react-router-dom'
+import i18n from '../i18n'
 
 const pagesStore = { pages: [], total: 0, loading: false, fetchPages: vi.fn() }
 const tagsStore = { allTags: [], fetchAllTags: vi.fn() }
@@ -15,12 +16,16 @@ function pageRow(id) {
   return { id, slug: `slug${id}`, title: `Page ${id}`, view_count: id, updated_at: '2026-11-20T10:00:00' }
 }
 
+function PageProbe() {
+  return <div>page {useParams().slug}</div>
+}
+
 function renderHome() {
   return render(
     <MemoryRouter initialEntries={['/']}>
       <Routes>
         <Route path="/" element={<Home />} />
-        <Route path="/page/:slug" element={<div>pinned page</div>} />
+        <Route path="/page/:slug" element={<PageProbe />} />
       </Routes>
     </MemoryRouter>,
   )
@@ -31,7 +36,11 @@ beforeEach(() => {
   pagesStore.fetchPages.mockReset()
   tagsStore.allTags = []
   tagsStore.fetchAllTags.mockReset()
-  useSettings.setState({ site_name: 'Team Wiki', home_page_slug: '', loaded: true })
+  useSettings.setState({ site_name: 'Team Wiki', home_page_slug: '', guide_home_slugs: {}, loaded: true })
+})
+
+afterEach(async () => {
+  await i18n.changeLanguage('en')
 })
 
 describe('Home', () => {
@@ -44,9 +53,38 @@ describe('Home', () => {
   it('redirects to the pinned home page without listing pages', () => {
     useSettings.setState({ home_page_slug: 'pinned01' })
     renderHome()
-    expect(screen.getByText('pinned page')).toBeInTheDocument()
+    expect(screen.getByText('page pinned01')).toBeInTheDocument()
     expect(pagesStore.fetchPages).not.toHaveBeenCalled()
     expect(tagsStore.fetchAllTags).not.toHaveBeenCalled()
+  })
+
+  it('opens the guide in the UI language when no home page is pinned', async () => {
+    await i18n.changeLanguage('ja')
+    useSettings.setState({ guide_home_slugs: { en: 'guideEn1', ja: 'guideJa1' } })
+    renderHome()
+    expect(screen.getByText('page guideJa1')).toBeInTheDocument()
+    expect(pagesStore.fetchPages).not.toHaveBeenCalled()
+  })
+
+  it('falls back to the English guide when the language has none', async () => {
+    await i18n.changeLanguage('ko')
+    useSettings.setState({ guide_home_slugs: { en: 'guideEn1', ja: 'guideJa1' } })
+    renderHome()
+    expect(screen.getByText('page guideEn1')).toBeInTheDocument()
+  })
+
+  it('lists pages when neither the language nor English has a guide', async () => {
+    await i18n.changeLanguage('ko')
+    useSettings.setState({ guide_home_slugs: { ja: 'guideJa1' } })
+    renderHome()
+    expect(screen.queryByText(/^page /)).toBeNull()
+    expect(pagesStore.fetchPages).toHaveBeenCalled()
+  })
+
+  it('prefers the pinned home page over the guide', () => {
+    useSettings.setState({ home_page_slug: 'pinned01', guide_home_slugs: { en: 'guideEn1' } })
+    renderHome()
+    expect(screen.getByText('page pinned01')).toBeInTheDocument()
   })
 
   it('sets the tab title and restores it on unmount', () => {

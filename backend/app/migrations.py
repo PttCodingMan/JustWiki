@@ -609,6 +609,17 @@ async def _m019_mindmap_pages_to_blocks(db: aiosqlite.Connection) -> None:
             await db.execute(f"ALTER TABLE pages DROP COLUMN {column}")
 
 
+async def _m020_page_deleted_with(db: aiosqlite.Connection) -> None:
+    """Add `deleted_with_id`: the page whose deletion took this one to the trash.
+
+    Deleting a page trashes its whole subtree; the descendants point at that
+    page so the trash can list, restore and purge the tree as one item.
+    Pages trashed before this keep NULL and stay separate items.
+    """
+    if not await _column_exists(db, "pages", "deleted_with_id"):
+        await db.execute("ALTER TABLE pages ADD COLUMN deleted_with_id INTEGER")
+
+
 MIGRATIONS: list[Migration] = [
     (1, "user_profile_columns", _m001_user_profile_columns),
     (2, "user_soft_delete", _m002_user_soft_delete),
@@ -629,6 +640,7 @@ MIGRATIONS: list[Migration] = [
     (17, "api_token_scope", _m017_api_token_scope),
     (18, "welcome_ai_chat_to_mcp", _m018_welcome_ai_chat_to_mcp),
     (19, "mindmap_pages_to_blocks", _m019_mindmap_pages_to_blocks),
+    (20, "page_deleted_with", _m020_page_deleted_with),
 ]
 
 
@@ -643,6 +655,8 @@ _INDEX_INVARIANTS = (
     "CREATE INDEX IF NOT EXISTS idx_users_deleted ON users(deleted_at)",
     "CREATE INDEX IF NOT EXISTS idx_pages_deleted ON pages(deleted_at)",
     "CREATE INDEX IF NOT EXISTS idx_pages_public ON pages(slug) WHERE is_public = 1",
+    "CREATE INDEX IF NOT EXISTS idx_pages_deleted_with ON pages(deleted_with_id) "
+    "WHERE deleted_with_id IS NOT NULL",
     # SQLite can't express "column-level UNIQUE only when non-NULL" in a
     # plain CREATE TABLE; the partial unique index is the standard workaround
     # and matches what groups.ldap_dn needs.

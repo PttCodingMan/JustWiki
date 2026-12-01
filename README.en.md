@@ -126,7 +126,7 @@ Everything is configured in `.env`; run `docker compose up -d` after a change to
 | `OIDC_ENABLED` / `LDAP_ENABLED` | Turn on SSO / LDAP sign-in (requires HTTPS) | `false` |
 | `CHECK_UPDATES` | Let the dashboard check ghcr.io for new versions | `false` |
 
-For SSO and LDAP details see the [Admin Guide](https://codingman.cc/JustWiki/page/pkXTD5C3) in the documentation.
+For SSO and LDAP details see the [Admin Guide](https://codingman.cc/JustWiki/page/45OdDUPI) in the documentation.
 
 ## Data and backups
 
@@ -162,7 +162,7 @@ cp .env.example .env   # edit as described above
 docker compose up -d --build
 ```
 
-For local development, tests and the project layout, see the [Developer Guide](https://codingman.cc/JustWiki/page/iP4uO0Bn).
+For local development, tests and the project layout, see the [Developer Guide](https://codingman.cc/JustWiki/page/g2G5CdAM).
 
 ## License
 

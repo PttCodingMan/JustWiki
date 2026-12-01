@@ -39,8 +39,11 @@ export default function Trash() {
     }
   }
 
-  const handlePurge = async (slug, title) => {
-    if (!confirm(t('trash.confirmPurge', { title }))) return
+  const handlePurge = async ({ slug, title, descendant_count: count }) => {
+    const message = count
+      ? t('trash.confirmPurgeTree', { title, count })
+      : t('trash.confirmPurge', { title })
+    if (!confirm(message)) return
     setBusySlug(slug)
     setActionError('')
     try {
@@ -100,6 +103,11 @@ export default function Trash() {
                     >
                       {item.title}
                     </button>
+                    {item.descendant_count > 0 && (
+                      <span className="ml-2 text-xs text-text-secondary">
+                        {t('trash.subpages', { count: item.descendant_count })}
+                      </span>
+                    )}
                   </td>
                   <td className="px-4 py-3 text-text-secondary">
                     {item.author_name ? (
@@ -128,7 +136,7 @@ export default function Trash() {
                     </button>
                     {user?.role === 'admin' && (
                       <button
-                        onClick={() => handlePurge(item.slug, item.title)}
+                        onClick={() => handlePurge(item)}
                         disabled={busySlug === item.slug}
                         className="text-sm text-red-600 hover:underline disabled:opacity-50"
                       >
@@ -177,7 +185,7 @@ export default function Trash() {
             {user?.role === 'admin' && (
               <button
                 type="button"
-                onClick={() => handlePurge(preview.slug, preview.title)}
+                onClick={() => handlePurge(preview)}
                 disabled={busySlug === preview.slug}
                 className="h-9 px-4 rounded-[10px] text-[13px] font-medium bg-red-600 hover:bg-red-700 text-white shadow-sm transition-colors disabled:opacity-50"
               >

@@ -18,6 +18,7 @@ import PageThanks from '../components/PageThanks'
 import { stripBrTags } from '../lib/markdown'
 import api from '../api/client'
 import { IS_DEMO } from '../lib/demoApi'
+import { countDescendants } from '../lib/pageTree'
 import useDismiss from '../hooks/useDismiss'
 
 // Walk the sidebar tree to find the chain of ancestors for a slug so the
@@ -317,6 +318,7 @@ export default function PageView() {
   if (!page) return null
 
   const ancestors = findAncestors(tree, slug) || []
+  const descendantCount = countDescendants(tree, slug)
   const minutes = readingMinutes(page.content_md)
   const updatedDate = new Date(page.updated_at)
 
@@ -580,7 +582,14 @@ export default function PageView() {
       <ConfirmDialog
         open={deleteConfirmOpen}
         title={t('pageView.confirm.deleteTitle')}
-        description={quoted(t('pageView.confirm.deleteBody'))}
+        description={
+          <>
+            {quoted(t('pageView.confirm.deleteBody'))}
+            {descendantCount > 0 && (
+              <div className="mt-1">{t('pageView.confirm.deleteSubpages', { count: descendantCount })}</div>
+            )}
+          </>
+        }
         confirmLabel={t('pageView.confirm.deleteLabel')}
         cancelLabel={t('pageView.confirm.cancel')}
         variant="danger"
