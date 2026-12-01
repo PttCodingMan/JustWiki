@@ -10,6 +10,7 @@ function LayoutIcon({ layout, className }) {
   //   Brace — root left, a brace grouping the branches.
   //   Tree — root top-left, children indented below.
   //   Org — root on top, children in a row below.
+  //   Timeline — axis with events alternating above and below.
   //   Radial — root center, branches radiating.
   // Drawn with currentColor so the dropdown's text color carries through.
   switch (layout) {
@@ -68,6 +69,15 @@ function LayoutIcon({ layout, className }) {
           <circle cx="2.2" cy="9.8" r="1.1" fill="currentColor" />
           <circle cx="9.8" cy="9.8" r="1.1" fill="currentColor" />
           <path d="M6 3.6 V6 M2.2 8.5 V6 H9.8 V8.5" stroke="currentColor" strokeWidth="0.9" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      )
+    case 'timeline':
+      return (
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true" className={className}>
+          <circle cx="3.5" cy="6" r="1.1" fill="currentColor" />
+          <circle cx="6.5" cy="6" r="1.1" fill="currentColor" />
+          <circle cx="9.5" cy="6" r="1.1" fill="currentColor" />
+          <path d="M0.8 6 H11.2 M3.5 4.6 V2 M6.5 7.4 V10 M9.5 4.6 V2" stroke="currentColor" strokeWidth="0.9" strokeLinecap="round" />
         </svg>
       )
     case 'radial':

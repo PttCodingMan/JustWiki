@@ -153,6 +153,7 @@
       "brace": "Brace",
       "tree": "Tree",
       "org": "Org chart",
+      "timeline": "Timeline",
       "radial": "Radial"
     }
   },

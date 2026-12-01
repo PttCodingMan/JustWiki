@@ -2,7 +2,8 @@
  * Mindmap layout strategies for ```mindmap blocks.
  *
  * Input:   `{ text, image, children: [...] }` tree produced by `renderMindmap`.
- * Output:  `{ nodes, edges, viewBox }` that `MindmapView` turns into JSX SVG.
+ * Output:  `{ nodes, edges, markers, viewBox }` that `MindmapView` turns into
+ *          JSX SVG. `markers` are dots (timeline events on the axis).
  *
  * Layout strategies exposed via `layoutMindmap(tree, { layout })`:
  *
@@ -20,6 +21,9 @@
  *     centered over its children.
  *   - `'brace'` (XMind brace map): placed like LR, but each parent reaches
  *     its children through one `{` spanning them instead of one edge each.
+ *   - `'timeline'` (XMind timeline): root on the left of a horizontal axis,
+ *     first-level events alternating above / below it in source order, each
+ *     event's outline growing away from the axis like a tree chart.
  *   - `'radial'`: subtree-local radial / "Gource-style". Each parent is the
  *     center of its own children's fan-out — non-root nodes spread their
  *     descendants in the angular slice that points outward from the
@@ -85,6 +89,13 @@ export const LAYOUT = Object.freeze({
   BRACE_GAP: 8,
   BRACE_W: 16,
   BRACE_R: 8,
+  // Timeline: events start TIMELINE_STEM off the axis; consecutive events
+  // step at least TIMELINE_STEP along it, and same-side events keep
+  // TIMELINE_GAP between their outlines. MARKER_R is the axis dot radius.
+  TIMELINE_STEM: 24,
+  TIMELINE_STEP: 48,
+  TIMELINE_GAP: 24,
+  MARKER_R: 4,
 })
 
 // -----------------------------------------------------------------------------
@@ -374,13 +385,15 @@ function toLayoutNode(n) {
   }
 }
 
+const noMarkers = () => []
+
 /**
  * Turn the positioned internal nodes into the public `{ nodes, edges,
- * viewBox }` shape: translate so the bbox top-left lands at (PAD_L, PAD_T),
- * then let `buildEdges(nodes, flat)` draw connectors on the final
- * coordinates. `nodes[i]` corresponds to `flat[i]`.
+ * markers, viewBox }` shape: translate so the bbox top-left lands at
+ * (PAD_L, PAD_T), then let `buildEdges(nodes, flat)` / `buildMarkers` draw
+ * on the final coordinates. `nodes[i]` corresponds to `flat[i]`.
  */
-function finishLayout(flat, buildEdges) {
+function finishLayout(flat, buildEdges, buildMarkers = noMarkers) {
   const nodes = flat.map(toLayoutNode)
   const bbox = unionBboxOfNodes(nodes)
   translateNodes(nodes, LAYOUT.PAD_L - bbox.minX, LAYOUT.PAD_T - bbox.minY)
@@ -388,6 +401,7 @@ function finishLayout(flat, buildEdges) {
   return {
     nodes,
     edges: buildEdges(nodes, flat),
+    markers: buildMarkers(nodes, flat),
     viewBox: [0, 0, finalBbox.maxX + LAYOUT.PAD_R, finalBbox.maxY + LAYOUT.PAD_B],
   }
 }
@@ -517,43 +531,63 @@ function layoutBothSides(tree, font) {
 }
 
 /**
- * Trunk dropping straight down from `(x0, y0)` under the parent, turning with
- * a rounded corner into the child's left edge at `(x1, y1)`.
+ * Trunk running vertically from `(x0, y0)` under (or above) the parent,
+ * turning with a rounded corner into the child's left edge at `(x1, y1)`.
  */
 export function buildTreeEdge(x0, y0, x1, y1, radius) {
-  const r = Math.max(0, Math.min(radius, x1 - x0, y1 - y0))
+  const sign = y1 > y0 ? 1 : -1
+  const r = Math.max(0, Math.min(radius, x1 - x0, Math.abs(y1 - y0)))
   return [
     `M${fmt(x0)},${fmt(y0)}`,
-    `L${fmt(x0)},${fmt(y1 - r)}`,
+    `L${fmt(x0)},${fmt(y1 - sign * r)}`,
     `Q${fmt(x0)},${fmt(y1)} ${fmt(x0 + r)},${fmt(y1)}`,
     `L${fmt(x1)},${fmt(y1)}`,
   ].join(' ')
 }
 
-function treeEdges(nodes, flat) {
-  return parentChildPairs(nodes, flat).map(({ parent, child }) => ({
+// 子節點在父節點下方時樹幹從父節點底部往下，在上方（時間軸上半部）時從頂部往上
+function treeEdge(parent, child) {
+  const below = child.y > parent.y
+  return {
     id: `e${parent.id}-${child.id}`,
     fromId: parent.id,
     toId: child.id,
     d: buildTreeEdge(
       parent.x - parent.w / 2 + LAYOUT.TREE_INDENT / 2,
-      parent.y + parent.h / 2,
+      parent.y + ((below ? 1 : -1) * parent.h) / 2,
       child.x - child.w / 2,
       child.y,
       LAYOUT.CORNER_R,
     ),
-  }))
+  }
 }
 
-// flat 是先序走訪的順序，正好就是大綱由上而下的順序
-function layoutTreeChart(tree, font) {
-  const { flat } = prepareTree(tree, font)
+function treeEdges(nodes, flat) {
+  return parentChildPairs(nodes, flat).map(({ parent, child }) => treeEdge(parent, child))
+}
+
+/**
+ * Lay `node` and its descendants out as a tree chart in a block whose
+ * top-left is (0, 0): one row per node in outline (pre-order) order, each
+ * depth indented TREE_INDENT from its parent.
+ */
+function placeTreeBlock(node) {
+  const members = [node, ...collectDescendants(node.children)]
   let cursor = 0
-  for (const n of flat) {
-    n.x = n._depth * LAYOUT.TREE_INDENT + n.rectW / 2
+  let width = 0
+  for (const n of members) {
+    const indent = (n._depth - node._depth) * LAYOUT.TREE_INDENT
+    n.x = indent + n.rectW / 2
     n.y = cursor + n.rectH / 2
     cursor += n.rectH + LAYOUT.GAP_Y
+    width = Math.max(width, indent + n.rectW)
   }
+  return { members, width, height: cursor - LAYOUT.GAP_Y }
+}
+
+function layoutTreeChart(tree, font) {
+  const { root, flat } = prepareTree(tree, font)
+  placeTreeBlock(root)
   return finishLayout(flat, treeEdges)
 }
 
@@ -677,6 +711,75 @@ function layoutBraceMap(tree, font) {
   const { root, flat } = prepareTree(tree, font)
   placeRightward(root, root.children)
   return finishLayout(flat, braceEdges)
+}
+
+const timelineStemX = (event) => event.x - event.w / 2 + LAYOUT.TREE_INDENT / 2
+
+function timelineEdges(nodes, flat) {
+  const root = nodes[0]
+  const edges = []
+  if (root && flat[0].children.length > 0) {
+    const end = Math.max(...nodes.map((n) => n.x + n.w / 2))
+    edges.push({
+      id: 'axis',
+      fromId: root.id,
+      toId: null,
+      d: `M${fmt(root.x + root.w / 2)},${fmt(root.y)} L${fmt(end)},${fmt(root.y)}`,
+    })
+  }
+  for (const { parent, child } of parentChildPairs(nodes, flat)) {
+    if (parent !== root) {
+      edges.push(treeEdge(parent, child))
+      continue
+    }
+    const x = timelineStemX(child)
+    const nearEdge = child.y + ((child.y < root.y ? 1 : -1) * child.h) / 2
+    edges.push({
+      id: `e${root.id}-${child.id}`,
+      fromId: root.id,
+      toId: child.id,
+      d: `M${fmt(x)},${fmt(root.y)} L${fmt(x)},${fmt(nearEdge)}`,
+    })
+  }
+  return edges
+}
+
+function timelineMarkers(nodes, flat) {
+  const root = nodes[0]
+  return flat[0].children.map((c) => {
+    const event = nodes[c._id]
+    return { id: `m${event.id}`, x: timelineStemX(event), y: root.y }
+  })
+}
+
+/**
+ * Events alternate above / below the axis (y = 0). Each event's outline is a
+ * tree-chart block, mirrored vertically above the axis so it grows away from
+ * it. An event starts at least TIMELINE_STEP after the previous one and clear
+ * of the last block on its own side; opposite sides never collide.
+ */
+function layoutTimeline(tree, font) {
+  const { root, flat } = prepareTree(tree, font)
+  root.x = root.rectW / 2
+  root.y = 0
+  let prevLeft = -Infinity
+  const sideRight = { [-1]: -Infinity, [1]: -Infinity }
+  root.children.forEach((event, i) => {
+    const side = i % 2 === 0 ? -1 : 1
+    const block = placeTreeBlock(event)
+    const left = Math.max(
+      root.rectW + LAYOUT.TIMELINE_GAP,
+      prevLeft + LAYOUT.TIMELINE_STEP,
+      sideRight[side] + LAYOUT.TIMELINE_GAP,
+    )
+    for (const n of block.members) {
+      n.x += left
+      n.y = side * (LAYOUT.TIMELINE_STEM + n.y)
+    }
+    prevLeft = left
+    sideRight[side] = left + block.width
+  })
+  return finishLayout(flat, timelineEdges, timelineMarkers)
 }
 
 // -----------------------------------------------------------------------------
@@ -900,7 +1003,7 @@ function layoutRadial(tree, font) {
   const finalBbox = unionBboxOfNodes(nodes)
   const width = finalBbox.maxX + LAYOUT.RADIAL_PAD
   const height = finalBbox.maxY + LAYOUT.RADIAL_PAD
-  return { nodes, edges, viewBox: [0, 0, width, height] }
+  return { nodes, edges, markers: [], viewBox: [0, 0, width, height] }
 }
 
 // -----------------------------------------------------------------------------
@@ -916,6 +1019,7 @@ const LAYOUT_BUILDERS = {
   tree: layoutTreeChart,
   org: layoutOrgChart,
   brace: layoutBraceMap,
+  timeline: layoutTimeline,
   radial: layoutRadial,
 }
 

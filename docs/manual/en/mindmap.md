@@ -127,3 +127,20 @@ Placed like `lr`, but instead of one line per child, each parent groups all its 
 ### Monitor
 ### Keyboard
 ```
+
+### timeline: timeline
+
+The centre node sits at the left end of an axis. First-level nodes are events placed along it in source order, alternating above and below, each linked to a dot on the axis. Nodes under an event grow away from the axis, laid out like `tree`. Dates are plain text: they are not parsed, and spacing does not follow time.
+
+```mindmap timeline
+# Product Launch
+## Jan: interviews
+### Talk to 10 users
+## Feb: prototype
+### Wireframes
+### Usability test
+## Mar: build
+## Apr: beta
+### Invite 50 users
+## May: launch
+```

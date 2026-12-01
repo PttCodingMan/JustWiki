@@ -71,6 +71,7 @@ A code block tagged `mindmap` draws a mindmap inside the article, with Markdown 
 - `tree`: tree chart, centre node at the top left and each level indented below its parent like a file explorer; it stays narrow, so it suits phones and narrow columns
 - `org`: org chart, centre node on top and each level in its own row below, every parent centred over its children
 - `brace`: brace map, placed like `lr` but each parent groups all its children with one brace
+- `timeline`: timeline, centre node at the left end of an axis and first-level nodes as events alternating above and below it in source order; dates are not parsed and spacing does not follow time
 - `radial`: radial
 
 ````

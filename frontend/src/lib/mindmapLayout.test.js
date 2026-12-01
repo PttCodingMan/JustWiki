@@ -798,3 +798,68 @@ describe('layoutMindmap — brace map', () => {
     expectViewBoxCovers(result)
   })
 })
+
+describe('layoutMindmap — timeline', () => {
+  const outline = node('Plan', [
+    node('e1', [leaf('c1'), leaf('c2')]),
+    node('e2', [leaf('d1')]),
+    leaf('e3'),
+    leaf('e4'),
+  ])
+  const right = (n) => n.x + n.w / 2
+  const stemX = (n) => left(n) + LAYOUT.TREE_INDENT / 2
+
+  it('runs events along the axis in source order, alternating above and below', () => {
+    const { nodes } = layoutMindmap(outline, { layout: 'timeline' })
+    const [root, e1, e2, e3, e4] = ['Plan', 'e1', 'e2', 'e3', 'e4'].map((t) => byText(nodes, t))
+    expect(bottom(e1)).toBeLessThan(root.y)
+    expect(top(e2)).toBeGreaterThan(root.y)
+    expect(bottom(e3)).toBeLessThan(root.y)
+    expect(top(e4)).toBeGreaterThan(root.y)
+    expect(right(root)).toBeLessThan(left(e1))
+    expect(left(e1)).toBeLessThan(left(e2))
+    expect(left(e2)).toBeLessThan(left(e3))
+    expect(left(e3)).toBeLessThan(left(e4))
+  })
+
+  it('grows each event outline away from the axis, indented like a tree', () => {
+    const { nodes } = layoutMindmap(outline, { layout: 'timeline' })
+    const [e1, c1, c2, e2, d1] = ['e1', 'c1', 'c2', 'e2', 'd1'].map((t) => byText(nodes, t))
+    expect(bottom(c1)).toBeLessThan(top(e1))
+    expect(bottom(c2)).toBeLessThan(top(c1))
+    expect(left(c1)).toBeCloseTo(left(e1) + LAYOUT.TREE_INDENT)
+    expect(top(d1)).toBeGreaterThan(bottom(e2))
+    expect(left(d1)).toBeCloseTo(left(e2) + LAYOUT.TREE_INDENT)
+  })
+
+  it('draws the axis from the root and a dot where each event stem meets it', () => {
+    const { nodes, edges, markers } = layoutMindmap(outline, { layout: 'timeline' })
+    const root = byText(nodes, 'Plan')
+    const events = ['e1', 'e2', 'e3', 'e4'].map((t) => byText(nodes, t))
+    expect(markers.map((m) => [m.x, m.y])).toEqual(events.map((e) => [stemX(e), root.y]))
+    const axis = edges.find((e) => e.id === 'axis')
+    const { start, end } = pathEnds(axis.d)
+    expect(start).toEqual([right(root), root.y])
+    expect(end[1]).toBe(root.y)
+    expect(end[0]).toBeGreaterThanOrEqual(Math.max(...markers.map((m) => m.x)))
+  })
+
+  it('links each event to its dot with a stem', () => {
+    const { nodes, edges } = layoutMindmap(outline, { layout: 'timeline' })
+    const root = byText(nodes, 'Plan')
+    for (const t of ['e1', 'e2', 'e3', 'e4']) {
+      const ev = byText(nodes, t)
+      const stem = edges.find((e) => e.toId === ev.id)
+      const { start, end } = pathEnds(stem.d)
+      expect(start).toEqual([stemX(ev), root.y])
+      expect(end[0]).toBeCloseTo(stemX(ev))
+      expect(end[1]).toBeCloseTo(ev.y < root.y ? bottom(ev) : top(ev))
+    }
+  })
+
+  it('avoids overlaps and fits the viewBox', () => {
+    const result = layoutMindmap(manyBranches, { layout: 'timeline' })
+    expectNoOverlap(result.nodes)
+    expectViewBoxCovers(result)
+  })
+})

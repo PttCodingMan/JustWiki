@@ -144,6 +144,11 @@ function MindmapView({ content, layout: layoutStrategy }) {
               <path key={e.id} d={e.d} />
             ))}
           </g>
+          <g className="mindmap-markers" fill="var(--mindmap-edge)">
+            {layout.markers.map((m) => (
+              <circle key={m.id} cx={m.x} cy={m.y} r={LAYOUT.MARKER_R} />
+            ))}
+          </g>
           <g className="mindmap-nodes" fontFamily={displayFont} fontSize={LAYOUT.FONT_SIZE}>
             {layout.nodes.map((n) => {
               const s = levelStyle(n.depth)

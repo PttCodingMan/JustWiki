@@ -21,6 +21,13 @@ describe('MindmapView', () => {
     expect(paths.length).toBe(2)
   })
 
+  it('marks each timeline event on the axis with a dot', () => {
+    const md = `# Plan\n\n## Q1\n\n## Q2\n\n## Q3\n`
+    const { container } = render(<MindmapView content={md} layout="timeline" />)
+    const dots = container.querySelectorAll('svg[role="img"] .mindmap-markers circle')
+    expect(dots.length).toBe(3)
+  })
+
   it('labels each node with the parsed text', () => {
     const md = `# Root\n\n## Child\n`
     const { container } = render(<MindmapView content={md} />)
