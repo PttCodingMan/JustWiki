@@ -651,3 +651,48 @@ describe('layoutMindmap — both sides', () => {
     expectViewBoxCovers(result)
   })
 })
+
+const left = (n) => n.x - n.w / 2
+const top = (n) => n.y - n.h / 2
+const bottom = (n) => n.y + n.h / 2
+
+describe('layoutMindmap — tree', () => {
+  const outline = node('Root', [node('a', [leaf('a1'), leaf('a2')]), leaf('b')])
+
+  it('indents each child one step right of its parent and aligns left edges per depth', () => {
+    const { nodes } = layoutMindmap(outline, { layout: 'tree' })
+    const [root, a, a1, a2, b] = ['Root', 'a', 'a1', 'a2', 'b'].map((t) => byText(nodes, t))
+    expect(left(a)).toBeCloseTo(left(root) + LAYOUT.TREE_INDENT)
+    expect(left(a1)).toBeCloseTo(left(a) + LAYOUT.TREE_INDENT)
+    expect(left(a2)).toBeCloseTo(left(a1))
+    expect(left(b)).toBeCloseTo(left(a))
+  })
+
+  it('stacks nodes top to bottom in outline order', () => {
+    const { nodes } = layoutMindmap(outline, { layout: 'tree' })
+    const order = ['Root', 'a', 'a1', 'a2', 'b'].map((t) => byText(nodes, t))
+    for (let i = 1; i < order.length; i++) {
+      expect(top(order[i])).toBeGreaterThanOrEqual(bottom(order[i - 1]) + LAYOUT.GAP_Y)
+    }
+  })
+
+  it('drops each edge from under the parent and turns into the child from the left', () => {
+    const { nodes, edges } = layoutMindmap(outline, { layout: 'tree' })
+    expect(edges).toHaveLength(4)
+    for (const e of edges) {
+      const parent = nodes[e.fromId]
+      const child = nodes[e.toId]
+      const { start, end } = pathEnds(e.d)
+      expect(start[0]).toBeCloseTo(left(parent) + LAYOUT.TREE_INDENT / 2)
+      expect(start[1]).toBeCloseTo(bottom(parent))
+      expect(end[0]).toBeCloseTo(left(child))
+      expect(end[1]).toBeCloseTo(child.y)
+    }
+  })
+
+  it('avoids overlaps and fits the viewBox', () => {
+    const result = layoutMindmap(manyBranches, { layout: 'tree' })
+    expectNoOverlap(result.nodes)
+    expectViewBoxCovers(result)
+  })
+})

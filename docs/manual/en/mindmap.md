@@ -82,3 +82,19 @@ The centre node sits in the middle and first-level branches split between the tw
 ### Airport transfer
 ## Lodging
 ```
+
+### tree: tree chart
+
+The centre node sits at the top left, one node per row in outline order, each level indented one step from its parent. The map grows downward instead of getting wide.
+
+```mindmap tree
+# Project Folder
+## Docs
+### Requirements
+### Meeting notes
+## Design
+### Wireframes
+## Code
+### Frontend
+### Backend
+```

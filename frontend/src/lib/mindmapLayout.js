@@ -14,6 +14,8 @@
  *     translated so the bbox lives in positive viewBox coordinates.
  *   - `'both'` (XMind mind map): root in the middle, first-level branches
  *     split between an LR right side and a mirrored left side.
+ *   - `'tree'` (XMind tree chart): one node per row in outline order, each
+ *     depth indented from its parent like a file explorer.
  *   - `'radial'`: subtree-local radial / "Gource-style". Each parent is the
  *     center of its own children's fan-out — non-root nodes spread their
  *     descendants in the angular slice that points outward from the
@@ -66,6 +68,10 @@ export const LAYOUT = Object.freeze({
   // when one subtree dominates leaf count.
   MIN_ANGLE: 0.05,
   RADIAL_PAD: 24,
+  // Tree chart: how far each depth is indented from its parent's left edge.
+  // The edge trunk drops from half that distance, so the stub into the child
+  // is TREE_INDENT / 2 long.
+  TREE_INDENT: 28,
 })
 
 // -----------------------------------------------------------------------------
@@ -496,6 +502,47 @@ function layoutBothSides(tree, font) {
   return finishLayout(flat, orthogonalEdges)
 }
 
+/**
+ * Trunk dropping straight down from `(x0, y0)` under the parent, turning with
+ * a rounded corner into the child's left edge at `(x1, y1)`.
+ */
+export function buildTreeEdge(x0, y0, x1, y1, radius) {
+  const r = Math.max(0, Math.min(radius, x1 - x0, y1 - y0))
+  return [
+    `M${fmt(x0)},${fmt(y0)}`,
+    `L${fmt(x0)},${fmt(y1 - r)}`,
+    `Q${fmt(x0)},${fmt(y1)} ${fmt(x0 + r)},${fmt(y1)}`,
+    `L${fmt(x1)},${fmt(y1)}`,
+  ].join(' ')
+}
+
+function treeEdges(nodes, flat) {
+  return parentChildPairs(nodes, flat).map(({ parent, child }) => ({
+    id: `e${parent.id}-${child.id}`,
+    fromId: parent.id,
+    toId: child.id,
+    d: buildTreeEdge(
+      parent.x - parent.w / 2 + LAYOUT.TREE_INDENT / 2,
+      parent.y + parent.h / 2,
+      child.x - child.w / 2,
+      child.y,
+      LAYOUT.CORNER_R,
+    ),
+  }))
+}
+
+// flat 是先序走訪的順序，正好就是大綱由上而下的順序
+function layoutTreeChart(tree, font) {
+  const { flat } = prepareTree(tree, font)
+  let cursor = 0
+  for (const n of flat) {
+    n.x = n._depth * LAYOUT.TREE_INDENT + n.rectW / 2
+    n.y = cursor + n.rectH / 2
+    cursor += n.rectH + LAYOUT.GAP_Y
+  }
+  return finishLayout(flat, treeEdges)
+}
+
 // -----------------------------------------------------------------------------
 // Radial layout (subtree-local / "Gource-style")
 // -----------------------------------------------------------------------------
@@ -730,6 +777,7 @@ const LAYOUT_BUILDERS = {
   lr: (tree, font) => layoutLogic(tree, font, 'lr'),
   rl: (tree, font) => layoutLogic(tree, font, 'rl'),
   both: layoutBothSides,
+  tree: layoutTreeChart,
   radial: layoutRadial,
 }
 

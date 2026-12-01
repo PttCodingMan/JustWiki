@@ -68,6 +68,7 @@ A code block tagged `mindmap` draws a mindmap inside the article, with Markdown 
 - `lr`: left to right (the default)
 - `rl`: right to left
 - `both`: centre node in the middle, first-level branches split in source order, earlier ones on the right and later ones on the left
+- `tree`: tree chart, centre node at the top left and each level indented below its parent like a file explorer; it stays narrow, so it suits phones and narrow columns
 - `radial`: radial
 
 ````
