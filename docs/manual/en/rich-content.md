@@ -72,6 +72,7 @@ A code block tagged `mindmap` draws a mindmap inside the article, with Markdown 
 - `org`: org chart, centre node on top and each level in its own row below, every parent centred over its children
 - `brace`: brace map, placed like `lr` but each parent groups all its children with one brace
 - `timeline`: timeline, centre node at the left end of an axis and first-level nodes as events alternating above and below it in source order; dates are not parsed and spacing does not follow time
+- `fishbone`: fishbone, centre node as the head on the right, first-level nodes as big bones alternating above and below the spine, second-level nodes as small bones off them
 - `radial`: radial
 
 ````

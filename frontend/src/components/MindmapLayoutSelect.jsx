@@ -11,6 +11,7 @@ function LayoutIcon({ layout, className }) {
   //   Tree — root top-left, children indented below.
   //   Org — root on top, children in a row below.
   //   Timeline — axis with events alternating above and below.
+  //   Fishbone — head on the right, bones slanting off a spine.
   //   Radial — root center, branches radiating.
   // Drawn with currentColor so the dropdown's text color carries through.
   switch (layout) {
@@ -78,6 +79,13 @@ function LayoutIcon({ layout, className }) {
           <circle cx="6.5" cy="6" r="1.1" fill="currentColor" />
           <circle cx="9.5" cy="6" r="1.1" fill="currentColor" />
           <path d="M0.8 6 H11.2 M3.5 4.6 V2 M6.5 7.4 V10 M9.5 4.6 V2" stroke="currentColor" strokeWidth="0.9" strokeLinecap="round" />
+        </svg>
+      )
+    case 'fishbone':
+      return (
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none" aria-hidden="true" className={className}>
+          <circle cx="10.4" cy="6" r="1.3" fill="currentColor" />
+          <path d="M9 6 H0.8 M7.6 6 L5.6 2 M7.6 6 L5.6 10 M4.2 6 L2.2 2 M4.2 6 L2.2 10" stroke="currentColor" strokeWidth="0.9" strokeLinecap="round" />
         </svg>
       )
     case 'radial':

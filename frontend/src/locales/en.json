@@ -154,6 +154,7 @@
       "tree": "Tree",
       "org": "Org chart",
       "timeline": "Timeline",
+      "fishbone": "Fishbone",
       "radial": "Radial"
     }
   },

@@ -144,3 +144,21 @@ The centre node sits at the left end of an axis. First-level nodes are events pl
 ### Invite 50 users
 ## May: launch
 ```
+
+### fishbone: fishbone
+
+The centre node is the head on the right, with the spine running left. First-level nodes are big bones, starting nearest the head and alternating above and below, each slanting away from the spine. Second-level nodes are small bones on horizontal lines off their big bone, in source order moving away from the spine. Deeper levels sit under their small bone, laid out like `tree`. It suits laying out the causes of a problem.
+
+```mindmap fishbone
+# Site is slow
+## Code
+### Missing index
+### Uncompressed images
+## Infrastructure
+### Undersized host
+## Traffic
+### Campaign spike
+### Crawlers
+## Third parties
+### Payment API timeouts
+```

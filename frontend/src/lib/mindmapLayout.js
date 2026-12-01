@@ -24,6 +24,10 @@
  *   - `'timeline'` (XMind timeline): root on the left of a horizontal axis,
  *     first-level events alternating above / below it in source order, each
  *     event's outline growing away from the axis like a tree chart.
+ *   - `'fishbone'` (XMind fishbone): root as the head on the right of a
+ *     spine; first-level big bones slant away from it alternately above and
+ *     below; second-level small bones hang off them on horizontal lines, and
+ *     deeper levels sit under their small bone like a tree chart.
  *   - `'radial'`: subtree-local radial / "Gource-style". Each parent is the
  *     center of its own children's fan-out — non-root nodes spread their
  *     descendants in the angular slice that points outward from the
@@ -96,6 +100,18 @@ export const LAYOUT = Object.freeze({
   TIMELINE_STEP: 48,
   TIMELINE_GAP: 24,
   MARKER_R: 4,
+  // Fishbone: a big bone moves FISH_RUN px left for every px it reaches away
+  // from the spine (about 60°). Its first small bone sits FISH_ROW_START off
+  // the spine, each small-bone line is at least FISH_LEN long, a bone with no
+  // small bones still reaches FISH_BONE_MIN. Bones step at least FISH_STEP
+  // along the spine and keep FISH_GAP from the head and from the previous
+  // bone on their side.
+  FISH_RUN: 0.6,
+  FISH_ROW_START: 16,
+  FISH_LEN: 16,
+  FISH_BONE_MIN: 40,
+  FISH_STEP: 48,
+  FISH_GAP: 24,
 })
 
 // -----------------------------------------------------------------------------
@@ -782,6 +798,105 @@ function layoutTimeline(tree, font) {
   return finishLayout(flat, timelineEdges, timelineMarkers)
 }
 
+const nearEdgeY = (n, axisY) => n.y + ((n.y < axisY ? 1 : -1) * n.h) / 2
+
+// 大骨與主骨交會的 x：大骨節點放在斜線末端，往回推 reach × FISH_RUN 就是交會點
+function fishJunctionX(bone, axisY) {
+  return bone.x + Math.abs(nearEdgeY(bone, axisY) - axisY) * LAYOUT.FISH_RUN
+}
+
+function fishboneEdges(nodes, flat) {
+  const root = nodes[0]
+  const edges = []
+  if (flat[0].children.length > 0) {
+    edges.push({
+      id: 'spine',
+      fromId: root.id,
+      toId: null,
+      d: `M${fmt(root.x - root.w / 2)},${fmt(root.y)} L${fmt(Math.min(...nodes.map((n) => n.x - n.w / 2)))},${fmt(root.y)}`,
+    })
+  }
+  for (const n of flat) {
+    if (n._parentId === null) continue
+    const parent = nodes[n._parentId]
+    const child = nodes[n._id]
+    const id = `e${parent.id}-${child.id}`
+    if (n._depth === 1) {
+      const jx = fishJunctionX(child, root.y)
+      edges.push({
+        id,
+        fromId: parent.id,
+        toId: child.id,
+        d: `M${fmt(jx)},${fmt(root.y)} L${fmt(child.x)},${fmt(nearEdgeY(child, root.y))}`,
+      })
+    } else if (n._depth === 2) {
+      const attachX = fishJunctionX(parent, root.y) - Math.abs(child.y - root.y) * LAYOUT.FISH_RUN
+      edges.push({
+        id,
+        fromId: parent.id,
+        toId: child.id,
+        d: `M${fmt(attachX)},${fmt(child.y)} L${fmt(child.x + child.w / 2)},${fmt(child.y)}`,
+      })
+    } else {
+      edges.push(treeEdge(parent, child))
+    }
+  }
+  return edges
+}
+
+/**
+ * Place one big bone with its junction on the spine at (0, 0) and `side` -1
+ * (above) or 1 (below). Each small bone and its descendants form a tree-chart
+ * block, stacked outward from the spine in outline order. A block sits
+ * entirely left of the bone line at the block's farthest reach, so the
+ * slanted line never runs through it; its small-bone line runs from the
+ * bone to the block's first row. Returns the placed nodes.
+ */
+function placeFishBone(bone, side) {
+  const placed = [bone]
+  let u = LAYOUT.FISH_ROW_START
+  for (const row of bone.children) {
+    const block = placeTreeBlock(row)
+    const far = u + block.height
+    const blockLeft = -far * LAYOUT.FISH_RUN - LAYOUT.FISH_LEN - block.width
+    // 區塊裡第一列是小骨節點本身：上方的大骨往上長，小骨節點在區塊離主骨最遠的那一側
+    const blockTop = side < 0 ? -far : u
+    for (const n of block.members) {
+      n.x += blockLeft
+      n.y += blockTop
+      placed.push(n)
+    }
+    u = far + LAYOUT.GAP_Y
+  }
+  const reach = bone.children.length === 0 ? LAYOUT.FISH_BONE_MIN : u - LAYOUT.GAP_Y + LAYOUT.FISH_ROW_START
+  bone.x = -reach * LAYOUT.FISH_RUN
+  bone.y = side * (reach + bone.rectH / 2)
+  return placed
+}
+
+function layoutFishbone(tree, font) {
+  const { root, flat } = prepareTree(tree, font)
+  root.x = 0
+  root.y = 0
+  let prevJunction = Infinity
+  const sideLeft = { [-1]: Infinity, [1]: Infinity }
+  root.children.forEach((bone, i) => {
+    const side = i % 2 === 0 ? -1 : 1
+    const placed = placeFishBone(bone, side)
+    const minX = Math.min(...placed.map((n) => n.x - n.rectW / 2))
+    const maxX = Math.max(0, ...placed.map((n) => n.x + n.rectW / 2))
+    const junction = Math.min(
+      -root.rectW / 2 - LAYOUT.FISH_GAP - maxX,
+      prevJunction - LAYOUT.FISH_STEP,
+      sideLeft[side] - LAYOUT.FISH_GAP - maxX,
+    )
+    for (const n of placed) n.x += junction
+    prevJunction = junction
+    sideLeft[side] = junction + minX
+  })
+  return finishLayout(flat, fishboneEdges)
+}
+
 // -----------------------------------------------------------------------------
 // Radial layout (subtree-local / "Gource-style")
 // -----------------------------------------------------------------------------
@@ -1020,6 +1135,7 @@ const LAYOUT_BUILDERS = {
   org: layoutOrgChart,
   brace: layoutBraceMap,
   timeline: layoutTimeline,
+  fishbone: layoutFishbone,
   radial: layoutRadial,
 }
 

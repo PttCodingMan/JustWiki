@@ -863,3 +863,103 @@ describe('layoutMindmap — timeline', () => {
     expectViewBoxCovers(result)
   })
 })
+
+describe('layoutMindmap — fishbone', () => {
+  const outline = node('Problem', [
+    node('b1', [node('r1', [leaf('g1')]), leaf('r2')]),
+    node('b2', [leaf('r3')]),
+    leaf('b3'),
+    node('b4', [leaf('r4'), leaf('r5')]),
+  ])
+  const right = (n) => n.x + n.w / 2
+  const boneOf = (edges, n) => edges.find((e) => e.toId === n.id)
+
+  // 直線 path 經過的點（只有 M / L 的 path）
+  function segmentPoints(d, steps = 40) {
+    const { start, end } = pathEnds(d)
+    return Array.from({ length: steps - 1 }, (_, i) => {
+      const t = (i + 1) / steps
+      return [start[0] + (end[0] - start[0]) * t, start[1] + (end[1] - start[1]) * t]
+    })
+  }
+  const inside = (n, [x, y]) =>
+    Math.abs(x - n.x) < n.w / 2 - 0.5 && Math.abs(y - n.y) < n.h / 2 - 0.5
+
+  it('puts the head on the right with the spine running left from it', () => {
+    const { nodes, edges } = layoutMindmap(outline, { layout: 'fishbone' })
+    const root = byText(nodes, 'Problem')
+    for (const n of nodes) expect(right(n)).toBeLessThanOrEqual(right(root))
+    const spine = edges.find((e) => e.id === 'spine')
+    const { start, end } = pathEnds(spine.d)
+    expect(start).toEqual([left(root), root.y])
+    expect(end[1]).toBe(root.y)
+    expect(end[0]).toBeLessThanOrEqual(Math.min(...nodes.map(left)) + 0.01)
+  })
+
+  it('alternates big bones above and below, the first nearest the head', () => {
+    const { nodes, edges } = layoutMindmap(outline, { layout: 'fishbone' })
+    const root = byText(nodes, 'Problem')
+    const bones = ['b1', 'b2', 'b3', 'b4'].map((t) => byText(nodes, t))
+    expect(bottom(bones[0])).toBeLessThan(root.y)
+    expect(top(bones[1])).toBeGreaterThan(root.y)
+    expect(bottom(bones[2])).toBeLessThan(root.y)
+    expect(top(bones[3])).toBeGreaterThan(root.y)
+    const junctions = bones.map((b) => pathEnds(boneOf(edges, b).d).start)
+    for (const [, y] of junctions) expect(y).toBe(root.y)
+    expect(junctions[0][0]).toBeLessThan(left(root))
+    for (let i = 1; i < junctions.length; i++) {
+      expect(junctions[i][0]).toBeLessThan(junctions[i - 1][0])
+    }
+  })
+
+  it('slants each big bone outward and to the left, ending at its node', () => {
+    const { nodes, edges } = layoutMindmap(outline, { layout: 'fishbone' })
+    const root = byText(nodes, 'Problem')
+    for (const t of ['b1', 'b2', 'b3', 'b4']) {
+      const b = byText(nodes, t)
+      const { start, end } = pathEnds(boneOf(edges, b).d)
+      expect(end[0]).toBeLessThan(start[0])
+      expect(end[0]).toBeCloseTo(b.x)
+      expect(end[1]).toBeCloseTo(b.y < root.y ? bottom(b) : top(b))
+    }
+  })
+
+  it('attaches small bones to the big bone with horizontal lines, ordered outward', () => {
+    const { nodes, edges } = layoutMindmap(outline, { layout: 'fishbone' })
+    const root = byText(nodes, 'Problem')
+    const b1 = byText(nodes, 'b1')
+    const bone = pathEnds(boneOf(edges, b1).d)
+    for (const t of ['r1', 'r2']) {
+      const r = byText(nodes, t)
+      const { start, end } = pathEnds(boneOf(edges, r).d)
+      expect(start[1]).toBeCloseTo(r.y)
+      expect(end[1]).toBeCloseTo(r.y)
+      expect(end[0]).toBeCloseTo(right(r))
+      // 起點落在大骨那條斜線上
+      const t0 = (start[1] - bone.start[1]) / (bone.end[1] - bone.start[1])
+      expect(start[0]).toBeCloseTo(bone.start[0] + (bone.end[0] - bone.start[0]) * t0)
+    }
+    const [r1, r2] = ['r1', 'r2'].map((t) => byText(nodes, t))
+    expect(Math.abs(r1.y - root.y)).toBeLessThan(Math.abs(r2.y - root.y))
+  })
+
+  it('hangs deeper levels under their small bone like a tree', () => {
+    const { nodes } = layoutMindmap(outline, { layout: 'fishbone' })
+    const [r1, g1] = ['r1', 'g1'].map((t) => byText(nodes, t))
+    expect(top(g1)).toBeGreaterThan(bottom(r1))
+    expect(left(g1)).toBeCloseTo(left(r1) + LAYOUT.TREE_INDENT)
+  })
+
+  it('never runs a bone through a node, avoids overlaps and fits the viewBox', () => {
+    const result = layoutMindmap(manyBranches, { layout: 'fishbone' })
+    expectNoOverlap(result.nodes)
+    expectViewBoxCovers(result)
+    const straight = result.edges.filter((e) => !e.d.includes('Q'))
+    expect(straight.length).toBeGreaterThan(0)
+    for (const e of straight) {
+      for (const p of segmentPoints(e.d)) {
+        for (const n of result.nodes) expect(inside(n, p), `${e.id} crosses ${n.text}`).toBe(false)
+      }
+    }
+  })
+})
