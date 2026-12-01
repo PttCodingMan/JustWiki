@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef, useCallback } from 'react'
+import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import usePages from '../store/usePages'
@@ -11,6 +11,8 @@ import { AuthorChip, PageBody } from '../components/Viewer/PageParts'
 import TableOfContents from '../components/Viewer/TableOfContents'
 import TocDrawer from '../components/Viewer/TocDrawer'
 import Comments from '../components/Comments'
+import InlineCommentComposer from '../components/InlineCommentComposer'
+import useComments from '../store/useComments'
 import ConfirmDialog from '../components/ConfirmDialog'
 import AclManager from '../components/AclManager'
 import { ReviewBanner, ReviewSettingsDialog } from '../components/PageReview'
@@ -121,6 +123,24 @@ export default function PageView() {
   const [tocDrawerOpen, setTocDrawerOpen] = useState(false)
 
   const handleHeadings = useCallback((items) => setHeadings(items), [])
+
+  // Inline comments: open threads mark their quotes in the body, and a
+  // selection in the body can start a new thread.
+  const comments = useComments((s) => s.comments)
+  const focusRequest = useComments((s) => s.focusRequest)
+  const { setPlaced, focus, post: postComment } = useComments.getState()
+  const [quoteSelection, setQuoteSelection] = useState(null)
+  const annotations = useMemo(
+    () => comments
+      .filter((c) => c.parent_id == null && c.anchor && !c.resolved_at)
+      .map((c) => ({ id: c.id, anchor: c.anchor })),
+    [comments],
+  )
+  const openThread = useCallback((id) => focus(id, 'thread'), [focus])
+  const postInlineComment = useCallback(async (content, anchor) => {
+    const created = await postComment({ content, anchor })
+    focus(created.id, 'quote')
+  }, [postComment, focus])
 
   // Auto-dismiss toast after 2.5s
   useEffect(() => {
@@ -514,7 +534,19 @@ export default function PageView() {
           )}
         </header>
 
-        <PageBody page={page} onHeadings={handleHeadings} />
+        <PageBody
+          page={page}
+          onHeadings={handleHeadings}
+          annotations={annotations}
+          activeAnnotationId={focusRequest?.id ?? null}
+          focusAnnotation={focusRequest}
+          onAnnotationClick={openThread}
+          onAnnotationsPlaced={setPlaced}
+          onQuoteSelect={writable && !isGuest ? setQuoteSelection : undefined}
+        />
+        {writable && !isGuest && (
+          <InlineCommentComposer selection={quoteSelection} pageSlug={slug} onPost={postInlineComment} />
+        )}
 
         <PageThanks
           key={page.id}
@@ -547,7 +579,7 @@ export default function PageView() {
 
         {/* Discussion */}
         <div className="no-print mt-16">
-          <Comments slug={slug} />
+          <Comments slug={slug} canWrite={writable && !isGuest} />
         </div>
       </article>
 

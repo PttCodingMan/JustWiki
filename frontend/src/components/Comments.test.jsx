@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import Comments from './Comments'
 import api from '../api/client'
 import useAuth from '../store/useAuth'
+import useComments from '../store/useComments'
 
 vi.mock('../api/client', () => ({
   default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() },
@@ -17,16 +18,19 @@ const orphan = { id: 3, user_id: 9, username: null, display_name: null, content:
 let listing
 function mockApi() {
   api.get.mockImplementation((url) => {
-    if (url.endsWith('/comments')) return Promise.resolve({ data: listing })
+    // A fresh array per response, like the real API.
+    if (url.endsWith('/comments')) {
+      return Promise.resolve({ data: listing.comments ? { ...listing, comments: [...listing.comments] } : listing })
+    }
     if (url === '/users/mentionable') return Promise.resolve({ data: { users: [], groups: [] } })
     return Promise.reject(new Error(`unexpected ${url}`))
   })
 }
 
-function renderComments(slug = 'pg') {
+function renderComments(slug = 'pg', props = {}) {
   return render(
     <MemoryRouter>
-      <Comments slug={slug} />
+      <Comments slug={slug} canWrite {...props} />
     </MemoryRouter>,
   )
 }
@@ -38,6 +42,8 @@ describe('Comments', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.restoreAllMocks()
+    useComments.setState(useComments.getInitialState())
+    Element.prototype.scrollIntoView = vi.fn()
     listing = { comments: [mine, theirs, orphan], total: 3 }
     mockApi()
     useAuth.setState({ user: { id: 7, role: 'editor', username: 'me' } })
@@ -47,7 +53,7 @@ describe('Comments', () => {
     renderComments()
     expect(screen.getByText('Loading...')).toBeInTheDocument()
     expect(await screen.findByText('Discussion (3)')).toBeInTheDocument()
-    expect(api.get).toHaveBeenCalledWith('/pages/pg/comments')
+    expect(api.get).toHaveBeenCalledWith('/pages/pg/comments', { params: { per_page: 200 } })
     // Author links, plain fallback, edited marker, avatar initials.
     expect(screen.getByRole('link', { name: 'Me Myself' })).toHaveAttribute('href', '/u/me')
     expect(screen.getByRole('link', { name: 'other' })).toHaveAttribute('href', '/u/other')
@@ -219,6 +225,131 @@ describe('Comments', () => {
       </MemoryRouter>,
     )
     expect(await screen.findByText('Discussion')).toBeInTheDocument()
-    expect(api.get).toHaveBeenCalledWith('/pages/b/comments')
+    expect(api.get).toHaveBeenCalledWith('/pages/b/comments', { params: { per_page: 200 } })
+  })
+})
+
+describe('Comment threads', () => {
+  const anchor = { quote: 'port 8080', prefix: 'The default ', suffix: ' is used' }
+  const root = { ...mine, id: 10, content: 'Should this be 8000?', anchor, parent_id: null, resolved_at: null }
+  const reply = { ...theirs, id: 11, content: 'Yes, fixed it', updated_at: T0, parent_id: 10, anchor: null }
+  const done = {
+    ...theirs, id: 12, content: 'Typo in the title', updated_at: T0, parent_id: null, anchor: null,
+    resolved_at: T0, resolved_by_name: 'Me Myself',
+  }
+  const thread = (id) => document.querySelector(`[data-thread-id="${id}"]`)
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.restoreAllMocks()
+    useComments.setState(useComments.getInitialState())
+    Element.prototype.scrollIntoView = vi.fn()
+    listing = { comments: [root, reply, done], total: 3 }
+    mockApi()
+    useAuth.setState({ user: { id: 7, role: 'editor', username: 'me' } })
+  })
+
+  it('shows replies inside their thread', async () => {
+    renderComments()
+    await screen.findByText('Should this be 8000?')
+    expect(within(thread(10)).getByText('Yes, fixed it')).toBeInTheDocument()
+  })
+
+  it('shows the quoted passage and jumps to it in the page', async () => {
+    renderComments()
+    await screen.findByText('Should this be 8000?')
+    act(() => useComments.getState().setPlaced([10]))
+    fireEvent.click(within(thread(10)).getByRole('button', { name: /port 8080/ }))
+    expect(useComments.getState().focusRequest).toEqual({ id: 10, target: 'quote' })
+  })
+
+  it('says so when the quoted passage is no longer in the page', async () => {
+    renderComments()
+    await screen.findByText('Should this be 8000?')
+    expect(within(thread(10)).getByText('The quoted text is no longer on the page')).toBeInTheDocument()
+    expect(within(thread(10)).getByRole('button', { name: /port 8080/ })).toBeDisabled()
+  })
+
+  it('shows a resolved thread’s quote without claiming it left the page', async () => {
+    listing = { comments: [{ ...done, anchor }], total: 1 }
+    renderComments()
+    fireEvent.click(await screen.findByRole('button', { name: 'Show 1 resolved thread' }))
+    expect(within(thread(12)).getByText('port 8080')).toBeInTheDocument()
+    expect(within(thread(12)).queryByText('The quoted text is no longer on the page')).toBeNull()
+  })
+
+  it('posts a reply to the thread', async () => {
+    api.post.mockResolvedValue({ data: {} })
+    renderComments()
+    await screen.findByText('Should this be 8000?')
+    fireEvent.click(within(thread(10)).getByRole('button', { name: 'Reply' }))
+    fireEvent.change(within(thread(10)).getByPlaceholderText('Write a reply...'), { target: { value: ' Thanks ' } })
+    fireEvent.click(within(thread(10)).getByRole('button', { name: 'Post reply' }))
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/pages/pg/comments', { content: 'Thanks', parent_id: 10 }))
+    await waitFor(() => expect(within(thread(10)).queryByPlaceholderText('Write a reply...')).toBeNull())
+  })
+
+  it('resolves a thread', async () => {
+    api.post.mockResolvedValue({ data: {} })
+    renderComments()
+    await screen.findByText('Should this be 8000?')
+    fireEvent.click(within(thread(10)).getByRole('button', { name: 'Resolve' }))
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/pages/pg/comments/10/resolve'))
+  })
+
+  it('folds resolved threads away until asked', async () => {
+    api.delete.mockResolvedValue({ data: {} })
+    renderComments()
+    await screen.findByText('Should this be 8000?')
+    expect(screen.queryByText('Typo in the title')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Show 1 resolved thread' }))
+    expect(within(thread(12)).getByText('Resolved')).toBeInTheDocument()
+    expect(within(thread(12)).getByText('Resolved by Me Myself')).toBeInTheDocument()
+    expect(within(thread(12)).queryByRole('button', { name: 'Reply' })).toBeNull()
+    fireEvent.click(within(thread(12)).getByRole('button', { name: 'Reopen' }))
+    await waitFor(() => expect(api.delete).toHaveBeenCalledWith('/pages/pg/comments/12/resolve'))
+  })
+
+  it('offers no reply or resolve to readers who cannot write', async () => {
+    renderComments('pg', { canWrite: false })
+    await screen.findByText('Should this be 8000?')
+    expect(within(thread(10)).queryByRole('button', { name: 'Reply' })).toBeNull()
+    expect(within(thread(10)).queryByRole('button', { name: 'Resolve' })).toBeNull()
+  })
+
+  it('scrolls to a thread when its quote is clicked in the page', async () => {
+    renderComments()
+    await screen.findByText('Should this be 8000?')
+    act(() => useComments.getState().focus(10, 'thread'))
+    await waitFor(() => expect(thread(10).scrollIntoView).toHaveBeenCalled())
+    expect(thread(10)).toHaveClass('is-flashing')
+  })
+
+  it('handles a focus request once, not again when the list reloads', async () => {
+    api.post.mockResolvedValue({ data: {} })
+    renderComments()
+    await screen.findByText('Should this be 8000?')
+    act(() => useComments.getState().focus(12, 'thread'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Hide resolved threads' }))
+    expect(screen.queryByText('Typo in the title')).toBeNull()
+    fireEvent.click(within(thread(10)).getByRole('button', { name: 'Resolve' }))
+    await waitFor(() => expect(api.get).toHaveBeenCalledTimes(2))
+    await act(async () => {})
+    expect(screen.queryByText('Typo in the title')).toBeNull()
+  })
+
+  it('opens the resolved list to reach a resolved thread', async () => {
+    renderComments()
+    await screen.findByText('Should this be 8000?')
+    act(() => useComments.getState().focus(12, 'thread'))
+    expect(await screen.findByText('Typo in the title')).toBeInTheDocument()
+  })
+
+  it('warns that deleting a thread removes its replies', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    renderComments()
+    await screen.findByText('Should this be 8000?')
+    fireEvent.click(within(item('Should this be 8000?')).getByText('Delete'))
+    expect(confirm).toHaveBeenCalledWith('Delete this comment and its replies?')
   })
 })

@@ -1,4 +1,4 @@
-import React, { useMemo, useEffect, useLayoutEffect, useRef, useCallback, useState } from 'react'
+import React, { useMemo, useEffect, useEffectEvent, useLayoutEffect, useRef, useCallback, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -11,6 +11,7 @@ import { highlightCodeElement } from '../../lib/codeHighlight'
 import useTheme from '../../store/useTheme'
 import api from '../../api/client'
 import MindmapView from '../MindmapView'
+import { anchorFromRange, clearAnchors, placeAnchors } from '../../lib/inlineAnchors'
 
 // Single DOMPurify config shared between the top-level sanitize and the
 // transclusion sanitize. Previously the transclusion path used the default
@@ -58,6 +59,14 @@ function sanitizeMarkdownHtml(dirty) {
 
 // Stable default so non-publicMode callers don't retrigger effects every render.
 const EMPTY_DIAGRAMS = Object.freeze({})
+const EMPTY_ANNOTATIONS = Object.freeze([])
+// Let a drag-selection settle before offering to comment on it.
+const SELECTION_SETTLE_MS = 120
+const FLASH_MS = 1600
+
+function threadIdOf(mark) {
+  return Number(mark.dataset.commentThread)
+}
 
 // Cap how deep ![[transclusion]] chains can recurse. Five levels is a soft
 // ceiling — beyond that an include chain is almost certainly accidental, and
@@ -89,6 +98,15 @@ export default function MarkdownViewer({
   publicMode = false,
   diagrams = EMPTY_DIAGRAMS,
   onHeadings,
+  // Inline comment threads `{ id, anchor }` whose quotes get marked.
+  annotations = EMPTY_ANNOTATIONS,
+  activeAnnotationId = null,
+  onAnnotationClick,
+  onAnnotationsPlaced,
+  // `{ id, target }`: scroll to that thread's quote when target is 'quote'.
+  focusAnnotation = null,
+  // Called with `{ anchor, rect }` for a commentable selection, null otherwise.
+  onQuoteSelect,
 }) {
   const navigate = useNavigate()
   const { t } = useTranslation()
@@ -171,6 +189,13 @@ export default function MarkdownViewer({
 
   const handleClick = useCallback(
     (e) => {
+      const mark = e.target.closest('mark[data-comment-thread]')
+      // A drag that starts on a mark selects text rather than opening its thread.
+      if (mark && !e.target.closest('a') && document.getSelection()?.isCollapsed !== false) {
+        onAnnotationClick?.(threadIdOf(mark))
+        return
+      }
+
       const copyBtn = e.target.closest('.code-copy')
       if (copyBtn) {
         const code = copyBtn.parentElement?.querySelector('pre > code')
@@ -245,7 +270,18 @@ export default function MarkdownViewer({
         }
       }
     },
-    [navigate, onDiagramClick, t],
+    [navigate, onDiagramClick, onAnnotationClick, t],
+  )
+
+  const handleKeyDown = useCallback(
+    (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return
+      const mark = e.target.closest?.('mark[data-comment-thread]')
+      if (!mark) return
+      e.preventDefault()
+      onAnnotationClick?.(threadIdOf(mark))
+    },
+    [onAnnotationClick],
   )
 
   // Hoisted so both the top-level effect and the transclusion loader can
@@ -412,6 +448,63 @@ export default function MarkdownViewer({
     renderDiagramsIn(containerRef.current)
   }, [html, renderDiagramsIn])
 
+  // Inline comment marks. Placed last so the code-block and diagram passes
+  // above have already reshaped the DOM the quotes are searched in.
+  const reportPlaced = useEffectEvent((placed) => onAnnotationsPlaced?.(placed))
+  useEffect(() => {
+    const root = containerRef.current
+    if (!root) return
+    clearAnchors(root)
+    const placed = placeAnchors(root, annotations)
+    reportPlaced(placed)
+  }, [html, annotations])
+
+  useEffect(() => {
+    containerRef.current?.querySelectorAll('mark[data-comment-thread]').forEach((mark) => {
+      mark.classList.toggle('is-active', threadIdOf(mark) === activeAnnotationId)
+    })
+  }, [html, annotations, activeAnnotationId])
+
+  useEffect(() => {
+    if (focusAnnotation?.target !== 'quote') return
+    const marks = [...(containerRef.current?.querySelectorAll(
+      `mark[data-comment-thread="${focusAnnotation.id}"]`,
+    ) || [])]
+    if (!marks.length) return
+    marks[0].scrollIntoView({ behavior: 'smooth', block: 'center' })
+    marks[0].focus({ preventScroll: true })
+    marks.forEach((m) => m.classList.add('is-flashing'))
+    const timer = setTimeout(() => marks.forEach((m) => m.classList.remove('is-flashing')), FLASH_MS)
+    return () => clearTimeout(timer)
+  }, [focusAnnotation])
+
+  const reportSelection = useEffectEvent((selection) => onQuoteSelect?.(selection))
+  const selectable = Boolean(onQuoteSelect)
+  useEffect(() => {
+    if (!selectable) return
+    let timer
+    const report = () => {
+      const root = containerRef.current
+      const sel = document.getSelection()
+      if (!root || !sel || sel.isCollapsed || !sel.rangeCount) {
+        reportSelection(null)
+        return
+      }
+      const range = sel.getRangeAt(0)
+      const anchor = anchorFromRange(root, range)
+      reportSelection(anchor ? { anchor, rect: range.getBoundingClientRect() } : null)
+    }
+    const onChange = () => {
+      clearTimeout(timer)
+      timer = setTimeout(report, SELECTION_SETTLE_MS)
+    }
+    document.addEventListener('selectionchange', onChange)
+    return () => {
+      clearTimeout(timer)
+      document.removeEventListener('selectionchange', onChange)
+    }
+  }, [selectable])
+
   // Add rel="nofollow" to every wikilink when rendering a public page, so
   // crawlers don't waste budget on private slugs (see Q13 in to-do.md).
   useEffect(() => {
@@ -427,6 +520,7 @@ export default function MarkdownViewer({
         ref={containerRef}
         className="markdown-viewer"
         onClick={handleClick}
+        onKeyDown={handleKeyDown}
       />
       {mindmaps.map((m) =>
         createPortal(<MindmapView content={m.content} layout={m.layout} />, m.el, m.key),

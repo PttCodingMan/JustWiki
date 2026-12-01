@@ -34,14 +34,20 @@ vi.mock('../store/useTags', () => ({ default: () => tagsStore }))
 vi.mock('../store/useBookmarks', () => ({ default: () => bookmarksStore }))
 vi.mock('../store/useAuth', () => ({ default: () => authStore }))
 
+const perms = vi.hoisted(() => ({ editable: true }))
+const viewer = vi.hoisted(() => ({ props: null }))
+
 vi.mock('../store/usePermissions', () => ({
   default: (selector) => (selector ? selector({ seed: () => {} }) : { seed: () => {} }),
-  canEdit: () => true,
+  canEdit: () => perms.editable,
   canManageAcl: () => true,
 }))
 
 vi.mock('../components/Viewer/MarkdownViewer', () => ({
-  default: ({ content }) => React.createElement('div', { 'data-testid': 'md-viewer' }, content),
+  default: (props) => {
+    viewer.props = props
+    return React.createElement('div', { 'data-testid': 'md-viewer' }, props.content)
+  },
 }))
 
 vi.mock('../components/Viewer/TableOfContents', () => ({
@@ -76,6 +82,7 @@ vi.mock('../api/client', () => ({
 }))
 
 import PageView from './PageView'
+import useComments from '../store/useComments'
 
 function renderAt(slug) {
   return render(
@@ -296,5 +303,54 @@ describe('PageView — delete', () => {
     renderAt('guide')
     const dialog = await openDeleteConfirm()
     expect(dialog).not.toHaveTextContent('subpage')
+  })
+})
+
+describe('PageView — inline comments', () => {
+  const anchor = { quote: 'world', prefix: '', suffix: '' }
+
+  beforeEach(() => {
+    perms.editable = true
+    currentPage = {
+      id: 1, slug: 'hello', title: 'Hello', content_md: '# Hello\n\nworld', view_count: 0,
+      updated_at: '2026-04-01T00:00:00Z', author_name: 'Alice', version: 1, is_public: false,
+      effective_permission: 'admin',
+    }
+    useComments.setState(useComments.getInitialState())
+    useComments.setState({
+      load: async () => {},
+      comments: [
+        { id: 1, parent_id: null, anchor, resolved_at: null },
+        { id: 2, parent_id: null, anchor, resolved_at: '2026-04-02T00:00:00Z' },
+        { id: 3, parent_id: 1, anchor: null, resolved_at: null },
+        { id: 4, parent_id: null, anchor: null, resolved_at: null },
+      ],
+    })
+  })
+
+  it('marks only open inline threads in the page body', async () => {
+    renderAt('hello')
+    await screen.findByTestId('md-viewer')
+    expect(viewer.props.annotations).toEqual([{ id: 1, anchor }])
+  })
+
+  it('opens a thread when its marked passage is clicked', async () => {
+    renderAt('hello')
+    await screen.findByTestId('md-viewer')
+    viewer.props.onAnnotationClick(1)
+    expect(useComments.getState().focusRequest).toEqual({ id: 1, target: 'thread' })
+  })
+
+  it('lets writers comment on a selection', async () => {
+    renderAt('hello')
+    await screen.findByTestId('md-viewer')
+    expect(viewer.props.onQuoteSelect).toEqual(expect.any(Function))
+  })
+
+  it('does not offer selection comments to readers who cannot write', async () => {
+    perms.editable = false
+    renderAt('hello')
+    await screen.findByTestId('md-viewer')
+    expect(viewer.props.onQuoteSelect).toBeUndefined()
   })
 })

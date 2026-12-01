@@ -181,6 +181,13 @@ ACL row shape: `{"principal_type":"user"|"group","principal_id":<int>,"permissio
 Read requires page-read; writes require page-write. `POST`, `PUT /{id}`,
 `DELETE /{id}`. Non-admin authors can only edit or delete their own comments.
 
+Comments form threads. `POST` takes `content` plus either `parent_id` (reply
+to a thread's first comment; replies don't nest) or `anchor`
+(`{quote, prefix, suffix}`: the passage an inline comment is about, with a
+little text on each side). `POST /{id}/resolve` resolves a whole thread and
+`DELETE /{id}/resolve` reopens it; both take the thread's first comment.
+Deleting a thread's first comment deletes its replies.
+
 ### Thanks — `/api/pages/{slug}/thanks`
 
 A reader thanks the page's creator, who gets a `page.thanked` notification.
