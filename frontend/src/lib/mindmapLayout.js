@@ -636,13 +636,20 @@ function measureOrgWidths(node) {
   node.subtreeW = Math.max(node.rectW, node.childrenW)
 }
 
+// 父節點對齊在第一個與最後一個子節點中間，但不超出自己子樹的寬度，免得撞到旁邊的子樹
 function placeOrgX(node, left) {
-  node.x = left + node.subtreeW / 2
   let cursor = left + (node.subtreeW - node.childrenW) / 2
   for (const c of node.children) {
     placeOrgX(c, cursor)
     cursor += c.subtreeW + LAYOUT.ORG_GAP_X
   }
+  const kids = node.children
+  const center =
+    kids.length === 0 ? left + node.subtreeW / 2 : (kids[0].x + kids[kids.length - 1].x) / 2
+  node.x = Math.min(
+    Math.max(center, left + node.rectW / 2),
+    left + node.subtreeW - node.rectW / 2,
+  )
 }
 
 /**

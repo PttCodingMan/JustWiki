@@ -706,7 +706,6 @@ describe('layoutMindmap — tree', () => {
 
 describe('layoutMindmap — org chart', () => {
   const outline = node('Root', [node('a', [leaf('a1'), leaf('a2')]), node('b', [leaf('b1')])])
-  const right = (n) => n.x + n.w / 2
 
   it('puts each depth on its own row below its parent', () => {
     const { nodes } = layoutMindmap(outline, { layout: 'org' })
@@ -718,12 +717,20 @@ describe('layoutMindmap — org chart', () => {
     expect(top(a1)).toBeGreaterThan(bottom(a))
   })
 
-  it('centers each parent over its children', () => {
+  it('centers each parent between its first and last child', () => {
     const { nodes } = layoutMindmap(outline, { layout: 'org' })
     const [root, a, b, a1, a2, b1] = ['Root', 'a', 'b', 'a1', 'a2', 'b1'].map((t) => byText(nodes, t))
-    expect(a.x).toBeCloseTo((left(a1) + right(a2)) / 2)
+    expect(a.x).toBeCloseTo((a1.x + a2.x) / 2)
     expect(b.x).toBeCloseTo(b1.x)
-    expect(root.x).toBeCloseTo((left(a1) + right(b1)) / 2)
+    expect(root.x).toBeCloseTo((a.x + b.x) / 2)
+  })
+
+  it('keeps a wide parent clear of its neighbours when its children are lopsided', () => {
+    const lopsided = node('Root', [
+      node('A parent with a rather long label', [leaf('x'), node('big', ['p', 'q', 'r', 's', 't'].map(leaf))]),
+      node('Another long parent label here', [leaf('y')]),
+    ])
+    expectNoOverlap(layoutMindmap(lopsided, { layout: 'org' }).nodes)
   })
 
   it('runs edges from parent bottom to child top through one shared bus per parent', () => {
