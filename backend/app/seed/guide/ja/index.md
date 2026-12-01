@@ -71,7 +71,7 @@ JustWiki は、チームのための**軽量でセルフホスト型**の Wiki �
 
 ```bash
 docker run -d --name justwiki -p 3000:8000 -v ./data:/app/data \
-  -e SECRET_KEY=<ランダムな文字列> -e ADMIN_PASS=<強力なパスワード> \
+  -e SECRET_KEY="<ランダムな文字列>" -e ADMIN_PASS="<強力なパスワード>" \
   ghcr.io/pttcodingman/justwiki:latest
 ```
 
