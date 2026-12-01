@@ -942,6 +942,7 @@
     "composerLabel": "選択した文章にコメント",
     "placeholder": "この文章にコメント…",
     "showInPage": "ページ内で表示",
-    "quoteMissing": "引用した文章はページに見つかりません"
+    "quoteMissing": "引用した文章はページに見つかりません",
+    "openThread": "「{{quote}}」へのコメントを開く"
   }
 }

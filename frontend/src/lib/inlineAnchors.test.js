@@ -156,6 +156,14 @@ describe('placeAnchors', () => {
     expect(second.hasAttribute('tabindex')).toBe(false)
   })
 
+  it('names the first mark as a way to open the thread', () => {
+    html('<p>Alpha beta</p>')
+    placeAnchors(root, [{ id: 4, anchor: { quote: 'Alpha', prefix: '', suffix: '' } }], {
+      label: (anchor) => `Open comments on ${anchor.quote}`,
+    })
+    expect(marks()[0].getAttribute('aria-label')).toBe('Open comments on Alpha')
+  })
+
   it('places overlapping quotes', () => {
     html('<p>one two three</p>')
     const placed = placeAnchors(root, [

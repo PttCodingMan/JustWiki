@@ -948,6 +948,7 @@
     "composerLabel": "Comment on selection",
     "placeholder": "Comment on this passage...",
     "showInPage": "Show in page",
-    "quoteMissing": "The quoted text is no longer on the page"
+    "quoteMissing": "The quoted text is no longer on the page",
+    "openThread": "Open comments on “{{quote}}”"
   }
 }

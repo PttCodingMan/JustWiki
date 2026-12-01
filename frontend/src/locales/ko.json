@@ -942,6 +942,7 @@
     "composerLabel": "선택한 문장에 댓글",
     "placeholder": "이 문장에 댓글 달기…",
     "showInPage": "페이지에서 보기",
-    "quoteMissing": "인용한 문장을 페이지에서 찾을 수 없습니다"
+    "quoteMissing": "인용한 문장을 페이지에서 찾을 수 없습니다",
+    "openThread": "“{{quote}}” 댓글 열기"
   }
 }

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import InlineCommentComposer from './InlineCommentComposer'
 
 vi.mock('../api/client', () => ({
@@ -33,6 +33,37 @@ describe('InlineCommentComposer', () => {
     const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true })
     button.dispatchEvent(down)
     expect(down.defaultPrevented).toBe(true)
+  })
+
+  it('labels the comment box', () => {
+    renderComposer()
+    openComposer()
+    expect(screen.getByRole('textbox', { name: 'Comment on selection' })).toBeInTheDocument()
+  })
+
+  it('opens above a selection near the bottom of the window', () => {
+    const low = { anchor, rect: { ...selection.rect, top: window.innerHeight - 40, bottom: window.innerHeight - 20 } }
+    renderComposer({ selection: low })
+    openComposer()
+    expect(screen.getByRole('dialog')).toHaveClass('is-above')
+  })
+
+  it('opens below a selection with room underneath', () => {
+    renderComposer({ selection: { anchor, rect: { ...selection.rect, top: 100, bottom: 120 } } })
+    openComposer()
+    expect(screen.getByRole('dialog')).not.toHaveClass('is-above')
+  })
+
+  it('follows the passage when the page scrolls', () => {
+    let top = 300
+    const range = { getBoundingClientRect: () => ({ top, bottom: top + 20, left: 100, right: 200, width: 100, height: 20 }) }
+    renderComposer({ selection: { ...selection, range } })
+    openComposer()
+    const dialog = screen.getByRole('dialog')
+    expect(dialog.style.top).toBe('330px')
+    top = 120
+    act(() => { document.dispatchEvent(new Event('scroll')) })
+    expect(dialog.style.top).toBe('150px')
   })
 
   it('opens a composer that shows the quote', () => {

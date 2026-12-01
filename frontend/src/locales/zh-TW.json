@@ -942,6 +942,7 @@
     "composerLabel": "針對選取的文字留言",
     "placeholder": "針對這段文字留言…",
     "showInPage": "在頁面中顯示",
-    "quoteMissing": "頁面裡已經找不到這段文字"
+    "quoteMissing": "頁面裡已經找不到這段文字",
+    "openThread": "開啟「{{quote}}」的留言"
   }
 }

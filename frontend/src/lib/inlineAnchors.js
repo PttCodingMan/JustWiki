@@ -105,7 +105,7 @@ export function locateAnchor(root, anchor) {
   return found && rangeAt(nodes, found.start, found.end)
 }
 
-function wrap(root, start, end, id) {
+function wrap(root, start, end, id, label) {
   const { nodes } = textIndex(root)
   let first = true
   for (const { node, start: offset } of nodes) {
@@ -121,6 +121,7 @@ function wrap(root, start, end, id) {
     if (first) {
       mark.setAttribute('tabindex', '0')
       mark.setAttribute('role', 'button')
+      if (label) mark.setAttribute('aria-label', label)
       first = false
     }
     target.replaceWith(mark)
@@ -130,15 +131,16 @@ function wrap(root, start, end, id) {
 
 /**
  * Mark each thread's quote in `root`. `threads` is a list of `{ id, anchor }`;
- * returns the ids whose quote was found.
+ * `label(anchor)` names the mark for assistive tech. Returns the ids whose
+ * quote was found.
  */
-export function placeAnchors(root, threads) {
+export function placeAnchors(root, threads, { label } = {}) {
   const placed = []
   for (const { id, anchor } of threads) {
     const { text } = textIndex(root)
     const found = findOffsets(text, anchor)
     if (!found) continue
-    wrap(root, found.start, found.end, id)
+    wrap(root, found.start, found.end, id, label?.(anchor))
     placed.push(id)
   }
   return placed

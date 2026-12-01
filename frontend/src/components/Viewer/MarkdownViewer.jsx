@@ -455,9 +455,11 @@ export default function MarkdownViewer({
     const root = containerRef.current
     if (!root) return
     clearAnchors(root)
-    const placed = placeAnchors(root, annotations)
+    const placed = placeAnchors(root, annotations, {
+      label: (anchor) => t('inlineComments.openThread', { quote: anchor.quote }),
+    })
     reportPlaced(placed)
-  }, [html, annotations])
+  }, [html, annotations, t])
 
   useEffect(() => {
     containerRef.current?.querySelectorAll('mark[data-comment-thread]').forEach((mark) => {
@@ -492,7 +494,7 @@ export default function MarkdownViewer({
       }
       const range = sel.getRangeAt(0)
       const anchor = anchorFromRange(root, range)
-      reportSelection(anchor ? { anchor, rect: range.getBoundingClientRect() } : null)
+      reportSelection(anchor ? { anchor, rect: range.getBoundingClientRect(), range: range.cloneRange() } : null)
     }
     const onChange = () => {
       clearTimeout(timer)

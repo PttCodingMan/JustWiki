@@ -289,6 +289,40 @@ describe('Comment threads', () => {
     await waitFor(() => expect(within(thread(10)).queryByPlaceholderText('Write a reply...')).toBeNull())
   })
 
+  it('labels the reply box', async () => {
+    renderComments()
+    await screen.findByText('Should this be 8000?')
+    fireEvent.click(within(thread(10)).getByRole('button', { name: 'Reply' }))
+    expect(within(thread(10)).getByRole('textbox', { name: 'Reply' })).toBeInTheDocument()
+  })
+
+  it('shows a failed reply under the reply box and keeps the draft', async () => {
+    api.post.mockRejectedValue(new Error('nope'))
+    renderComments()
+    await screen.findByText('Should this be 8000?')
+    fireEvent.click(within(thread(10)).getByRole('button', { name: 'Reply' }))
+    const box = within(thread(10)).getByRole('textbox', { name: 'Reply' })
+    fireEvent.change(box, { target: { value: 'Thanks' } })
+    fireEvent.click(within(thread(10)).getByRole('button', { name: 'Post reply' }))
+    const alert = await within(thread(10)).findByRole('alert')
+    expect(alert).toHaveTextContent('Could not post your comment')
+    expect(box).toHaveValue('Thanks')
+    expect(box).toHaveAttribute('aria-describedby', alert.id)
+  })
+
+  it('stamps a thread with motion only when it was just resolved', async () => {
+    api.post.mockImplementation(async () => {
+      listing = { comments: [{ ...root, resolved_at: T0, resolved_by_name: 'Me Myself' }, reply, done], total: 3 }
+      return { data: {} }
+    })
+    renderComments()
+    await screen.findByText('Should this be 8000?')
+    fireEvent.click(within(thread(10)).getByRole('button', { name: 'Resolve' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Show 2 resolved threads' }))
+    expect(within(thread(10)).getByText('Resolved')).toHaveClass('is-fresh')
+    expect(within(thread(12)).getByText('Resolved')).not.toHaveClass('is-fresh')
+  })
+
   it('resolves a thread', async () => {
     api.post.mockResolvedValue({ data: {} })
     renderComments()

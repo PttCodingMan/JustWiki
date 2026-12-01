@@ -23,6 +23,8 @@ export default function MentionAutocomplete({
   className = '',
   disabled = false,
   textareaRef: externalRef,
+  'aria-label': ariaLabel,
+  'aria-describedby': ariaDescribedBy,
 }) {
   const { t } = useTranslation()
   const internalRef = useRef(null)
@@ -180,6 +182,8 @@ export default function MentionAutocomplete({
         rows={rows}
         disabled={disabled}
         className={className}
+        aria-label={ariaLabel}
+        aria-describedby={ariaDescribedBy}
       />
       {open && (
         <div className="wikilink-menu mention-menu absolute left-0 top-full mt-1 z-50">

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import DOMPurify from 'dompurify'
@@ -10,7 +10,8 @@ import MentionAutocomplete from './MentionAutocomplete'
 const FLASH_MS = 1600
 
 const TEXTAREA = 'w-full p-2 border border-border rounded-lg text-sm focus:outline-none focus:border-primary resize-none bg-surface text-text'
-const ACTION = 'text-xs text-text-secondary hover:text-text'
+// min-h-6: WCAG 2.2 target size (24px) for these small text buttons.
+const ACTION = 'inline-flex items-center min-h-6 text-xs text-text-secondary hover:text-text'
 
 /** The passage an inline comment quotes, clipped from the page. */
 export function QuoteClip({ anchor, onClick, missing = false }) {
@@ -94,13 +95,13 @@ function CommentItem({ comment, currentUser, onDelete, onUpdate, pageSlug, compa
           />
         )}
         {!editing && (
-          <div className="flex flex-wrap gap-x-3 gap-y-1 mt-1 empty:hidden">
+          <div className="flex flex-wrap gap-x-3 mt-0.5 empty:hidden">
             {children}
             {isOwner && (
               <button onClick={() => setEditing(true)} className={ACTION}>{t('comments.edit')}</button>
             )}
             {(isOwner || isAdmin) && (
-              <button onClick={() => onDelete(comment)} className="text-xs text-text-secondary hover:text-red-500">{t('comments.delete')}</button>
+              <button onClick={() => onDelete(comment)} className="inline-flex items-center min-h-6 text-xs text-text-secondary hover:text-red-500">{t('comments.delete')}</button>
             )}
           </div>
         )}
@@ -113,16 +114,20 @@ function ReplyForm({ pageSlug, onPost, onCancel }) {
   const { t } = useTranslation()
   const [content, setContent] = useState('')
   const [posting, setPosting] = useState(false)
+  const [failed, setFailed] = useState(false)
   const ref = useRef(null)
+  const errorId = useId()
 
   useEffect(() => { ref.current?.focus() }, [])
 
   const submit = async () => {
     if (!content.trim() || posting) return
     setPosting(true)
+    setFailed(false)
     const ok = await onPost(content.trim())
     setPosting(false)
     if (ok) onCancel()
+    else setFailed(true)
   }
 
   return (
@@ -133,10 +138,15 @@ function ReplyForm({ pageSlug, onPost, onCancel }) {
         onSubmit={submit}
         pageSlug={pageSlug}
         textareaRef={ref}
+        aria-label={t('comments.reply')}
+        aria-describedby={failed ? errorId : undefined}
         placeholder={t('comments.replyPlaceholder')}
         rows={2}
         className={TEXTAREA}
       />
+      {failed && (
+        <p id={errorId} role="alert" className="mt-1 text-sm text-red-600 dark:text-red-400">{t('comments.postFailed')}</p>
+      )}
       <div className="flex justify-end gap-2 mt-2">
         <button type="button" onClick={onCancel} className="text-xs px-3 py-1 text-text-secondary hover:text-text">{t('comments.cancel')}</button>
         <button
@@ -152,7 +162,7 @@ function ReplyForm({ pageSlug, onPost, onCancel }) {
   )
 }
 
-function Thread({ thread, slug, user, canWrite, placed, flashing, onDelete, onUpdate, onReply, onResolve, onShowQuote, threadRef }) {
+function Thread({ thread, slug, user, canWrite, placed, flashing, freshlyResolved, onDelete, onUpdate, onReply, onResolve, onShowQuote, threadRef }) {
   const { t } = useTranslation()
   const [replying, setReplying] = useState(false)
   const { root, replies } = thread
@@ -167,7 +177,7 @@ function Thread({ thread, slug, user, canWrite, placed, flashing, onDelete, onUp
     >
       {resolved && (
         <div className="comment-thread-resolved">
-          <span className="resolved-stamp">{t('comments.resolvedStamp')}</span>
+          <span className={`resolved-stamp${freshlyResolved ? ' is-fresh' : ''}`}>{t('comments.resolvedStamp')}</span>
           {root.resolved_by_name && (
             <span className="text-xs text-text-tertiary">{t('comments.resolvedBy', { name: root.resolved_by_name })}</span>
           )}
@@ -217,6 +227,8 @@ export default function Comments({ slug, canWrite = false }) {
   const [actionError, setActionError] = useState('')
   const [showResolved, setShowResolved] = useState(false)
   const [flashId, setFlashId] = useState(null)
+  // The stamp lands with motion only on the thread just resolved here.
+  const [freshlyResolvedId, setFreshlyResolvedId] = useState(null)
   const threadEls = useRef(new Map())
 
   useEffect(() => { load(slug) }, [slug, load])
@@ -275,8 +287,20 @@ export default function Comments({ slug, canWrite = false }) {
   }
 
   const handleUpdate = (id, content) => attempt(() => update(id, content), 'comments.updateFailed')
-  const handleReply = (parentId, content) => attempt(() => post({ content, parent_id: parentId }), 'comments.postFailed')
-  const handleResolve = (id, resolved) => attempt(() => setResolved(id, resolved), 'comments.resolveFailed')
+  // The reply form shows its own failure next to the field.
+  const handleReply = async (parentId, content) => {
+    try {
+      await post({ content, parent_id: parentId })
+      return true
+    } catch {
+      return false
+    }
+  }
+  const handleResolve = async (id, resolved) => {
+    if (await attempt(() => setResolved(id, resolved), 'comments.resolveFailed')) {
+      setFreshlyResolvedId(resolved ? id : null)
+    }
+  }
 
   const renderThread = (thread) => (
     <Thread
@@ -287,6 +311,7 @@ export default function Comments({ slug, canWrite = false }) {
       canWrite={canWrite}
       placed={placed.includes(thread.root.id)}
       flashing={flashId === thread.root.id}
+      freshlyResolved={freshlyResolvedId === thread.root.id}
       onDelete={handleDelete}
       onUpdate={handleUpdate}
       onReply={handleReply}
