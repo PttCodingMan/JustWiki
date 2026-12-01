@@ -168,7 +168,7 @@
       "homeSlug": "홈페이지 slug",
       "homeSlugPlaceholder": "welcome",
       "homeSlugHintBefore": "다음 경로 방문 시",
-      "homeSlugHintAfter": "이 페이지로 이동합니다. 비워두면 페이지 목록을 표시합니다.",
+      "homeSlugHintAfter": "이 페이지로 이동합니다. 비워두면 방문자 언어의 기본 가이드를 열고, 가이드를 삭제한 뒤에는 페이지 목록을 표시합니다.",
       "loginTitle": "로그인 제목",
       "loginSubtitle": "로그인 부제목",
       "loginSubtitlePlaceholder": "Just clone, run, and write.",
@@ -599,6 +599,8 @@
       "makePublicLabel": "공개로 변경",
       "deleteTitle": "이 페이지를 삭제할까요?",
       "deleteBody": "이 작업은 되돌릴 수 없으며, 백링크와 댓글도 함께 사라집니다.",
+      "deleteSubpages_one": "하위 페이지 {{count}}개도 함께 휴지통으로 이동합니다.",
+      "deleteSubpages_other": "하위 페이지 {{count}}개도 함께 휴지통으로 이동합니다.",
       "deleteLabel": "삭제",
       "cancel": "취소"
     }
@@ -789,6 +791,10 @@
     "restoreFailed": "복원에 실패했습니다",
     "purgeFailed": "영구 삭제에 실패했습니다",
     "confirmPurge": "「{{title}}」을(를) 영구 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.",
+    "subpages_one": "+ 하위 페이지 {{count}}개",
+    "subpages_other": "+ 하위 페이지 {{count}}개",
+    "confirmPurgeTree_one": "「{{title}}」과(와) 하위 페이지 {{count}}개를 영구 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.",
+    "confirmPurgeTree_other": "「{{title}}」과(와) 하위 페이지 {{count}}개를 영구 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.",
     "col": {
       "title": "제목",
       "author": "작성자",

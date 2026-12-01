@@ -29,6 +29,7 @@ const items = [
   { id: 2, slug: 'bbbb2222', title: 'Imported', author_name: 'Legacy', author_username: null, deleted_at: null, content_md: '   ' },
   {
     id: 3,
+    descendant_count: 2,
     slug: 'cccc3333',
     title: 'Orphan',
     author_name: null,
@@ -133,6 +134,24 @@ describe('Trash', () => {
     expect(confirm).toHaveBeenCalledWith('Permanently delete "Old plan"? This cannot be undone.')
     await waitFor(() => expect(api.delete).toHaveBeenCalledWith('/trash/aaaa1111'))
     expect(api.get).toHaveBeenCalledTimes(2)
+  })
+
+  it('marks a trashed tree with its subpage count', async () => {
+    renderTrash()
+    await screen.findByText('Old plan')
+    expect(within(row('Orphan')).getByText('+ 2 subpages')).toBeInTheDocument()
+    expect(within(row('Old plan')).queryByText(/subpage/)).not.toBeInTheDocument()
+  })
+
+  it('warns that purging a tree removes its subpages too', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    api.delete.mockResolvedValue({})
+    renderTrash()
+    await screen.findByText('Orphan')
+    fireEvent.click(within(row('Orphan')).getByRole('button', { name: 'Delete forever' }))
+    expect(confirm).toHaveBeenCalledWith(
+      'Permanently delete "Orphan" and its 2 subpages? This cannot be undone.',
+    )
   })
 
   it('does nothing when the purge is not confirmed', async () => {

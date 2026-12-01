@@ -121,7 +121,7 @@ AUTH=(-H "Authorization: Bearer $JW_TOKEN")   # JW_URL=https://wiki.example.com
 curl -sS "${AUTH[@]}" -X POST "$JW_URL/api/pages/$SLUG/tags" -H 'Content-Type: application/json' -d '{"name":"ops"}'
 curl -sS "${AUTH[@]}" -X DELETE "$JW_URL/api/pages/$SLUG/tags/ops"
 
-# Soft delete (to trash) and restore; only the creator or an admin may delete
+# Soft delete (to trash, with all subpages) and restore the tree; only the creator or an admin may delete
 curl -sS "${AUTH[@]}" -X DELETE "$JW_URL/api/pages/$SLUG"
 curl -sS "${AUTH[@]}" -X POST "$JW_URL/api/trash/$SLUG/restore"
 

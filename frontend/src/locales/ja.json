@@ -168,7 +168,7 @@
       "homeSlug": "ホームページの slug",
       "homeSlugPlaceholder": "welcome",
       "homeSlugHintBefore": "アクセスすると",
-      "homeSlugHintAfter": "がこのページへリダイレクトされます。空欄ならページ一覧を表示します。",
+      "homeSlugHintAfter": "がこのページへリダイレクトされます。空欄なら訪問者の言語の組み込みガイドを開き、ガイドを削除した後はページ一覧を表示します。",
       "loginTitle": "ログインタイトル",
       "loginSubtitle": "ログインサブタイトル",
       "loginSubtitlePlaceholder": "Just clone, run, and write.",
@@ -599,6 +599,8 @@
       "makePublicLabel": "公開する",
       "deleteTitle": "このページを削除しますか？",
       "deleteBody": "この操作は取り消せません。リンク元やコメントも失われます。",
+      "deleteSubpages_one": "配下の {{count}} ページも一緒にゴミ箱へ移動します。",
+      "deleteSubpages_other": "配下の {{count}} ページも一緒にゴミ箱へ移動します。",
       "deleteLabel": "削除",
       "cancel": "キャンセル"
     }
@@ -789,6 +791,10 @@
     "restoreFailed": "復元に失敗しました",
     "purgeFailed": "完全削除に失敗しました",
     "confirmPurge": "「{{title}}」を完全に削除しますか？この操作は取り消せません。",
+    "subpages_one": "＋配下 {{count}} ページ",
+    "subpages_other": "＋配下 {{count}} ページ",
+    "confirmPurgeTree_one": "「{{title}}」と配下の {{count}} ページを完全に削除しますか？この操作は取り消せません。",
+    "confirmPurgeTree_other": "「{{title}}」と配下の {{count}} ページを完全に削除しますか？この操作は取り消せません。",
     "col": {
       "title": "タイトル",
       "author": "作成者",

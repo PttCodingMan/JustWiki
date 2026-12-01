@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 from app.auth import require_admin
 from app.config import settings as app_settings
 from app.database import get_db, write_transaction
+from app.guide import read_guide_homes
 from app.services.site_settings import (
     BOOL_SETTINGS,
     INT_SETTINGS,
@@ -45,6 +46,10 @@ class SettingsResponse(BaseModel):
     # (Layout + read-only UI) or bounced to /login. Driven by the
     # ANONYMOUS_READ env var, not stored in site_settings.
     anonymous_read: bool
+    # {UI language: slug} of the built-in guide trees still in the wiki.
+    # With no home_page_slug, `/` opens the guide in the visitor's language.
+    # Written by first-launch seeding, not editable through PUT.
+    guide_home_slugs: dict[str, str]
 
 
 class SettingsUpdate(BaseModel):
@@ -59,9 +64,17 @@ class SettingsUpdate(BaseModel):
     password_min_length: Optional[int] = _int_field("password_min_length")
 
 
+async def _response() -> dict:
+    return {
+        **(await read_all()),
+        "anonymous_read": app_settings.ANONYMOUS_READ,
+        "guide_home_slugs": await read_guide_homes(await get_db()),
+    }
+
+
 @router.get("", response_model=SettingsResponse)
 async def get_settings():
-    return {**(await read_all()), "anonymous_read": app_settings.ANONYMOUS_READ}
+    return await _response()
 
 
 @router.put("", response_model=SettingsResponse)
@@ -88,4 +101,4 @@ async def update_settings(body: SettingsUpdate, _=Depends(require_admin)):
                        updated_at = CURRENT_TIMESTAMP""",
                 (key, value),
             )
-    return {**(await read_all()), "anonymous_read": app_settings.ANONYMOUS_READ}
+    return await _response()

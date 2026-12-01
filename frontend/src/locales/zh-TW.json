@@ -168,7 +168,7 @@
       "homeSlug": "首頁 slug",
       "homeSlugPlaceholder": "welcome",
       "homeSlugHintBefore": "造訪",
-      "homeSlugHintAfter": "會導向此頁面，留空則顯示頁面列表。",
+      "homeSlugHintAfter": "會導向此頁面。留空時開啟訪客語言的內建導覽，導覽刪除後則顯示頁面列表。",
       "loginTitle": "登入頁標題",
       "loginSubtitle": "登入頁副標題",
       "loginSubtitlePlaceholder": "Just clone, run, and write.",
@@ -599,6 +599,8 @@
       "makePublicLabel": "設為公開",
       "deleteTitle": "要刪除此頁面嗎？",
       "deleteBody": "此動作無法復原，反向連結與留言都會一併消失。",
+      "deleteSubpages_one": "底下的 {{count}} 個子頁面也會一起移到回收桶。",
+      "deleteSubpages_other": "底下的 {{count}} 個子頁面也會一起移到回收桶。",
       "deleteLabel": "刪除",
       "cancel": "取消"
     }
@@ -789,6 +791,10 @@
     "restoreFailed": "還原失敗",
     "purgeFailed": "永久刪除失敗",
     "confirmPurge": "永久刪除「{{title}}」？此動作無法復原。",
+    "subpages_one": "＋{{count}} 個子頁面",
+    "subpages_other": "＋{{count}} 個子頁面",
+    "confirmPurgeTree_one": "永久刪除「{{title}}」和底下 {{count}} 個子頁面？此動作無法復原。",
+    "confirmPurgeTree_other": "永久刪除「{{title}}」和底下 {{count}} 個子頁面？此動作無法復原。",
     "col": {
       "title": "標題",
       "author": "作者",

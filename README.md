@@ -122,7 +122,7 @@ server {
 | `OIDC_ENABLED` / `LDAP_ENABLED` | 啟用 SSO / LDAP 登入（需要 HTTPS） | `false` |
 | `CHECK_UPDATES` | 儀表板向 ghcr.io 檢查新版本 | `false` |
 
-SSO 與 LDAP 的詳細設定請看說明文件的 [管理員指南](https://codingman.cc/JustWiki/page/ZovmUEPg)。
+SSO 與 LDAP 的詳細設定請看說明文件的 [管理員指南](https://codingman.cc/JustWiki/page/mjfkfJ8l)。
 
 ## 資料與備份
 
@@ -158,7 +158,7 @@ cp .env.example .env   # 依上方說明修改
 docker compose up -d --build
 ```
 
-本地開發、測試與專案結構請看說明文件的 [開發者指南](https://codingman.cc/JustWiki/page/JK0cazw3)。
+本地開發、測試與專案結構請看說明文件的 [開發者指南](https://codingman.cc/JustWiki/page/7Jx7n0Zl)。
 
 ## 授權
 

@@ -3,6 +3,10 @@
 The hard-delete path (`DELETE /api/pages/{slug}`) soft-deletes pages by setting
 `deleted_at`. From here, the creator or an admin can restore them, or an admin
 can purge them forever.
+
+A page deleted with its subtree is one trash item: its descendants carry
+`deleted_with_id` pointing at it, are left out of the list, and are restored
+or purged along with it, never on their own.
 """
 from fastapi import APIRouter, Depends, HTTPException
 
@@ -16,6 +20,14 @@ from app.services.wikilink import parse_and_update_backlinks
 router = APIRouter(prefix="/api/trash", tags=["trash"])
 
 
+def _refuse_tree_member(page: dict) -> None:
+    if page["deleted_with_id"] is not None:
+        raise HTTPException(
+            status_code=409,
+            detail="This page was deleted along with a parent page; restore or purge that page instead",
+        )
+
+
 @router.get("")
 async def list_trash(user=Depends(get_current_user)):
     """List soft-deleted pages. Non-admins only see pages they created."""
@@ -26,12 +38,13 @@ async def list_trash(user=Depends(get_current_user)):
         SELECT p.id, p.slug, p.title, p.content_md,
                p.parent_id, p.version,
                p.view_count, p.created_by, p.deleted_at, p.updated_at,
+               (SELECT COUNT(*) FROM pages d WHERE d.deleted_with_id = p.id) AS descendant_count,
                u.username AS author_username,
                CASE WHEN u.display_name IS NOT NULL AND u.display_name != ''
                     THEN u.display_name ELSE u.username END AS author_name
         FROM pages p
         LEFT JOIN users u ON u.id = p.created_by
-        WHERE p.deleted_at IS NOT NULL
+        WHERE p.deleted_at IS NOT NULL AND p.deleted_with_id IS NULL
     """
     if user["role"] == "admin":
         rows = await db.execute_fetchall(base_sql + " ORDER BY p.deleted_at DESC")
@@ -53,13 +66,14 @@ async def restore_page(slug: str, user=Depends(get_current_user)):
         db,
         """SELECT id, slug, title, content_md, parent_id, sort_order,
                   version, view_count, is_public, created_by, deleted_at,
-                  created_at, updated_at
+                  deleted_with_id, created_at, updated_at
            FROM pages WHERE slug = ? AND deleted_at IS NOT NULL""",
         (slug,),
         "Page not found in trash",
     )
 
     page = dict(row)
+    _refuse_tree_member(page)
     if user["role"] != "admin" and page["created_by"] != user["id"]:
         raise HTTPException(
             status_code=403,
@@ -90,15 +104,22 @@ async def restore_page(slug: str, user=Depends(get_current_user)):
             detail="Another page now uses this slug. Rename it first.",
         )
 
+    tree = await db.execute_fetchall(
+        "SELECT id, title, content_md FROM pages WHERE id = ? OR deleted_with_id = ?",
+        (page["id"], page["id"]),
+    )
     async with write_transaction(db):
         await db.execute(
-            "UPDATE pages SET deleted_at = NULL WHERE id = ?", (page["id"],)
+            "UPDATE pages SET deleted_at = NULL, deleted_with_id = NULL "
+            "WHERE id = ? OR deleted_with_id = ?",
+            (page["id"], page["id"]),
         )
         # Re-add to search index and regenerate outgoing backlinks — they were not
         # deleted from the backlinks table on soft-delete, but any links to pages
         # that moved/were renamed while this one was in the trash would be stale.
-        await rebuild_search_index(db, page["id"], page["title"], page["content_md"])
-        await parse_and_update_backlinks(db, page["id"], page["content_md"])
+        for restored in tree:
+            await rebuild_search_index(db, restored["id"], restored["title"], restored["content_md"])
+            await parse_and_update_backlinks(db, restored["id"], restored["content_md"])
         await log_activity(
             db, user["id"], "restored", "page", page["id"],
             {"title": page["title"], "slug": slug},
@@ -122,19 +143,26 @@ async def purge_page(slug: str, user=Depends(require_admin)):
     """Permanently delete a trashed page. Admin only."""
     db = await get_db()
     row = await fetch_one_or_404(
-        db, "SELECT id, title FROM pages WHERE slug = ? AND deleted_at IS NOT NULL",
+        db,
+        "SELECT id, title, deleted_with_id FROM pages WHERE slug = ? AND deleted_at IS NOT NULL",
         (slug,), "Page not found in trash"
     )
+    _refuse_tree_member(dict(row))
 
     page_id = row["id"]
     page_title = row["title"]
+    tree_ids = [
+        r["id"] for r in await db.execute_fetchall(
+            "SELECT id FROM pages WHERE id = ? OR deleted_with_id = ?", (page_id, page_id)
+        )
+    ]
 
     # Explicitly remove from search index (in case it was re-added)
     from app.services.search import remove_from_search_index
     async with write_transaction(db):
-        await remove_from_search_index(db, page_id)
-
-        await db.execute("DELETE FROM pages WHERE id = ?", (page_id,))
+        for tree_id in tree_ids:
+            await remove_from_search_index(db, tree_id)
+            await db.execute("DELETE FROM pages WHERE id = ?", (tree_id,))
         await log_activity(
             db, user["id"], "purged", "page", page_id,
             {"title": page_title, "slug": slug},

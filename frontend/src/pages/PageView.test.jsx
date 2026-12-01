@@ -1,5 +1,5 @@
 import React from 'react'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
 
@@ -53,7 +53,9 @@ vi.mock('../components/Comments', () => ({
 }))
 
 vi.mock('../components/ConfirmDialog', () => ({
-  default: () => null,
+  default: ({ open, title, description }) => (open
+    ? React.createElement('div', { role: 'dialog', 'aria-label': title }, description)
+    : null),
 }))
 
 vi.mock('../components/AclManager', () => ({
@@ -248,5 +250,51 @@ describe('PageView — breadcrumb', () => {
     renderAt('Xk3p9QaZ')
     expect(await screen.findByRole('heading', { level: 1, name: 'Deploy guide' })).toBeInTheDocument()
     expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).not.toHaveTextContent('Xk3p9QaZ')
+  })
+})
+
+describe('PageView — delete', () => {
+  beforeEach(() => {
+    currentPage = {
+      id: 7,
+      slug: 'guide',
+      title: 'Guide',
+      content_md: 'body',
+      view_count: 0,
+      updated_at: '2026-04-01T00:00:00Z',
+      author_name: 'Alice',
+      version: 1,
+      is_public: false,
+      effective_permission: 'admin',
+    }
+  })
+
+  afterEach(() => {
+    delete pagesStore.tree
+  })
+
+  async function openDeleteConfirm() {
+    await openMenu()
+    fireEvent.click((await screen.findAllByText('Delete'))[0])
+    return screen.findByRole('dialog', { name: 'Delete this page?' })
+  }
+
+  it('warns how many subpages go to the trash with the page', async () => {
+    pagesStore.tree = [
+      { id: 7, slug: 'guide', children: [
+        { id: 8, slug: 'one', children: [{ id: 9, slug: 'deep', children: [] }] },
+        { id: 10, slug: 'two', children: [] },
+      ] },
+    ]
+    renderAt('guide')
+    const dialog = await openDeleteConfirm()
+    expect(dialog).toHaveTextContent('Its 3 subpages will move to the trash with it.')
+  })
+
+  it('does not mention subpages for a page without any', async () => {
+    pagesStore.tree = [{ id: 7, slug: 'guide', children: [] }]
+    renderAt('guide')
+    const dialog = await openDeleteConfirm()
+    expect(dialog).not.toHaveTextContent('subpage')
   })
 })

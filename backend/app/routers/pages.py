@@ -9,10 +9,13 @@ from app.database import get_db, write_transaction
 from app.services.acl import (
     PageAccess,
     build_id_clause,
+    has_permission,
     invalidate_readable_cache,
     list_readable_page_ids,
     page_dep,
+    resolve_page_permission,
 )
+from app.services.page_trash import list_live_descendants
 from app.services.search import remove_from_search_index
 from app.services.page_review import get_page_review
 from app.services.page_thanks import get_page_thanks
@@ -271,7 +274,8 @@ async def move_page(
 
 @router.delete("/{slug}")
 async def delete_page(slug: str, ctx: PageAccess = Depends(page_dep("write"))):
-    """Soft-delete a page. Moves it to the trash; it can be restored from there.
+    """Soft-delete a page and its whole subtree. They go to the trash as one
+    item, which restores or purges together.
 
     Hard-deleting (purging) happens via DELETE /api/trash/{slug}, admin only.
     """
@@ -286,13 +290,30 @@ async def delete_page(slug: str, ctx: PageAccess = Depends(page_dep("write"))):
     if user["role"] != "admin" and ctx.page["created_by"] != user["id"]:
         raise HTTPException(status_code=403, detail="Only the page creator or an admin can delete this page")
 
+    descendants = await list_live_descendants(db, page_id)
+    if user["role"] != "admin":
+        for page in descendants:
+            perm = await resolve_page_permission(db, user, page["id"])
+            if page["created_by"] != user["id"] or not has_permission(perm, "write"):
+                raise HTTPException(
+                    status_code=403,
+                    detail="This page has subpages you cannot delete",
+                )
+
     async with write_transaction(db):
-        # Soft delete: mark as deleted but keep the row, versions, and backlinks intact.
+        # Soft delete: mark as deleted but keep the rows, versions, and backlinks intact.
         await db.execute(
-            "UPDATE pages SET deleted_at = CURRENT_TIMESTAMP WHERE id = ?", (page_id,)
+            "UPDATE pages SET deleted_at = CURRENT_TIMESTAMP, deleted_with_id = NULL WHERE id = ?",
+            (page_id,),
         )
         # Remove from search index so deleted pages don't appear in search
         await remove_from_search_index(db, page_id)
+        for page in descendants:
+            await db.execute(
+                "UPDATE pages SET deleted_at = CURRENT_TIMESTAMP, deleted_with_id = ? WHERE id = ?",
+                (page_id, page["id"]),
+            )
+            await remove_from_search_index(db, page["id"])
         # Log activity
         await log_activity(db, user["id"], "deleted", "page", page_id, {"title": page_title, "slug": slug})
 

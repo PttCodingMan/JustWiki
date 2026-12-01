@@ -254,11 +254,3 @@ async def test_seeded_page_types_section_is_rewritten_as_a_versioned_edit():
     finally:
         await _close(db, path)
 
-
-def test_rewritten_sections_match_what_new_wikis_are_seeded_with():
-    from app.database import _read_seed
-    from app.migrations import _PAGE_TYPES_WELCOME_SECTIONS
-
-    (_, en_new), (_, zh_new) = _PAGE_TYPES_WELCOME_SECTIONS
-    assert en_new.format(example="[[welcome-mindmap|JustWiki Feature Mindmap]]") in _read_seed("welcome.md")
-    assert zh_new.format(example="[[welcome-mindmap-zh|JustWiki 功能心智圖]]") in _read_seed("welcome-zh.md")
