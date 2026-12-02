@@ -282,13 +282,13 @@ async def test_production_weak_stored_password_replaced_and_sessions_revoked(db,
         monkeypatch.setattr(settings, "ADMIN_PASS", SecretStr("fresh-strong-pass"))
         await main._enforce_admin_password()
         rows = await db.execute_fetchall(
-            "SELECT password_hash, sessions_revoked_at FROM users WHERE id = ?", (cur.lastrowid,)
+            "SELECT password_hash, session_gen FROM users WHERE id = ?", (cur.lastrowid,)
         )
         from app.auth import verify_password
 
         assert verify_password("fresh-strong-pass", rows[0]["password_hash"])
         assert not verify_password("123456", rows[0]["password_hash"])
-        assert rows[0]["sessions_revoked_at"] is not None
+        assert rows[0]["session_gen"] == 1
     finally:
         await db.execute("DELETE FROM users WHERE id = ?", (cur.lastrowid,))
         await db.commit()

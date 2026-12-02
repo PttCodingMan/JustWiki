@@ -1,9 +1,8 @@
 import json
-import re
 import sqlite3
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import Optional
 
 from app.auth import (
@@ -14,7 +13,9 @@ from app.auth import (
     revoke_sessions,
 )
 from app.database import fetch_one_or_404, get_db, write_transaction
-from app.services.accounts import DISABLED_PASSWORD_HASH, derive_username, pick_unique_username
+from app.services.accounts import (
+    DISABLED_PASSWORD_HASH, DISPLAY_NAME_MAX_LEN, derive_username, is_valid_email, pick_unique_username,
+)
 from app.services.acl import build_id_clause, list_readable_page_ids, load_page_access, resolve_page_permission
 
 router = APIRouter(prefix="/api/users", tags=["users"])
@@ -23,8 +24,6 @@ router = APIRouter(prefix="/api/users", tags=["users"])
 # name is immediately free for reuse while the row stays put to preserve FK
 # references (pages.created_by, page_versions.edited_by, comments.user_id, ...).
 TOMBSTONE_PREFIX = "__deleted_"
-
-_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 def _is_reserved(name: str) -> bool:
@@ -39,7 +38,7 @@ class UserCreate(BaseModel):
 
 class UserInvite(BaseModel):
     email: str
-    display_name: Optional[str] = None
+    display_name: Optional[str] = Field(default=None, max_length=DISPLAY_NAME_MAX_LEN)
     username: Optional[str] = None   # defaults to email local-part, de-duped
     role: str = "editor"
 
@@ -318,7 +317,7 @@ async def invite_user(body: UserInvite, user=Depends(require_admin)):
     provisioned users can reach the app.
     """
     email = (body.email or "").strip().lower()
-    if not _EMAIL_RE.match(email):
+    if not is_valid_email(email):
         raise HTTPException(status_code=400, detail="A valid email is required")
     if body.role not in ALLOWED_ROLES:
         raise HTTPException(status_code=400, detail="Role must be admin, editor, or viewer")
@@ -397,6 +396,8 @@ async def update_user(user_id: int, body: UserUpdate, user=Depends(require_admin
         values.append(await hash_password_async(body.password))
     if body.email is not None:
         email = body.email.strip().lower()
+        if email and not is_valid_email(email):
+            raise HTTPException(status_code=400, detail="A valid email is required")
         if email:
             taken = await db.execute_fetchall(
                 "SELECT 1 FROM users WHERE LOWER(email) = ? AND id != ? AND deleted_at IS NULL",

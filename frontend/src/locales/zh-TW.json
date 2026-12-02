@@ -685,6 +685,7 @@
     "revert": "還原",
     "revertTitle": "還原至此版本",
     "selectTwo": "選擇兩個版本進行比較",
+    "tooLarge": "這兩個版本太大，無法比較。",
     "diffOldHeader": "第 {{v}} 版（舊）",
     "diffNewHeader": "第 {{v}} 版（新）",
     "confirmTitle": "確定要還原至 v{{v}}？",
@@ -939,6 +940,7 @@
     "ssoErrors": {
       "not_invited": "本 Wiki 採邀請制，請聯絡管理員將你的電子郵件加入名單。",
       "domain_not_allowed": "你的電子郵件網域不被允許登入。",
+      "email_not_verified": "你的登入服務尚未驗證這個電子郵件地址。",
       "email_not_allowed": "你的電子郵件不在邀請名單中。",
       "group_not_allowed": "你的帳號缺少所需的群組成員身分。",
       "github_no_email": "你的 GitHub 帳號沒有已驗證的主要電子郵件，請先設為公開或完成驗證。",

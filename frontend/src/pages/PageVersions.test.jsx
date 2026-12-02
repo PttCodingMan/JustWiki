@@ -30,6 +30,7 @@ function serve({ versions = [], page_version = 5, fail = false } = {}) {
     }
     if (url === `/pages/${SLUG}/diff`) {
       const { v1, v2 } = opts.params
+      if (diffs[`${v1}-${v2}`] === 'too large') return Promise.reject({ response: { status: 413 } })
       const [oldText, newText] = diffs[`${v1}-${v2}`] || ['', '']
       return Promise.resolve({
         data: { v1: { num: v1, content_md: oldText }, v2: { num: v2, content_md: newText } },
@@ -96,6 +97,13 @@ describe('PageVersions', () => {
     expect(screen.getByRole('link', { name: 'Alice' })).toHaveAttribute('href', '/u/alice')
     expect(within(versionCard(1)).getByText(/unknown/)).toBeInTheDocument()
     expect(within(versionCard(1)).getByText('First')).toBeInTheDocument()
+  })
+
+  it('says when two versions are too large to compare', async () => {
+    diffs['2-3'] = 'too large'
+    serve({ versions: [version(3), version(2)] })
+    renderVersions()
+    expect(await screen.findByText('These versions are too large to compare.')).toBeInTheDocument()
   })
 
   it('compares the two newest versions by default', async () => {

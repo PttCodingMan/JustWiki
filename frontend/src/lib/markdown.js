@@ -190,6 +190,13 @@ function mentionRule(state, silent) {
 }
 
 // ── Inline rule: Wikilinks [[slug]] / [[slug|display]] / ![[slug]]
+// A body is at most MAX_WIKILINK_BODY characters with no brackets or line
+// breaks. The bounded sticky match stops at the next `[`, so a run of unclosed
+// `[[` stays linear; searching ahead for `]]` from every opener was quadratic.
+// Mirrors backend/app/services/markdown_text.py.
+const MAX_WIKILINK_BODY = 1000
+const WIKILINK_BODY_RE = new RegExp(`[^\\[\\]\\n]{1,${MAX_WIKILINK_BODY}}\\]\\]`, 'y')
+
 function wikilinkRule(state, silent) {
   const src = state.src
   const start = state.pos
@@ -199,13 +206,11 @@ function wikilinkRule(state, silent) {
   if (!isTransclusion && !isWikilink) return false
 
   const openLen = isTransclusion ? 3 : 2
-  // Find the closing ]]
-  const closeIdx = src.indexOf(']]', start + openLen)
-  if (closeIdx === -1) return false
-  // Disallow newlines inside wikilinks
+  WIKILINK_BODY_RE.lastIndex = start + openLen
+  const match = WIKILINK_BODY_RE.exec(src)
+  if (!match) return false
+  const closeIdx = WIKILINK_BODY_RE.lastIndex - 2
   const inside = src.slice(start + openLen, closeIdx)
-  if (inside.includes('\n')) return false
-  if (inside.length === 0) return false
 
   if (!silent) {
     // Split on the FIRST `|` so display labels can themselves contain pipes.

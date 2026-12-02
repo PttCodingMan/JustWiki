@@ -563,7 +563,8 @@ async def test_callback_without_login_session_redirects_home(anon_client, no_gat
 async def test_callback_gate_failure_redirects_to_login(anon_client, no_gates, monkeypatch):
     monkeypatch.setattr(settings, "OIDC_ENABLED", True)
     monkeypatch.setattr(settings, "OIDC_ALLOWED_EMAIL_DOMAINS", "corp.example")
-    client = _FakeOIDCClient(token={"userinfo": {"sub": _uniq("sub"), "email": "x@other.example"}})
+    client = _FakeOIDCClient(token={"userinfo": {
+        "sub": _uniq("sub"), "email": "x@other.example", "email_verified": True}})
     monkeypatch.setattr(oidc, "_oauth", _FakeOAuth({"google": client}))
     res = await anon_client.get("/api/auth/oauth/google/callback", follow_redirects=False)
     assert res.status_code == 303

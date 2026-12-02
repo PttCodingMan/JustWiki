@@ -106,7 +106,7 @@ async def auth_user(db):
     else:
         user = dict(rows[0])
 
-    token = create_token(user["id"], user["username"], user["role"])
+    token = create_token(user["id"], user["username"], user["role"], session_gen=user.get("session_gen", 0))
     return {"user": user, "token": token}
 
 @pytest.fixture
@@ -135,7 +135,7 @@ async def admin_user(db):
     else:
         user = dict(rows[0])
 
-    token = create_token(user["id"], user["username"], user["role"])
+    token = create_token(user["id"], user["username"], user["role"], session_gen=user.get("session_gen", 0))
     return {"user": user, "token": token}
 
 @pytest.fixture

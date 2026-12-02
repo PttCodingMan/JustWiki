@@ -72,6 +72,7 @@ Suggested order:
 How redirects work:
 
 - Case, a trailing `/` and a locale prefix (such as `/en/`) don't matter.
+- An old URL only redirects for someone who can read the page. A signed-out visitor is asked to sign in first and then lands on the page; anyone else sees the same as for an unknown URL, so old URLs don't reveal restricted pages.
 - An old URL that clashes with one of JustWiki's own paths (such as `/search` or `/admin`) does not redirect and is listed in the import report.
 - A page in the trash does not redirect until it is restored; deleting it permanently removes its redirect.
 - When the same content is imported again, the old URL points at the newest imported page.

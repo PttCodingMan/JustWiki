@@ -101,6 +101,13 @@ def build_fts_query(question: str) -> str | None:
     return " OR ".join(parts) if parts else None
 
 
+# Each term the LIKE passes keep costs a scan of every readable page's text,
+# so only this many distinct (case-insensitive, as LIKE is) terms are used.
+MAX_SEARCH_TERMS = 32
+# Longest query the HTTP API accepts.
+MAX_QUERY_LENGTH = 1000
+
+
 def build_like_words(question: str) -> list[str]:
     """Words for the LIKE fallback.
 
@@ -113,8 +120,8 @@ def build_like_words(question: str) -> list[str]:
     seen: set[str] = set()
 
     def add(w: str) -> None:
-        if w and w not in seen:
-            seen.add(w)
+        if w and w.casefold() not in seen and len(out) < MAX_SEARCH_TERMS:
+            seen.add(w.casefold())
             out.append(w)
 
     for w in question.split():
@@ -137,7 +144,13 @@ def split_terms(question: str) -> list[str]:
     These are the keywords the reader separated on purpose; the strict pass
     requires every one of them to appear in a page.
     """
-    return list(dict.fromkeys(question.split()))
+    out: list[str] = []
+    seen: set[str] = set()
+    for t in question.split():
+        if t.casefold() not in seen:
+            seen.add(t.casefold())
+            out.append(t)
+    return out[:MAX_SEARCH_TERMS]
 
 
 def build_strict_fts_query(terms: list[str]) -> str | None:

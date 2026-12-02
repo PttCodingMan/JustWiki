@@ -167,6 +167,12 @@ async def test_delete_group_cleans_up_page_acl():
            VALUES (?, 'group', ?, 'write')""",
         (page_id, gid),
     )
+    # Another principal keeps the page restricted once the group's row goes.
+    await db.execute(
+        """INSERT INTO page_acl (page_id, principal_type, principal_id, permission)
+           VALUES (?, 'user', ?, 'write')""",
+        (page_id, admin["id"]),
+    )
     await db.commit()
 
     # Sanity: row exists.

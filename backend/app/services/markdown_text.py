@@ -1,9 +1,18 @@
 """Markdown parsing shared by the backend: the wikilink inline rule and a
 plain-text flattener for places that show page content outside the viewer."""
+import re
+
 from markdown_it import MarkdownIt
 from markdown_it.rules_inline import StateInline
 from mdit_py_plugins.container import container_plugin
 from mdit_py_plugins.tasklists import tasklists_plugin
+
+# A `[[...]]` body is at most this long and holds no brackets or line breaks.
+# Matching it with a bounded pattern that stops at the next `[` keeps a run of
+# unclosed `[[` linear; searching ahead for `]]` from every opener was
+# quadratic. Mirrored in frontend/src/lib/markdown.js and wikilink.py.
+MAX_WIKILINK_BODY = 1000
+WIKILINK_BODY_RE = re.compile(rf"[^\[\]\n]{{1,{MAX_WIKILINK_BODY}}}\]\]")
 
 
 def wikilink_rule(state: StateInline, silent: bool) -> bool:
@@ -19,12 +28,12 @@ def wikilink_rule(state: StateInline, silent: bool) -> bool:
         open_len = 2
     else:
         return False
-    close = src.find("]]", start + open_len)
-    if close == -1:
+    body_start = start + open_len
+    match = WIKILINK_BODY_RE.match(src, body_start)
+    if match is None:
         return False
-    inside = src[start + open_len:close]
-    if not inside or "\n" in inside:
-        return False
+    close = match.end() - 2
+    inside = src[body_start:close]
     if not silent:
         slug, sep, display = inside.partition("|")
         token = state.push("wikilink", "", 0)

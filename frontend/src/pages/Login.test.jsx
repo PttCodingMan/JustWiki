@@ -57,6 +57,19 @@ describe('Login', () => {
     expect(authStore.login).toHaveBeenCalledWith('alice', 'secret')
   })
 
+  it('loads an old wiki path in full so the server can redirect it', async () => {
+    authStore.login.mockResolvedValue({})
+    const assign = vi.fn()
+    vi.stubGlobal('location', { ...window.location, assign })
+    try {
+      renderLogin('/login?redirect=%2Fguide%2Fsetup')
+      submit()
+      await waitFor(() => expect(assign).toHaveBeenCalledWith('/guide/setup'))
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it.each(['//evil.example', 'https://evil.example', 'page/abc'])(
     'refuses an off-site redirect %s and goes home instead',
     async (target) => {

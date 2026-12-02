@@ -297,8 +297,10 @@ async def send_due_digests(db, now: datetime | None = None) -> int:
             subject, text, html_body, headers = render_digest(
                 pages, user["digest_frequency"], user["digest_language"], site, user["id"]
             )
-            msg = mailer.build_message(user["email"], subject, text, html_body, headers)
             try:
+                # Inside the try: one unusable stored address must not stop
+                # the digests of everyone after it.
+                msg = mailer.build_message(user["email"], subject, text, html_body, headers)
                 await mailer.send_message(msg)
             except Exception as exc:
                 logger.warning("Digest for user %s not sent: %s", user["id"], exc)

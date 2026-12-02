@@ -1,3 +1,4 @@
+import asyncio
 import difflib
 from fastapi import APIRouter, HTTPException, Depends, Query
 from pydantic import BaseModel
@@ -93,6 +94,11 @@ async def get_version(slug: str, num: int, ctx: PageAccess = Depends(page_dep("r
     ))
 
 
+# difflib's matching is quadratic in the worst case, so versions bigger than
+# this are refused rather than tying up the server.
+MAX_DIFF_LINES = 20_000
+
+
 @router.get("/{slug}/diff")
 async def diff_versions(
     slug: str,
@@ -105,14 +111,17 @@ async def diff_versions(
 
     old = await _version_text(db, page_id, v1)
     new = await _version_text(db, page_id, v2)
-    diff = difflib.unified_diff(
-        old["content_md"].splitlines(keepends=True), new["content_md"].splitlines(keepends=True),
-        fromfile=f"v{v1}", tofile=f"v{v2}",
+    old_lines = old["content_md"].splitlines(keepends=True)
+    new_lines = new["content_md"].splitlines(keepends=True)
+    if len(old_lines) + len(new_lines) > MAX_DIFF_LINES:
+        raise HTTPException(status_code=413, detail="These versions are too large to compare")
+    diff = await asyncio.to_thread(
+        lambda: "".join(difflib.unified_diff(old_lines, new_lines, fromfile=f"v{v1}", tofile=f"v{v2}"))
     )
     return {
         "v1": {"num": v1, "title": old["title"], "content_md": old["content_md"]},
         "v2": {"num": v2, "title": new["title"], "content_md": new["content_md"]},
-        "diff": "".join(diff),
+        "diff": diff,
     }
 
 
@@ -174,7 +183,7 @@ async def revert_to_version(
             )
         await rebuild_search_index(db, current["id"], version["title"], version["content_md"])
         await parse_and_update_backlinks(db, current["id"], version["content_md"])
-        await parse_and_update_media_refs(db, current["id"], version["content_md"])
+        await parse_and_update_media_refs(db, current["id"], version["content_md"], author=user)
         await log_activity(
             db, user["id"], "reverted", "page", current["id"],
             {"title": version["title"], "slug": slug, "to_version": num},
