@@ -65,6 +65,15 @@ Payload:
 
 For safety, webhook URLs can't point at private-network or localhost addresses.
 
+## Email
+
+After you set up SMTP in `.env` (see the server settings reference below) and restart, the admin page shows an **Email** section:
+
+- **Digest send time**: daily digests go out at this hour every day, weekly digests on Mondays at the same hour, in the server's `TZ` time zone
+- **Send test email**: sends a message to the email in your own profile and shows the error if it fails
+
+Digests are off by default; each person turns theirs on in **Profile**.
+
 ## Backup & Restore
 
 **Back up from the web UI**: Admin → Backup & Restore → **Download Backup** gives you a `.zip` with the database and every media file.
@@ -143,5 +152,15 @@ Register `{public URL}/api/auth/oauth/{google|github|generic}/callback` as the r
 :::info
 With OIDC or LDAP enabled the site must be served over HTTPS (`COOKIE_SECURE=true` or an `https://` public URL), otherwise it refuses to start.
 :::
+
+**Email**
+
+| Variable | Description |
+|------|------|
+| `SMTP_HOST` / `SMTP_PORT` | Mail server; without `SMTP_HOST` email is off entirely |
+| `SMTP_USER` / `SMTP_PASSWORD` | Login, if the server needs one |
+| `SMTP_FROM` | Sender address, defaults to `SMTP_USER` |
+| `SMTP_TLS` | `starttls` (default, usually port 587), `ssl` (465) or `none` |
+| `TZ` | Server time zone, e.g. `Europe/Berlin`; sets when digests go out |
 
 Anonymous reading is in [[permissions|Permissions & Accounts]]; connecting AI tools over MCP is in the [[mcp|AI Tools (MCP)]].
