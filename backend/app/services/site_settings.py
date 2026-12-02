@@ -25,6 +25,8 @@ INT_SETTINGS: dict[str, tuple[int, int, int]] = {
     "max_upload_mb": (20, 1, 100),
     # Floor of 8 so the setting can only tighten the historical rule.
     "password_min_length": (8, 8, 128),
+    # Hour of day (server TZ) when email digests go out; weekly ones on Monday.
+    "digest_hour": (8, 0, 23),
 }
 
 # Boolean knobs: key -> default. Stored as "1"/"0".

@@ -13,7 +13,7 @@ JustWiki 是一套**輕量、自架**的團隊 Wiki。所有資料就是*一個 
 | 比較對象 | JustWiki 的不同 |
 |----------|-----------------|
 | Outline | 不用 PostgreSQL、Redis、MinIO，也不用 4 CPU / 8 GB 的機器 |
-| Wiki.js | 持續更新；v3 自 2021 年宣布至今仍無正式版 |
+| Wiki.js | 不用 PostgreSQL，一個容器、約六分之一的記憶體；中日文關鍵字夾在沒有空白的句子裡、韓文單字後面接著助詞，都搜得到，Wiki.js v3 預設的搜尋會漏掉 |
 | BookStack | 頁面可以無限巢狀，不是 Book → Chapter → Page 三層到底 |
 | Notion、Obsidian | 自架，資料在自己的機器上，並有完整的多人協作 |
 
@@ -96,7 +96,7 @@ graph LR
     A --> F[通知訂閱的人]
 ```
 
-提示框、程式碼、數學式、Mermaid 與 Draw.io：[[rich-content|豐富內容]]
+提示框、程式碼、數學式、Mermaid 與 Draw.io：[[rich-content|豐富內容]]；圖表類型與版面配置：[[mermaid|Mermaid 圖表]]
 
 ## 心智圖
 
@@ -184,6 +184,7 @@ graph LR
 - [[quick-start|快速上手]]：第一頁、介面、快捷鍵
 - [[editor|編輯器]]：所見即所得、Slash 指令、圖片、草稿
 - [[rich-content|豐富內容]]：提示框、Mermaid、KaTeX、Draw.io、程式碼
+- [[mermaid|Mermaid 圖表]]：流程圖、循序圖、類別圖、ER 圖、甘特圖等，以及版面配置
 - [[mindmap|心智圖]]：心智圖、組織圖、時間軸、魚骨圖等九種版面
 - [[links|連結與嵌入]]：Wikilink、反向連結、嵌入、@提及
 

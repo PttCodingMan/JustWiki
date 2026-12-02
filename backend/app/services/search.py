@@ -26,6 +26,11 @@ def segment(text: str) -> str:
 # page that only contains the bigram "志工" without any matching 3-gram), we
 # expose a richer LIKE-fallback word list: original whitespace tokens plus
 # 2-char windows of every CJK run. The router tries FTS first, then LIKE.
+#
+# Both of those are loose (any term counts), which suits questions but not
+# keyword lists, so `search_readable_pages` first runs a strict pass that
+# requires every whitespace-separated term, and only falls back to the loose
+# passes when nothing matches all of them.
 
 _CJK_RE = re.compile(
     "["
@@ -124,6 +129,29 @@ def build_like_words(question: str) -> list[str]:
                 add(run[i : i + 2])
 
     return out
+
+
+def split_terms(question: str) -> list[str]:
+    """The whitespace-separated terms of ``question``, deduplicated, in order.
+
+    These are the keywords the reader separated on purpose; the strict pass
+    requires every one of them to appear in a page.
+    """
+    return list(dict.fromkeys(question.split()))
+
+
+def build_strict_fts_query(terms: list[str]) -> str | None:
+    """FTS5 expression requiring every term of ≥3 chars as a substring.
+
+    With the trigram tokenizer a quoted phrase matches anywhere inside the
+    text, CJK included, so ``"單一登入"`` finds ``上週單一登入出了狀況``.
+    Shorter terms can't be expressed as trigrams; the caller matches those
+    with LIKE instead. Returns None when no term is long enough.
+    """
+    phrases = [
+        f'"{_escape_fts_phrase(t)}"' for t in terms if len(t) >= TRIGRAM_MIN_LEN
+    ]
+    return " AND ".join(phrases) if phrases else None
 
 
 # ── Querying ───────────────────────────────────────────────────────────────
@@ -282,6 +310,63 @@ async def _search_like(db, words, tag, readable_json, per_page, offset):
     return rows, total
 
 
+async def _search_strict(db, terms, tag, readable_json, per_page, offset):
+    """Pages containing every term: long terms via FTS, short ones via LIKE.
+
+    Ranked by FTS relevance when any term reached the index, otherwise by
+    recency like the LIKE fallback.
+    """
+    fts_query = build_strict_fts_query(terms)
+    if fts_query is not None:
+        from_sql = (
+            "FROM search_index "
+            "JOIN pages p ON CAST(search_index.page_id AS INTEGER) = p.id"
+        )
+        where = ["search_index MATCH ?"]
+        params: list = [fts_query]
+        order = "search_index.rank"
+    else:
+        from_sql = "FROM pages p"
+        where, params = [], []
+        order = "p.updated_at DESC"
+
+    for t in terms:
+        if len(t) < TRIGRAM_MIN_LEN:
+            where.append(
+                f"(p.title LIKE ? ESCAPE '{LIKE_ESCAPE}' "
+                f"OR p.content_md LIKE ? ESCAPE '{LIKE_ESCAPE}')"
+            )
+            pattern = f"%{escape_like(t)}%"
+            params.extend([pattern, pattern])
+
+    if tag:
+        from_sql += (
+            " JOIN page_tags pt ON pt.page_id = p.id"
+            " JOIN tags t ON t.id = pt.tag_id"
+        )
+        where.append("t.name = ?")
+        params.append(tag)
+
+    where.append("p.deleted_at IS NULL")
+    where.append("p.id IN (SELECT value FROM json_each(?))")
+    params.append(readable_json)
+    where_sql = " AND ".join(where)
+
+    count_rows = await db.execute_fetchall(
+        f"SELECT COUNT(DISTINCT p.id) as cnt {from_sql} WHERE {where_sql}", params
+    )
+    rows = await db.execute_fetchall(
+        f"""SELECT DISTINCT p.id, p.slug, p.title, p.content_md, p.updated_at,
+                   p.view_count
+            {from_sql}
+            WHERE {where_sql}
+            ORDER BY {order}
+            LIMIT ? OFFSET ?""",
+        params + [per_page, offset],
+    )
+    return rows, count_rows[0]["cnt"]
+
+
 async def _list_by_tag(db, tag, readable_json, per_page, offset):
     """Browse every readable page carrying ``tag`` (no search terms)."""
     where = """
@@ -329,8 +414,18 @@ async def search_readable_pages(
     if tag_only:
         return await _list_by_tag(db, tag, readable_json, per_page, offset)
 
-    rows: list = []
-    total = 0
+    # Strict pass first: every whitespace-separated term must appear. This is
+    # what keyword queries ("部署 伺服器", "deployment server") mean, and the
+    # loose passes below would rank pages with only one of the terms — or
+    # ignore a 2-char CJK term outright — ahead of the ones the reader wants.
+    # A natural-language question rarely matches strictly, so it falls
+    # through to the loose trigram/bigram passes as before.
+    rows, total = await _search_strict(
+        db, split_terms(q), tag, readable_json, per_page, offset
+    )
+    if total:
+        return rows, total
+
     if fts_query is not None:
         rows, total = await _search_fts(
             db, fts_query, tag, readable_json, per_page, offset

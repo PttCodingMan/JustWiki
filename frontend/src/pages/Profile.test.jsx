@@ -2,27 +2,30 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 
 vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key) => key }),
+  useTranslation: () => ({ t: (key) => key, i18n: { resolvedLanguage: 'ja' } }),
 }))
+
+const siteSettings = vi.hoisted(() => ({ password_min_length: 8, email_enabled: true, digest_hour: 8 }))
 
 vi.mock('../store/useAuth', () => ({
   default: () => ({ checkAuth: vi.fn() }),
 }))
 
 vi.mock('../store/useSettings', () => ({
-  default: (selector) => selector({ password_min_length: 8 }),
+  default: (selector) => selector(siteSettings),
 }))
 
 vi.mock('../api/client', () => ({
   default: {
     get: vi.fn(),
     post: vi.fn(),
+    put: vi.fn(),
     delete: vi.fn(),
   },
 }))
 
 import api from '../api/client'
-import { ApiTokensCard } from './Profile'
+import { ApiTokensCard, DigestCard } from './Profile'
 
 const readToken = {
   id: 1,
@@ -83,5 +86,56 @@ describe('ApiTokensCard', () => {
     const table = await screen.findByRole('table')
     expect(within(table).getByText('tokens.col.scope')).toBeTruthy()
     expect(within(table).getByText('tokens.scopeOption.read')).toBeTruthy()
+  })
+})
+
+describe('DigestCard', () => {
+  const subscribed = { email: 'me@example.test', digest_frequency: 'off' }
+
+  beforeEach(() => {
+    siteSettings.email_enabled = true
+    api.put.mockReset()
+  })
+
+  it('is hidden when the server cannot send email', () => {
+    siteSettings.email_enabled = false
+    const { container } = render(<DigestCard profile={subscribed} onSaved={vi.fn()} />)
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it('shows the current choice', () => {
+    render(<DigestCard profile={{ ...subscribed, digest_frequency: 'daily' }} onSaved={vi.fn()} />)
+    expect(screen.getByLabelText('profile.digest.daily')).toBeChecked()
+  })
+
+  it('saves the new frequency in the current UI language', async () => {
+    const onSaved = vi.fn()
+    api.put.mockResolvedValue({ data: { ...subscribed, digest_frequency: 'weekly' } })
+    render(<DigestCard profile={subscribed} onSaved={onSaved} />)
+
+    fireEvent.click(screen.getByLabelText('profile.digest.weekly'))
+
+    await waitFor(() =>
+      expect(api.put).toHaveBeenCalledWith('/auth/profile', {
+        digest_frequency: 'weekly',
+        digest_language: 'ja',
+      }),
+    )
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith({ ...subscribed, digest_frequency: 'weekly' }))
+    expect(await screen.findByText('profile.digest.saved')).toBeInTheDocument()
+  })
+
+  it('shows the server reason when saving fails', async () => {
+    api.put.mockRejectedValue({ response: { data: { detail: 'Email is not configured on this server' } } })
+    render(<DigestCard profile={subscribed} onSaved={vi.fn()} />)
+    fireEvent.click(screen.getByLabelText('profile.digest.daily'))
+    expect(await screen.findByText('Email is not configured on this server')).toBeInTheDocument()
+  })
+
+  it('cannot be turned on without an email address', () => {
+    render(<DigestCard profile={{ email: '', digest_frequency: 'off' }} onSaved={vi.fn()} />)
+    expect(screen.getByLabelText('profile.digest.daily')).toBeDisabled()
+    expect(screen.getByLabelText('profile.digest.weekly')).toBeDisabled()
+    expect(screen.getByText('profile.digest.needEmail')).toBeInTheDocument()
   })
 })

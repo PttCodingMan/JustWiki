@@ -17,7 +17,9 @@ const DEFAULTS = {
   session_auto_renew: false,
   max_upload_mb: 20,
   password_min_length: 8,
+  digest_hour: 8,
   anonymous_read: false,
+  email_enabled: false,
 }
 
 // In-flight `/api/settings` request shared across callers so App.jsx's

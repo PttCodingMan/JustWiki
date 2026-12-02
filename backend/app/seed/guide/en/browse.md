@@ -5,6 +5,7 @@
 Press `Ctrl+K` (`⌘K` on macOS) or click the search icon. Results appear as you type; press Enter for the full results page, where you can also filter by tag.
 
 - Searches titles and body text, showing the matching passage with your keywords highlighted
+- Several keywords separated by spaces list only the pages containing all of them; if no page has every keyword, pages with any of them are listed instead
 - Powered by SQLite FTS5 with native Chinese, Japanese and Korean support — no word segmentation needed
 - Only returns pages you're allowed to read
 

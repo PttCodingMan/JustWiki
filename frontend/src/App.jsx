@@ -27,6 +27,7 @@ import Trash from './pages/Trash'
 import Reviews from './pages/Reviews'
 import PublicPageView from './pages/PublicPageView'
 import PageOrPublicView from './pages/PageOrPublicView'
+import Unsubscribe from './pages/Unsubscribe'
 import { IS_DEMO } from './lib/demoApi'
 
 // Routes a guest (ANONYMOUS_READ visitor without a real session) is not
@@ -138,6 +139,7 @@ export default function App() {
       <Route path="/login" element={IS_DEMO ? <Navigate to="/" replace /> : <Login />} />
       {/* Legacy alias — existing copied links still work. */}
       <Route path="/public/page/:slug" element={<PublicPageView />} />
+      <Route path="/unsubscribe" element={<Unsubscribe />} />
 
       <Route element={<AuthGate />}>
         <Route path="/" element={<Home />} />

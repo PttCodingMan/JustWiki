@@ -13,7 +13,7 @@ JustWiki は、チームのための**軽量でセルフホスト型**の Wiki �
 | 比較対象 | JustWiki の違い |
 |----------|-----------------|
 | Outline | PostgreSQL・Redis・MinIO も、4 CPU / 8 GB のマシンも不要 |
-| Wiki.js | 継続的に開発中。v3 は 2021 年の発表以来、安定版が出ていません |
+| Wiki.js | PostgreSQL 不要で、コンテナ 1 つ、メモリは約 6 分の 1。スペースのない文中の日本語・中国語のキーワードや、助詞が付いた韓国語の単語も見つかります。Wiki.js v3 の標準の検索ではこれらを見落とします |
 | BookStack | Book → Chapter → Page で止まらず、ページを好きなだけ深く入れ子にできる |
 | Notion、Obsidian | セルフホストでデータは自分のマシンに。複数人での共同作業にも完全対応 |
 
@@ -96,7 +96,7 @@ graph LR
     A --> F[購読者に通知]
 ```
 
-コールアウト、コード、数式、Mermaid、Draw.io：[[rich-content|リッチコンテンツ]]
+コールアウト、コード、数式、Mermaid、Draw.io：[[rich-content|リッチコンテンツ]]。図の種類とレイアウト：[[mermaid|Mermaid 図]]
 
 ## マインドマップ
 
@@ -184,6 +184,7 @@ graph LR
 - [[quick-start|クイックスタート]]：最初のページ、画面構成、ショートカット
 - [[editor|エディター]]：WYSIWYG、スラッシュコマンド、画像、下書き
 - [[rich-content|リッチコンテンツ]]：コールアウト、Mermaid、KaTeX、Draw.io、コード
+- [[mermaid|Mermaid 図]]：フローチャート、シーケンス図、クラス図、ER 図、ガントチャートなどとレイアウト
 - [[mindmap|マインドマップ]]：マインドマップ、組織図、タイムライン、フィッシュボーンなど
 - [[links|リンクと埋め込み]]：Wikiリンク、バックリンク、埋め込み、@メンション
 

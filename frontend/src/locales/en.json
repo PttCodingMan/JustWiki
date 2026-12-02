@@ -102,7 +102,19 @@
     "signInToReply": "Sign in to join the discussion.",
     "postFailed": "Could not post your comment. Please try again.",
     "deleteFailed": "Could not delete the comment. Please try again.",
-    "updateFailed": "Could not save your edit. Please try again."
+    "updateFailed": "Could not save your edit. Please try again.",
+    "reply": "Reply",
+    "replyPlaceholder": "Write a reply...",
+    "postReply": "Post reply",
+    "resolve": "Resolve",
+    "reopen": "Reopen",
+    "resolvedStamp": "Resolved",
+    "resolvedBy": "Resolved by {{name}}",
+    "showResolved_one": "Show {{count}} resolved thread",
+    "showResolved_other": "Show {{count}} resolved threads",
+    "hideResolved": "Hide resolved threads",
+    "confirmDeleteThread": "Delete this comment and its replies?",
+    "resolveFailed": "Could not update the thread. Please try again."
   },
   "acl": {
     "title": "Manage permissions",
@@ -159,6 +171,20 @@
     }
   },
   "admin": {
+    "email": {
+      "title": "Email",
+      "intro": "Daily and weekly digests of unread notifications, which each person turns on in their profile.",
+      "disabledBefore": "Email is off. Set",
+      "disabledAfter": "and the other SMTP_* variables in .env, then restart, to turn it on.",
+      "digestHour": "Digest send time (hour)",
+      "digestHourHintBefore": "0–23, in the server's time zone (the",
+      "digestHourHintAfter": "variable). Weekly digests go out on Mondays at the same hour.",
+      "test": "Send test email",
+      "testSending": "Sending…",
+      "testSent": "Test email sent to {{to}}.",
+      "testFailed": "Couldn't send the test email.",
+      "testHint": "The test email goes to the address in your own profile."
+    },
     "title": "Admin",
     "adminRequired": "Admin access required.",
     "site": {
@@ -626,6 +652,16 @@
     "unknownAuthor": "unknown"
   },
   "profile": {
+    "digest": {
+      "title": "Email digest",
+      "intro": "Get your unread notifications in one email. Digests go out at {{hour}}:00, weekly ones on Mondays.",
+      "off": "Off",
+      "daily": "Daily",
+      "weekly": "Weekly",
+      "needEmail": "Save an email address above to turn on the digest.",
+      "saved": "Digest preference saved.",
+      "failed": "Couldn't save the digest preference."
+    },
     "title": "Profile",
     "account": {
       "title": "Account Info",
@@ -930,5 +966,23 @@
     "empty": "No pages have review turned on yet. Turn it on from a page's ⋯ menu → Review settings.",
     "emptyMine": "You don't own any pages under review.",
     "failedLoad": "Failed to load reviews."
+  },
+  "unsubscribe": {
+    "title": "Email digest",
+    "confirmText": "Stop sending me email digests?",
+    "confirm": "Unsubscribe",
+    "done": "You won't get email digests any more.",
+    "invalid": "This unsubscribe link is not valid.",
+    "profileHintBefore": "You can change this any time in ",
+    "profileLink": "your profile",
+    "profileHintAfter": "."
+  },
+  "inlineComments": {
+    "trigger": "Comment",
+    "composerLabel": "Comment on selection",
+    "placeholder": "Comment on this passage...",
+    "showInPage": "Show in page",
+    "quoteMissing": "The quoted text is no longer on the page",
+    "openThread": "Open comments on “{{quote}}”"
   }
 }

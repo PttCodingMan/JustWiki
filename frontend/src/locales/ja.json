@@ -100,7 +100,18 @@
     "signInToReply": "ログインしてディスカッションに参加してください。",
     "postFailed": "コメントを投稿できませんでした。もう一度お試しください。",
     "deleteFailed": "コメントを削除できませんでした。もう一度お試しください。",
-    "updateFailed": "編集を保存できませんでした。もう一度お試しください。"
+    "updateFailed": "編集を保存できませんでした。もう一度お試しください。",
+    "reply": "返信",
+    "replyPlaceholder": "返信を書く…",
+    "postReply": "返信する",
+    "resolve": "解決済みにする",
+    "reopen": "再開",
+    "resolvedStamp": "解決済み",
+    "resolvedBy": "{{name}} が解決済みにしました",
+    "showResolved_other": "解決済みのスレッド {{count}} 件を表示",
+    "hideResolved": "解決済みのスレッドを隠す",
+    "confirmDeleteThread": "このコメントと返信を削除しますか？",
+    "resolveFailed": "スレッドを更新できませんでした。もう一度お試しください。"
   },
   "acl": {
     "title": "権限を管理",
@@ -157,6 +168,20 @@
     }
   },
   "admin": {
+    "email": {
+      "title": "メール",
+      "intro": "未読の通知をまとめたデイリー／ウィークリーダイジェスト。各ユーザーがプロフィールでオンにします。",
+      "disabledBefore": "メールは無効です。.env で",
+      "disabledAfter": "などの SMTP_* 変数を設定し、再起動すると有効になります。",
+      "digestHour": "ダイジェスト送信時刻（時）",
+      "digestHourHintBefore": "0–23、サーバーのタイムゾーン（",
+      "digestHourHintAfter": "変数）。ウィークリーは月曜日の同じ時刻に送信します。",
+      "test": "テストメールを送信",
+      "testSending": "送信中…",
+      "testSent": "{{to}} にテストメールを送信しました。",
+      "testFailed": "テストメールを送信できませんでした。",
+      "testHint": "テストメールは自分のプロフィールのアドレスに送られます。"
+    },
     "title": "管理",
     "adminRequired": "管理者権限が必要です。",
     "site": {
@@ -624,6 +649,16 @@
     "unknownAuthor": "不明"
   },
   "profile": {
+    "digest": {
+      "title": "メールダイジェスト",
+      "intro": "未読の通知を 1 通のメールにまとめて送ります。毎日 {{hour}}:00 に送信し、ウィークリーは月曜日に送信します。",
+      "off": "送らない",
+      "daily": "毎日",
+      "weekly": "毎週",
+      "needEmail": "ダイジェストをオンにするには、上でメールアドレスを保存してください。",
+      "saved": "ダイジェストの設定を保存しました。",
+      "failed": "ダイジェストの設定を保存できませんでした。"
+    },
     "title": "プロフィール",
     "account": {
       "title": "アカウント情報",
@@ -925,5 +960,23 @@
     "empty": "定期レビューが有効なページはまだありません。ページの ⋯ メニュー →「レビュー設定」から有効にできます。",
     "emptyMine": "担当しているページはありません。",
     "failedLoad": "読み込みに失敗しました。"
+  },
+  "unsubscribe": {
+    "title": "メールダイジェスト",
+    "confirmText": "メールダイジェストの配信を停止しますか？",
+    "confirm": "配信停止",
+    "done": "今後メールダイジェストは届きません。",
+    "invalid": "この配信停止リンクは無効です。",
+    "profileHintBefore": "",
+    "profileLink": "プロフィール",
+    "profileHintAfter": "でいつでも変更できます。"
+  },
+  "inlineComments": {
+    "trigger": "コメント",
+    "composerLabel": "選択した文章にコメント",
+    "placeholder": "この文章にコメント…",
+    "showInPage": "ページ内で表示",
+    "quoteMissing": "引用した文章はページに見つかりません",
+    "openThread": "「{{quote}}」へのコメントを開く"
   }
 }

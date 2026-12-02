@@ -125,6 +125,8 @@ Everything is configured in `.env`; run `docker compose up -d` after a change to
 | `ANONYMOUS_READ` | Let signed-out visitors read the whole wiki | `false` |
 | `OIDC_ENABLED` / `LDAP_ENABLED` | Turn on SSO / LDAP sign-in (requires HTTPS) | `false` |
 | `CHECK_UPDATES` | Let the dashboard check ghcr.io for new versions | `false` |
+| `SMTP_HOST` and other `SMTP_*` | Mail server; set it to enable email digests (see `.env.example`) | email off |
+| `TZ` | Server time zone; sets when digests go out | `UTC` |
 
 For SSO and LDAP details see the [Admin Guide](https://codingman.cc/JustWiki/page/45OdDUPI) in the documentation.
 

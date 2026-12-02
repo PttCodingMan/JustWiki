@@ -36,6 +36,11 @@ CREATE TABLE IF NOT EXISTS users (
     is_active         INTEGER NOT NULL DEFAULT 1,
     sessions_revoked_at INTEGER,
     email_trusted     INTEGER NOT NULL DEFAULT 1,
+    digest_frequency  TEXT NOT NULL DEFAULT 'off'
+                      CHECK (digest_frequency IN ('off', 'daily', 'weekly')),
+    digest_language   TEXT NOT NULL DEFAULT 'en',
+    digest_after_id   INTEGER NOT NULL DEFAULT 0,
+    digest_sent_at    TIMESTAMP,
     deleted_at        TIMESTAMP,
     created_at        TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
@@ -187,6 +192,12 @@ CREATE TABLE IF NOT EXISTS comments (
     page_id     INTEGER NOT NULL REFERENCES pages(id) ON DELETE CASCADE,
     user_id     INTEGER NOT NULL REFERENCES users(id),
     content     TEXT NOT NULL,
+    parent_id   INTEGER REFERENCES comments(id) ON DELETE CASCADE,
+    anchor_quote  TEXT,
+    anchor_prefix TEXT,
+    anchor_suffix TEXT,
+    resolved_at TIMESTAMP,
+    resolved_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
     created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );

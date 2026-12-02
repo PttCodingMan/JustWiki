@@ -1,5 +1,7 @@
+from typing import Optional
+
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 
 from app.auth import require_real_user
 from app.database import fetch_one_or_404, get_db, write_transaction
@@ -10,8 +12,32 @@ from app.routers.activity import log_activity
 router = APIRouter(prefix="/api/pages/{slug}/comments", tags=["comments"])
 
 
+# Long enough for a paragraph; the context on each side only has to tell
+# repeated phrases apart.
+MAX_QUOTE_LEN = 2000
+MAX_CONTEXT_LEN = 200
+
+
+class CommentAnchor(BaseModel):
+    """The quoted text an inline comment is about, as the reader selected it."""
+
+    quote: str = Field(max_length=MAX_QUOTE_LEN)
+    prefix: str = Field(default="", max_length=MAX_CONTEXT_LEN)
+    suffix: str = Field(default="", max_length=MAX_CONTEXT_LEN)
+
+    @field_validator("quote")
+    @classmethod
+    def _quote_not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("quote cannot be blank")
+        return value
+
+
 class CommentCreate(BaseModel):
     content: str
+    # Reply to this thread (its first comment); replies don't nest.
+    parent_id: Optional[int] = None
+    anchor: Optional[CommentAnchor] = None
 
 
 class CommentUpdate(BaseModel):
@@ -32,16 +58,44 @@ async def _own_comment(db, comment_id: int, page_id: int, user: dict):
     return row
 
 
-async def _comment_out(db, comment_id: int) -> dict:
-    rows = await db.execute_fetchall(
-        """SELECT c.id, c.page_id, c.user_id, c.content, c.created_at, c.updated_at,
-                  u.username, u.display_name
-           FROM comments c
-           LEFT JOIN users u ON u.id = c.user_id
-           WHERE c.id = ?""",
-        (comment_id,),
+_COMMENT_SELECT = """
+    SELECT c.id, c.page_id, c.user_id, c.content, c.created_at, c.updated_at,
+           c.parent_id, c.anchor_quote, c.anchor_prefix, c.anchor_suffix,
+           c.resolved_at, u.username, u.display_name,
+           COALESCE(NULLIF(r.display_name, ''), r.username) AS resolved_by_name
+    FROM comments c
+    LEFT JOIN users u ON u.id = c.user_id
+    LEFT JOIN users r ON r.id = c.resolved_by
+"""
+
+
+def _serialize(row) -> dict:
+    out = dict(row)
+    quote = out.pop("anchor_quote")
+    prefix = out.pop("anchor_prefix")
+    suffix = out.pop("anchor_suffix")
+    out["anchor"] = (
+        {"quote": quote, "prefix": prefix or "", "suffix": suffix or ""} if quote else None
     )
-    return dict(rows[0])
+    return out
+
+
+async def _comment_out(db, comment_id: int) -> dict:
+    rows = await db.execute_fetchall(f"{_COMMENT_SELECT} WHERE c.id = ?", (comment_id,))
+    return _serialize(rows[0])
+
+
+async def _thread_root(db, comment_id: int, page_id: int):
+    """The first comment of a thread on this page; 404 if missing, 400 if it is a reply."""
+    row = await fetch_one_or_404(
+        db, "SELECT id, page_id, parent_id FROM comments WHERE id = ?", (comment_id,),
+        "Comment not found"
+    )
+    if row["page_id"] != page_id:
+        raise HTTPException(status_code=404, detail="Comment not found on this page")
+    if row["parent_id"] is not None:
+        raise HTTPException(status_code=400, detail="Replies belong to a thread; use its first comment")
+    return row
 
 
 @router.get("")
@@ -64,17 +118,14 @@ async def list_comments(
     total = count_rows[0]["cnt"]
 
     rows = await db.execute_fetchall(
-        """SELECT c.id, c.page_id, c.user_id, c.content, c.created_at, c.updated_at,
-                  u.username, u.display_name
-           FROM comments c
-           LEFT JOIN users u ON u.id = c.user_id
+        f"""{_COMMENT_SELECT}
            WHERE c.page_id = ?
            ORDER BY c.created_at ASC, c.id ASC
            LIMIT ? OFFSET ?""",
         (page_id, per_page, offset),
     )
     return {
-        "comments": [dict(r) for r in rows],
+        "comments": [_serialize(r) for r in rows],
         "total": total,
         "page": page,
         "per_page": per_page,
@@ -97,11 +148,24 @@ async def create_comment(
     page_id = ctx.page["id"]
     page_title = ctx.page["title"]
 
+    if body.parent_id is not None:
+        if body.anchor is not None:
+            raise HTTPException(status_code=400, detail="A reply quotes nothing; anchor the thread instead")
+        await _thread_root(db, body.parent_id, page_id)
+    anchor = body.anchor
+
     comment_text = body.content.strip()
     async with write_transaction(db):
         cursor = await db.execute(
-            "INSERT INTO comments (page_id, user_id, content) VALUES (?, ?, ?)",
-            (page_id, user["id"], comment_text),
+            """INSERT INTO comments
+                   (page_id, user_id, content, parent_id, anchor_quote, anchor_prefix, anchor_suffix)
+               VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            (
+                page_id, user["id"], comment_text, body.parent_id,
+                anchor.quote if anchor else None,
+                anchor.prefix if anchor else None,
+                anchor.suffix if anchor else None,
+            ),
         )
         comment_id = cursor.lastrowid
         await log_activity(
@@ -167,3 +231,40 @@ async def delete_comment(
 
     async with write_transaction(db):
         await db.execute("DELETE FROM comments WHERE id = ?", (comment_id,))
+
+
+async def _set_resolved(comment_id: int, ctx: PageAccess, resolved: bool) -> dict:
+    db = await get_db()
+    await _thread_root(db, comment_id, ctx.page["id"])
+    async with write_transaction(db):
+        if resolved:
+            await db.execute(
+                "UPDATE comments SET resolved_at = CURRENT_TIMESTAMP, resolved_by = ? WHERE id = ?",
+                (ctx.user["id"], comment_id),
+            )
+        else:
+            await db.execute(
+                "UPDATE comments SET resolved_at = NULL, resolved_by = NULL WHERE id = ?",
+                (comment_id,),
+            )
+    return await _comment_out(db, comment_id)
+
+
+@router.post("/{comment_id}/resolve")
+async def resolve_thread(
+    slug: str,
+    comment_id: int,
+    _real=Depends(require_real_user),
+    ctx: PageAccess = Depends(page_dep("write")),
+):
+    return await _set_resolved(comment_id, ctx, True)
+
+
+@router.delete("/{comment_id}/resolve")
+async def reopen_thread(
+    slug: str,
+    comment_id: int,
+    _real=Depends(require_real_user),
+    ctx: PageAccess = Depends(page_dep("write")),
+):
+    return await _set_resolved(comment_id, ctx, False)

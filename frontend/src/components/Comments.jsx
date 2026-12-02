@@ -1,14 +1,40 @@
-import { useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import DOMPurify from 'dompurify'
 import useAuth from '../store/useAuth'
-import api from '../api/client'
-import useAsync from '../hooks/useAsync'
+import useComments, { groupThreads } from '../store/useComments'
 import { renderMentionsOnly } from '../lib/markdown'
 import MentionAutocomplete from './MentionAutocomplete'
 
-function CommentItem({ comment, currentUser, onDelete, onUpdate, pageSlug }) {
+const FLASH_MS = 1600
+
+const TEXTAREA = 'w-full p-2 border border-border rounded-lg text-sm focus:outline-none focus:border-primary resize-none bg-surface text-text'
+// min-h-6: WCAG 2.2 target size (24px) for these small text buttons.
+const ACTION = 'inline-flex items-center min-h-6 text-xs text-text-secondary hover:text-text'
+
+/** The passage an inline comment quotes, clipped from the page. */
+export function QuoteClip({ anchor, onClick, missing = false }) {
+  const { t } = useTranslation()
+  const body = <span className="quote-clip-text">{anchor.quote}</span>
+  if (!onClick) return <blockquote className="quote-clip">{body}</blockquote>
+  return (
+    <div>
+      <button
+        type="button"
+        className="quote-clip quote-clip-button"
+        onClick={onClick}
+        disabled={missing}
+        title={missing ? undefined : t('inlineComments.showInPage')}
+      >
+        {body}
+      </button>
+      {missing && <p className="quote-clip-note">{t('inlineComments.quoteMissing')}</p>}
+    </div>
+  )
+}
+
+function CommentItem({ comment, currentUser, onDelete, onUpdate, pageSlug, compact = false, children }) {
   const { t } = useTranslation()
   const [editing, setEditing] = useState(false)
   const [editContent, setEditContent] = useState(comment.content)
@@ -22,9 +48,10 @@ function CommentItem({ comment, currentUser, onDelete, onUpdate, pageSlug }) {
     if (ok !== false) setEditing(false)
   }
 
+  const avatar = compact ? 'w-7 h-7 text-xs' : 'w-9 h-9 text-sm'
   return (
-    <div className="flex gap-3.5 py-5">
-      <div className="w-9 h-9 rounded-full bg-primary-soft text-sidebar-active-text ring-1 ring-inset ring-primary/15 flex items-center justify-center text-sm font-semibold shrink-0">
+    <div className={`flex gap-3.5 ${compact ? 'py-3' : 'py-5'}`}>
+      <div className={`${avatar} rounded-full bg-primary-soft text-sidebar-active-text ring-1 ring-inset ring-primary/15 flex items-center justify-center font-semibold shrink-0`}>
         {((comment.display_name || comment.username) || '?')[0].toUpperCase()}
       </div>
       <div className="flex-1 min-w-0">
@@ -52,7 +79,7 @@ function CommentItem({ comment, currentUser, onDelete, onUpdate, pageSlug }) {
               onSubmit={handleSave}
               pageSlug={pageSlug}
               rows={3}
-              className="w-full p-2 border border-border rounded-lg text-sm focus:outline-none focus:border-primary resize-none bg-surface text-text"
+              className={TEXTAREA}
             />
             <div className="flex gap-2 mt-1">
               <button onClick={handleSave} className="text-xs px-3 py-1 bg-primary text-primary-text rounded hover:bg-primary-hover">{t('comments.save')}</button>
@@ -67,12 +94,15 @@ function CommentItem({ comment, currentUser, onDelete, onUpdate, pageSlug }) {
             }}
           />
         )}
-        {!editing && (isOwner || isAdmin) && (
-          <div className="flex gap-3 mt-1">
+        {!editing && (
+          <div className="flex flex-wrap gap-x-3 mt-0.5 empty:hidden">
+            {children}
             {isOwner && (
-              <button onClick={() => setEditing(true)} className="text-xs text-text-secondary hover:text-text">{t('comments.edit')}</button>
+              <button onClick={() => setEditing(true)} className={ACTION}>{t('comments.edit')}</button>
             )}
-            <button onClick={() => onDelete(comment.id)} className="text-xs text-text-secondary hover:text-red-500">{t('comments.delete')}</button>
+            {(isOwner || isAdmin) && (
+              <button onClick={() => onDelete(comment)} className="inline-flex items-center min-h-6 text-xs text-text-secondary hover:text-red-500">{t('comments.delete')}</button>
+            )}
           </div>
         )}
       </div>
@@ -80,58 +110,219 @@ function CommentItem({ comment, currentUser, onDelete, onUpdate, pageSlug }) {
   )
 }
 
-export default function Comments({ slug }) {
+function ReplyForm({ pageSlug, onPost, onCancel }) {
+  const { t } = useTranslation()
+  const [content, setContent] = useState('')
+  const [posting, setPosting] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const ref = useRef(null)
+  const errorId = useId()
+
+  useEffect(() => { ref.current?.focus() }, [])
+
+  const submit = async () => {
+    if (!content.trim() || posting) return
+    setPosting(true)
+    setFailed(false)
+    const ok = await onPost(content.trim())
+    setPosting(false)
+    if (ok) onCancel()
+    else setFailed(true)
+  }
+
+  return (
+    <div className="pb-4">
+      <MentionAutocomplete
+        value={content}
+        onChange={setContent}
+        onSubmit={submit}
+        pageSlug={pageSlug}
+        textareaRef={ref}
+        aria-label={t('comments.reply')}
+        aria-describedby={failed ? errorId : undefined}
+        placeholder={t('comments.replyPlaceholder')}
+        rows={2}
+        className={TEXTAREA}
+      />
+      {failed && (
+        <p id={errorId} role="alert" className="mt-1 text-sm text-red-600 dark:text-red-400">{t('comments.postFailed')}</p>
+      )}
+      <div className="flex justify-end gap-2 mt-2">
+        <button type="button" onClick={onCancel} className="text-xs px-3 py-1 text-text-secondary hover:text-text">{t('comments.cancel')}</button>
+        <button
+          type="button"
+          onClick={submit}
+          disabled={posting || !content.trim()}
+          className="text-xs px-3 py-1 bg-primary text-primary-text rounded hover:bg-primary-hover disabled:opacity-50"
+        >
+          {posting ? t('comments.posting') : t('comments.postReply')}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function Thread({ thread, slug, user, canWrite, placed, flashing, freshlyResolved, onDelete, onUpdate, onReply, onResolve, onShowQuote, threadRef }) {
+  const { t } = useTranslation()
+  const [replying, setReplying] = useState(false)
+  const { root, replies } = thread
+  const resolved = Boolean(root.resolved_at)
+  const itemProps = { currentUser: user, onDelete, onUpdate, pageSlug: slug }
+
+  return (
+    <div
+      ref={threadRef}
+      data-thread-id={root.id}
+      className={`comment-thread${resolved ? ' is-resolved' : ''}${flashing ? ' is-flashing' : ''}`}
+    >
+      {resolved && (
+        <div className="comment-thread-resolved">
+          <span className={`resolved-stamp${freshlyResolved ? ' is-fresh' : ''}`}>{t('comments.resolvedStamp')}</span>
+          {root.resolved_by_name && (
+            <span className="text-xs text-text-tertiary">{t('comments.resolvedBy', { name: root.resolved_by_name })}</span>
+          )}
+        </div>
+      )}
+      {root.anchor && (
+        <div className="pt-5">
+          {/* Resolved threads no longer mark the page, so their quote is just a record. */}
+          {resolved
+            ? <QuoteClip anchor={root.anchor} />
+            : <QuoteClip anchor={root.anchor} missing={!placed} onClick={() => onShowQuote(root.id)} />}
+        </div>
+      )}
+      <CommentItem comment={root} {...itemProps}>
+        {canWrite && !resolved && (
+          <button onClick={() => setReplying(true)} className={ACTION}>{t('comments.reply')}</button>
+        )}
+        {canWrite && (
+          <button onClick={() => onResolve(root.id, !resolved)} className={ACTION}>
+            {resolved ? t('comments.reopen') : t('comments.resolve')}
+          </button>
+        )}
+      </CommentItem>
+      {(replies.length > 0 || replying) && (
+        <div className="comment-replies">
+          {replies.map((r) => <CommentItem key={r.id} comment={r} compact {...itemProps} />)}
+          {replying && (
+            <ReplyForm pageSlug={slug} onPost={(content) => onReply(root.id, content)} onCancel={() => setReplying(false)} />
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+export default function Comments({ slug, canWrite = false }) {
   const { t } = useTranslation()
   const { user } = useAuth()
+  const comments = useComments((s) => s.comments)
+  const total = useComments((s) => s.total)
+  const loaded = useComments((s) => s.loaded)
+  const placed = useComments((s) => s.placed)
+  const focusRequest = useComments((s) => s.focusRequest)
+  const { load, post, update, remove, setResolved, focus } = useComments.getState()
   const [newComment, setNewComment] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [actionError, setActionError] = useState('')
-  // Reloads after a post/edit/delete keep showing the current list.
-  const { data, loading: fetching, reload: loadComments } = useAsync(
-    () => api.get(`/pages/${slug}/comments`).then((res) => res.data), [slug],
-  )
-  const loading = fetching && !data
-  const comments = data?.comments || []
-  const total = data?.total || 0
+  const [showResolved, setShowResolved] = useState(false)
+  const [flashId, setFlashId] = useState(null)
+  // The stamp lands with motion only on the thread just resolved here.
+  const [freshlyResolvedId, setFreshlyResolvedId] = useState(null)
+  const threadEls = useRef(new Map())
+
+  useEffect(() => { load(slug) }, [slug, load])
+
+  const threads = useMemo(() => groupThreads(comments), [comments])
+  const openThreads = threads.filter((th) => !th.root.resolved_at)
+  const resolvedThreads = threads.filter((th) => th.root.resolved_at)
+
+  // A click on a marked passage in the page brings its thread into view.
+  // Each request is handled once; the list reloading must not replay it.
+  const handledFocus = useRef(null)
+  useEffect(() => {
+    if (focusRequest?.target !== 'thread' || handledFocus.current === focusRequest) return
+    const target = threads.find((th) => th.root.id === focusRequest.id)
+    if (!target) return
+    handledFocus.current = focusRequest
+    if (target.root.resolved_at) setShowResolved(true)
+    setFlashId(focusRequest.id)
+  }, [focusRequest, threads])
+
+  useEffect(() => {
+    if (flashId == null) return
+    const timer = setTimeout(() => setFlashId(null), FLASH_MS)
+    return () => clearTimeout(timer)
+  }, [flashId])
+
+  useEffect(() => {
+    if (flashId == null) return
+    threadEls.current.get(flashId)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  }, [flashId, showResolved])
+
+  const attempt = async (fn, failure) => {
+    setActionError('')
+    try {
+      await fn()
+      return true
+    } catch {
+      setActionError(t(failure))
+      return false
+    }
+  }
 
   const handleSubmit = async (e) => {
     e.preventDefault()
     if (!newComment.trim() || submitting) return
     setSubmitting(true)
-    setActionError('')
-    try {
-      await api.post(`/pages/${slug}/comments`, { content: newComment.trim() })
-      setNewComment('')
-      loadComments()
-    } catch {
-      // Keep the draft in the textarea so the user doesn't lose it.
-      setActionError(t('comments.postFailed'))
-    }
+    // Keep the draft in the textarea on failure so the user doesn't lose it.
+    if (await attempt(() => post({ content: newComment.trim() }), 'comments.postFailed')) setNewComment('')
     setSubmitting(false)
   }
 
-  const handleDelete = async (commentId) => {
-    if (!confirm(t('comments.confirmDelete'))) return
-    setActionError('')
-    try {
-      await api.delete(`/pages/${slug}/comments/${commentId}`)
-      loadComments()
-    } catch {
-      setActionError(t('comments.deleteFailed'))
-    }
+  const handleDelete = async (comment) => {
+    const hasReplies = threads.some((th) => th.root.id === comment.id && th.replies.length > 0)
+    if (!confirm(t(hasReplies ? 'comments.confirmDeleteThread' : 'comments.confirmDelete'))) return
+    await attempt(() => remove(comment.id), 'comments.deleteFailed')
   }
 
-  const handleUpdate = async (commentId, content) => {
-    setActionError('')
+  const handleUpdate = (id, content) => attempt(() => update(id, content), 'comments.updateFailed')
+  // The reply form shows its own failure next to the field.
+  const handleReply = async (parentId, content) => {
     try {
-      await api.put(`/pages/${slug}/comments/${commentId}`, { content })
-      loadComments()
+      await post({ content, parent_id: parentId })
       return true
     } catch {
-      setActionError(t('comments.updateFailed'))
       return false
     }
   }
+  const handleResolve = async (id, resolved) => {
+    if (await attempt(() => setResolved(id, resolved), 'comments.resolveFailed')) {
+      setFreshlyResolvedId(resolved ? id : null)
+    }
+  }
+
+  const renderThread = (thread) => (
+    <Thread
+      key={thread.root.id}
+      thread={thread}
+      slug={slug}
+      user={user}
+      canWrite={canWrite}
+      placed={placed.includes(thread.root.id)}
+      flashing={flashId === thread.root.id}
+      freshlyResolved={freshlyResolvedId === thread.root.id}
+      onDelete={handleDelete}
+      onUpdate={handleUpdate}
+      onReply={handleReply}
+      onResolve={handleResolve}
+      onShowQuote={(id) => focus(id, 'quote')}
+      threadRef={(el) => {
+        if (el) threadEls.current.set(thread.root.id, el)
+        else threadEls.current.delete(thread.root.id)
+      }}
+    />
+  )
 
   return (
     <section className="pt-10 border-t border-hairline">
@@ -139,22 +330,29 @@ export default function Comments({ slug }) {
         {total > 0 ? t('comments.titleCount', { count: total }) : t('comments.title')}
       </h3>
 
-      {loading ? (
+      {!loaded ? (
         <div className="text-sm text-text-secondary">{t('common.loading')}</div>
       ) : (
         <>
-          {comments.length > 0 && (
-            <div className="divide-y divide-hairline mb-6">
-              {comments.map((c) => (
-                <CommentItem
-                  key={c.id}
-                  comment={c}
-                  currentUser={user}
-                  onDelete={handleDelete}
-                  onUpdate={handleUpdate}
-                  pageSlug={slug}
-                />
-              ))}
+          {openThreads.length > 0 && (
+            <div className="divide-y divide-hairline mb-6">{openThreads.map(renderThread)}</div>
+          )}
+
+          {resolvedThreads.length > 0 && (
+            <div className="mb-6">
+              <button
+                type="button"
+                onClick={() => setShowResolved((v) => !v)}
+                aria-expanded={showResolved}
+                className="resolved-toggle"
+              >
+                {showResolved
+                  ? t('comments.hideResolved')
+                  : t('comments.showResolved', { count: resolvedThreads.length })}
+              </button>
+              {showResolved && (
+                <div className="divide-y divide-hairline mt-2">{resolvedThreads.map(renderThread)}</div>
+              )}
             </div>
           )}
 

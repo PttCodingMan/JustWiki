@@ -59,6 +59,8 @@ sequenceDiagram
     Wiki-->>User: Saved
 ```
 
+All diagram types, layouts and more examples: [[mermaid|Mermaid Diagrams]]
+
 ## Mindmaps, timelines and fishbones
 
 A code block tagged `mindmap` draws a Markdown outline as a diagram: a mindmap, an org chart, a timeline, a fishbone and five more layouts. See [[mindmap|Mindmaps]] for the syntax and examples.

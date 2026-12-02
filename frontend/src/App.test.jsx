@@ -41,6 +41,7 @@ vi.mock('./pages/Trash', () => stub('Trash'))
 vi.mock('./pages/Reviews', () => stub('Reviews'))
 vi.mock('./pages/PublicPageView', () => stub('PublicPageView'))
 vi.mock('./pages/PageOrPublicView', () => stub('PageOrPublicView'))
+vi.mock('./pages/Unsubscribe', () => stub('Unsubscribe'))
 
 import App from './App'
 
@@ -132,6 +133,13 @@ describe('App routes for signed-in users', () => {
     unmount()
     renderAt('/dashboard')
     expect(screen.getByTestId('screen')).toHaveTextContent('Dashboard')
+  })
+
+  it('serves the digest unsubscribe page without signing in', () => {
+    auth.user = null
+    renderAt('/unsubscribe?token=abc')
+    expect(screen.getByTestId('screen')).toHaveTextContent('Unsubscribe')
+    expect(screen.queryByTestId('layout')).not.toBeInTheDocument()
   })
 
   it('serves the legacy public link outside the auth gate', () => {
