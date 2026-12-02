@@ -1,6 +1,9 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render as rtlRender, screen, fireEvent } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import TocDrawer from './TocDrawer'
+
+const render = (ui) => rtlRender(ui, { wrapper: MemoryRouter })
 
 const headings = [{ id: 'intro', text: 'Intro', level: 2 }]
 
