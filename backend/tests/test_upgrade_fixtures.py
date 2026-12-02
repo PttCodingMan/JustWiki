@@ -22,6 +22,7 @@ from app.config import settings
 from app.database import close_db
 from app.main import app
 from app.migrations import MIGRATIONS
+from app.services.acl import invalidate_readable_cache
 
 FIXTURES = Path(__file__).parent / "fixtures" / "upgrade"
 VERSIONS = sorted((p.name for p in FIXTURES.iterdir() if p.is_dir()), key=lambda v: tuple(map(int, v[1:].split("."))))
@@ -69,8 +70,10 @@ async def upgraded_db(request, tmp_path, monkeypatch):
     shutil.copytree(src / "media", data / "media")
     before = _snapshot(data / "just-wiki.db")
 
-    # conftest 綁定的是共用測試資料庫；換成這份副本前先關掉連線池
+    # conftest 綁定的是共用測試資料庫；換成這份副本前先關掉連線池，
+    # 可讀頁面快取以 user id 為鍵，也要清掉，否則會沿用上一個資料庫的結果
     await close_db()
+    invalidate_readable_cache()
     monkeypatch.setattr(settings, "DB_PATH", str(data / "just-wiki.db"))
     monkeypatch.setattr(settings, "MEDIA_DIR", str(data / "media"))
     monkeypatch.setattr(settings, "DATA_DIR", str(data))
@@ -141,7 +144,7 @@ async def test_page_content_and_history_survive(upgraded_db):
                 # 內建說明頁的文字屬於 app 自己，遷移會刻意改寫（舊內容另存成一個版本）
                 continue
             assert new["version"] == old["version"], pid
-            assert same_content(new["content_md"], old["content_md"], old["page_type"] == "mindmap"), pid
+            assert same_content(new["content_md"], old["content_md"], old.get("page_type") == "mindmap"), pid
 
         assert after["versions"].keys() >= before["versions"].keys()
         for vid, old in before["versions"].items():
@@ -150,7 +153,7 @@ async def test_page_content_and_history_survive(upgraded_db):
                 assert new[col] == old[col], (vid, col)
             page = before["pages"][old["page_id"]]
             if old["page_id"] in user_pages:
-                assert same_content(new["content_md"], old["content_md"], page["page_type"] == "mindmap"), vid
+                assert same_content(new["content_md"], old["content_md"], page.get("page_type") == "mindmap"), vid
         first_added: dict[int, dict] = {}
         for vid in sorted(after["versions"].keys() - before["versions"].keys()):
             added = after["versions"][vid]
@@ -159,7 +162,7 @@ async def test_page_content_and_history_survive(upgraded_db):
         for pid, added in first_added.items():
             # 第一個新增的版本就是遷移改寫前的內容（之後的遷移可能再疊加改寫）
             old = before["pages"][pid]
-            assert same_content(added["content_md"], old["content_md"], old["page_type"] == "mindmap"), pid
+            assert same_content(added["content_md"], old["content_md"], old.get("page_type") == "mindmap"), pid
 
         # 連結改用新 slug 後仍指向同一頁
         assert after["backlinks"] >= before["backlinks"]
