@@ -396,10 +396,12 @@ function AutoBackup() {
       aria-label={label}
       value={form[key]}
       onChange={(e) => setForm((prev) => ({ ...prev, [key]: e.target.value }))}
-      className={`w-16 mx-1 !px-2 !py-1.5 text-center tabular-nums ${INPUT}`}
+      className={`w-16 mx-1 !px-2 text-center tabular-nums ${INPUT}`}
     />
   )
-  const messageClass = (m) => (m.type === 'success' ? 'text-sm text-green-600 dark:text-green-400' : 'text-sm text-red-600 dark:text-red-400')
+  const messageClass = (m) => (m.type === 'success' ? 'text-sm text-green-700 dark:text-green-400' : 'text-sm text-red-600 dark:text-red-400')
+  const messageRole = (m) => (m.type === 'success' ? 'status' : 'alert')
+  const dropping = status.backups.length - Number(form.keep)
 
   return (
     <section aria-labelledby="auto-backup-title" className="space-y-5">
@@ -412,7 +414,7 @@ function AutoBackup() {
           <button type="button" onClick={handleRun} disabled={busy} className={BTN}>
             {busy ? t('admin.backup.auto.running') : t('admin.backup.auto.runNow')}
           </button>
-          {runMessage && <span role="status" className={messageClass(runMessage)}>{runMessage.text}</span>}
+          {runMessage && <span role={messageRole(runMessage)} className={messageClass(runMessage)}>{runMessage.text}</span>}
         </div>
       </div>
 
@@ -437,6 +439,11 @@ function AutoBackup() {
               ]}
             />
           </p>
+          {Number(form.keep) >= 1 && dropping > 0 && (
+            <p className="backup-note backup-note-warning">
+              {t('admin.backup.auto.keepDrops', { count: dropping })}
+            </p>
+          )}
           <div>
             <label htmlFor="backup-dir" className="block text-sm font-medium text-text mb-1">
               {t('admin.backup.auto.dir')}
@@ -456,7 +463,7 @@ function AutoBackup() {
               className={`w-full font-mono ${INPUT}${dirError ? ' !border-red-500' : ''}`}
             />
             {dirError && (
-              <p id="backup-dir-error" className="text-sm text-red-600 dark:text-red-400 mt-1">{dirError}</p>
+              <p id="backup-dir-error" role="alert" className="text-sm text-red-600 dark:text-red-400 mt-1">{dirError}</p>
             )}
             <p id="backup-dir-hint" className="text-xs text-text-secondary mt-1">
               {t('admin.backup.auto.dirHint')}
@@ -464,10 +471,10 @@ function AutoBackup() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <button type="submit" disabled={saving} className={BTN_SM_ALT}>
+            <button type="submit" disabled={saving} className={`${BTN_SM_ALT} disabled:opacity-50`}>
               {saving ? t('admin.backup.auto.saving') : t('admin.backup.auto.save')}
             </button>
-            {saveMessage && <span role="status" className={messageClass(saveMessage)}>{saveMessage.text}</span>}
+            {saveMessage && <span role={messageRole(saveMessage)} className={messageClass(saveMessage)}>{saveMessage.text}</span>}
           </div>
         </form>
         <div>

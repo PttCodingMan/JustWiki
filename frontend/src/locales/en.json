@@ -263,7 +263,7 @@
         "history": "Backups",
         "historyCount_one": "{{count}} backup",
         "historyCount_other": "{{count}} backups",
-        "empty": "No backups in this folder yet.",
+        "empty": "No backups in this folder yet. Back up now to make the first one.",
         "download": "Download",
         "downloadLabel": "Download the backup from {{date}}",
         "warnings": {
@@ -283,6 +283,8 @@
         "schedule": "Every <0/> hours, keeping the latest <1/>",
         "intervalLabel": "Hours between backups",
         "keepLabel": "Backups to keep",
+        "keepDrops_one": "The next backup deletes the oldest backup.",
+        "keepDrops_other": "The next backup deletes the oldest {{count}}.",
         "dir": "Backup folder",
         "dirHint": "An absolute path on the server. Leave empty to use the default:",
         "saving": "Saving...",

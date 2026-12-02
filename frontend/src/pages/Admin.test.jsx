@@ -654,7 +654,7 @@ describe('Scheduled backups', () => {
 
   it('says when there are no backups yet', async () => {
     await renderAdmin()
-    expect(await card().findByText('No backups in this folder yet.')).toBeInTheDocument()
+    expect(await card().findByText('No backups in this folder yet. Back up now to make the first one.')).toBeInTheDocument()
   })
 
   it('backs up now, disabling the button until the new backup is listed', async () => {
@@ -701,6 +701,27 @@ describe('Scheduled backups', () => {
       enabled: false, interval_hours: 6, keep: 3, dir: '/mnt/nas/wiki',
     })
     expect(el.getByText('Scheduled backups are off.')).toBeInTheDocument()
+  })
+
+  it('warns before a lower limit drops the oldest backups', async () => {
+    const third = { name: 'just-wiki-backup-20261130T030000Z.zip', size: 1024, created_at: '2026-11-30T03:00:00+00:00' }
+    getRoutes['/backup/auto'] = autoBackupStatus({ backups: [...backups, third], keep: 7 })
+    await renderAdmin()
+    const keep = await card().findByRole('spinbutton', { name: 'Backups to keep' })
+    expect(card().queryByText(/oldest/)).not.toBeInTheDocument()
+    fireEvent.change(keep, { target: { value: '1' } })
+    expect(card().getByText('The next backup deletes the oldest 2.')).toBeInTheDocument()
+    fireEvent.change(keep, { target: { value: '2' } })
+    expect(card().getByText('The next backup deletes the oldest backup.')).toBeInTheDocument()
+    fireEvent.change(keep, { target: { value: '3' } })
+    expect(card().queryByText(/oldest/)).not.toBeInTheDocument()
+  })
+
+  it('reports failures as alerts', async () => {
+    api.post.mockRejectedValue(apiError({ code: 'backup_failed', message: 'Disk full' }, 500))
+    await renderAdmin()
+    fireEvent.click(await card().findByRole('button', { name: 'Back up now' }))
+    expect(await card().findByRole('alert')).toHaveTextContent('Backup failed: Disk full')
   })
 
   it('explains a folder the server refused', async () => {

@@ -259,7 +259,7 @@
         "nextSoon": "다음 백업은 몇 분 안에 시작합니다",
         "history": "백업 목록",
         "historyCount_other": "{{count}}개",
-        "empty": "이 폴더에는 아직 백업이 없습니다.",
+        "empty": "이 폴더에는 아직 백업이 없습니다. \"지금 백업\"으로 첫 백업을 만드세요.",
         "download": "다운로드",
         "downloadLabel": "{{date}} 백업 다운로드",
         "warnings": {
@@ -279,6 +279,7 @@
         "schedule": "<0/>시간마다 백업하고 최근 <1/>개를 보관",
         "intervalLabel": "백업 간격(시간)",
         "keepLabel": "보관할 개수",
+        "keepDrops_other": "다음 백업 때 가장 오래된 {{count}}개가 삭제됩니다.",
         "dir": "백업 폴더",
         "dirHint": "서버의 절대 경로입니다. 비워 두면 기본 경로를 사용합니다:",
         "saving": "저장 중…",

@@ -2502,11 +2502,7 @@ mark {
   line-height: 1.2;
   color: var(--color-text);
 }
-.backup-ledger-scroll {
-  border-radius: 0.5rem;
-  outline-offset: 2px;
-}
-.backup-ledger-scroll:focus-visible { outline: 2px solid var(--color-primary); }
+.backup-ledger-scroll { border-radius: 0.5rem; }
 .backup-ledger {
   /* 各列用 subgrid 共用同一組欄寬，大小不同的檔案也會上下對齊 */
   display: grid;

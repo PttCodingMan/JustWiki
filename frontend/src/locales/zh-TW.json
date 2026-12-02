@@ -259,7 +259,7 @@
         "nextSoon": "下一份幾分鐘內就會開始",
         "history": "備份紀錄",
         "historyCount_other": "共 {{count}} 份",
-        "empty": "這個資料夾裡還沒有備份。",
+        "empty": "這個資料夾裡還沒有備份。按「立即備份」建立第一份。",
         "download": "下載",
         "downloadLabel": "下載 {{date}} 的備份",
         "warnings": {
@@ -279,6 +279,7 @@
         "schedule": "每 <0/> 小時備份一次，保留最近 <1/> 份",
         "intervalLabel": "備份間隔（小時）",
         "keepLabel": "保留份數",
+        "keepDrops_other": "下一次備份後，會刪掉最舊的 {{count}} 份。",
         "dir": "備份資料夾",
         "dirHint": "伺服器上的絕對路徑。留空則使用預設路徑：",
         "saving": "儲存中…",
