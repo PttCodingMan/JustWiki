@@ -29,7 +29,7 @@ Leave a field blank to restore the built-in default.
 
 ## Groups
 
-Create groups and add members, then grant a whole group access in page permissions. With LDAP, `LDAP_SYNC_GROUPS=true` syncs groups from the directory.
+Create groups and add members, then grant a whole group access in page permissions. With LDAP, `LDAP_SYNC_GROUPS=true` syncs groups from the directory. A group that is the only entry in some page's permissions can't be deleted until those pages get other permissions: deleting it would leave them open to everyone.
 
 ## Templates
 
@@ -75,6 +75,30 @@ After you set up SMTP in `.env` (see the server settings reference below) and re
 Digests are off by default; each person turns theirs on in **Profile**.
 
 ## Backup & Restore
+
+**Scheduled backups**: by default JustWiki backs up every 24 hours and keeps the latest 7, in `data/backups/`. They are the same `.zip` as **Download Backup**, so any of them can be restored. Under Admin → Backup & Restore you can:
+
+- Turn scheduled backups on or off and change the interval and how many to keep
+- Change the backup folder (an absolute path on the server); it is checked for write access before saving
+- Click **Back up now** for an immediate backup, or download any backup from the list
+
+When there are more backups than it keeps, JustWiki deletes only files it named itself (`just-wiki-backup-….zip`); anything else in the folder is left alone.
+
+**Pre-upgrade backup**: when a new version starts and has database migrations to run, it first writes `just-wiki-before-<new version>-<time>.zip` to the backup folder, then migrates. Rotation never deletes this file. If it can't be written, nothing is migrated and the server doesn't start; the log says why and what to do. To go back to the previous version, switch the image back and restore from this backup (steps under "Upgrading" in [[install|Installation]]).
+
+:::tip
+A backup on the same disk as the database is lost with it if the disk fails, and the admin page says so. Mount another disk or a NAS into the container and point the backup folder at it:
+
+```yaml
+services:
+  justwiki:
+    volumes:
+      - ./data:/app/data
+      - /mnt/nas/justwiki-backups:/backups
+```
+
+After recreating the container, set the backup folder to `/backups` on the admin page. The admin page also warns when the folder is not on a mounted volume, because such a folder disappears when the container is recreated.
+:::
 
 **Back up from the web UI**: Admin → Backup & Restore → **Download Backup** gives you a `.zip` with the database and every media file.
 

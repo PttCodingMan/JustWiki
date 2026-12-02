@@ -5,6 +5,7 @@ import useAuth from '../store/useAuth'
 import useSettings from '../store/useSettings'
 import api from '../api/client'
 import AppFooter from '../components/AppFooter'
+import { isAppPath } from '../lib/appRoutes'
 import PasswordInput from '../components/PasswordInput'
 
 // Only same-origin paths are allowed as a post-login destination. Refuse
@@ -38,6 +39,7 @@ function LoginNote({ title, subtitle, compact = false }) {
 const SSO_ERROR_CODES = new Set([
   'not_invited',
   'domain_not_allowed',
+  'email_not_verified',
   'email_not_allowed',
   'group_not_allowed',
   'github_no_email',
@@ -88,7 +90,11 @@ export default function Login() {
     setError('')
     try {
       await login(username, password)
-      navigate(safeRedirect(searchParams.get('redirect')))
+      const target = safeRedirect(searchParams.get('redirect'))
+      // A path the SPA doesn't route (an old wiki URL) is answered by the
+      // server, which only redirects it for a signed-in reader.
+      if (isAppPath(target)) navigate(target)
+      else window.location.assign(target)
     } catch {
       setError(t('common.invalidCredentials'))
     }

@@ -1,10 +1,16 @@
 import re
 
+from app.services.markdown_text import MAX_WIKILINK_BODY
+
+# Same body rule as the renderer (markdown_text.WIKILINK_BODY_RE): no brackets
+# or line breaks, bounded length, so each attempt stops at the next `[`.
+_BODY = rf'([^\[\]|\n]{{1,{MAX_WIKILINK_BODY}}})(?:\|[^\[\]\n]{{0,{MAX_WIKILINK_BODY}}})?\]\]'
+
 # Match [[slug]] or [[slug|display text]] — but NOT ![[slug]] (transclusion)
-WIKILINK_RE = re.compile(r'(?<!!)\[\[([^\]|]+)(?:\|[^\]]+)?\]\]')
+WIKILINK_RE = re.compile(r'(?<!!)\[\[' + _BODY)
 
 # Match ![[slug]] or ![[slug|heading]] (transclusion)
-TRANSCLUSION_RE = re.compile(r'!\[\[([^\]|]+)(?:\|[^\]]+)?\]\]')
+TRANSCLUSION_RE = re.compile(r'!\[\[' + _BODY)
 
 
 def extract_wikilink_slugs(content_md: str) -> set[str]:

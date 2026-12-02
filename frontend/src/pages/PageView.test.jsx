@@ -81,6 +81,7 @@ vi.mock('../api/client', () => ({
   },
 }))
 
+import api from '../api/client'
 import PageView from './PageView'
 import useComments from '../store/useComments'
 
@@ -352,5 +353,41 @@ describe('PageView — inline comments', () => {
     renderAt('hello')
     await screen.findByTestId('md-viewer')
     expect(viewer.props.onQuoteSelect).toBeUndefined()
+  })
+})
+
+describe('PageView — who is editing', () => {
+  beforeEach(() => {
+    api.get.mockClear()
+    currentPage = {
+      id: 1, slug: 'hello', title: 'Hello', content_md: 'x', view_count: 0,
+      updated_at: '2026-04-01T00:00:00Z', author_name: 'Alice', version: 1,
+      is_public: false, effective_permission: 'admin',
+    }
+  })
+
+  it('names the people editing the page', async () => {
+    api.get.mockImplementation(async (url) => {
+      if (url === '/pages/hello/editors') {
+        return { data: { editors: [{ id: 2, username: 'bob', display_name: 'Bob', since: '2026-12-02T03:00:00+00:00' }] } }
+      }
+      if (url.endsWith('/backlinks')) return { data: [] }
+      if (url.endsWith('/watch')) return { data: { watching: false, watcher_count: 0 } }
+      return { data: {} }
+    })
+    renderAt('hello')
+    expect(await screen.findByText('Bob is editing')).toBeInTheDocument()
+  })
+
+  it('does not ask for guests', async () => {
+    const realUser = authStore.user
+    authStore.user = { id: 0, role: 'viewer', anonymous: true }
+    try {
+      renderAt('hello')
+      await screen.findByText('Hello', { selector: 'h1' })
+      expect(api.get).not.toHaveBeenCalledWith('/pages/hello/editors')
+    } finally {
+      authStore.user = realUser
+    }
   })
 })

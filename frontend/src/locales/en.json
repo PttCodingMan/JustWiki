@@ -251,7 +251,52 @@
       "restoring": "Restoring...",
       "confirmReplace": "This will replace all data. Are you sure?",
       "restoreSuccess": "Backup restored successfully. Reloading...",
-      "restoreFailed": "Restore failed"
+      "restoreFailed": "Restore failed",
+      "auto": {
+        "title": "Scheduled backups",
+        "off": "Scheduled backups are off.",
+        "noneYet": "No backups yet. The first one is made within a few minutes.",
+        "lastSuccess": "Last backup {{relative}}",
+        "justNow": "just now",
+        "next": "Next one {{relative}}",
+        "nextSoon": "Next one within a few minutes",
+        "history": "Backups",
+        "historyCount_one": "{{count}} backup",
+        "historyCount_other": "{{count}} backups",
+        "empty": "No backups in this folder yet. Back up now to make the first one.",
+        "download": "Download",
+        "downloadLabel": "Download the backup from {{date}}",
+        "warnings": {
+          "same_disk": "This folder is on the same disk as the database, so a failed disk takes both. Point it at another disk or a NAS.",
+          "not_on_volume": "This folder is not on a mounted volume, so recreating the container deletes the backups. Mount a folder into the container first, then point the path at it."
+        },
+        "lastError": "The last backup failed {{relative}}: {{message}}",
+        "listError": "Can't read the backup folder: {{message}}",
+        "loadFailed": "Couldn't load backup settings",
+        "saved": "Backup settings saved",
+        "saveFailed": "Saving failed",
+        "ran": "Backup created",
+        "runFailed": "Backup failed",
+        "running": "Backing up...",
+        "runNow": "Back up now",
+        "enabled": "Back up on a schedule",
+        "schedule": "Every <0/> hours, keeping the latest <1/>",
+        "intervalLabel": "Hours between backups",
+        "keepLabel": "Backups to keep",
+        "keepDrops_one": "The next backup deletes the oldest backup.",
+        "keepDrops_other": "The next backup deletes the oldest {{count}}.",
+        "dir": "Backup folder",
+        "dirHint": "An absolute path on the server. Leave empty to use the default:",
+        "saving": "Saving...",
+        "save": "Save backup settings",
+        "errors": {
+          "dir_not_absolute": "Enter an absolute path, such as /backups.",
+          "dir_not_writable": "Can't write to this folder: {{message}}",
+          "dir_inside_media": "The backup folder can't be inside the media folder.",
+          "backup_failed": "Backup failed: {{message}}",
+          "backup_running": "A backup is already running."
+        }
+      }
     },
     "export": {
       "title": "Site Export",
@@ -552,13 +597,15 @@
     "toolbar": "Editing",
     "status": {
       "unsaved": "Unsaved changes",
-      "clean": "No changes yet"
+      "clean": "No changes yet",
+      "draftSaved": "Draft saved",
+      "unsynced": "Draft not synced"
     },
     "publicWarning": "This page is publicly accessible. Any edit will be visible to the world.",
     "shortcutHint": "Press Ctrl+S to save · Type / for commands",
     "draft": {
       "title": "Unsaved draft found",
-      "detail": "This browser has unsaved changes from {{time}}.",
+      "detail": "You left unsaved changes on {{time}}.",
       "stale": "The page has changed since (draft is based on v{{draftVersion}}, current is v{{currentVersion}}), so saving will ask you to resolve the conflict.",
       "restore": "Restore draft",
       "discard": "Discard draft"
@@ -643,6 +690,7 @@
     "revert": "Revert",
     "revertTitle": "Revert to this version",
     "selectTwo": "Select two versions to compare",
+    "tooLarge": "These versions are too large to compare.",
     "diffOldHeader": "Version {{v}} (old)",
     "diffNewHeader": "Version {{v}} (new)",
     "confirmTitle": "Revert to v{{v}}?",
@@ -897,6 +945,7 @@
     "ssoErrors": {
       "not_invited": "This wiki is invitation-only. Ask an admin to add your email.",
       "domain_not_allowed": "Your email domain is not allowed here.",
+      "email_not_verified": "Your sign-in provider has not verified this email address.",
       "email_not_allowed": "Your email is not on the invite list.",
       "group_not_allowed": "Your account is missing a required group membership.",
       "github_no_email": "Your GitHub account has no verified primary email. Set one to public or verified first.",
@@ -985,5 +1034,14 @@
     "showInPage": "Show in page",
     "quoteMissing": "The quoted text is no longer on the page",
     "openThread": "Open comments on “{{quote}}”"
+  },
+  "presence": {
+    "otherEditors": "Other editors",
+    "alsoEditing_one": "{{names}} is also editing this page",
+    "alsoEditing_other": "{{names}} are also editing this page",
+    "since": "(since {{time}})",
+    "conflictHint": "You can both keep writing. Whoever saves second will be asked to resolve the conflict.",
+    "isEditing_one": "{{names}} is editing",
+    "isEditing_other": "{{names}} are editing"
   }
 }

@@ -248,7 +248,50 @@
       "restoring": "복원 중…",
       "confirmReplace": "현재 데이터를 모두 대체합니다. 진행할까요?",
       "restoreSuccess": "백업을 복원했습니다. 페이지를 새로 고칩니다…",
-      "restoreFailed": "복원에 실패했습니다"
+      "restoreFailed": "복원에 실패했습니다",
+      "auto": {
+        "title": "자동 백업",
+        "off": "자동 백업이 꺼져 있습니다.",
+        "noneYet": "아직 백업이 없습니다. 몇 분 안에 첫 백업을 만듭니다.",
+        "lastSuccess": "마지막 백업: {{relative}}",
+        "justNow": "방금",
+        "next": "다음 백업: {{relative}}",
+        "nextSoon": "다음 백업은 몇 분 안에 시작합니다",
+        "history": "백업 목록",
+        "historyCount_other": "{{count}}개",
+        "empty": "이 폴더에는 아직 백업이 없습니다. \"지금 백업\"으로 첫 백업을 만드세요.",
+        "download": "다운로드",
+        "downloadLabel": "{{date}} 백업 다운로드",
+        "warnings": {
+          "same_disk": "이 폴더는 데이터베이스와 같은 디스크에 있어 디스크가 고장 나면 둘 다 잃습니다. 다른 디스크나 NAS를 지정하세요.",
+          "not_on_volume": "이 폴더는 마운트된 볼륨에 있지 않아 컨테이너를 다시 만들면 백업이 사라집니다. 먼저 폴더를 컨테이너에 마운트한 뒤 그 경로를 지정하세요."
+        },
+        "lastError": "마지막 백업이 실패했습니다({{relative}}): {{message}}",
+        "listError": "백업 폴더를 읽을 수 없습니다: {{message}}",
+        "loadFailed": "백업 설정을 불러오지 못했습니다",
+        "saved": "백업 설정을 저장했습니다",
+        "saveFailed": "저장에 실패했습니다",
+        "ran": "백업을 만들었습니다",
+        "runFailed": "백업에 실패했습니다",
+        "running": "백업 중…",
+        "runNow": "지금 백업",
+        "enabled": "정기적으로 자동 백업",
+        "schedule": "<0/>시간마다 백업하고 최근 <1/>개를 보관",
+        "intervalLabel": "백업 간격(시간)",
+        "keepLabel": "보관할 개수",
+        "keepDrops_other": "다음 백업 때 가장 오래된 {{count}}개가 삭제됩니다.",
+        "dir": "백업 폴더",
+        "dirHint": "서버의 절대 경로입니다. 비워 두면 기본 경로를 사용합니다:",
+        "saving": "저장 중…",
+        "save": "백업 설정 저장",
+        "errors": {
+          "dir_not_absolute": "절대 경로를 입력하세요(예: /backups).",
+          "dir_not_writable": "이 폴더에 쓸 수 없습니다: {{message}}",
+          "dir_inside_media": "백업 폴더는 미디어 폴더 안에 둘 수 없습니다.",
+          "backup_failed": "백업에 실패했습니다: {{message}}",
+          "backup_running": "이미 백업이 진행 중입니다."
+        }
+      }
     },
     "export": {
       "title": "사이트 내보내기",
@@ -549,13 +592,15 @@
     "toolbar": "편집 도구 모음",
     "status": {
       "unsaved": "저장하지 않은 변경 사항이 있습니다",
-      "clean": "아직 변경 사항이 없습니다"
+      "clean": "아직 변경 사항이 없습니다",
+      "draftSaved": "초안 보관됨",
+      "unsynced": "초안 동기화 안 됨"
     },
     "publicWarning": "이 페이지는 공개되어 있습니다. 모든 편집은 누구나 볼 수 있습니다.",
     "shortcutHint": "Ctrl+S로 저장 · /로 명령 입력",
     "draft": {
       "title": "저장되지 않은 초안이 있습니다",
-      "detail": "이 브라우저에 {{time}}의 저장되지 않은 변경 사항이 남아 있습니다.",
+      "detail": "{{time}}에 저장하지 않은 변경 사항이 남아 있습니다.",
       "stale": "그 이후 페이지가 변경되었습니다(초안 v{{draftVersion}}, 현재 v{{currentVersion}}). 저장할 때 충돌을 해결해야 합니다.",
       "restore": "초안 복원",
       "discard": "초안 삭제"
@@ -640,6 +685,7 @@
     "revert": "되돌리기",
     "revertTitle": "이 버전으로 되돌리기",
     "selectTwo": "비교할 두 버전을 선택하세요",
+    "tooLarge": "이 버전들은 너무 커서 비교할 수 없습니다.",
     "diffOldHeader": "버전 {{v}} (이전)",
     "diffNewHeader": "버전 {{v}} (새 것)",
     "confirmTitle": "v{{v}}(으)로 되돌릴까요?",
@@ -894,6 +940,7 @@
     "ssoErrors": {
       "not_invited": "이 위키는 초대제로 운영됩니다. 관리자에게 이메일 추가를 요청하세요.",
       "domain_not_allowed": "이 이메일 도메인은 허용되지 않습니다.",
+      "email_not_verified": "로그인 서비스에서 이 이메일 주소가 아직 확인되지 않았습니다.",
       "email_not_allowed": "이 이메일은 초대 목록에 없습니다.",
       "group_not_allowed": "계정에 필요한 그룹 멤버십이 없습니다.",
       "github_no_email": "GitHub 계정에 확인된 기본 이메일이 없습니다. 먼저 공개 또는 확인 처리하세요.",
@@ -979,5 +1026,12 @@
     "showInPage": "페이지에서 보기",
     "quoteMissing": "인용한 문장을 페이지에서 찾을 수 없습니다",
     "openThread": "“{{quote}}” 댓글 열기"
+  },
+  "presence": {
+    "otherEditors": "다른 편집자",
+    "alsoEditing_other": "{{names}}도 이 페이지를 편집하고 있습니다",
+    "since": "({{time}}부터)",
+    "conflictHint": "둘 다 계속 편집할 수 있습니다. 나중에 저장하는 사람이 충돌을 해결하게 됩니다.",
+    "isEditing_other": "{{names}} 님이 편집 중"
   }
 }

@@ -196,16 +196,19 @@ async def test_search_or_semantics_in_like_fallback(auth_client):
     """Multi-word short queries should match pages containing ANY term (OR), not all."""
     alpha = await auth_client.post("/api/pages", json={
         "title": "alpha only",
-        "content_md": "ab content",  # <3 char words → LIKE fallback
+        # <3 char words → LIKE fallback. Letters outside hex: other tests
+        # store random hex media names, and a page holding both terms would
+        # win the all-terms pass.
+        "content_md": "qj content",
     })
     alpha_slug = alpha.json()["slug"]
     beta = await auth_client.post("/api/pages", json={
         "title": "beta only",
-        "content_md": "cd content",
+        "content_md": "wz content",
     })
     beta_slug = beta.json()["slug"]
 
-    resp = await auth_client.get("/api/search", params={"q": "ab cd"})
+    resp = await auth_client.get("/api/search", params={"q": "qj wz"})
     assert resp.status_code == 200
     data = resp.json()
     slugs = {r["slug"] for r in data["results"]}

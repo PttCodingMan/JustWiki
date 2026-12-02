@@ -248,7 +248,50 @@
       "restoring": "還原中…",
       "confirmReplace": "這將取代所有資料，確定嗎？",
       "restoreSuccess": "備份已還原，正在重新載入…",
-      "restoreFailed": "還原失敗"
+      "restoreFailed": "還原失敗",
+      "auto": {
+        "title": "自動備份",
+        "off": "自動備份已關閉。",
+        "noneYet": "還沒有備份，幾分鐘內會產生第一份。",
+        "lastSuccess": "上次備份：{{relative}}",
+        "justNow": "剛剛",
+        "next": "下一份預計 {{relative}}",
+        "nextSoon": "下一份幾分鐘內就會開始",
+        "history": "備份紀錄",
+        "historyCount_other": "共 {{count}} 份",
+        "empty": "這個資料夾裡還沒有備份。按「立即備份」建立第一份。",
+        "download": "下載",
+        "downloadLabel": "下載 {{date}} 的備份",
+        "warnings": {
+          "same_disk": "備份和資料庫在同一顆磁碟上，磁碟壞掉時會一起遺失。建議改放到另一顆硬碟或 NAS。",
+          "not_on_volume": "這個資料夾不在掛進容器的 volume 上，重建容器後備份會消失。請先把資料夾掛進容器，再把路徑指過去。"
+        },
+        "lastError": "上一次備份失敗（{{relative}}）：{{message}}",
+        "listError": "讀不到備份資料夾：{{message}}",
+        "loadFailed": "無法載入備份設定",
+        "saved": "備份設定已儲存",
+        "saveFailed": "儲存失敗",
+        "ran": "已建立備份",
+        "runFailed": "備份失敗",
+        "running": "備份中…",
+        "runNow": "立即備份",
+        "enabled": "定期自動備份",
+        "schedule": "每 <0/> 小時備份一次，保留最近 <1/> 份",
+        "intervalLabel": "備份間隔（小時）",
+        "keepLabel": "保留份數",
+        "keepDrops_other": "下一次備份後，會刪掉最舊的 {{count}} 份。",
+        "dir": "備份資料夾",
+        "dirHint": "伺服器上的絕對路徑。留空則使用預設路徑：",
+        "saving": "儲存中…",
+        "save": "儲存備份設定",
+        "errors": {
+          "dir_not_absolute": "請輸入絕對路徑，例如 /backups。",
+          "dir_not_writable": "無法寫入這個資料夾：{{message}}",
+          "dir_inside_media": "備份資料夾不能放在媒體資料夾裡。",
+          "backup_failed": "備份失敗：{{message}}",
+          "backup_running": "已經有備份正在進行。"
+        }
+      }
     },
     "export": {
       "title": "網站匯出",
@@ -549,13 +592,15 @@
     "toolbar": "編輯工具列",
     "status": {
       "unsaved": "有尚未儲存的變更",
-      "clean": "尚無變更"
+      "clean": "尚無變更",
+      "draftSaved": "草稿已保存",
+      "unsynced": "草稿未同步"
     },
     "publicWarning": "此頁面為公開頁面，任何編輯都會被全世界看到。",
     "shortcutHint": "按 Ctrl+S 儲存 · 輸入 / 開啟指令",
     "draft": {
       "title": "找到未儲存的草稿",
-      "detail": "這個瀏覽器裡有 {{time}} 留下的未儲存變更。",
+      "detail": "你在 {{time}} 留下了未儲存的變更。",
       "stale": "頁面在那之後已被修改（草稿基於 v{{draftVersion}}，目前是 v{{currentVersion}}），儲存時會請你處理衝突。",
       "restore": "還原草稿",
       "discard": "捨棄草稿"
@@ -640,6 +685,7 @@
     "revert": "還原",
     "revertTitle": "還原至此版本",
     "selectTwo": "選擇兩個版本進行比較",
+    "tooLarge": "這兩個版本太大，無法比較。",
     "diffOldHeader": "第 {{v}} 版（舊）",
     "diffNewHeader": "第 {{v}} 版（新）",
     "confirmTitle": "確定要還原至 v{{v}}？",
@@ -894,6 +940,7 @@
     "ssoErrors": {
       "not_invited": "本 Wiki 採邀請制，請聯絡管理員將你的電子郵件加入名單。",
       "domain_not_allowed": "你的電子郵件網域不被允許登入。",
+      "email_not_verified": "你的登入服務尚未驗證這個電子郵件地址。",
       "email_not_allowed": "你的電子郵件不在邀請名單中。",
       "group_not_allowed": "你的帳號缺少所需的群組成員身分。",
       "github_no_email": "你的 GitHub 帳號沒有已驗證的主要電子郵件，請先設為公開或完成驗證。",
@@ -979,5 +1026,12 @@
     "showInPage": "在頁面中顯示",
     "quoteMissing": "頁面裡已經找不到這段文字",
     "openThread": "開啟「{{quote}}」的留言"
+  },
+  "presence": {
+    "otherEditors": "其他編輯者",
+    "alsoEditing_other": "{{names}} 也正在編輯這一頁",
+    "since": "（{{time}} 開始）",
+    "conflictHint": "兩邊都可以繼續寫，後儲存的人會被要求處理衝突。",
+    "isEditing_other": "{{names}} 正在編輯"
   }
 }

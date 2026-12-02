@@ -85,9 +85,6 @@ async def _clean_acl():
 async def test_password_change_revokes_other_sessions_but_keeps_current(db):
     user = await _user(db, "sec_pwchange", password="old-password-1")
     stolen = create_token(user["id"], user["username"], user["role"])
-    # Backdate the "stolen" token so it was clearly issued before the change.
-    await db.execute("UPDATE users SET sessions_revoked_at = NULL WHERE id = ?", (user["id"],))
-    await db.commit()
 
     async with _cookie_client(stolen) as thief:
         assert (await thief.get("/api/auth/me")).status_code == 200
@@ -102,12 +99,8 @@ async def test_password_change_revokes_other_sessions_but_keeps_current(db):
         fresh = res.cookies.get("token")
         assert fresh, "the browser that changed the password gets a new cookie"
 
-    # Make the revocation strictly newer than the stolen token's iat.
-    await db.execute(
-        "UPDATE users SET sessions_revoked_at = sessions_revoked_at + 5 WHERE id = ?",
-        (user["id"],),
-    )
-    await db.commit()
+    async with _cookie_client(fresh) as me:
+        assert (await me.get("/api/auth/me")).status_code == 200
     async with _cookie_client(stolen) as thief:
         assert (await thief.get("/api/auth/me")).status_code == 401
 
@@ -116,23 +109,10 @@ async def test_password_change_revokes_other_sessions_but_keeps_current(db):
 async def test_admin_password_reset_revokes_sessions(db, admin_client):
     user = await _user(db, "sec_reset_me")
     old = create_token(user["id"], user["username"], user["role"])
-    await db.execute(
-        "UPDATE users SET sessions_revoked_at = NULL WHERE id = ?", (user["id"],)
-    )
-    await db.commit()
     res = await admin_client.put(
         f"/api/users/{user['id']}", json={"password": "brand-new-pass"}, headers=ORIGIN
     )
     assert res.status_code == 200
-    rows = await db.execute_fetchall(
-        "SELECT sessions_revoked_at FROM users WHERE id = ?", (user["id"],)
-    )
-    assert rows[0]["sessions_revoked_at"] is not None
-    await db.execute(
-        "UPDATE users SET sessions_revoked_at = sessions_revoked_at + 5 WHERE id = ?",
-        (user["id"],),
-    )
-    await db.commit()
     async with _cookie_client(old) as c:
         assert (await c.get("/api/auth/me")).status_code == 401
 
@@ -441,7 +421,7 @@ async def test_exposed_instance_refuses_default_admin_password(db, admin_user, m
         await _enforce_admin_password()
     finally:
         await db.execute(
-            "UPDATE users SET password_hash = ?, sessions_revoked_at = NULL WHERE id = ?",
+            "UPDATE users SET password_hash = ?, session_gen = 0 WHERE id = ?",
             (original_hash, admin_id),
         )
         await db.commit()

@@ -82,6 +82,24 @@ async def create_group(body: GroupCreate, user=Depends(require_admin)):
 async def delete_group(group_id: int, user=Depends(require_admin)):
     db = await get_db()
     group_name = (await _get_group(db, group_id, "id, name"))["name"]
+    # A page with no ACL rows is open to everyone, so dropping the last row
+    # on a page restricted to this group would open the page up. Make the
+    # admin re-scope those pages first.
+    sole = await db.execute_fetchall(
+        """SELECT p.title FROM page_acl a JOIN pages p ON p.id = a.page_id
+           WHERE a.principal_type = 'group' AND a.principal_id = ?
+             AND NOT EXISTS (SELECT 1 FROM page_acl o WHERE o.page_id = a.page_id
+                             AND NOT (o.principal_type = 'group' AND o.principal_id = ?))
+           ORDER BY p.title""",
+        (group_id, group_id),
+    )
+    if sole:
+        titles = ", ".join(r["title"] for r in sole[:5]) + (" …" if len(sole) > 5 else "")
+        raise HTTPException(
+            status_code=409,
+            detail=f"Pages restricted only to this group would become open to everyone: {titles}. "
+                   "Change their access first.",
+        )
     # Clean up ACL rows that referenced this group so they don't turn into
     # dangling "grant to unknown group" entries. group_members cascades via
     # the schema's ON DELETE CASCADE.

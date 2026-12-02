@@ -137,9 +137,11 @@ All data lives in `./data`:
 ```
 data/
 ├── just-wiki.db   # SQLite database (WAL mode; -wal / -shm files may sit beside it)
-└── media/         # uploaded images and files
+├── media/         # uploaded images and files
+└── backups/       # scheduled backups (default folder)
 ```
 
+- **Scheduled backups** — one every 24 hours by default, keeping 7, in `data/backups/`; set the interval, count and folder under Admin → Backup & Restore. To keep them on another disk, mount it into the container and point the folder at it
 - **From the UI** — Admin → Backup & Restore → Download Backup gives a `.zip` with the database and media; the same page restores from a `.zip`
 - **From the host** — stop the container and copy all of `data/`; if it's running, copy the `-wal` file too
 - **Moving servers** — put `docker-compose.yml`, `.env` and `data/` on the new machine and run `docker compose up -d`
@@ -151,9 +153,32 @@ docker compose pull
 docker compose up -d
 ```
 
-The database schema migrates automatically on startup. Back up `data/` first.
+The database schema migrates automatically on startup; there is nothing to run by hand. When there are migrations to apply, startup first writes `just-wiki-before-<new version>-<time>.zip` to the backup folder (`data/backups/` by default), in the same format as Download Backup. Scheduled-backup rotation never deletes it. If that backup can't be written, nothing is migrated and JustWiki doesn't start; the log says why and what to do.
+
+**Going back to the previous version**: downgrading isn't supported, since the old version can't read a database the new one has migrated. Restore the pre-upgrade backup instead:
+
+1. `docker compose down`
+2. In `docker-compose.yml`, set `image` back to the version you had, e.g. `ghcr.io/pttcodingman/justwiki:0.1.11`
+3. Move `just-wiki.db`, `just-wiki.db-wal`, `just-wiki.db-shm` and `media/` out of `data/`, then unpack the backup: `unzip data/backups/just-wiki-before-….zip -d data/`
+4. `docker compose up -d`
+
+Anything added or changed after the upgrade is not in that backup.
 
 > **Upgrading from the old two-image layout (backend + frontend)**: switch to the new `docker-compose.yml` and run `docker compose up -d --remove-orphans`. The `./data` directory and host port 3000 are unchanged. The old compose file forced `TRUST_PROXY` on and the new one doesn't — set it in `.env` if you have a proxy in front.
+
+## Versioning
+
+Versions follow [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`. Patch releases only fix bugs, minor releases add features, and only a major release may break compatibility. Every release is listed in [CHANGELOG.md](CHANGELOG.md). Images are published as `1.0.0`, `1.0` and `latest`; pin `1.0` to receive only fixes for that line.
+
+What 1.x will not break:
+
+- **REST API**: existing paths, parameters and response fields under `/api/` are not removed or given a new meaning; only additions
+- **MCP tools**: the names, arguments and result formats of the tools at `/mcp`
+- **Automatic database migration**: any 1.x upgrades straight to any later 1.x, migrating on startup with no manual step
+- **Backup format**: backup `.zip` files made by 1.x (Download Backup, scheduled and pre-upgrade backups) restore on any later 1.x
+- **Environment variables**: existing settings keep their names and meaning; anything to be retired is announced in the CHANGELOG first and keeps working until the next major version
+
+**Downgrading is not supported**: an older version can't read a database a newer one has migrated. To go back, restore the backup taken before the upgrade (see "Upgrading" above).
 
 ## Building from source
 

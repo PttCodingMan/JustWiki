@@ -1,72 +1,114 @@
-import { useCallback, useEffect, useRef } from 'react'
-import { clearDraft, saveDraft } from '../lib/drafts'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { clearDraft, saveDraft, saveDraftOnUnload } from '../lib/drafts'
 
-const AUTOSAVE_DELAY = 500
+export const AUTOSAVE_DELAY = 1000
+export const RETRY_DELAY = 5000
 
 /**
- * Mirror unsaved editor state into a localStorage draft (lib/drafts.js).
+ * Mirror unsaved editor state into the user's server draft (lib/drafts.js).
  *
- * While `dirty`, the latest state is written after a short debounce, and
- * flushed immediately on `pagehide` / unmount so the last keystrokes before a
- * tab close or navigation aren't lost. Becoming clean removes the draft.
- * Pass `enabled: false` to pause (e.g. while the user decides whether to
- * restore an existing draft, so it isn't overwritten first).
+ * While `dirty`, the latest state is saved after a short debounce; a failed
+ * save is retried, and `syncState` ('idle' | 'saving' | 'saved' | 'failed')
+ * tells the editor whether the draft is safe on the server. The pending state
+ * is saved on unmount, and handed to a keepalive request on `pagehide` so a
+ * closing tab still gets it out. Becoming clean deletes a draft this editor
+ * saved. Pass `enabled: false` to pause (e.g. while the user decides whether
+ * to restore an existing draft, so it isn't overwritten first).
  *
- * Returns `discardDraft()`: call it right before a successful save or a
- * confirmed cancel navigates away — the component unmounts before the
- * "now clean" effect could run, and the unmount flush would otherwise write
- * the draft straight back.
+ * Requests run one at a time in order, so a delete never overtakes a save
+ * still in flight.
+ *
+ * `discardDraft()`: call it right before a successful save or a confirmed
+ * cancel navigates away; the component unmounts before the "now clean"
+ * effect could run, and the unmount save would otherwise write it back.
  */
-export default function useDraftAutosave({
-  userId,
-  slug,
-  enabled,
-  dirty,
-  title,
-  content,
-  baseVersionRef,
-}) {
+export default function useDraftAutosave({ slug, enabled, dirty, title, content, baseVersionRef }) {
+  const [syncState, setSyncState] = useState('idle')
   const pendingRef = useRef(null)
+  const savedSlugsRef = useRef(new Set())
+  const queueRef = useRef(Promise.resolve())
+  const retryRef = useRef(null)
+  const mountedRef = useRef(false)
+  const flushRef = useRef(null)
+
+  const report = useCallback((state) => {
+    if (mountedRef.current) setSyncState(state)
+  }, [])
+
+  const enqueue = useCallback((task) => {
+    const run = queueRef.current.then(task)
+    queueRef.current = run.catch(() => {})
+    return run
+  }, [])
 
   const flush = useCallback(() => {
     const pending = pendingRef.current
     if (!pending) return
     pendingRef.current = null
-    saveDraft(pending.userId, pending.slug, pending.data)
-  }, [])
+    clearTimeout(retryRef.current)
+    enqueue(() => {
+      report('saving')
+      return saveDraft(pending.slug, pending.data)
+    }).then(
+      () => {
+        savedSlugsRef.current.add(pending.slug)
+        if (!pendingRef.current) report('saved')
+      },
+      () => {
+        // 期間又有新的編輯就以新的為準，否則留著這份等重試
+        if (!pendingRef.current) pendingRef.current = pending
+        report('failed')
+        if (mountedRef.current) retryRef.current = setTimeout(() => flushRef.current(), RETRY_DELAY)
+      },
+    )
+  }, [enqueue, report])
 
   useEffect(() => {
-    if (!enabled || userId == null || !slug) {
+    flushRef.current = flush
+  }, [flush])
+
+  useEffect(() => {
+    if (!enabled || !slug) {
       // E.g. the route moved to another page while this one had a pending
-      // write (PageEdit stays mounted across slugs): save it under its own
+      // save (PageEdit stays mounted across slugs): save it under its own
       // slug now rather than dropping it with the cleared timer.
       flush()
       return
     }
     if (!dirty) {
       pendingRef.current = null
-      clearDraft(userId, slug)
+      clearTimeout(retryRef.current)
+      if (savedSlugsRef.current.delete(slug)) enqueue(() => clearDraft(slug)).catch(() => {})
       return
     }
-    pendingRef.current = {
-      userId,
-      slug,
-      data: { title, content, baseVersion: baseVersionRef.current },
-    }
+    pendingRef.current = { slug, data: { title, content, baseVersion: baseVersionRef.current } }
     const id = setTimeout(flush, AUTOSAVE_DELAY)
     return () => clearTimeout(id)
-  }, [enabled, dirty, userId, slug, title, content, baseVersionRef, flush])
+  }, [enabled, dirty, slug, title, content, baseVersionRef, flush, enqueue])
 
   useEffect(() => {
-    window.addEventListener('pagehide', flush)
+    mountedRef.current = true
+    const onPageHide = () => {
+      const pending = pendingRef.current
+      if (!pending) return
+      pendingRef.current = null
+      saveDraftOnUnload(pending.slug, pending.data)
+    }
+    window.addEventListener('pagehide', onPageHide)
     return () => {
-      window.removeEventListener('pagehide', flush)
+      window.removeEventListener('pagehide', onPageHide)
+      mountedRef.current = false
+      clearTimeout(retryRef.current)
       flush()
     }
   }, [flush])
 
-  return useCallback(() => {
+  const discardDraft = useCallback(() => {
     pendingRef.current = null
-    clearDraft(userId, slug)
-  }, [userId, slug])
+    clearTimeout(retryRef.current)
+    savedSlugsRef.current.delete(slug)
+    return enqueue(() => clearDraft(slug)).catch(() => {})
+  }, [slug, enqueue])
+
+  return { discardDraft, syncState }
 }

@@ -40,15 +40,16 @@ def _candidates(old_path: str) -> list[str]:
     return [old_path, f"{first}/{rest or 'home'}", rest or "home"]
 
 
-async def find_redirect_slug(db: aiosqlite.Connection, path: str) -> str | None:
+async def find_redirect_target(db: aiosqlite.Connection, path: str) -> tuple[int, str] | None:
+    """`(page_id, slug)` of the live page an old path was imported as, if any."""
     old_path = normalize_old_path(path)
     if is_reserved(old_path):
         return None
     candidates = _candidates(old_path)
     rows = await db.execute_fetchall(
-        "SELECT r.old_path, p.slug FROM page_redirects r JOIN pages p ON p.id = r.page_id "
+        "SELECT r.old_path, p.id, p.slug FROM page_redirects r JOIN pages p ON p.id = r.page_id "
         f"WHERE p.deleted_at IS NULL AND r.old_path IN ({','.join('?' * len(candidates))})",
         candidates,
     )
-    slug_by_path = {r["old_path"]: r["slug"] for r in rows}
-    return next((slug_by_path[c] for c in candidates if c in slug_by_path), None)
+    target_by_path = {r["old_path"]: (r["id"], r["slug"]) for r in rows}
+    return next((target_by_path[c] for c in candidates if c in target_by_path), None)

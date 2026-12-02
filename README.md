@@ -133,9 +133,11 @@ SSO 與 LDAP 的詳細設定請看說明文件的 [管理員指南](https://codi
 ```
 data/
 ├── just-wiki.db   # SQLite 資料庫（WAL 模式，旁邊可能有 -wal / -shm 檔）
-└── media/         # 上傳的圖片與檔案
+├── media/         # 上傳的圖片與檔案
+└── backups/       # 自動備份（預設位置）
 ```
 
+- **自動備份** — 預設每 24 小時一份、保留 7 份，存在 `data/backups/`；間隔、份數與資料夾都在 管理 → 備份與還原 設定。要放到另一顆磁碟時，把它掛進容器再把資料夾指過去
 - **從網頁** — 管理 → 備份與還原 → 下載備份，會得到包含資料庫與媒體的 `.zip`；同一頁也能上傳 `.zip` 還原
 - **從主機** — 停止容器後複製整個 `data/`；不停機的話，`-wal` 檔要一起複製
 - **搬家** — 在新機器放好 `docker-compose.yml`、`.env` 與 `data/`，執行 `docker compose up -d`
@@ -147,9 +149,32 @@ docker compose pull
 docker compose up -d
 ```
 
-資料庫結構會在啟動時自動遷移。升級前建議先備份 `data/`。
+資料庫結構會在啟動時自動遷移，不需要手動操作。有遷移要執行時，會先在備份資料夾（預設 `data/backups/`）留一份 `just-wiki-before-<新版號>-<時間>.zip`，格式和「下載備份」相同，不會被自動備份的保留份數刪掉。這份備份寫不出來就不遷移、不啟動，log 會寫明原因與處理方式。
+
+**升級後要退回舊版**：不支援直接降版，新版遷移過的資料庫舊版讀不懂，要用升級前的備份還原：
+
+1. `docker compose down`
+2. 在 `docker-compose.yml` 把 `image` 改回原本的版本，例如 `ghcr.io/pttcodingman/justwiki:0.1.11`
+3. 把 `data/` 裡的 `just-wiki.db`、`just-wiki.db-wal`、`just-wiki.db-shm` 和 `media/` 移到別處，再解壓縮備份：`unzip data/backups/just-wiki-before-….zip -d data/`
+4. `docker compose up -d`
+
+升級之後才新增或修改的資料不在這份備份裡。
 
 > **從舊版（backend + frontend 兩個 image）升級**：換成新版 `docker-compose.yml` 後執行 `docker compose up -d --remove-orphans`。資料目錄 `./data` 與對外 port 3000 都不變；舊版 compose 會強制開啟 `TRUST_PROXY`，新版不會，前面有 proxy 的話請自行在 `.env` 設定。
+
+## 版本規則
+
+版號採用 [Semantic Versioning](https://semver.org/lang/zh-TW/)：`主版號.次版號.修訂號`。修訂號只修 bug，次版號加功能，主版號才可能有不相容的變更；每一版的變更記錄在 [CHANGELOG.md](CHANGELOG.md)。Image 同時發佈 `1.0.0`、`1.0` 與 `latest`，想只收某一版的修正就釘在 `1.0`。
+
+1.x 期間不會破壞：
+
+- **REST API**：`/api/` 下已有的路徑、參數與回應欄位不會移除或改變意義，只會新增
+- **MCP 工具**：`/mcp` 已有的工具名稱、參數與回傳格式
+- **資料庫自動遷移**：任何 1.x 版本都能直接升級到之後的 1.x，啟動時自動遷移，不需要手動步驟
+- **備份格式**：1.x 產生的備份 `.zip`（下載備份、自動備份、升級前備份）都能用之後的 1.x 還原
+- **環境變數**：已有的設定名稱與意義不變；要淘汰的會先在 CHANGELOG 公告，並繼續支援到下一個主版號
+
+**不支援降版**：新版遷移過的資料庫舊版讀不懂。要回到舊版，請用升級前留下的備份還原（見上方「升級」）。
 
 ## 從原始碼建置
 

@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 
 export default function TableOfContents({ headings }) {
   const { t } = useTranslation()
+  const navigate = useNavigate()
+  const { search } = useLocation()
   const [activeId, setActiveId] = useState(null)
   const activeRef = useRef(null)
 
@@ -52,11 +55,17 @@ export default function TableOfContents({ headings }) {
     }
   }, [activeId])
 
+  // Replacing (not pushing) the hash keeps Back leaving the page rather than
+  // stepping through every heading visited.
   const handleClick = (e, id) => {
     e.preventDefault()
     const el = document.getElementById(id)
     if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      // An explicit behavior overrides the CSS that turns smooth scrolling off
+      // for reduced motion, so the preference has to be checked here too.
+      const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      el.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' })
+      navigate({ search, hash: `#${id}` }, { replace: true })
       setActiveId(id)
     }
   }

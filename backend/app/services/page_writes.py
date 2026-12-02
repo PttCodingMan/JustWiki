@@ -11,12 +11,17 @@ from app.routers.activity import log_activity
 from app.routers.versions import save_version
 from app.schemas import PageCreate, PageUpdate
 from app.services.acl import (
+    MAX_PAGE_ANCESTORS,
     PageAccess,
+    count_ancestors,
     find_acl_anchor,
     has_permission,
     invalidate_readable_cache,
     resolve_page_permission,
+    subtree_height,
 )
+
+_TOO_DEEP = f"Pages can be nested at most {MAX_PAGE_ANCESTORS} levels deep"
 from app.services.media_ref import parse_and_update_media_refs
 from app.services.mention import notify_mentions
 from app.services.notifications import (
@@ -88,6 +93,8 @@ async def check_new_parent(
                 status_code=400,
                 detail="Cannot set parent: would create a cycle in the page tree",
             )
+        if await count_ancestors(db, parent_id) + 1 + await subtree_height(db, page_id) > MAX_PAGE_ANCESTORS:
+            raise HTTPException(status_code=400, detail=_TOO_DEEP)
         if not has_permission(dst_perm, "write"):
             raise HTTPException(
                 status_code=403,
@@ -127,6 +134,8 @@ async def create_page(db, user: dict, body: PageCreate) -> dict:
         )
         if not parent_rows:
             raise HTTPException(status_code=400, detail="Parent page not found")
+        if await count_ancestors(db, body.parent_id) + 1 > MAX_PAGE_ANCESTORS:
+            raise HTTPException(status_code=400, detail=_TOO_DEEP)
         # Require write permission on the parent to nest under it.
         parent_perm = await resolve_page_permission(db, user, body.parent_id)
         if not has_permission(parent_perm, "write"):
@@ -159,7 +168,7 @@ async def create_page(db, user: dict, body: PageCreate) -> dict:
         # Parse wikilinks → update backlinks
         await parse_and_update_backlinks(db, page_id, content)
         # Parse media URLs → update media_references
-        await parse_and_update_media_refs(db, page_id, content)
+        await parse_and_update_media_refs(db, page_id, content, author=user)
         # Log activity
         await log_activity(db, user["id"], "created", "page", page_id, {"title": body.title, "slug": slug})
     invalidate_readable_cache()
@@ -283,7 +292,7 @@ async def update_page(db, ctx: PageAccess, body: PageUpdate) -> dict:
         # Parse wikilinks → update backlinks
         await parse_and_update_backlinks(db, current["id"], content)
         # Parse media URLs → update media_references
-        await parse_and_update_media_refs(db, current["id"], content)
+        await parse_and_update_media_refs(db, current["id"], content, author=user)
         # Log activity
         if content_changed or title_changed:
             await log_activity(db, user["id"], "updated", "page", current["id"], {"title": title, "slug": slug})

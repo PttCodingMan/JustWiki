@@ -12,8 +12,17 @@ import { Notice } from '../components/ui'
 import useUnsavedWarning, { confirmDiscard } from '../hooks/useUnsavedWarning'
 import { useDrawio, useMediaPicker, useMindmapBlock, useSaveShortcut } from '../hooks/useEditorPage'
 import useDraftAutosave from '../hooks/useDraftAutosave'
-import { clearDraft, loadDraft, pruneDrafts } from '../lib/drafts'
+import { useEditingHeartbeat } from '../hooks/usePresence'
+import { EditorsNotice } from '../components/EditingPresence'
+import { clearDraft, loadDraft } from '../lib/drafts'
+import { migrateLegacyDrafts } from '../lib/legacyDrafts'
 import { stripBrTags } from '../lib/markdown'
+
+// Whether unsaved edits are at least safe as a server draft.
+const SYNC_NOTE = {
+  saved: 'pageEdit.status.draftSaved',
+  failed: 'pageEdit.status.unsynced',
+}
 
 export default function PageEdit() {
   const { t } = useTranslation()
@@ -33,6 +42,9 @@ export default function PageEdit() {
   // Local draft found on load that differs from the server copy; the user
   // chooses to restore or discard it. Autosave pauses until they do.
   const [draftOffer, setDraftOffer] = useState(null)
+  // Slug whose server draft has been checked. Autosave waits for it, or the
+  // first keystrokes could overwrite a draft that hasn't been offered yet.
+  const [draftCheckedFor, setDraftCheckedFor] = useState(null)
   // Bumped to remount the (uncontrolled) editor with restored content.
   const [editorEpoch, setEditorEpoch] = useState(0)
   const baseVersionRef = useRef(null)
@@ -55,15 +67,16 @@ export default function PageEdit() {
 
   useUnsavedWarning(dirty, t('pageEdit.unsavedWarning'))
 
-  const discardDraft = useDraftAutosave({
-    userId: user?.id,
+  const pageLoaded = !!page && page.slug === slug
+  const { discardDraft, syncState } = useDraftAutosave({
     slug,
-    enabled: !!page && page.slug === slug && !draftOffer,
+    enabled: pageLoaded && draftCheckedFor === slug && !draftOffer,
     dirty,
     title,
     content,
     baseVersionRef,
   })
+  const otherEditors = useEditingHeartbeat(slug, pageLoaded)
 
   const handleCancel = useCallback(() => {
     if (confirmDiscard(dirty, t('pageEdit.unsavedWarning'))) {
@@ -85,12 +98,13 @@ export default function PageEdit() {
   }, [draftOffer])
 
   const handleDiscardDraft = useCallback(() => {
-    clearDraft(user?.id, slug)
+    clearDraft(slug).catch(() => {})
     setDraftOffer(null)
-  }, [user?.id, slug])
+  }, [slug])
 
   useEffect(() => {
-    getPage(slug).then((p) => {
+    let current = true
+    getPage(slug).then(async (p) => {
       if (!canEdit(p?.effective_permission, user?.role)) {
         // Read-only users shouldn't land in the editor at all; bounce
         // them to the view page instead.
@@ -102,17 +116,23 @@ export default function PageEdit() {
       setContent(p.content_md)
       setOriginal({ title: p.title, content: p.content_md })
       baseVersionRef.current = p.version
-      pruneDrafts()
-      const draft = loadDraft(user?.id, slug)
-      const differs = draft && (draft.title !== p.title || draft.content !== p.content_md)
-      if (draft && !differs) clearDraft(user?.id, slug)
-      setDraftOffer(differs ? draft : null)
+      setDraftOffer(null)
       // React Router keeps PageEdit mounted across slug transitions; start
       // every page with the preview closed.
       setShowPreview(false)
+      await migrateLegacyDrafts(user?.id)
+      // Without the server copy we can't offer it; editing still works and
+      // autosave starts a fresh draft.
+      const draft = await loadDraft(slug).catch(() => null)
+      if (!current) return
+      const differs = draft && (draft.title !== p.title || draft.content !== p.content_md)
+      if (draft && !differs) clearDraft(slug).catch(() => {})
+      setDraftOffer(differs ? draft : null)
+      setDraftCheckedFor(slug)
     }).catch(() => {
-      navigate('/')
+      if (current) navigate('/')
     })
+    return () => { current = false }
   }, [slug])
 
   const handleSave = useCallback(async () => {
@@ -231,7 +251,14 @@ export default function PageEdit() {
       <div role="toolbar" aria-label={t('pageEdit.toolbar')} className="edit-toolbar">
         <p className="edit-status" aria-live="polite">
           <span className={`edit-status-dot${dirty ? ' is-dirty' : ''}`} aria-hidden="true" />
-          {saving ? t('pageEdit.saving') : dirty ? t('pageEdit.status.unsaved') : t('pageEdit.status.clean')}
+          <span className="edit-status-text">
+            <span>{saving ? t('pageEdit.saving') : dirty ? t('pageEdit.status.unsaved') : t('pageEdit.status.clean')}</span>
+            {!saving && dirty && SYNC_NOTE[syncState] && (
+              <span className={`edit-status-sync${syncState === 'failed' ? ' is-failed' : ''}`}>
+                {t(SYNC_NOTE[syncState])}
+              </span>
+            )}
+          </span>
         </p>
         <span className="max-md:hidden text-xs text-text-secondary">{t('pageEdit.shortcutHint')}</span>
         <div className="ml-auto flex items-center gap-2">
@@ -278,6 +305,7 @@ export default function PageEdit() {
           <span>{t('pageEdit.publicWarning')}</span>
         </div>
       )}
+      <EditorsNotice editors={otherEditors} />
       {draftOffer && (
         <div className="mb-3 px-3 py-3 bg-sky-500/10 text-sky-900 dark:text-sky-200 text-sm rounded-lg border border-sky-500/30">
           <div className="font-semibold mb-1">{t('pageEdit.draft.title')}</div>

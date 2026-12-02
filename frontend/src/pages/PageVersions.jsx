@@ -104,6 +104,7 @@ export default function PageVersions() {
   const [versions, setVersions] = useState([])
   const [loading, setLoading] = useState(true)
   const [diffData, setDiffData] = useState(null)
+  const [diffTooLarge, setDiffTooLarge] = useState(false)
   const [selectedV1, setSelectedV1] = useState(null)
   const [selectedV2, setSelectedV2] = useState(null)
   const [reverting, setReverting] = useState(false)
@@ -130,11 +131,16 @@ export default function PageVersions() {
     if (selectedV1 != null && selectedV2 != null && selectedV1 !== selectedV2) {
       const v1 = Math.min(selectedV1, selectedV2)
       const v2 = Math.max(selectedV1, selectedV2)
+      setDiffTooLarge(false)
       api.get(`/pages/${slug}/diff`, { params: { v1, v2 } }).then((res) => {
         setDiffData(res.data)
+      }).catch((err) => {
+        setDiffData(null)
+        setDiffTooLarge(err?.response?.status === 413)
       })
     } else {
       setDiffData(null)
+      setDiffTooLarge(false)
     }
   }, [selectedV1, selectedV2, slug])
 
@@ -254,7 +260,7 @@ export default function PageVersions() {
               />
             ) : (
               <div className="text-center py-16 text-text-secondary border border-dashed border-border rounded-lg">
-                {t('versions.selectTwo')}
+                {diffTooLarge ? t('versions.tooLarge') : t('versions.selectTwo')}
               </div>
             )}
           </div>

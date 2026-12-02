@@ -58,7 +58,7 @@ Links point at a page's short code, so renaming or moving a page never breaks th
 :::
 
 :::warning
-Unsaved drafts live only in this browser. Save before you switch devices.
+Only you can see your draft. Until you save, everyone else still sees the old version.
 :::
 
 :::danger

@@ -1,75 +1,137 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
-import useDraftAutosave from './useDraftAutosave'
-import { loadDraft, saveDraft } from '../lib/drafts'
+
+vi.mock('../lib/drafts', () => ({
+  saveDraft: vi.fn(),
+  clearDraft: vi.fn(),
+  saveDraftOnUnload: vi.fn(),
+}))
+
+import { clearDraft, saveDraft, saveDraftOnUnload } from '../lib/drafts'
+import useDraftAutosave, { AUTOSAVE_DELAY, RETRY_DELAY } from './useDraftAutosave'
+
+const base = { slug: 'abc', enabled: true, dirty: false, title: 'T', content: 'orig' }
 
 function setup(initial) {
   const baseVersionRef = { current: 5 }
   return renderHook((props) => useDraftAutosave({ baseVersionRef, ...props }), {
-    initialProps: {
-      userId: 1,
-      slug: 'abc',
-      enabled: true,
-      dirty: false,
-      title: 'T',
-      content: 'orig',
-      ...initial,
-    },
+    initialProps: { ...base, ...initial },
   })
 }
 
+// 讓排在佇列裡的 promise 跑完
+const settle = () => act(async () => { await Promise.resolve(); await Promise.resolve(); await Promise.resolve() })
+
 describe('useDraftAutosave', () => {
   beforeEach(() => {
-    localStorage.clear()
     vi.useFakeTimers()
+    vi.clearAllMocks()
+    saveDraft.mockResolvedValue(undefined)
+    clearDraft.mockResolvedValue(undefined)
   })
   afterEach(() => {
     vi.useRealTimers()
   })
 
-  it('writes a debounced draft while dirty', () => {
-    const { rerender } = setup()
-    rerender({ userId: 1, slug: 'abc', enabled: true, dirty: true, title: 'T', content: 'edited' })
-    expect(loadDraft(1, 'abc')).toBeNull()
-    act(() => { vi.advanceTimersByTime(600) })
-    expect(loadDraft(1, 'abc')).toMatchObject({ content: 'edited', baseVersion: 5 })
+  it('saves a debounced draft to the server while dirty', async () => {
+    const { rerender, result } = setup()
+    rerender({ ...base, dirty: true, content: 'edited' })
+    expect(saveDraft).not.toHaveBeenCalled()
+    act(() => { vi.advanceTimersByTime(AUTOSAVE_DELAY) })
+    await settle()
+    expect(saveDraft).toHaveBeenCalledWith('abc', { title: 'T', content: 'edited', baseVersion: 5 })
+    expect(result.current.syncState).toBe('saved')
   })
 
-  it('flushes the pending write on unmount', () => {
+  it('only sends the latest state after a burst of typing', async () => {
+    const { rerender } = setup()
+    rerender({ ...base, dirty: true, content: 'e' })
+    act(() => { vi.advanceTimersByTime(AUTOSAVE_DELAY / 2) })
+    rerender({ ...base, dirty: true, content: 'ed' })
+    act(() => { vi.advanceTimersByTime(AUTOSAVE_DELAY) })
+    await settle()
+    expect(saveDraft).toHaveBeenCalledTimes(1)
+    expect(saveDraft.mock.calls[0][1].content).toBe('ed')
+  })
+
+  it('reports a failed sync and retries', async () => {
+    saveDraft.mockRejectedValueOnce(new Error('offline'))
+    const { rerender, result } = setup()
+    rerender({ ...base, dirty: true, content: 'edited' })
+    act(() => { vi.advanceTimersByTime(AUTOSAVE_DELAY) })
+    await settle()
+    expect(result.current.syncState).toBe('failed')
+    act(() => { vi.advanceTimersByTime(RETRY_DELAY) })
+    await settle()
+    expect(saveDraft).toHaveBeenCalledTimes(2)
+    expect(result.current.syncState).toBe('saved')
+  })
+
+  it('deletes the saved draft once the edits are undone', async () => {
+    const { rerender } = setup()
+    rerender({ ...base, dirty: true, content: 'edited' })
+    act(() => { vi.advanceTimersByTime(AUTOSAVE_DELAY) })
+    await settle()
+    rerender({ ...base, dirty: false })
+    await settle()
+    expect(clearDraft).toHaveBeenCalledWith('abc')
+  })
+
+  it('does not delete anything when nothing was saved', async () => {
+    setup()
+    await settle()
+    expect(clearDraft).not.toHaveBeenCalled()
+  })
+
+  it('saves the pending state when unmounted', async () => {
     const { rerender, unmount } = setup()
-    rerender({ userId: 1, slug: 'abc', enabled: true, dirty: true, title: 'T', content: 'last' })
+    rerender({ ...base, dirty: true, content: 'last' })
     unmount()
-    expect(loadDraft(1, 'abc')).toMatchObject({ content: 'last' })
+    await settle()
+    expect(saveDraft).toHaveBeenCalledWith('abc', expect.objectContaining({ content: 'last' }))
   })
 
-  it('removes the draft once clean again', () => {
-    saveDraft(1, 'abc', { title: 'T', content: 'x' })
-    setup({ dirty: false })
-    expect(loadDraft(1, 'abc')).toBeNull()
-  })
-
-  it('does nothing while disabled', () => {
-    saveDraft(1, 'abc', { title: 'T', content: 'offered' })
-    const { rerender } = setup({ enabled: false })
-    rerender({ userId: 1, slug: 'abc', enabled: false, dirty: true, title: 'T', content: 'typed' })
-    act(() => { vi.advanceTimersByTime(600) })
-    expect(loadDraft(1, 'abc')).toMatchObject({ content: 'offered' })
-  })
-
-  it('discardDraft drops the pending write so unmount does not restore it', () => {
-    const { result, rerender, unmount } = setup()
-    rerender({ userId: 1, slug: 'abc', enabled: true, dirty: true, title: 'T', content: 'saved' })
-    act(() => { result.current() })
-    unmount()
-    expect(loadDraft(1, 'abc')).toBeNull()
-  })
-
-  it('keeps the previous page draft when the route moves to another slug', () => {
+  it('hands the pending state to a keepalive request when the tab closes', () => {
     const { rerender } = setup()
-    rerender({ userId: 1, slug: 'abc', enabled: true, dirty: true, title: 'T', content: 'on abc' })
-    // New slug, its page not loaded yet → disabled.
-    rerender({ userId: 1, slug: 'def', enabled: false, dirty: true, title: 'T', content: 'on abc' })
-    expect(loadDraft(1, 'abc')).toMatchObject({ content: 'on abc' })
-    expect(loadDraft(1, 'def')).toBeNull()
+    rerender({ ...base, dirty: true, content: 'closing' })
+    act(() => { window.dispatchEvent(new Event('pagehide')) })
+    expect(saveDraftOnUnload).toHaveBeenCalledWith('abc', expect.objectContaining({ content: 'closing' }))
+  })
+
+  it('does nothing while disabled', async () => {
+    const { rerender } = setup({ enabled: false })
+    rerender({ ...base, enabled: false, dirty: true, content: 'typed' })
+    act(() => { vi.advanceTimersByTime(AUTOSAVE_DELAY) })
+    await settle()
+    expect(saveDraft).not.toHaveBeenCalled()
+  })
+
+  it('discarding drops the pending save and deletes after any save in flight', async () => {
+    let finishSave
+    saveDraft.mockImplementation(() => new Promise((r) => { finishSave = r }))
+    const order = []
+    clearDraft.mockImplementation(async () => { order.push('delete') })
+    const { result, rerender, unmount } = setup()
+    rerender({ ...base, dirty: true, content: 'first' })
+    act(() => { vi.advanceTimersByTime(AUTOSAVE_DELAY) })
+    rerender({ ...base, dirty: true, content: 'second' })
+    act(() => { result.current.discardDraft() })
+    unmount()
+    await settle()
+    expect(order).toEqual([])
+    finishSave()
+    order.push('save done')
+    await settle()
+    expect(order).toEqual(['save done', 'delete'])
+    expect(saveDraft).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the previous page draft when the route moves to another slug', async () => {
+    const { rerender } = setup()
+    rerender({ ...base, dirty: true, content: 'on abc' })
+    rerender({ ...base, slug: 'def', enabled: false, dirty: true, content: 'on abc' })
+    await settle()
+    expect(saveDraft).toHaveBeenCalledWith('abc', expect.objectContaining({ content: 'on abc' }))
+    expect(saveDraft).not.toHaveBeenCalledWith('def', expect.anything())
   })
 })

@@ -71,7 +71,7 @@ docker run -d --name justwiki --restart unless-stopped \
 
 ## 업그레이드
 
-데이터베이스 구조는 시작할 때 자동으로 업그레이드됩니다. 업그레이드 전에 `data` 폴더를 백업해 두세요.
+데이터베이스 구조는 시작할 때 자동으로 업그레이드되며, 직접 할 일은 없습니다. 마이그레이션할 것이 있으면 먼저 백업 폴더(기본값 `data/backups/`)에 `just-wiki-before-<새 버전>-<시각>.zip`을 남긴 뒤 업그레이드합니다. [[admin|관리자 가이드]]의 "백업 및 복원"을 참고하세요.
 
 Compose를 쓰는 경우:
 
@@ -87,6 +87,17 @@ docker pull ghcr.io/pttcodingman/justwiki:latest
 docker rm -f justwiki
 ```
 
+### 이전 버전으로 돌아가기
+
+다운그레이드는 지원하지 않습니다. 새 버전이 업그레이드한 데이터베이스는 이전 버전이 읽지 못합니다. 업그레이드 전에 남은 백업으로 복원하세요:
+
+1. 중지: `docker compose down`
+2. `docker-compose.yml`의 `image`를 원래 버전으로 되돌립니다. 예: `ghcr.io/pttcodingman/justwiki:0.1.11`
+3. `data/`의 `just-wiki.db`, `just-wiki.db-wal`, `just-wiki.db-shm`과 `media/`를 다른 곳으로 옮기고 백업을 풉니다: `unzip data/backups/just-wiki-before-….zip -d data/`
+4. 시작: `docker compose up -d`
+
+업그레이드 후에 추가하거나 바꾼 데이터는 이 백업에 없습니다.
+
 ## 데이터와 백업
 
 모든 데이터는 `data` 폴더에 있습니다.
@@ -95,6 +106,7 @@ docker rm -f justwiki
 |------|------|
 | `data/just-wiki.db` | SQLite 데이터베이스. 옆에 `-wal`, `-shm` 파일이 있을 수 있습니다 |
 | `data/media/` | 업로드한 이미지와 파일 |
+| `data/backups/` | 자동 백업(기본 위치, 관리 페이지에서 변경 가능) |
 
 컨테이너를 멈추고 `data` 폴더를 통째로 복사하면 완전한 백업이 됩니다. 새 컴퓨터로 옮길 때는 `.env`, `docker-compose.yml`, `data`를 옮겨 놓고 실행하면 됩니다. 웹 화면의 **관리 → 백업 및 복원**에서도 백업을 내려받고 복원할 수 있습니다. 자세한 내용은 [[admin|관리자 가이드]]를 참고하세요.
 

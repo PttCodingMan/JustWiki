@@ -248,7 +248,50 @@
       "restoring": "復元中…",
       "confirmReplace": "現在のデータを置き換えます。よろしいですか？",
       "restoreSuccess": "バックアップを復元しました。再読み込みします…",
-      "restoreFailed": "復元に失敗しました"
+      "restoreFailed": "復元に失敗しました",
+      "auto": {
+        "title": "自動バックアップ",
+        "off": "自動バックアップはオフです。",
+        "noneYet": "まだバックアップがありません。数分以内に最初のバックアップを作成します。",
+        "lastSuccess": "前回のバックアップ：{{relative}}",
+        "justNow": "たった今",
+        "next": "次回：{{relative}}",
+        "nextSoon": "次回は数分以内に開始します",
+        "history": "バックアップ一覧",
+        "historyCount_other": "{{count}} 件",
+        "empty": "このフォルダにはまだバックアップがありません。「今すぐバックアップ」で最初の 1 件を作成できます。",
+        "download": "ダウンロード",
+        "downloadLabel": "{{date}} のバックアップをダウンロード",
+        "warnings": {
+          "same_disk": "このフォルダはデータベースと同じディスクにあるため、ディスクが壊れると両方失われます。別のディスクや NAS を指定してください。",
+          "not_on_volume": "このフォルダはマウントされたボリューム上にないため、コンテナを作り直すとバックアップが消えます。先にフォルダをコンテナにマウントしてから、そのパスを指定してください。"
+        },
+        "lastError": "前回のバックアップに失敗しました（{{relative}}）：{{message}}",
+        "listError": "バックアップフォルダを読み取れません：{{message}}",
+        "loadFailed": "バックアップ設定を読み込めませんでした",
+        "saved": "バックアップ設定を保存しました",
+        "saveFailed": "保存に失敗しました",
+        "ran": "バックアップを作成しました",
+        "runFailed": "バックアップに失敗しました",
+        "running": "バックアップ中…",
+        "runNow": "今すぐバックアップ",
+        "enabled": "定期的に自動バックアップする",
+        "schedule": "<0/> 時間ごとにバックアップし、最新 <1/> 件を保持",
+        "intervalLabel": "バックアップ間隔（時間）",
+        "keepLabel": "保持する件数",
+        "keepDrops_other": "次回のバックアップで、古い順に {{count}} 件が削除されます。",
+        "dir": "バックアップフォルダ",
+        "dirHint": "サーバー上の絶対パス。空欄なら既定のパスを使います：",
+        "saving": "保存中…",
+        "save": "バックアップ設定を保存",
+        "errors": {
+          "dir_not_absolute": "絶対パスを入力してください（例：/backups）。",
+          "dir_not_writable": "このフォルダに書き込めません：{{message}}",
+          "dir_inside_media": "バックアップフォルダはメディアフォルダの中に置けません。",
+          "backup_failed": "バックアップに失敗しました：{{message}}",
+          "backup_running": "すでにバックアップを実行中です。"
+        }
+      }
     },
     "export": {
       "title": "サイトのエクスポート",
@@ -549,13 +592,15 @@
     "toolbar": "編集ツールバー",
     "status": {
       "unsaved": "未保存の変更があります",
-      "clean": "変更はまだありません"
+      "clean": "変更はまだありません",
+      "draftSaved": "下書き保存済み",
+      "unsynced": "下書き未同期"
     },
     "publicWarning": "このページは公開されています。編集内容は誰でも閲覧できます。",
     "shortcutHint": "Ctrl+S で保存 · / でコマンド",
     "draft": {
       "title": "未保存の下書きがあります",
-      "detail": "このブラウザに {{time}} の未保存の変更が残っています。",
+      "detail": "{{time}} に保存されていない変更が残っています。",
       "stale": "その後ページが更新されています（下書きは v{{draftVersion}}、現在は v{{currentVersion}}）。保存時に競合の解決が必要です。",
       "restore": "下書きを復元",
       "discard": "下書きを破棄"
@@ -640,6 +685,7 @@
     "revert": "戻す",
     "revertTitle": "このバージョンに戻す",
     "selectTwo": "比較する 2 つのバージョンを選択してください",
+    "tooLarge": "これらのバージョンは大きすぎて比較できません。",
     "diffOldHeader": "バージョン {{v}}（旧）",
     "diffNewHeader": "バージョン {{v}}（新）",
     "confirmTitle": "v{{v}} に戻しますか？",
@@ -894,6 +940,7 @@
     "ssoErrors": {
       "not_invited": "この Wiki は招待制です。管理者にメールアドレスの追加を依頼してください。",
       "domain_not_allowed": "このメールドメインは許可されていません。",
+      "email_not_verified": "ログインサービスでこのメールアドレスがまだ確認されていません。",
       "email_not_allowed": "このメールアドレスは招待リストにありません。",
       "group_not_allowed": "アカウントに必要なグループメンバーシップがありません。",
       "github_no_email": "GitHub アカウントに認証済みのプライマリメールがありません。先に公開または認証を行ってください。",
@@ -979,5 +1026,12 @@
     "showInPage": "ページ内で表示",
     "quoteMissing": "引用した文章はページに見つかりません",
     "openThread": "「{{quote}}」へのコメントを開く"
+  },
+  "presence": {
+    "otherEditors": "ほかの編集者",
+    "alsoEditing_other": "{{names}} もこのページを編集中です",
+    "since": "（{{time}} から）",
+    "conflictHint": "どちらも編集を続けられます。後から保存した人に競合の解決をお願いします。",
+    "isEditing_other": "{{names}} が編集中"
   }
 }

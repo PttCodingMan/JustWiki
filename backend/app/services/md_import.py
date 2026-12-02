@@ -44,6 +44,7 @@ import itertools
 import json
 import posixpath
 import re
+import struct
 import unicodedata
 import uuid
 import zipfile
@@ -120,11 +121,13 @@ class ImportSource:
     def read(self, path: str, limit: int) -> bytes | None:
         """Return the file's bytes, or None if it exceeds ``limit``."""
         data = self._entries[path](limit + 1)
-        if len(data) > limit:
-            return None
+        # Count what was inflated even when the file is then skipped as too
+        # large: those bytes cost the same as accepted ones.
         self._read_total += len(data)
         if self._read_total > MAX_TOTAL_UNCOMPRESSED:
             raise ImportFailed("Archive expands to more than 1 GiB")
+        if len(data) > limit:
+            return None
         return data
 
     @classmethod
@@ -139,6 +142,12 @@ class ImportSource:
 
     @staticmethod
     def _members(content: bytes) -> dict[str, tuple[zipfile.ZipFile, zipfile.ZipInfo]]:
+        # ZipFile builds an object for every central-directory record when it
+        # opens the archive, so count the records first. Folders have records
+        # too, hence the room beyond MAX_ENTRIES files.
+        max_records = 2 * MAX_ENTRIES
+        if _central_directory_records(content, max_records) > max_records:
+            raise ImportFailed(f"Archive has more than {MAX_ENTRIES} files")
         try:
             zf = zipfile.ZipFile(io.BytesIO(content))
         except zipfile.BadZipFile:
@@ -206,6 +215,41 @@ class ImportSource:
             p: functools.partial(_read_member, zf, i) for p, (zf, i) in raw.items() if not _is_skipped(p)
         }
         return cls(entries, has_obsidian_dir=has_obsidian, obsidian_config=obsidian_config)
+
+
+_EOCD = b"PK\x05\x06"
+_EOCD64 = b"PK\x06\x06"
+_EOCD64_LOCATOR = b"PK\x06\x07"
+_CD_RECORD = b"PK\x01\x02"
+
+
+def _central_directory_records(content: bytes, limit: int) -> int:
+    """Count a zip's central-directory records, stopping once past ``limit``.
+
+    Reads only the fixed-size headers, as zipfile itself locates the
+    directory (end record within the last 64 KiB, zip64 end record just
+    before its locator), so a huge directory costs nothing to reject.
+    """
+    eocd = content.rfind(_EOCD, max(0, len(content) - 65_557))
+    if eocd < 0:
+        raise ImportFailed("Invalid zip file")
+    end = eocd
+    (size,) = struct.unpack_from("<I", content, eocd + 12)
+    locator = eocd - 20
+    if size == 0xFFFFFFFF and locator >= 0 and content[locator:locator + 4] == _EOCD64_LOCATOR:
+        end = locator - 56
+        if end < 0 or content[end:end + 4] != _EOCD64:
+            raise ImportFailed("Invalid zip file")
+        (size,) = struct.unpack_from("<Q", content, end + 40)
+    pos = end - size
+    if pos < 0:
+        raise ImportFailed("Invalid zip file")
+    count = 0
+    while pos + 46 <= end and content[pos:pos + 4] == _CD_RECORD and count <= limit:
+        name_len, extra_len, comment_len = struct.unpack_from("<HHH", content, pos + 28)
+        pos += 46 + name_len + extra_len + comment_len
+        count += 1
+    return count
 
 
 def _is_skipped(path: str) -> bool:
