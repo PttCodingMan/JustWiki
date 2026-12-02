@@ -205,6 +205,7 @@ graph LR
 **維運**
 
 - [[admin|管理員指南]]：網站設定、使用者、備份、匯入與匯出
+- [[migrate|從其他工具搬家]]：從 Notion、Wiki.js、Obsidian 等工具搬進來，Wiki.js 的舊網址會自動轉址
 - [[developer|開發者指南]]：技術堆疊、本地開發、API
 
 :::tip

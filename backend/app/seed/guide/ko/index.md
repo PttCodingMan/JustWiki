@@ -205,6 +205,7 @@ graph LR
 **운영**
 
 - [[admin|관리자 가이드]]: 사이트 설정, 사용자, 백업, 가져오기와 내보내기
+- [[migrate|다른 도구에서 옮겨오기]]: Notion, Wiki.js, Obsidian 등에서 옮겨오고, Wiki.js의 예전 URL은 자동으로 이동
 - [[developer|개발자 가이드]]: 기술 스택, 로컬 개발, API
 
 :::tip

@@ -205,6 +205,7 @@ graph LR
 **運用**
 
 - [[admin|管理者ガイド]]：サイト設定、ユーザー、バックアップ、インポートとエクスポート
+- [[migrate|他のツールからの移行]]：Notion、Wiki.js、Obsidian などから移行し、Wiki.js の古い URL は自動でリダイレクト
 - [[developer|開発者ガイド]]：技術スタック、ローカル開発、API
 
 :::tip

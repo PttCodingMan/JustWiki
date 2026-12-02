@@ -280,7 +280,7 @@ function BackupSection() {
   )
 }
 
-const IMPORT_SOURCES = ['auto', 'markdown', 'obsidian', 'hackmd', 'wikijs']
+const IMPORT_SOURCES = ['auto', 'markdown', 'obsidian', 'hackmd', 'wikijs', 'notion']
 
 function flattenTree(nodes, depth = 0, out = []) {
   for (const node of nodes || []) {

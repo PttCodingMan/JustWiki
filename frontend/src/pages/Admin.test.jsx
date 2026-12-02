@@ -448,7 +448,9 @@ describe('Import', () => {
     const labels = within(parent).getAllByRole('option').map((o) => o.textContent)
     // Nested pages are indented with non-breaking spaces.
     expect(labels).toEqual(['Top level', 'Handbook', '\u00a0\u00a0Onboarding', 'Other'])
-    expect(within(card.getByLabelText('Source')).getAllByRole('option')).toHaveLength(5)
+    const sources = within(card.getByLabelText('Source')).getAllByRole('option').map((o) => o.textContent)
+    expect(sources).toContain('Notion (Markdown & CSV export)')
+    expect(sources).toHaveLength(6)
   })
 
   it('does nothing without a file', async () => {
