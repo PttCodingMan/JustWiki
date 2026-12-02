@@ -130,6 +130,8 @@ Single Docker image (root `Dockerfile`): a Node stage builds the frontend, the P
 
 ## Development Workflow
 
+Branches: `beta` is the integration branch. Cut a `feat/<topic>` branch from `beta` for each change, open a PR into `beta`, and merge only when CI is green; `beta` reaches `main` through a PR as well. CI (`.github/workflows/ci.yml`) runs the backend and frontend suites on every PR into `beta` or `main`, `main` requires its `tests-passed` check, and pushes to `beta` publish the `ghcr.io/pttcodingman/justwiki:beta` image (`main` publishes `latest`).
+
 Standard loop for every task:
 
 1. **Develop** — implement the change.
