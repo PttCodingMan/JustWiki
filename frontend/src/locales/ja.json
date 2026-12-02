@@ -100,7 +100,18 @@
     "signInToReply": "ログインしてディスカッションに参加してください。",
     "postFailed": "コメントを投稿できませんでした。もう一度お試しください。",
     "deleteFailed": "コメントを削除できませんでした。もう一度お試しください。",
-    "updateFailed": "編集を保存できませんでした。もう一度お試しください。"
+    "updateFailed": "編集を保存できませんでした。もう一度お試しください。",
+    "reply": "返信",
+    "replyPlaceholder": "返信を書く…",
+    "postReply": "返信する",
+    "resolve": "解決済みにする",
+    "reopen": "再開",
+    "resolvedStamp": "解決済み",
+    "resolvedBy": "{{name}} が解決済みにしました",
+    "showResolved_other": "解決済みのスレッド {{count}} 件を表示",
+    "hideResolved": "解決済みのスレッドを隠す",
+    "confirmDeleteThread": "このコメントと返信を削除しますか？",
+    "resolveFailed": "スレッドを更新できませんでした。もう一度お試しください。"
   },
   "acl": {
     "title": "権限を管理",
@@ -925,5 +936,13 @@
     "empty": "定期レビューが有効なページはまだありません。ページの ⋯ メニュー →「レビュー設定」から有効にできます。",
     "emptyMine": "担当しているページはありません。",
     "failedLoad": "読み込みに失敗しました。"
+  },
+  "inlineComments": {
+    "trigger": "コメント",
+    "composerLabel": "選択した文章にコメント",
+    "placeholder": "この文章にコメント…",
+    "showInPage": "ページ内で表示",
+    "quoteMissing": "引用した文章はページに見つかりません",
+    "openThread": "「{{quote}}」へのコメントを開く"
   }
 }

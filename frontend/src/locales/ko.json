@@ -100,7 +100,18 @@
     "signInToReply": "로그인하여 토론에 참여하세요.",
     "postFailed": "댓글을 게시하지 못했습니다. 다시 시도해 주세요.",
     "deleteFailed": "댓글을 삭제하지 못했습니다. 다시 시도해 주세요.",
-    "updateFailed": "수정 내용을 저장하지 못했습니다. 다시 시도해 주세요."
+    "updateFailed": "수정 내용을 저장하지 못했습니다. 다시 시도해 주세요.",
+    "reply": "답글",
+    "replyPlaceholder": "답글 쓰기…",
+    "postReply": "답글 올리기",
+    "resolve": "해결됨으로 표시",
+    "reopen": "다시 열기",
+    "resolvedStamp": "해결됨",
+    "resolvedBy": "{{name}}님이 해결됨으로 표시",
+    "showResolved_other": "해결된 토론 {{count}}개 보기",
+    "hideResolved": "해결된 토론 숨기기",
+    "confirmDeleteThread": "이 댓글과 답글을 삭제할까요?",
+    "resolveFailed": "토론 상태를 바꾸지 못했습니다. 다시 시도해 주세요."
   },
   "acl": {
     "title": "권한 관리",
@@ -925,5 +936,13 @@
     "empty": "아직 정기 검토가 켜진 페이지가 없습니다. 페이지의 ⋯ 메뉴 → '검토 설정'에서 켤 수 있습니다.",
     "emptyMine": "담당 중인 페이지가 없습니다.",
     "failedLoad": "불러오지 못했습니다."
+  },
+  "inlineComments": {
+    "trigger": "댓글",
+    "composerLabel": "선택한 문장에 댓글",
+    "placeholder": "이 문장에 댓글 달기…",
+    "showInPage": "페이지에서 보기",
+    "quoteMissing": "인용한 문장을 페이지에서 찾을 수 없습니다",
+    "openThread": "“{{quote}}” 댓글 열기"
   }
 }
