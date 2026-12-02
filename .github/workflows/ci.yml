@@ -1,25 +1,30 @@
 name: CI/CD
 
+# Development happens on feat/* branches cut from beta: PRs into beta and
+# main run the tests, pushes to beta publish the `beta` image, main publishes
+# `latest`, v* tags publish versioned images. `main` requires the
+# `tests-passed` check, so nothing reaches it without green tests.
 on:
   push:
     branches: [ main, beta ]
     tags: ['v*']
-    paths-ignore:
-      - '**.md'
-      - 'docs/**'
-      - 'screenshots/**'
-      - '.gitignore'
-      - 'LICENSE'
-      - 'to-do.md'
+    # Markdown is skipped except under backend/app/seed/: the built-in guide
+    # and templates are .md files that ship inside the image, so they must
+    # still test and rebuild it. (`paths` with negations, because
+    # paths-ignore can't re-include; later patterns win.)
+    paths:
+      - '**'
+      - '!**.md'
+      - '!docs/**'
+      - '!screenshots/**'
+      - '!.gitignore'
+      - '!LICENSE'
+      - 'backend/app/seed/**'
+  # No path filter on PRs: `tests-passed` is a required check on main and must
+  # report on every PR, or a docs-only PR would wait on it forever. The
+  # `changes` job below still skips the suites a PR doesn't touch.
   pull_request:
-    branches: [ main ]
-    paths-ignore:
-      - '**.md'
-      - 'docs/**'
-      - 'screenshots/**'
-      - '.gitignore'
-      - 'LICENSE'
-      - 'to-do.md'
+    branches: [ main, beta ]
 
 env:
   REGISTRY: ghcr.io
@@ -108,6 +113,25 @@ jobs:
         run: |
           cd frontend
           npm test
+
+  # The one check branch protection requires. Always runs, and fails unless
+  # each suite passed or was skipped because the change didn't touch it.
+  tests-passed:
+    needs: [changes, backend-tests, frontend-tests]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check test results
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          BACKEND: ${{ needs.backend-tests.result }}
+          FRONTEND: ${{ needs.frontend-tests.result }}
+        run: |
+          echo "changes=$CHANGES backend-tests=$BACKEND frontend-tests=$FRONTEND"
+          [ "$CHANGES" = success ] || exit 1
+          for r in "$BACKEND" "$FRONTEND"; do
+            case "$r" in success|skipped) ;; *) exit 1 ;; esac
+          done
 
   build-and-push:
     # One image (backend + built frontend). Rebuilt whenever either side
