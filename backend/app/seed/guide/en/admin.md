@@ -88,21 +88,7 @@ JustWiki uses SQLite in WAL mode. When copying the database file on the server, 
 
 ## Import from other tools
 
-Admin → **Import from Markdown** takes a `.zip` (or a single `.md`) and lets you choose which page to import it under.
-
-Supported sources:
-
-| Source | What gets converted |
-| --- | --- |
-| **Markdown folder** (GitHub, MkDocs, Docusaurus…) | Folders → parent pages (`index.md` / `README.md` become the folder page), relative `.md` links → wikilinks, images and attachments → media library, common HTML → Markdown, `:::note`-style admonitions |
-| **Obsidian vault** (auto-detected via `.obsidian/`) | `[[notes]]`, aliases, `![[images]]`, `![[note]]` embeds, `> [!note]` callouts, `#tags`, `%%comments%%`, line breaks per the vault's Strict line breaks setting |
-| **HackMD / HedgeDoc** | First H1 as title, `###### tags:`, `:::success` / `:::spoiler`, `{%youtube %}`-style embeds, `[TOC]` |
-| **Wiki.js 2.x** (a Local File System or Git storage folder, auto-detected) | Page paths → hierarchy, `title` / `tags` metadata, absolute links and `/uploads` images, locale folders, `{.is-info}` callouts, visual-editor `.html` pages converted to Markdown, `diagram` blocks → SVG images |
-| **Notion** (Settings → Export, "Markdown & CSV" with subpages; the zip as downloaded, auto-detected) | Page tree with the id dropped from titles, multi-part exports, links between pages and `notion.so` links to exported pages, images, callouts, databases → a table page (every property) with the row pages under it, relation values → links |
-
-Links whose target isn't in the upload are kept as text and listed in the import report. Pages are created as the importing admin without notifications; original authors, timestamps and history are not carried over.
-
-Pages imported from Wiki.js remember their old URLs. Once the old Wiki.js domain points at JustWiki, old links (such as `/en/guide/setup`) redirect to the matching page, so bookmarks and links pasted elsewhere keep working. An old URL that clashes with one of JustWiki's own paths (such as `/search`) does not redirect and is listed in the import report.
+Admin → **Import from Markdown** brings in content from a Markdown folder, Obsidian, HackMD, Wiki.js and Notion. How to export from each source, what gets converted and how to keep Wiki.js's old URLs are in [[migrate|Moving from Other Tools]].
 
 ## Site export
 

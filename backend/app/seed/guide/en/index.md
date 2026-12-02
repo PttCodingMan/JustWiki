@@ -205,6 +205,7 @@ All nine layouts and the full syntax: [[mindmap|Mindmaps]]; the page tree, tags 
 **Operations**
 
 - [[admin|Admin Guide]]: site settings, users, backups, import and export
+- [[migrate|Moving from Other Tools]]: bring content in from Notion, Wiki.js, Obsidian and more, with Wiki.js's old URLs redirected
 - [[developer|Developer Guide]]: tech stack, local development, API
 
 :::tip

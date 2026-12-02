@@ -88,21 +88,7 @@ JustWiki 使用 SQLite 的 WAL 模式。在伺服器上直接複製資料庫檔�
 
 ## 從其他工具匯入
 
-管理 → **從 Markdown 匯入** 可以上傳 `.zip`（或單一 `.md`），並選擇要匯入到哪個頁面底下。
-
-支援的來源：
-
-| 來源 | 會轉換的內容 |
-| --- | --- |
-| **Markdown 資料夾**（GitHub、MkDocs、Docusaurus…） | 資料夾 → 父頁面（`index.md` / `README.md` 當資料夾頁），相對 `.md` 連結 → wikilink，圖片與附件上傳到媒體庫，常見 HTML 轉成 Markdown，`:::note` 等提示區塊 |
-| **Obsidian vault**（自動偵測 `.obsidian/`） | `[[筆記]]`、別名、`![[圖片]]`、`![[筆記]]` 嵌入、`> [!note]` callout、`#標籤`、`%%註解%%`、換行規則依 vault 的 Strict line breaks 設定 |
-| **HackMD / HedgeDoc** | 第一個 H1 當標題、`###### tags:`、`:::success` / `:::spoiler`、`{%youtube %}` 等嵌入、`[TOC]` |
-| **Wiki.js 2.x**（「本機檔案系統」或 Git 儲存的資料夾，自動偵測） | 頁面路徑 → 階層，`title` / `tags` 等 metadata，絕對路徑連結與 `/uploads` 圖片、語系資料夾，`{.is-info}` 提示區塊，視覺編輯器的 `.html` 頁面轉成 Markdown，`diagram` 區塊轉成 SVG 圖片 |
-| **Notion**（設定 → 匯出選「Markdown & CSV」並包含子頁面，直接上傳下載的 zip，自動偵測） | 頁面階層（標題去掉 ID）、分成多個檔案的匯出、頁面之間的連結與指向匯出內頁面的 `notion.so` 連結、圖片、callout、資料庫 → 表格頁面（所有屬性）並把每一列的頁面放在底下、關聯欄位 → 連結 |
-
-找不到目標的連結會保留文字並列在匯入報告中。頁面建立者為執行匯入的管理員，不會發送通知；原始的作者、時間與版本歷史不會搬過來。
-
-從 Wiki.js 匯入的頁面會記住原本的網址。把原本 Wiki.js 的網域改指向 JustWiki 後，舊連結（例如 `/en/guide/setup`）會自動轉到對應的頁面，書籤和貼在別處的連結都不會失效。和 JustWiki 自己的路徑（例如 `/search`）重複的舊網址不會轉址，會列在匯入報告中。
+管理 → **從 Markdown 匯入** 可以把 Markdown 資料夾、Obsidian、HackMD、Wiki.js 與 Notion 的內容搬進來。各來源怎麼匯出、會轉換哪些內容、怎麼保留 Wiki.js 的舊網址，見 [[migrate|從其他工具搬家]]。
 
 ## 網站匯出
 
