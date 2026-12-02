@@ -173,7 +173,9 @@ describe('PageEdit loading', () => {
   it('passes the page content and slug to the editor and moves browser drafts to the server', async () => {
     await ready()
     expect(screen.getByTestId('editor')).toHaveAttribute('data-default', 'body')
-    expect(h.editorProps.pageSlug).toBe(SLUG)
+    // The mock records its props in an effect, which may run after the
+    // editor is already in the DOM.
+    await waitFor(() => expect(h.editorProps?.pageSlug).toBe(SLUG))
     expect(screen.getByTestId('editor')).toHaveAttribute('data-delay', 'undefined')
     expect(migrateLegacyDrafts).toHaveBeenCalledWith(1)
   })
