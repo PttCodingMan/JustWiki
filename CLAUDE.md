@@ -74,7 +74,7 @@ Key tables: `users`, `pages` (with `parent_id` hierarchy and `slug` URL), `page_
 
 Pages use **soft-delete** (`deleted_at` column) — `DELETE /api/pages/{slug}` sets `deleted_at` rather than removing the row, on the page and its whole subtree; the descendants get `deleted_with_id` = that page, so the trash lists, restores and purges the tree as one item (a member alone gets 409). Trash endpoints (`/api/trash`) handle list/restore/purge. Restore re-indexes FTS and re-parses backlinks.
 
-Schema auto-migrates on startup — DDL lives in `database.py`, versioned migrations in `migrations.py`, and the `schema_migrations` ledger records which versions have run. Also relevant: `api_tokens` (token_hash, prefix, expires_at, revoked_at, last_used) backs personal API tokens.
+Schema auto-migrates on startup — DDL lives in `database.py`, versioned migrations in `migrations.py`, and the `schema_migrations` ledger records which versions have run. When migrations are pending, startup first writes `just-wiki-before-<version>-<time>.zip` to the backup folder (`auto_backup.backup_before_migrations`, same format as the download, outside rotation) and refuses to start if that fails. `tests/test_upgrade_fixtures.py` boots a database written by every released version (`tests/fixtures/upgrade/<tag>/`) and checks content, history, permissions, comments, media, tokens and search survive; after tagging a release, add its fixture with `backend/.venv/bin/python backend/scripts/make_upgrade_fixture.py <tag>` and commit it. Also relevant: `api_tokens` (token_hash, prefix, expires_at, revoked_at, last_used) backs personal API tokens.
 
 ### Optimistic locking on page edits
 

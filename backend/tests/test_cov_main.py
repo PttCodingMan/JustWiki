@@ -305,6 +305,9 @@ async def test_lifespan_boot_order_and_shutdown(dev_env, monkeypatch):
     def _check():
         events.append("check_security")
 
+    async def _backup():
+        events.append("backup_before_migrations")
+
     async def _init_db():
         events.append("init_db")
 
@@ -336,6 +339,7 @@ async def test_lifespan_boot_order_and_shutdown(dev_env, monkeypatch):
         events.append("close_db")
 
     monkeypatch.setattr(main, "_check_security", _check)
+    monkeypatch.setattr(main, "backup_before_migrations", _backup)
     monkeypatch.setattr(main, "init_db", _init_db)
     monkeypatch.setattr(main, "_enforce_admin_password", _enforce)
     monkeypatch.setattr(main, "ensure_admin_exists", _ensure)
@@ -350,6 +354,7 @@ async def test_lifespan_boot_order_and_shutdown(dev_env, monkeypatch):
 
     assert events == [
         "check_security",
+        "backup_before_migrations",
         "init_db",
         "enforce_admin_password",
         "ensure_admin_exists",

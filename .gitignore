@@ -1,5 +1,7 @@
 data/
 *.db
+# 升級測試的資料庫是各發行版產生的固定資料，要進版控
+!backend/tests/fixtures/upgrade/*/just-wiki.db
 __pycache__/
 *.pyc
 .venv/

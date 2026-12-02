@@ -84,6 +84,8 @@ Digests are off by default; each person turns theirs on in **Profile**.
 
 When there are more backups than it keeps, JustWiki deletes only files it named itself (`just-wiki-backup-….zip`); anything else in the folder is left alone.
 
+**Pre-upgrade backup**: when a new version starts and has database migrations to run, it first writes `just-wiki-before-<new version>-<time>.zip` to the backup folder, then migrates. Rotation never deletes this file. If it can't be written, nothing is migrated and the server doesn't start; the log says why and what to do. To go back to the previous version, switch the image back and restore from this backup (steps under "Upgrading" in [[install|Installation]]).
+
 :::tip
 A backup on the same disk as the database is lost with it if the disk fails, and the admin page says so. Mount another disk or a NAS into the container and point the backup folder at it:
 

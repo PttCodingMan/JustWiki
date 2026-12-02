@@ -1,0 +1,192 @@
+{
+  "version": "v0.1.10",
+  "admin_password": "Upgrade-Admin-Pass-1",
+  "users": {
+    "alice": "Alice-Pass-12345",
+    "bob": "Bob-Pass-12345",
+    "carol": "Carol-Pass-12345"
+  },
+  "search_queries": [
+    "部署流程",
+    "權限",
+    "デプロイ",
+    "배포",
+    "rollback"
+  ],
+  "shrunk_media": [
+    "logo.png"
+  ],
+  "ids": {
+    "alice": 2,
+    "bob": 3,
+    "carol": 4,
+    "admin": 1
+  },
+  "group_id": 1,
+  "token": "jwk_cO7hU3n9HR7GfsnxB6yy7z9IVH0a5j3RslMe4K21xgE",
+  "media_filename": "1452f509903c49798567f7b3b5f728db.png",
+  "diagram_id": 1,
+  "page_ids": {
+    "root": 6,
+    "deploy": 7,
+    "ja": 8,
+    "ko": 9,
+    "secret": 10,
+    "mindmap": 11,
+    "trashed": 12
+  },
+  "permissions": {
+    "admin": {
+      "root": "admin",
+      "deploy": "admin",
+      "ja": "admin",
+      "ko": "admin",
+      "secret": "admin",
+      "mindmap": "admin"
+    },
+    "alice": {
+      "root": "write",
+      "deploy": "write",
+      "ja": "write",
+      "ko": "write",
+      "secret": "write",
+      "mindmap": "write"
+    },
+    "bob": {
+      "root": "write",
+      "deploy": "write",
+      "ja": "write",
+      "ko": "write",
+      "secret": "read",
+      "mindmap": "write"
+    },
+    "carol": {
+      "root": "read",
+      "deploy": "read",
+      "ja": "read",
+      "ko": "read",
+      "secret": 404,
+      "mindmap": "read"
+    }
+  },
+  "search": {
+    "admin": {
+      "部署流程": [
+        6,
+        7
+      ],
+      "權限": [
+        3,
+        5,
+        10
+      ],
+      "デプロイ": [
+        8
+      ],
+      "배포": [
+        9
+      ],
+      "rollback": [
+        7,
+        8
+      ]
+    },
+    "alice": {
+      "部署流程": [
+        6,
+        7
+      ],
+      "權限": [
+        3,
+        5,
+        10
+      ],
+      "デプロイ": [
+        8
+      ],
+      "배포": [
+        9
+      ],
+      "rollback": [
+        7,
+        8
+      ]
+    },
+    "bob": {
+      "部署流程": [
+        6,
+        7
+      ],
+      "權限": [
+        3,
+        5,
+        10
+      ],
+      "デプロイ": [
+        8
+      ],
+      "배포": [
+        9
+      ],
+      "rollback": [
+        7,
+        8
+      ]
+    },
+    "carol": {
+      "部署流程": [
+        6,
+        7
+      ],
+      "權限": [
+        3,
+        5
+      ],
+      "デプロイ": [
+        8
+      ],
+      "배포": [
+        9
+      ],
+      "rollback": [
+        7,
+        8
+      ]
+    }
+  },
+  "comments": {
+    "deploy": [
+      "部署前記得先備份。",
+      "收到，會先跑 rollback 演練。"
+    ],
+    "ko": [
+      "한국어 댓글입니다."
+    ]
+  },
+  "notifications": {
+    "admin": [],
+    "alice": [],
+    "bob": [
+      [
+        "page.updated",
+        7
+      ]
+    ],
+    "carol": []
+  },
+  "tags": {
+    "root": [],
+    "deploy": [
+      "infra",
+      "部署"
+    ],
+    "ja": [
+      "日本語"
+    ],
+    "ko": [
+      "部署"
+    ],
+    "secret": [],
+    "mindmap": []
+  }
+}
