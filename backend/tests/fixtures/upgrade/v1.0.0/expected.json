@@ -1,0 +1,284 @@
+{
+  "version": "v1.0.0",
+  "admin_password": "Upgrade-Admin-Pass-1",
+  "users": {
+    "alice": "Alice-Pass-12345",
+    "bob": "Bob-Pass-12345",
+    "carol": "Carol-Pass-12345"
+  },
+  "search_queries": [
+    "部署流程",
+    "權限",
+    "デプロイ",
+    "배포",
+    "rollback"
+  ],
+  "shrunk_media": [
+    "logo.png"
+  ],
+  "ids": {
+    "alice": 2,
+    "bob": 3,
+    "carol": 4,
+    "admin": 1
+  },
+  "group_id": 1,
+  "token": "jwk_mZxXGWHyKGdwSEiJPdqzSJDmj7TvZLv-hFJF6HhzQ6E",
+  "media_filename": "67d7c3537aa2483e882ef6a77082916a.png",
+  "diagram_id": 1,
+  "page_ids": {
+    "root": 69,
+    "deploy": 70,
+    "ja": 71,
+    "ko": 72,
+    "secret": 73,
+    "mindmap": 74,
+    "trashed": 75
+  },
+  "permissions": {
+    "admin": {
+      "root": "admin",
+      "deploy": "admin",
+      "ja": "admin",
+      "ko": "admin",
+      "secret": "admin",
+      "mindmap": "admin"
+    },
+    "alice": {
+      "root": "manage",
+      "deploy": "manage",
+      "ja": "write",
+      "ko": "write",
+      "secret": "write",
+      "mindmap": "manage"
+    },
+    "bob": {
+      "root": "write",
+      "deploy": "write",
+      "ja": "manage",
+      "ko": "manage",
+      "secret": "read",
+      "mindmap": "write"
+    },
+    "carol": {
+      "root": "read",
+      "deploy": "read",
+      "ja": "read",
+      "ko": "read",
+      "secret": 404,
+      "mindmap": "read"
+    }
+  },
+  "search": {
+    "admin": {
+      "部署流程": [
+        31,
+        69,
+        70
+      ],
+      "權限": [
+        18,
+        20,
+        24,
+        25,
+        27,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        73
+      ],
+      "デプロイ": [
+        35,
+        36,
+        48,
+        49,
+        50,
+        51,
+        71
+      ],
+      "배포": [
+        52,
+        53,
+        59,
+        65,
+        66,
+        67,
+        68,
+        72
+      ],
+      "rollback": [
+        70,
+        71
+      ]
+    },
+    "alice": {
+      "部署流程": [
+        31,
+        69,
+        70
+      ],
+      "權限": [
+        18,
+        20,
+        24,
+        25,
+        27,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        73
+      ],
+      "デプロイ": [
+        35,
+        36,
+        48,
+        49,
+        50,
+        51,
+        71
+      ],
+      "배포": [
+        52,
+        53,
+        59,
+        65,
+        66,
+        67,
+        68,
+        72
+      ],
+      "rollback": [
+        70,
+        71
+      ]
+    },
+    "bob": {
+      "部署流程": [
+        31,
+        69,
+        70
+      ],
+      "權限": [
+        18,
+        20,
+        24,
+        25,
+        27,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34,
+        73
+      ],
+      "デプロイ": [
+        35,
+        36,
+        48,
+        49,
+        50,
+        51,
+        71
+      ],
+      "배포": [
+        52,
+        53,
+        59,
+        65,
+        66,
+        67,
+        68,
+        72
+      ],
+      "rollback": [
+        70,
+        71
+      ]
+    },
+    "carol": {
+      "部署流程": [
+        31,
+        69,
+        70
+      ],
+      "權限": [
+        18,
+        20,
+        24,
+        25,
+        27,
+        29,
+        30,
+        31,
+        32,
+        33,
+        34
+      ],
+      "デプロイ": [
+        35,
+        36,
+        48,
+        49,
+        50,
+        51,
+        71
+      ],
+      "배포": [
+        52,
+        53,
+        59,
+        65,
+        66,
+        67,
+        68,
+        72
+      ],
+      "rollback": [
+        70,
+        71
+      ]
+    }
+  },
+  "comments": {
+    "deploy": [
+      "部署前記得先備份。",
+      "收到，會先跑 rollback 演練。"
+    ],
+    "ko": [
+      "한국어 댓글입니다."
+    ]
+  },
+  "notifications": {
+    "admin": [],
+    "alice": [],
+    "bob": [
+      [
+        "page.updated",
+        70
+      ]
+    ],
+    "carol": []
+  },
+  "tags": {
+    "root": [],
+    "deploy": [
+      "infra",
+      "部署"
+    ],
+    "ja": [
+      "日本語"
+    ],
+    "ko": [
+      "部署"
+    ],
+    "secret": [],
+    "mindmap": []
+  }
+}
