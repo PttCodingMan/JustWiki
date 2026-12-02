@@ -1,85 +1,46 @@
-// Unsaved-edit drafts, kept in localStorage so a closed tab, crash or
-// expired session doesn't lose work. Per user + page, so two accounts on one
-// browser never see each other's drafts. Storage can be unavailable (private
-// mode, blocked site data, quota), so every access is best-effort.
+// Unsaved-edit drafts, stored on the server per user and page so they follow
+// the user to another device. Only the author can read their own draft.
+import api from '../api/client'
 
-const PREFIX = 'justwiki:draft:'
-// Drafts nobody came back to (e.g. for a page since deleted) are dropped.
-export const DRAFT_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000
+const draftUrl = (slug) => `/pages/${slug}/draft`
 
-function key(userId, slug) {
-  return `${PREFIX}${userId}:${slug}`
-}
+// SQLite CURRENT_TIMESTAMP is UTC without a zone marker.
+const parseServerTime = (s) => Date.parse(`${s.replace(' ', 'T')}Z`)
 
-function storage() {
+/** @returns {Promise<{title, content, baseVersion, savedAt} | null>} */
+export async function loadDraft(slug) {
   try {
-    return window.localStorage
-  } catch {
-    return null
-  }
-}
-
-/** @returns {{title, content, baseVersion, savedAt} | null} */
-export function loadDraft(userId, slug) {
-  const s = storage()
-  if (!s || userId == null || !slug) return null
-  try {
-    const raw = s.getItem(key(userId, slug))
-    if (!raw) return null
-    const draft = JSON.parse(raw)
-    if (typeof draft?.content !== 'string' || typeof draft?.title !== 'string') return null
-    return draft
-  } catch {
-    return null
-  }
-}
-
-export function saveDraft(userId, slug, { title, content, baseVersion }) {
-  const s = storage()
-  if (!s || userId == null || !slug) return
-  const value = JSON.stringify({ title, content, baseVersion, savedAt: Date.now() })
-  try {
-    s.setItem(key(userId, slug), value)
-  } catch {
-    // Most likely quota: make room by dropping stale drafts, then retry once.
-    pruneDrafts()
-    try {
-      s.setItem(key(userId, slug), value)
-    } catch {
-      // Give up quietly; the unsaved-changes prompt still guards navigation.
+    const { data } = await api.get(draftUrl(slug))
+    return {
+      title: data.title,
+      content: data.content_md,
+      baseVersion: data.base_version,
+      savedAt: parseServerTime(data.updated_at),
     }
+  } catch (err) {
+    if (err?.response?.status === 404) return null
+    throw err
   }
 }
 
-export function clearDraft(userId, slug) {
-  const s = storage()
-  if (!s || userId == null || !slug) return
-  try {
-    s.removeItem(key(userId, slug))
-  } catch {
-    // ignore
-  }
+export async function saveDraft(slug, { title, content, baseVersion }) {
+  await api.put(draftUrl(slug), { title, content_md: content, base_version: baseVersion })
 }
 
-/** Remove drafts older than `maxAgeMs` (any user). */
-export function pruneDrafts(maxAgeMs = DRAFT_MAX_AGE_MS, now = Date.now()) {
-  const s = storage()
-  if (!s) return
-  try {
-    const stale = []
-    for (let i = 0; i < s.length; i++) {
-      const k = s.key(i)
-      if (!k?.startsWith(PREFIX)) continue
-      let savedAt = 0
-      try {
-        savedAt = JSON.parse(s.getItem(k))?.savedAt || 0
-      } catch {
-        // unreadable → stale
-      }
-      if (now - savedAt >= maxAgeMs) stale.push(k)
-    }
-    stale.forEach((k) => s.removeItem(k))
-  } catch {
-    // ignore
-  }
+export async function clearDraft(slug) {
+  await api.delete(draftUrl(slug))
+}
+
+/**
+ * Save during page unload, when an axios request would be cancelled with the
+ * page. `keepalive` lets the browser finish it after the tab is gone.
+ */
+export function saveDraftOnUnload(slug, { title, content, baseVersion }) {
+  fetch(`/api${draftUrl(slug)}`, {
+    method: 'PUT',
+    keepalive: true,
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title, content_md: content, base_version: baseVersion }),
+  }).catch(() => {})
 }

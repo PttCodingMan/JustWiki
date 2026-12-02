@@ -187,6 +187,19 @@ CREATE TABLE IF NOT EXISTS page_thanks (
     PRIMARY KEY (user_id, page_id)
 );
 
+-- Unsaved edits, one per user and page, so they follow the user across
+-- devices. Private to their author and never part of the page itself.
+CREATE TABLE IF NOT EXISTS page_drafts (
+    user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    page_id      INTEGER NOT NULL REFERENCES pages(id) ON DELETE CASCADE,
+    title        TEXT NOT NULL,
+    content_md   TEXT NOT NULL,
+    base_version INTEGER,
+    updated_at   TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (user_id, page_id)
+);
+CREATE INDEX IF NOT EXISTS idx_page_drafts_updated ON page_drafts(updated_at);
+
 CREATE TABLE IF NOT EXISTS comments (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     page_id     INTEGER NOT NULL REFERENCES pages(id) ON DELETE CASCADE,

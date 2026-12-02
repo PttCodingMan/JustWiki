@@ -31,7 +31,7 @@ from app.spa import install_spa
 from app.mcp_server import MCP_PATH, mcp_endpoint, mcp_session_manager
 from app.services.email_digest import digest_loop
 from app.services.page_review import review_reminder_loop
-from app.routers import auth_router, oauth_router, pages, media, templates, search, tags, activity, bookmarks, versions, diagrams, users, comments, backup, export, imports, trash, notifications, watch, public, dashboard, acl, groups, tokens, reviews, thanks, digest, settings as settings_router
+from app.routers import auth_router, oauth_router, drafts, pages, media, templates, search, tags, activity, bookmarks, versions, diagrams, users, comments, backup, export, imports, trash, notifications, watch, public, dashboard, acl, groups, tokens, reviews, thanks, digest, settings as settings_router
 
 logger = logging.getLogger("justwiki")
 
@@ -460,6 +460,7 @@ app.include_router(groups.router)
 app.include_router(tokens.router)
 app.include_router(reviews.router)
 app.include_router(thanks.router)
+app.include_router(drafts.router)
 app.include_router(digest.router)
 app.include_router(settings_router.router)
 

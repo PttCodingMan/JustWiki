@@ -74,10 +74,12 @@ JustWiki tracks which pages use each media file, so admins can see which files a
 
 ## Draft autosave
 
-What you type while editing is continuously saved in **this browser**. If you close the tab, the browser crashes or the machine restarts, the next time you edit that page you'll see "Unsaved draft found" with **Restore draft** and **Discard draft**.
+About a second after you stop typing, your edits are saved as a draft. Drafts are kept on the server under your account: if you close the tab, the browser crashes or you move to another computer, the next time you edit that page you'll see "Unsaved draft found" with **Restore draft** and **Discard draft**.
+
+The status above the editor tells you whether the draft is safe: "Draft saved" means it is on the server; "Draft not synced" means the connection failed. JustWiki keeps retrying, so keep the page open until it says saved.
 
 :::warning
-Drafts live only in your local browser; they don't sync to the server or other devices. If someone else edited the page after you left, the prompt shows which version the draft was based on, and saving will ask you to resolve the conflict (see [[collaboration|Collaboration]]).
+Only you can see your draft; until you click **Save**, everyone else sees the old version. If someone else edited the page after you left, the prompt shows which version the draft was based on, and saving will ask you to resolve the conflict (see [[collaboration|Collaboration]]). Drafts untouched for 30 days are deleted.
 :::
 
 ## Editing without the editor

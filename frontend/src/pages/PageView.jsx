@@ -22,6 +22,8 @@ import api from '../api/client'
 import { IS_DEMO } from '../lib/demoApi'
 import { countDescendants } from '../lib/pageTree'
 import useDismiss from '../hooks/useDismiss'
+import { usePageEditors } from '../hooks/usePresence'
+import { EditorsInline } from '../components/EditingPresence'
 
 // Walk the sidebar tree to find the chain of ancestors for a slug so the
 // header can render breadcrumbs without an extra request.
@@ -152,6 +154,7 @@ export default function PageView() {
   useDismiss(menuRef, menuOpen, () => setMenuOpen(false))
 
   const isGuest = !!user?.anonymous
+  const editors = usePageEditors(slug, !isGuest)
 
   useEffect(() => {
     let cancelled = false
@@ -489,6 +492,7 @@ export default function PageView() {
             {watcherCount > 0 && (
               <span>{t('pageView.watchingCount', { count: watcherCount })}</span>
             )}
+            <EditorsInline editors={editors} />
           </div>
 
           <ReviewBanner review={page.review} writable={writable} onVerify={handleVerify} />

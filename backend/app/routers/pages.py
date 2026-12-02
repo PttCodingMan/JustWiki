@@ -314,6 +314,12 @@ async def delete_page(slug: str, ctx: PageAccess = Depends(page_dep("write"))):
                 (page_id, page["id"]),
             )
             await remove_from_search_index(db, page["id"])
+        # A draft for a page in the trash could never be opened again.
+        deleted_ids = [page_id, *(page["id"] for page in descendants)]
+        await db.execute(
+            f"DELETE FROM page_drafts WHERE page_id IN ({','.join('?' * len(deleted_ids))})",
+            deleted_ids,
+        )
         # Log activity
         await log_activity(db, user["id"], "deleted", "page", page_id, {"title": page_title, "slug": slug})
 

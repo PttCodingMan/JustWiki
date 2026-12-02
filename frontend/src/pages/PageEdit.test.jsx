@@ -29,7 +29,12 @@ vi.mock('../components/Editor/Editor', () => ({
 vi.mock('../components/Editor/MediaPickerModal', () => ({ default: () => null }))
 vi.mock('../components/DrawioModal', () => ({ default: () => null }))
 vi.mock('../api/client', () => ({
-  default: { get: vi.fn(async () => ({ data: {} })), put: vi.fn(async () => ({ data: {} })) },
+  default: {
+    get: vi.fn(async () => ({ data: {} })),
+    put: vi.fn(async () => ({ data: {} })),
+    post: vi.fn(async () => ({ data: {} })),
+    delete: vi.fn(async () => ({ data: {} })),
+  },
 }))
 
 import PageEdit from './PageEdit'
