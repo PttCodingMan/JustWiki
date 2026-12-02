@@ -30,11 +30,11 @@ describe('pre-paint theme script', () => {
     resetDocument()
   })
 
-  it('paints the dark default before React loads when the system prefers dark', () => {
+  it('paints the journal theme before React loads even when the system prefers dark', () => {
     mockSystemDarkPreference(true)
     runPrePaintScript()
-    expect(document.documentElement.getAttribute('data-theme')).toBe('lamplight')
-    expect(document.documentElement.classList.contains('dark')).toBe(true)
+    expect(document.documentElement.getAttribute('data-theme')).toBe('journal')
+    expect(document.documentElement.classList.contains('dark')).toBe(false)
   })
 
   it('paints a previously chosen dark theme as dark before React loads', () => {

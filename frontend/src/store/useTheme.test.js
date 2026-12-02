@@ -33,15 +33,15 @@ describe('useTheme Store', () => {
     expect(document.documentElement.getAttribute('data-theme')).toBe('journal')
   })
 
-  it('should follow a dark system preference when no theme is saved', () => {
+  it('should start on the journal theme even when the system prefers dark', () => {
     mockSystemDarkPreference(true)
     const { result } = renderHook(() => useTheme())
     act(() => {
       result.current.init()
     })
-    expect(result.current.theme).toBe('lamplight')
-    expect(result.current.dark).toBe(true)
-    expect(document.documentElement.classList.contains('dark')).toBe(true)
+    expect(result.current.theme).toBe('journal')
+    expect(result.current.dark).toBe(false)
+    expect(document.documentElement.classList.contains('dark')).toBe(false)
   })
 
   it('should keep a saved light theme even when the system prefers dark', () => {
