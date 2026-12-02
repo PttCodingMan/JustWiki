@@ -2,7 +2,8 @@ name: CI/CD
 
 # Development happens on feat/* branches cut from beta: PRs into beta and
 # main run the tests, pushes to beta publish the `beta` image, main publishes
-# `latest`, v* tags publish versioned images. `main` requires the
+# `latest`, v* tags publish versioned images (`1.0.0`, `1.0`) and move
+# `latest`. `main` requires the
 # `tests-passed` check, so nothing reaches it without green tests.
 on:
   push:
@@ -196,6 +197,8 @@ jobs:
             latest=false
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
+            # A release tag also moves latest; pre-releases (v1.1.0-rc.1) don't.
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-') }}
             type=raw,value=beta,enable=${{ github.ref == 'refs/heads/beta' }}
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}

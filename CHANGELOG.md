@@ -1,0 +1,146 @@
+# Changelog
+
+JustWiki follows [Semantic Versioning](https://semver.org/). See "Versioning" in the README for what 1.x promises not to break.
+
+## 1.0.0
+
+The first stable release. Upgrading from any 0.1.x needs nothing beyond pulling the new image: the database migrates on startup.
+
+### Upgrading
+
+- **Back up first anyway.** Startup now does it for you: when the database has migrations to run, it writes `just-wiki-before-1.0.0-<time>.zip` to the backup folder (`data/backups/` by default) before touching anything. If that backup can't be written, nothing is migrated and JustWiki doesn't start; the log says why.
+- **Migrations are automatic.** Every released version from 0.1.5 on is tested: a database written by each one is upgraded and checked for pages, history, permissions, comments, media, diagrams, tokens and search.
+- **No downgrades.** A database migrated by 1.0 can't be opened by 0.1.x. To go back, run the old image and restore the pre-upgrade backup (README, "Upgrading").
+- `latest` now also moves when a release is tagged; pin `1.0` to stay on 1.0.x fixes.
+
+### Added
+
+- Pre-upgrade backup on startup, kept out of scheduled-backup rotation.
+- Scheduled backups to an admin-chosen folder, with an interval, a number to keep, warnings when the folder is on the same disk or inside the container, and a list to download from.
+- Drafts are kept on the server per user and page, so they follow you to another browser; the editor shows who else is editing the page.
+- Links to a heading (`#heading`) jump to it.
+- Comments on a selected passage, threaded replies, and resolving threads.
+- Daily or weekly email digests of unread notifications, with one-click unsubscribe.
+- Import from Notion exports (Markdown and CSV); old Wiki.js URLs redirect to the imported pages.
+- Multi-word searches require every word before falling back to any word.
+- Built-in guide pages on Mermaid and MCP; a Wiki.js 3 comparison.
+
+### Changed
+
+- The Journal theme is the default regardless of the system dark-mode setting.
+- PRs into `beta` run the tests, and `main` requires them to pass.
+
+## 0.1.11 — 2026-11-30
+
+### Added
+
+- MCP server at `/mcp` with read and write tools, authenticated by API tokens with a read or write scope.
+- Import from Markdown folders, Obsidian, HackMD and Wiki.js.
+- Periodic page review with due reminders, and draft autosave.
+- Page thanks: readers can thank a page's author.
+- Trash previews before restore or purge.
+- A read-only demo of the real app, published as the user guide.
+- Admin settings for sessions, upload size and password rules; a `manage` permission level.
+- Monospace reading font option and a wider reading area; show/hide toggle on password fields.
+
+### Changed
+
+- Backend and frontend ship as one Docker image (amd64 and arm64) serving everything on one port.
+- Page slugs are random IDs instead of being derived from titles; existing links are rewritten (migration 014).
+- New notebook look and colour palette.
+- HTML export renders with markdown-it-py.
+
+### Removed
+
+- The 3D graph view and the built-in AI chat (MCP replaces it).
+
+### Security
+
+- Hardening for internet-facing deployments: refusing default secrets and admin passwords in production, stricter cookies, headers and CSP, upload checks, and rate limits.
+
+## 0.1.10 — 2026-05-09
+
+### Added
+
+- User profiles and @mentions.
+- Excel-style paste into tables.
+
+### Changed
+
+- Redesigned 2D graph view and fonts.
+- Writes are serialised through one re-entrant write transaction.
+
+### Fixed
+
+- Pasting into tables, and other editor fixes.
+
+## 0.1.9 — 2026-04-28
+
+### Fixed
+
+- Editing Markdown tables.
+
+## 0.1.8 — 2026-04-27
+
+### Changed
+
+- The image's version is stamped from the git tag.
+
+## 0.1.7 — 2026-04-27
+
+### Fixed
+
+- Graph view, IME composition in the editor.
+
+## 0.1.6 — 2026-04-26
+
+### Added
+
+- Optimistic locking on revert; mindmap layouts.
+
+### Fixed
+
+- Security and async-correctness fixes in auth, bookmarks and the AI chat; multi-step page changes run in one transaction; a bounded public-page rate limiter.
+
+## 0.1.5 — 2026-04-25
+
+### Added
+
+- `ANONYMOUS_READ` for read-only access without signing in.
+- Demo site.
+
+## 0.1.4 — 2026-04-25
+
+### Added
+
+- AGENTS.md for coding agents.
+
+### Fixed
+
+- Graph view and mindmap fixes.
+
+## 0.1.3 — 2026-04-25
+
+### Added
+
+- OIDC single sign-on (Google, GitHub, generic) and LDAP login, with invitation-only sign-up.
+- Personal API tokens for Bearer authentication.
+- Mindmap pages; translations.
+
+### Changed
+
+- Page content edits require `base_version`; schema migrations are recorded in a ledger.
+
+## 0.1.2 — 2026-04-19
+
+### Added
+
+- Admin trash for deleted users.
+
+### Fixed
+
+- Deleting a user no longer fails on foreign keys.
+
+## 0.1.1 — 2026-04-19
+
+First tagged 0.1 release.
