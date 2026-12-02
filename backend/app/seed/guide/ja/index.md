@@ -96,7 +96,7 @@ graph LR
     A --> F[購読者に通知]
 ```
 
-コールアウト、コード、数式、Mermaid、Draw.io：[[rich-content|リッチコンテンツ]]
+コールアウト、コード、数式、Mermaid、Draw.io：[[rich-content|リッチコンテンツ]]。図の種類とレイアウト：[[mermaid|Mermaid 図]]
 
 ## マインドマップ
 
@@ -184,6 +184,7 @@ graph LR
 - [[quick-start|クイックスタート]]：最初のページ、画面構成、ショートカット
 - [[editor|エディター]]：WYSIWYG、スラッシュコマンド、画像、下書き
 - [[rich-content|リッチコンテンツ]]：コールアウト、Mermaid、KaTeX、Draw.io、コード
+- [[mermaid|Mermaid 図]]：フローチャート、シーケンス図、クラス図、ER 図、ガントチャートなどとレイアウト
 - [[mindmap|マインドマップ]]：マインドマップ、組織図、タイムライン、フィッシュボーンなど
 - [[links|リンクと埋め込み]]：Wikiリンク、バックリンク、埋め込み、@メンション
 
