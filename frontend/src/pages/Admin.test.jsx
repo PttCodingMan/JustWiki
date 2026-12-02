@@ -42,6 +42,24 @@ const GET_DEFAULTS = {
   '/diagrams': [],
   '/webhooks': [],
   '/pages/tree': [],
+  '/backup/auto': autoBackupStatus(),
+}
+
+function autoBackupStatus(overrides = {}) {
+  return {
+    enabled: true,
+    interval_hours: 24,
+    keep: 7,
+    dir: '/app/data/backups',
+    default_dir: '/app/data/backups',
+    warnings: [],
+    running: false,
+    last_success_at: null,
+    error: null,
+    list_error: null,
+    backups: [],
+    ...overrides,
+  }
 }
 
 let getRoutes = {}
@@ -602,6 +620,121 @@ describe('Backup & restore', () => {
     pickBackup(el)
     fireEvent.click(within(el).getByRole('button', { name: 'Restore' }))
     expect(await within(el).findByText(message)).toHaveClass('text-red-600')
+  })
+})
+
+describe('Scheduled backups', () => {
+  const backups = [
+    { name: 'just-wiki-backup-20261202T030000Z.zip', size: 2 * 1024 * 1024, created_at: '2026-12-02T03:00:00+00:00' },
+    { name: 'just-wiki-backup-20261201T030000Z.zip', size: 1024 * 1024, created_at: '2026-12-01T03:00:00+00:00' },
+  ]
+  const card = () => within(section('Backup & Restore'))
+
+  it('lists the backups newest first, each with a download link', async () => {
+    getRoutes['/backup/auto'] = autoBackupStatus({ backups, last_success_at: backups[0].created_at })
+    await renderAdmin()
+    const list = await card().findByRole('list', { name: 'Backups' })
+    const rows = within(list).getAllByRole('listitem')
+    expect(rows).toHaveLength(2)
+    expect(within(rows[0]).getByText('2.0 MB')).toBeInTheDocument()
+    expect(within(rows[0]).getByRole('link', { name: /Download/ }))
+      .toHaveAttribute('href', `/api/backup/auto/files/${backups[0].name}`)
+    expect(within(rows[1]).getByRole('link', { name: /Download/ }))
+      .toHaveAttribute('href', `/api/backup/auto/files/${backups[1].name}`)
+    expect(card().getByText(/Last backup/)).toBeInTheDocument()
+  })
+
+  it('keeps a long backup history in its own scrolling area', async () => {
+    getRoutes['/backup/auto'] = autoBackupStatus({ backups })
+    await renderAdmin()
+    const scroller = (await card().findByRole('list', { name: 'Backups' })).closest('[data-scroll]')
+    expect(scroller).toHaveClass('overflow-y-auto')
+    expect(scroller.className).toMatch(/max-h-/)
+  })
+
+  it('says when there are no backups yet', async () => {
+    await renderAdmin()
+    expect(await card().findByText('No backups in this folder yet.')).toBeInTheDocument()
+  })
+
+  it('backs up now, disabling the button until the new backup is listed', async () => {
+    let resolve
+    api.post.mockImplementation((url) => (url === '/backup/auto/run'
+      ? new Promise((r) => { resolve = r })
+      : Promise.resolve({ data: {} })))
+    await renderAdmin()
+    fireEvent.click(await card().findByRole('button', { name: 'Back up now' }))
+    expect(await card().findByRole('button', { name: 'Backing up...' })).toBeDisabled()
+
+    resolve({ data: autoBackupStatus({ backups: [backups[0]], last_success_at: backups[0].created_at }) })
+
+    expect(await card().findByText('Backup created')).toBeInTheDocument()
+    expect(card().getByRole('button', { name: 'Back up now' })).toBeEnabled()
+    expect(within(card().getByRole('list', { name: 'Backups' })).getAllByRole('listitem')).toHaveLength(1)
+  })
+
+  it('shows why backing up now failed', async () => {
+    api.post.mockRejectedValue(apiError({ code: 'backup_failed', message: 'No space left on device' }, 500))
+    await renderAdmin()
+    fireEvent.click(await card().findByRole('button', { name: 'Back up now' }))
+    expect(await card().findByText('Backup failed: No space left on device')).toBeInTheDocument()
+  })
+
+  it('disables backing up now while a scheduled backup is running', async () => {
+    getRoutes['/backup/auto'] = autoBackupStatus({ running: true })
+    await renderAdmin()
+    expect(await card().findByRole('button', { name: 'Backing up...' })).toBeDisabled()
+  })
+
+  it('saves the schedule and folder', async () => {
+    api.put.mockResolvedValue({ data: autoBackupStatus({ enabled: false, interval_hours: 6, keep: 3, dir: '/mnt/nas/wiki' }) })
+    await renderAdmin()
+    const el = card()
+    fireEvent.click(await el.findByRole('checkbox', { name: 'Back up on a schedule' }))
+    fireEvent.change(el.getByRole('spinbutton', { name: 'Hours between backups' }), { target: { value: '6' } })
+    fireEvent.change(el.getByRole('spinbutton', { name: 'Backups to keep' }), { target: { value: '3' } })
+    fireEvent.change(el.getByRole('textbox', { name: 'Backup folder' }), { target: { value: '/mnt/nas/wiki' } })
+    fireEvent.click(el.getByRole('button', { name: 'Save backup settings' }))
+
+    expect(await el.findByText('Backup settings saved')).toBeInTheDocument()
+    expect(api.put).toHaveBeenCalledWith('/backup/auto', {
+      enabled: false, interval_hours: 6, keep: 3, dir: '/mnt/nas/wiki',
+    })
+    expect(el.getByText('Scheduled backups are off.')).toBeInTheDocument()
+  })
+
+  it('explains a folder the server refused', async () => {
+    api.put.mockRejectedValue(apiError({ code: 'dir_not_writable', message: 'Permission denied' }, 400))
+    await renderAdmin()
+    const el = card()
+    const folder = await el.findByRole('textbox', { name: 'Backup folder' })
+    fireEvent.change(folder, { target: { value: '/root/x' } })
+    fireEvent.click(el.getByRole('button', { name: 'Save backup settings' }))
+
+    const error = await el.findByText("Can't write to this folder: Permission denied")
+    expect(folder).toHaveAttribute('aria-invalid', 'true')
+    expect(folder.getAttribute('aria-describedby')).toContain(error.id)
+
+    fireEvent.change(folder, { target: { value: '/mnt/nas' } })
+    expect(el.queryByText("Can't write to this folder: Permission denied")).not.toBeInTheDocument()
+    expect(folder).not.toHaveAttribute('aria-invalid')
+  })
+
+  it('warns about a folder that would not survive a disk or container loss', async () => {
+    getRoutes['/backup/auto'] = autoBackupStatus({ warnings: ['same_disk', 'not_on_volume'] })
+    await renderAdmin()
+    expect(await card().findByText(/same disk as the database/)).toBeInTheDocument()
+    expect(card().getByText(/not on a mounted volume/)).toBeInTheDocument()
+  })
+
+  it('shows the last failure and an unreadable folder', async () => {
+    getRoutes['/backup/auto'] = autoBackupStatus({
+      error: { at: '2026-12-02T03:00:00+00:00', message: 'Disk full' },
+      list_error: 'Not a directory',
+    })
+    await renderAdmin()
+    expect(await card().findByText(/The last backup failed .*: Disk full/)).toBeInTheDocument()
+    expect(card().getByText("Can't read the backup folder: Not a directory")).toBeInTheDocument()
   })
 })
 

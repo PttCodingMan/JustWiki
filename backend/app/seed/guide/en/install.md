@@ -95,6 +95,7 @@ Everything lives in the `data` folder:
 |------|----------|
 | `data/just-wiki.db` | The SQLite database, possibly with `-wal` and `-shm` files next to it |
 | `data/media/` | Uploaded images and files |
+| `data/backups/` | Scheduled backups (the default folder; change it on the admin page) |
 
 Stop the container and copy the whole `data` folder for a complete backup. To move to a new machine, put `.env`, `docker-compose.yml` and `data` there and start it. You can also download and restore backups in the web app under **Admin → Backup & Restore**; see the [[admin|Admin Guide]].
 
