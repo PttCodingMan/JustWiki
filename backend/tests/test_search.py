@@ -214,6 +214,83 @@ async def test_search_or_semantics_in_like_fallback(auth_client):
     assert beta_slug in slugs
 
 
+async def _create(client, title, content):
+    res = await client.post("/api/pages", json={"title": title, "content_md": content})
+    return res.json()["slug"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(not _has_trigram, reason="SQLite < 3.43 — trigram not available")
+@pytest.mark.parametrize("q, both, first, second", [
+    # 2-char term (LIKE) + 3-char term (FTS), keywords mid-sentence
+    ("部署 伺服器", "上週部署到新伺服器時出了狀況。", "這次把部署流程整理好了。", "伺服器已經換新。"),
+    ("デプロイ サーバー", "先週サーバーへのデプロイで問題がありました。",
+     "デプロイ手順をまとめました。", "サーバーを交換しました。"),
+    # Korean particles attach to the keywords
+    ("배포 서버", "지난주 서버에 배포를 했습니다.", "배포를 정리했습니다.", "서버를 교체했습니다."),
+    ("deployment server", "The deployment to the new server failed.",
+     "We documented the deployment.", "The server was replaced."),
+])
+async def test_search_multi_term_requires_every_term(auth_client, q, both, first, second):
+    """Whitespace-separated keywords mean all of them: a page with only one
+    of the terms must not be returned while some page has every term."""
+    both_slug = await _create(auth_client, "both", both)
+    first_slug = await _create(auth_client, "first", first)
+    second_slug = await _create(auth_client, "second", second)
+
+    res = await auth_client.get("/api/search", params={"q": q})
+    assert res.status_code == 200
+    slugs = [r["slug"] for r in res.json()["results"]]
+    assert both_slug in slugs
+    assert first_slug not in slugs
+    assert second_slug not in slugs
+    assert res.json()["total"] == len(slugs)
+
+
+@pytest.mark.asyncio
+@pytest.mark.skipif(not _has_trigram, reason="SQLite < 3.43 — trigram not available")
+async def test_search_cjk_keyword_inside_a_sentence(auth_client):
+    """A keyword glued into an unspaced sentence is still found, title or body."""
+    in_body = await _create(auth_client, "週會紀錄", "上週單一登入出了一點狀況，已經處理完畢。")
+    in_title = await _create(auth_client, "關於單一登入的整理", "內容請見附件。")
+    unrelated = await _create(auth_client, "團隊公告", "辦公室冷氣維修完成。")
+
+    res = await auth_client.get("/api/search", params={"q": "單一登入"})
+    slugs = {r["slug"] for r in res.json()["results"]}
+    assert {in_body, in_title} <= slugs
+    assert unrelated not in slugs
+
+
+@pytest.mark.asyncio
+async def test_search_multi_term_with_tag(auth_client):
+    tagged = await _create(auth_client, "tagged", "zq alpha and zq beta together")
+    untagged = await _create(auth_client, "untagged", "zq alpha and zq beta together")
+    await _create(auth_client, "one term", "zq alpha alone")
+    await auth_client.post(f"/api/pages/{tagged}/tags", json={"name": "multiterm"})
+
+    res = await auth_client.get("/api/search", params={"q": "zq alpha", "tag": "multiterm"})
+    slugs = [r["slug"] for r in res.json()["results"]]
+    assert slugs == [tagged]
+    assert untagged not in slugs
+    assert res.json()["total"] == 1
+
+
+@pytest.mark.asyncio
+async def test_search_multi_term_paginates_consistently(auth_client):
+    made = [await _create(auth_client, f"pg {i}", "kw1 kwpaging") for i in range(3)]
+    await _create(auth_client, "only one", "kwpaging")
+
+    seen = []
+    for page in (1, 2, 3):
+        res = await auth_client.get(
+            "/api/search", params={"q": "kw1 kwpaging", "page": page, "per_page": 1}
+        )
+        data = res.json()
+        assert data["total"] == 3
+        seen += [r["slug"] for r in data["results"]]
+    assert sorted(seen) == sorted(made)
+
+
 @pytest.mark.asyncio
 async def test_search_snippet_shows_readable_text_not_markdown_syntax(auth_client):
     await auth_client.post("/api/pages", json={
