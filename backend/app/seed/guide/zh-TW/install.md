@@ -71,7 +71,7 @@ docker run -d --name justwiki --restart unless-stopped \
 
 ## 升級
 
-資料庫結構會在啟動時自動升級，升級前建議先備份 `data` 資料夾。
+資料庫結構會在啟動時自動升級，不需要手動操作。有遷移要執行時，會先在備份資料夾（預設 `data/backups/`）留一份 `just-wiki-before-<新版號>-<時間>.zip` 再升級，見 [[admin|管理員指南]] 的「備份與還原」。
 
 用 Compose：
 
@@ -86,6 +86,17 @@ docker compose up -d
 docker pull ghcr.io/pttcodingman/justwiki:latest
 docker rm -f justwiki
 ```
+
+### 退回舊版
+
+不支援直接降版：新版升級過的資料庫，舊版讀不懂。要用升級前留下的備份還原：
+
+1. 停止服務：`docker compose down`
+2. 把 `docker-compose.yml` 的 `image` 改回原本的版本，例如 `ghcr.io/pttcodingman/justwiki:0.1.11`
+3. 把 `data/` 裡的 `just-wiki.db`、`just-wiki.db-wal`、`just-wiki.db-shm` 和 `media/` 移到別處，再解壓縮備份：`unzip data/backups/just-wiki-before-….zip -d data/`
+4. 啟動：`docker compose up -d`
+
+升級之後才新增或修改的資料不在這份備份裡。
 
 ## 資料與備份
 

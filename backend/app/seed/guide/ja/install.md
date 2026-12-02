@@ -71,7 +71,7 @@ docker run -d --name justwiki --restart unless-stopped \
 
 ## アップグレード
 
-データベースの構造は起動時に自動でアップグレードされます。アップグレード前に `data` フォルダーをバックアップしておくことをおすすめします。
+データベースの構造は起動時に自動でアップグレードされ、手動の作業はいりません。移行がある場合は、まずバックアップフォルダー（既定は `data/backups/`）に `just-wiki-before-<新バージョン>-<日時>.zip` を残してからアップグレードします。[[admin|管理者ガイド]] の「バックアップと復元」を参照してください。
 
 Compose の場合：
 
@@ -86,6 +86,17 @@ docker run の場合は、新しいイメージを取得して古いコンテナ
 docker pull ghcr.io/pttcodingman/justwiki:latest
 docker rm -f justwiki
 ```
+
+### 前のバージョンに戻す
+
+ダウングレードには対応していません。新しいバージョンでアップグレードしたデータベースは、古いバージョンでは読めません。アップグレード前に残されたバックアップから復元します：
+
+1. 停止する：`docker compose down`
+2. `docker-compose.yml` の `image` を元のバージョンに戻す（例：`ghcr.io/pttcodingman/justwiki:0.1.11`）
+3. `data/` の `just-wiki.db`、`just-wiki.db-wal`、`just-wiki.db-shm` と `media/` を別の場所に移し、バックアップを展開する：`unzip data/backups/just-wiki-before-….zip -d data/`
+4. 起動する：`docker compose up -d`
+
+アップグレード後に追加・変更したデータはこのバックアップに含まれません。
 
 ## データとバックアップ
 

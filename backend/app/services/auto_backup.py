@@ -42,6 +42,10 @@ DEFAULT_KEEP = 7
 CONTAINER_ROOT = Path("/")
 
 _NAME_RE = re.compile(r"just-wiki-backup-(\d{8}T\d{6}Z)\.zip")
+# Pre-upgrade backups use another prefix so rotation, which only looks at
+# _NAME_RE, never removes them.
+_PRE_UPGRADE_PREFIX = "just-wiki-before-"
+_UNSAFE_NAME_CHARS = re.compile(r"[^A-Za-z0-9._-]")
 _NAME_TIME_FORMAT = "%Y%m%dT%H%M%SZ"
 _WRITE_TEST_NAME = ".just-wiki-write-test"
 
@@ -261,6 +265,61 @@ def _create_and_prune(directory: Path, keep: int) -> None:
             (directory / old.name).unlink()
         except OSError:
             logger.exception("Could not remove old backup %s", old.name)
+
+
+def _write_pre_upgrade_backup(directory: Path, version: str) -> Path:
+    directory.mkdir(parents=True, exist_ok=True)
+    stamp = datetime.now(timezone.utc).strftime(_NAME_TIME_FORMAT)
+    dest = directory / f"{_PRE_UPGRADE_PREFIX}{_UNSAFE_NAME_CHARS.sub('-', version)}-{stamp}.zip"
+    partial = directory / f".{dest.name}.partial"
+    try:
+        write_backup_zip(partial)
+        partial.replace(dest)
+    except BaseException:
+        partial.unlink(missing_ok=True)
+        raise
+    return dest
+
+
+async def _backup_dir_for_boot() -> Path:
+    try:
+        return (await read_config()).dir
+    except sqlite3.OperationalError:
+        # Databases older than the site_settings table have no folder chosen.
+        return default_dir()
+
+
+async def backup_before_migrations() -> Optional[Path]:
+    """Back the database and media up before startup migrates the schema.
+
+    Runs before init_db touches the database. Returns the backup's path, or
+    None when there is nothing to migrate. Raises RuntimeError, after
+    logging what went wrong and what to do, when the backup can't be written:
+    an upgrade without a way back is not worth starting.
+    """
+    from app import __version__
+    from app.migrations import pending_migrations
+
+    pending = await pending_migrations(await get_db())
+    if not pending:
+        return None
+    directory = await _backup_dir_for_boot()
+    try:
+        path = await asyncio.to_thread(_write_pre_upgrade_backup, directory, __version__)
+    except Exception as exc:
+        message = (
+            f"Could not back up the database before upgrading it to {__version__} "
+            f"(pending migrations {pending[0]}-{pending[-1]}): writing to {directory} "
+            f"failed: {exc}. Nothing was migrated and JustWiki will not start. "
+            f"Make {directory} writable and leave room for a copy of the database "
+            "and media, then restart. To use the default folder "
+            f"{default_dir()} instead, clear the chosen one with: "
+            f"sqlite3 {settings.DB_PATH} \"DELETE FROM site_settings WHERE key = 'backup_dir'\""
+        )
+        logger.error(message)
+        raise RuntimeError(message) from exc
+    logger.info("Backed up the database before migrating it: %s", path)
+    return path
 
 
 async def run_backup() -> None:

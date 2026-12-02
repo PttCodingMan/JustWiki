@@ -790,6 +790,27 @@ async def _detect_preexisting(db: aiosqlite.Connection) -> set[int]:
     return applied
 
 
+async def _table_exists(db: aiosqlite.Connection, table: str) -> bool:
+    rows = await db.execute_fetchall(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (table,)
+    )
+    return bool(rows)
+
+
+async def pending_migrations(db: aiosqlite.Connection) -> list[int]:
+    """Versions `run_migrations` would apply to an existing database, read
+    without writing anything. A database with no pages table is a new install:
+    init_db creates the current schema, so there is nothing to upgrade."""
+    if not await _table_exists(db, "pages"):
+        return []
+    applied: set[int] = set()
+    if await _table_exists(db, "schema_migrations"):
+        applied = await _applied_versions(db)
+    if not applied:
+        applied = await _detect_preexisting(db)
+    return [version for version, _, _ in MIGRATIONS if version not in applied]
+
+
 async def run_migrations(db: aiosqlite.Connection) -> list[int]:
     """Apply any pending migrations. Returns the versions applied this run.
 

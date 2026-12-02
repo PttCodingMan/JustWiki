@@ -149,7 +149,16 @@ docker compose pull
 docker compose up -d
 ```
 
-資料庫結構會在啟動時自動遷移。升級前建議先備份 `data/`。
+資料庫結構會在啟動時自動遷移，不需要手動操作。有遷移要執行時，會先在備份資料夾（預設 `data/backups/`）留一份 `just-wiki-before-<新版號>-<時間>.zip`，格式和「下載備份」相同，不會被自動備份的保留份數刪掉。這份備份寫不出來就不遷移、不啟動，log 會寫明原因與處理方式。
+
+**升級後要退回舊版**：不支援直接降版，新版遷移過的資料庫舊版讀不懂，要用升級前的備份還原：
+
+1. `docker compose down`
+2. 在 `docker-compose.yml` 把 `image` 改回原本的版本，例如 `ghcr.io/pttcodingman/justwiki:0.1.11`
+3. 把 `data/` 裡的 `just-wiki.db`、`just-wiki.db-wal`、`just-wiki.db-shm` 和 `media/` 移到別處，再解壓縮備份：`unzip data/backups/just-wiki-before-….zip -d data/`
+4. `docker compose up -d`
+
+升級之後才新增或修改的資料不在這份備份裡。
 
 > **從舊版（backend + frontend 兩個 image）升級**：換成新版 `docker-compose.yml` 後執行 `docker compose up -d --remove-orphans`。資料目錄 `./data` 與對外 port 3000 都不變；舊版 compose 會強制開啟 `TRUST_PROXY`，新版不會，前面有 proxy 的話請自行在 `.env` 設定。
 

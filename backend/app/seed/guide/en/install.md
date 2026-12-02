@@ -71,7 +71,7 @@ docker run -d --name justwiki --restart unless-stopped \
 
 ## Upgrading
 
-The database schema upgrades itself on startup. Back up the `data` folder before you upgrade.
+The database schema upgrades itself on startup; there is nothing to run by hand. When there is something to migrate, it first writes `just-wiki-before-<new version>-<time>.zip` to the backup folder (`data/backups/` by default); see "Backup & Restore" in [[admin|Admin Guide]].
 
 With Compose:
 
@@ -86,6 +86,17 @@ With docker run, pull the new image and remove the old container, then start it 
 docker pull ghcr.io/pttcodingman/justwiki:latest
 docker rm -f justwiki
 ```
+
+### Going back to the previous version
+
+Downgrading isn't supported: the old version can't read a database the new one has upgraded. Restore the backup left before the upgrade instead:
+
+1. Stop it: `docker compose down`
+2. In `docker-compose.yml`, set `image` back to the version you had, e.g. `ghcr.io/pttcodingman/justwiki:0.1.11`
+3. Move `just-wiki.db`, `just-wiki.db-wal`, `just-wiki.db-shm` and `media/` out of `data/`, then unpack the backup: `unzip data/backups/just-wiki-before-….zip -d data/`
+4. Start it: `docker compose up -d`
+
+Anything added or changed after the upgrade is not in that backup.
 
 ## Data and backups
 
