@@ -248,7 +248,50 @@
       "restoring": "復元中…",
       "confirmReplace": "現在のデータを置き換えます。よろしいですか？",
       "restoreSuccess": "バックアップを復元しました。再読み込みします…",
-      "restoreFailed": "復元に失敗しました"
+      "restoreFailed": "復元に失敗しました",
+      "auto": {
+        "title": "自動バックアップ",
+        "off": "自動バックアップはオフです。",
+        "noneYet": "まだバックアップがありません。数分以内に最初のバックアップを作成します。",
+        "lastSuccess": "前回のバックアップ：{{relative}}",
+        "justNow": "たった今",
+        "next": "次回：{{relative}}",
+        "nextSoon": "次回は数分以内に開始します",
+        "history": "バックアップ一覧",
+        "historyCount_other": "{{count}} 件",
+        "empty": "このフォルダにはまだバックアップがありません。「今すぐバックアップ」で最初の 1 件を作成できます。",
+        "download": "ダウンロード",
+        "downloadLabel": "{{date}} のバックアップをダウンロード",
+        "warnings": {
+          "same_disk": "このフォルダはデータベースと同じディスクにあるため、ディスクが壊れると両方失われます。別のディスクや NAS を指定してください。",
+          "not_on_volume": "このフォルダはマウントされたボリューム上にないため、コンテナを作り直すとバックアップが消えます。先にフォルダをコンテナにマウントしてから、そのパスを指定してください。"
+        },
+        "lastError": "前回のバックアップに失敗しました（{{relative}}）：{{message}}",
+        "listError": "バックアップフォルダを読み取れません：{{message}}",
+        "loadFailed": "バックアップ設定を読み込めませんでした",
+        "saved": "バックアップ設定を保存しました",
+        "saveFailed": "保存に失敗しました",
+        "ran": "バックアップを作成しました",
+        "runFailed": "バックアップに失敗しました",
+        "running": "バックアップ中…",
+        "runNow": "今すぐバックアップ",
+        "enabled": "定期的に自動バックアップする",
+        "schedule": "<0/> 時間ごとにバックアップし、最新 <1/> 件を保持",
+        "intervalLabel": "バックアップ間隔（時間）",
+        "keepLabel": "保持する件数",
+        "keepDrops_other": "次回のバックアップで、古い順に {{count}} 件が削除されます。",
+        "dir": "バックアップフォルダ",
+        "dirHint": "サーバー上の絶対パス。空欄なら既定のパスを使います：",
+        "saving": "保存中…",
+        "save": "バックアップ設定を保存",
+        "errors": {
+          "dir_not_absolute": "絶対パスを入力してください（例：/backups）。",
+          "dir_not_writable": "このフォルダに書き込めません：{{message}}",
+          "dir_inside_media": "バックアップフォルダはメディアフォルダの中に置けません。",
+          "backup_failed": "バックアップに失敗しました：{{message}}",
+          "backup_running": "すでにバックアップを実行中です。"
+        }
+      }
     },
     "export": {
       "title": "サイトのエクスポート",

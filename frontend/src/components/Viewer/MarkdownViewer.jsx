@@ -1,6 +1,6 @@
 import React, { useMemo, useEffect, useEffectEvent, useLayoutEffect, useRef, useCallback, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import DOMPurify from 'dompurify'
 import 'katex/dist/katex.min.css'
@@ -64,6 +64,37 @@ const EMPTY_ANNOTATIONS = Object.freeze([])
 const SELECTION_SETTLE_MS = 120
 const FLASH_MS = 1600
 
+// The element a URL hash like `#%E5%AE%89%E8%A3%9D` names, if it lives in `root`.
+function elementForHash(root, hash) {
+  if (!root || hash.length < 2) return null
+  let id
+  try {
+    id = decodeURIComponent(hash.slice(1))
+  } catch {
+    return null
+  }
+  const el = document.getElementById(id)
+  return el && root.contains(el) ? el : null
+}
+
+const READER_INPUT = ['wheel', 'touchstart', 'keydown', 'pointerdown']
+
+// Diagrams, transclusions and images finish rendering after the jump and push
+// the heading down, and scroll anchoring doesn't undo that inside our <main>
+// scroller, so re-align on every size change until the reader takes over.
+function holdInView(root, target) {
+  const realign = () => target.scrollIntoView({ block: 'start' })
+  const observer = new ResizeObserver(realign)
+  const release = () => {
+    observer.disconnect()
+    READER_INPUT.forEach((type) => window.removeEventListener(type, release, true))
+  }
+  realign()
+  observer.observe(root)
+  READER_INPUT.forEach((type) => window.addEventListener(type, release, { capture: true, passive: true }))
+  return release
+}
+
 function threadIdOf(mark) {
   return Number(mark.dataset.commentThread)
 }
@@ -109,6 +140,7 @@ export default function MarkdownViewer({
   onQuoteSelect,
 }) {
   const navigate = useNavigate()
+  const location = useLocation()
   const { t } = useTranslation()
   const html = useMemo(
     () => sanitizeMarkdownHtml(renderMarkdown(content || '')),
@@ -154,6 +186,17 @@ export default function MarkdownViewer({
     }))
     onHeadings(items)
   }, [html, onHeadings])
+
+  // The page body is fetched after load, so the browser's own jump to the URL
+  // hash finds nothing; resolve it here once the headings exist. Only new
+  // content triggers it — later hash changes come from TOC clicks and in-page
+  // links, which scroll by themselves.
+  const jumpToHash = useEffectEvent(() => {
+    const root = containerRef.current
+    const target = elementForHash(root, location.hash)
+    return target ? holdInView(root, target) : undefined
+  })
+  useEffect(() => jumpToHash(), [html])
 
   // Decorate fenced code blocks with a language label and a copy button.
   // The <pre> is wrapped so the chrome stays pinned while long lines scroll.

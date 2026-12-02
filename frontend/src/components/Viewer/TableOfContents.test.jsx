@@ -1,15 +1,30 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, act } from '@testing-library/react'
+import { MemoryRouter, useLocation, useNavigationType } from 'react-router-dom'
 import TableOfContents from './TableOfContents'
+
+function LocationProbe() {
+  const location = useLocation()
+  return <output data-testid="location">{`${useNavigationType()} ${location.pathname}${location.hash}`}</output>
+}
+
+function renderToc(headings) {
+  return render(
+    <MemoryRouter initialEntries={['/page/abc']}>
+      <TableOfContents headings={headings} />
+      <LocationProbe />
+    </MemoryRouter>,
+  )
+}
 
 describe('TableOfContents', () => {
   it('renders nothing when the page has no headings', () => {
-    const { container } = render(<TableOfContents headings={[]} />)
-    expect(container).toBeEmptyDOMElement()
+    renderToc([])
+    expect(screen.queryByRole('navigation')).toBeNull()
   })
 
   it('lists each heading as a link to its anchor', () => {
-    render(<TableOfContents headings={[{ id: 'setup', text: 'Setup', level: 2 }]} />)
+    renderToc([{ id: 'setup', text: 'Setup', level: 2 }])
     expect(screen.getByRole('link', { name: 'Setup' })).toHaveAttribute('href', '#setup')
   })
 })
@@ -53,7 +68,7 @@ describe('TableOfContents scroll tracking', () => {
   const item = (text) => screen.getByRole('link', { name: text }).closest('li')
 
   it('observes the page headings and marks the topmost visible one active', () => {
-    const { unmount } = render(<TableOfContents headings={headings} />)
+    const { unmount } = renderToc(headings)
     const [obs] = observers
     expect(obs.targets.map((t) => t.id)).toEqual(['h-a', 'h-b', 'h-c'])
     expect(item('Alpha')).toHaveClass('toc-level-1')
@@ -74,23 +89,39 @@ describe('TableOfContents scroll tracking', () => {
     expect(obs.disconnect).toHaveBeenCalled()
   })
 
-  it('scrolls to a heading on click and marks it active', () => {
+  it('scrolls to a heading on click, points the URL at it without a new history entry, and marks it active', () => {
     const scrollIntoView = vi.fn()
     document.getElementById('h-b').scrollIntoView = scrollIntoView
-    render(<TableOfContents headings={headings} />)
+    renderToc(headings)
     fireEvent.click(screen.getByRole('link', { name: 'Beta' }))
     expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' })
+    expect(screen.getByTestId('location')).toHaveTextContent('REPLACE /page/abc#h-b')
     expect(item('Beta')).toHaveClass('toc-active')
   })
 
+  it('jumps without animation when the reader prefers reduced motion', () => {
+    const matchMedia = vi.spyOn(window, 'matchMedia')
+      .mockImplementation((query) => ({ matches: query === '(prefers-reduced-motion: reduce)' }))
+    const scrollIntoView = vi.fn()
+    document.getElementById('h-b').scrollIntoView = scrollIntoView
+    try {
+      renderToc(headings)
+      fireEvent.click(screen.getByRole('link', { name: 'Beta' }))
+      expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'auto', block: 'start' })
+    } finally {
+      matchMedia.mockRestore()
+    }
+  })
+
   it('ignores clicks on headings missing from the page', () => {
-    render(<TableOfContents headings={[...headings, { id: 'gone', text: 'Gone', level: 2 }]} />)
+    renderToc([...headings, { id: 'gone', text: 'Gone', level: 2 }])
     fireEvent.click(screen.getByRole('link', { name: 'Gone' }))
     expect(item('Gone')).not.toHaveClass('toc-active')
+    expect(screen.getByTestId('location')).toHaveTextContent('POP /page/abc')
   })
 
   it('keeps the active item scrolled into view inside the rail', () => {
-    render(<TableOfContents headings={headings} />)
+    renderToc(headings)
     const rail = screen.getByRole('navigation')
     Object.defineProperty(rail, 'clientHeight', { configurable: true, value: 100 })
     const li = (text) => item(text)
