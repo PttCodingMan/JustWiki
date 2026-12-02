@@ -166,6 +166,20 @@ Anything added or changed after the upgrade is not in that backup.
 
 > **Upgrading from the old two-image layout (backend + frontend)**: switch to the new `docker-compose.yml` and run `docker compose up -d --remove-orphans`. The `./data` directory and host port 3000 are unchanged. The old compose file forced `TRUST_PROXY` on and the new one doesn't — set it in `.env` if you have a proxy in front.
 
+## Versioning
+
+Versions follow [Semantic Versioning](https://semver.org/): `MAJOR.MINOR.PATCH`. Patch releases only fix bugs, minor releases add features, and only a major release may break compatibility. Every release is listed in [CHANGELOG.md](CHANGELOG.md). Images are published as `1.0.0`, `1.0` and `latest`; pin `1.0` to receive only fixes for that line.
+
+What 1.x will not break:
+
+- **REST API**: existing paths, parameters and response fields under `/api/` are not removed or given a new meaning; only additions
+- **MCP tools**: the names, arguments and result formats of the tools at `/mcp`
+- **Automatic database migration**: any 1.x upgrades straight to any later 1.x, migrating on startup with no manual step
+- **Backup format**: backup `.zip` files made by 1.x (Download Backup, scheduled and pre-upgrade backups) restore on any later 1.x
+- **Environment variables**: existing settings keep their names and meaning; anything to be retired is announced in the CHANGELOG first and keeps working until the next major version
+
+**Downgrading is not supported**: an older version can't read a database a newer one has migrated. To go back, restore the backup taken before the upgrade (see "Upgrading" above).
+
 ## Building from source
 
 ```bash

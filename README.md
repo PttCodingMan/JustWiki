@@ -162,6 +162,20 @@ docker compose up -d
 
 > **從舊版（backend + frontend 兩個 image）升級**：換成新版 `docker-compose.yml` 後執行 `docker compose up -d --remove-orphans`。資料目錄 `./data` 與對外 port 3000 都不變；舊版 compose 會強制開啟 `TRUST_PROXY`，新版不會，前面有 proxy 的話請自行在 `.env` 設定。
 
+## 版本規則
+
+版號採用 [Semantic Versioning](https://semver.org/lang/zh-TW/)：`主版號.次版號.修訂號`。修訂號只修 bug，次版號加功能，主版號才可能有不相容的變更；每一版的變更記錄在 [CHANGELOG.md](CHANGELOG.md)。Image 同時發佈 `1.0.0`、`1.0` 與 `latest`，想只收某一版的修正就釘在 `1.0`。
+
+1.x 期間不會破壞：
+
+- **REST API**：`/api/` 下已有的路徑、參數與回應欄位不會移除或改變意義，只會新增
+- **MCP 工具**：`/mcp` 已有的工具名稱、參數與回傳格式
+- **資料庫自動遷移**：任何 1.x 版本都能直接升級到之後的 1.x，啟動時自動遷移，不需要手動步驟
+- **備份格式**：1.x 產生的備份 `.zip`（下載備份、自動備份、升級前備份）都能用之後的 1.x 還原
+- **環境變數**：已有的設定名稱與意義不變；要淘汰的會先在 CHANGELOG 公告，並繼續支援到下一個主版號
+
+**不支援降版**：新版遷移過的資料庫舊版讀不懂。要回到舊版，請用升級前留下的備份還原（見上方「升級」）。
+
 ## 從原始碼建置
 
 ```bash
