@@ -102,7 +102,19 @@
     "signInToReply": "Sign in to join the discussion.",
     "postFailed": "Could not post your comment. Please try again.",
     "deleteFailed": "Could not delete the comment. Please try again.",
-    "updateFailed": "Could not save your edit. Please try again."
+    "updateFailed": "Could not save your edit. Please try again.",
+    "reply": "Reply",
+    "replyPlaceholder": "Write a reply...",
+    "postReply": "Post reply",
+    "resolve": "Resolve",
+    "reopen": "Reopen",
+    "resolvedStamp": "Resolved",
+    "resolvedBy": "Resolved by {{name}}",
+    "showResolved_one": "Show {{count}} resolved thread",
+    "showResolved_other": "Show {{count}} resolved threads",
+    "hideResolved": "Hide resolved threads",
+    "confirmDeleteThread": "Delete this comment and its replies?",
+    "resolveFailed": "Could not update the thread. Please try again."
   },
   "acl": {
     "title": "Manage permissions",
@@ -964,5 +976,13 @@
     "profileHintBefore": "You can change this any time in ",
     "profileLink": "your profile",
     "profileHintAfter": "."
+  },
+  "inlineComments": {
+    "trigger": "Comment",
+    "composerLabel": "Comment on selection",
+    "placeholder": "Comment on this passage...",
+    "showInPage": "Show in page",
+    "quoteMissing": "The quoted text is no longer on the page",
+    "openThread": "Open comments on “{{quote}}”"
   }
 }

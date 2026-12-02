@@ -639,6 +639,27 @@ async def _m021_user_email_digest(db: aiosqlite.Connection) -> None:
         if not await _column_exists(db, "users", name):
             await db.execute(f"ALTER TABLE users ADD COLUMN {name} {ddl}")
 
+
+async def _m022_comment_threads(db: aiosqlite.Connection) -> None:
+    """Threads for comments: replies, an optional quote anchor, resolving.
+
+    A reply points at its thread's first comment (`parent_id`, one level).
+    An inline comment stores the quoted text with a little context on each
+    side so it can be found again after the page changes. Existing
+    comments stay page-level, unresolved threads of their own.
+    """
+    columns = (
+        ("parent_id", "INTEGER REFERENCES comments(id) ON DELETE CASCADE"),
+        ("anchor_quote", "TEXT"),
+        ("anchor_prefix", "TEXT"),
+        ("anchor_suffix", "TEXT"),
+        ("resolved_at", "TIMESTAMP"),
+        ("resolved_by", "INTEGER REFERENCES users(id) ON DELETE SET NULL"),
+    )
+    for name, ddl in columns:
+        if not await _column_exists(db, "comments", name):
+            await db.execute(f"ALTER TABLE comments ADD COLUMN {name} {ddl}")
+
 MIGRATIONS: list[Migration] = [
     (1, "user_profile_columns", _m001_user_profile_columns),
     (2, "user_soft_delete", _m002_user_soft_delete),
@@ -661,6 +682,7 @@ MIGRATIONS: list[Migration] = [
     (19, "mindmap_pages_to_blocks", _m019_mindmap_pages_to_blocks),
     (20, "page_deleted_with", _m020_page_deleted_with),
     (21, "user_email_digest", _m021_user_email_digest),
+    (22, "comment_threads", _m022_comment_threads),
 ]
 
 
@@ -677,6 +699,9 @@ _INDEX_INVARIANTS = (
     "CREATE INDEX IF NOT EXISTS idx_pages_public ON pages(slug) WHERE is_public = 1",
     "CREATE INDEX IF NOT EXISTS idx_pages_deleted_with ON pages(deleted_with_id) "
     "WHERE deleted_with_id IS NOT NULL",
+    # Deleting a thread cascades to its replies through parent_id.
+    "CREATE INDEX IF NOT EXISTS idx_comments_parent ON comments(parent_id) "
+    "WHERE parent_id IS NOT NULL",
     # SQLite can't express "column-level UNIQUE only when non-NULL" in a
     # plain CREATE TABLE; the partial unique index is the standard workaround
     # and matches what groups.ldap_dn needs.

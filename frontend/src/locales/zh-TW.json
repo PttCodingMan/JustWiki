@@ -100,7 +100,18 @@
     "signInToReply": "登入即可參與討論。",
     "postFailed": "留言送出失敗，請再試一次。",
     "deleteFailed": "刪除留言失敗，請再試一次。",
-    "updateFailed": "儲存編輯失敗，請再試一次。"
+    "updateFailed": "儲存編輯失敗，請再試一次。",
+    "reply": "回覆",
+    "replyPlaceholder": "寫下回覆…",
+    "postReply": "送出回覆",
+    "resolve": "標為已解決",
+    "reopen": "重新開啟",
+    "resolvedStamp": "已解決",
+    "resolvedBy": "{{name}} 標為已解決",
+    "showResolved_other": "顯示 {{count}} 則已解決的討論",
+    "hideResolved": "收起已解決的討論",
+    "confirmDeleteThread": "要刪除這則留言和底下的回覆嗎？",
+    "resolveFailed": "無法更新討論狀態，請再試一次。"
   },
   "acl": {
     "title": "管理權限",
@@ -959,5 +970,13 @@
     "profileHintBefore": "隨時可以在",
     "profileLink": "個人設定",
     "profileHintAfter": "中修改。"
+  },
+  "inlineComments": {
+    "trigger": "留言",
+    "composerLabel": "針對選取的文字留言",
+    "placeholder": "針對這段文字留言…",
+    "showInPage": "在頁面中顯示",
+    "quoteMissing": "頁面裡已經找不到這段文字",
+    "openThread": "開啟「{{quote}}」的留言"
   }
 }

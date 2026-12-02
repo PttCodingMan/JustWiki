@@ -1,0 +1,707 @@
+{
+ "JustWiki": {
+  "fresh_start_s": [
+   2.310368385,
+   2.307555098,
+   2.196332309
+  ],
+  "mem_empty_mib": {
+   "jw": 75.36
+  },
+  "load_s": 5.155507843000009,
+  "mem_loaded_mib": {
+   "jw": 82.11
+  },
+  "search": {
+   "zh|部署": {
+    "kind": "整詞",
+    "want": 25,
+    "returned": 25,
+    "outside": 5,
+    "hit": 25,
+    "recall": 1.0,
+    "precision": 1.0,
+    "ms": 76.3
+   },
+   "zh|伺服器": {
+    "kind": "整詞",
+    "want": 28,
+    "returned": 28,
+    "outside": 7,
+    "hit": 28,
+    "recall": 1.0,
+    "precision": 1.0,
+    "ms": 28.8
+   },
+   "zh|單一登入": {
+    "kind": "整詞",
+    "want": 27,
+    "returned": 27,
+    "outside": 0,
+    "hit": 27,
+    "recall": 1.0,
+    "precision": 1.0,
+    "ms": 11.0
+   },
+   "zh|知識管理": {
+    "kind": "整詞",
+    "want": 41,
+    "returned": 41,
+    "outside": 0,
+    "hit": 41,
+    "recall": 1.0,
+    "precision": 1.0,
+    "ms": 14.6
+   },
+   "zh|權限": {
+    "kind": "詞的一部分",
+    "want": 33,
+    "returned": 33,
+    "outside": 9,
+    "hit": 33,
+    "recall": 1.0,
+    "precision": 1.0,
+    "ms": 40.0
+   },
+   "zh|備份": {
+    "kind": "詞的一部分",
+    "want": 26,
+    "returned": 26,
+    "outside": 6,
+    "hit": 26,
+    "recall": 1.0,
+    "precision": 1.0,
+    "ms": 42.1
+   },
+   "zh|搜尋": {
+    "kind": "詞的一部分",
+    "want": 23,
+    "returned": 23,
+    "outside": 13,
+    "hit": 23,
+    "recall": 1.0,
+    "precision": 1.0,
+    "ms": 42.4
+   },
+   "zh|部署 伺服器": {
+    "kind": "兩個詞",
+    "want": 1,
+    "returned": 28,
+    "outside": 7,
+    "hit": 1,
+    "recall": 1.0,
+    "precision": 0.03571428571428571,
+    "ms": 28.2
+   },
+   "ja|デプロイ": {
+    "kind": "整詞",
+    "want": 32,
+    "returned": 32,
+    "outside": 5,
+    "hit": 32,
+    "recall": 1.0,
+    "precision": 1.0,
+    "ms": 31.8
+   },
+   "ja|サーバー": {
+    "kind": "整詞",
+    "want": 34,
+    "returned": 34,
+    "outside": 8,
+    "hit": 34,
+    "recall": 1.0,
+    "precision": 1.0,
+    "ms": 34.7
+   },
+   "ja|シングルサインオン": {
+    "kind": "整詞",
+    "want": 40,
+    "returned": 40,
+    "outside": 0,
+    "hit": 40,
+    "recall": 1.0,
+    "precision": 1.0,
+    "ms": 16.6
+   },
+   "ja|ナレッジ管理": {
+    "kind": "整詞",
+    "want": 30,
+    "returned": 30,
+    "outside": 0,
+    "hit": 30,
+    "recall": 1.0,
+    "precision": 1.0,
+    "ms": 13.4
+   },
+   "ja|権限": {
+    "kind": "詞的一部分",
+    "want": 24,
+    "returned": 24,
+    "outside": 8,
+    "hit": 24,
+    "recall": 1.0,
+    "precision": 1.0,
+    "ms": 38.4
+   },
+   "ja|履歴": {
+    "kind": "詞的一部分",
+    "want": 26,
+    "returned": 26,
+    "outside": 6,
+    "hit": 26,
+    "recall": 1.0,
+    "precision": 1.0,
+    "ms": 33.3
+   },
+   "ja|検索": {
+    "kind": "詞的一部分",
+    "want": 31,
+    "returned": 31,
+    "outside": 13,
+    "hit": 31,
+    "recall": 1.0,
+    "precision": 1.0,
+    "ms": 49.6
+   },
+   "ja|デプロイ サーバー": {
+    "kind": "兩個詞",
+    "want": 2,
+    "returned": 64,
+    "outside": 9,
+    "hit": 2,
+    "recall": 1.0,
+    "precision": 0.03125,
+    "ms": 46.9
+   },
+   "ko|배포": {
+    "kind": "整詞+助詞",
+    "want": 39,
+    "returned": 39,
+    "outside": 6,
+    "hit": 39,
+    "recall": 1.0,
+    "precision": 1.0,
+    "ms": 40.3
+   },
+   "ko|서버": {
+    "kind": "整詞+助詞",
+    "want": 27,
+    "returned": 27,
+    "outside": 9,
+    "hit": 27,
+    "recall": 1.0,
+    "precision": 1.0,
+    "ms": 45.1
+   },
+   "ko|백업": {
+    "kind": "整詞+助詞",
+    "want": 23,
+    "returned": 23,
+    "outside": 4,
+    "hit": 23,
+    "recall": 1.0,
+    "precision": 1.0,
+    "ms": 31.5
+   },
+   "ko|권한": {
+    "kind": "整詞",
+    "want": 28,
+    "returned": 28,
+    "outside": 10,
+    "hit": 28,
+    "recall": 1.0,
+    "precision": 1.0,
+    "ms": 43.3
+   },
+   "ko|로그인": {
+    "kind": "整詞",
+    "want": 28,
+    "returned": 28,
+    "outside": 6,
+    "hit": 28,
+    "recall": 1.0,
+    "precision": 1.0,
+    "ms": 30.1
+   },
+   "ko|검색": {
+    "kind": "整詞",
+    "want": 42,
+    "returned": 42,
+    "outside": 12,
+    "hit": 42,
+    "recall": 1.0,
+    "precision": 1.0,
+    "ms": 45.2
+   },
+   "ko|지식 관리": {
+    "kind": "兩個詞",
+    "want": 31,
+    "returned": 31,
+    "outside": 8,
+    "hit": 31,
+    "recall": 1.0,
+    "precision": 1.0,
+    "ms": 45.1
+   },
+   "ko|배포 서버": {
+    "kind": "兩個詞",
+    "want": 3,
+    "returned": 63,
+    "outside": 9,
+    "hit": 3,
+    "recall": 1.0,
+    "precision": 0.047619047619047616,
+    "ms": 58.0
+   },
+   "en|deployment": {
+    "kind": "word",
+    "want": 34,
+    "returned": 34,
+    "outside": 3,
+    "hit": 34,
+    "recall": 1.0,
+    "precision": 1.0,
+    "ms": 34.9
+   },
+   "en|server": {
+    "kind": "word",
+    "want": 26,
+    "returned": 26,
+    "outside": 11,
+    "hit": 26,
+    "recall": 1.0,
+    "precision": 1.0,
+    "ms": 55.1
+   },
+   "en|permissions": {
+    "kind": "word",
+    "want": 36,
+    "returned": 36,
+    "outside": 8,
+    "hit": 36,
+    "recall": 1.0,
+    "precision": 1.0,
+    "ms": 44.9
+   },
+   "en|backup": {
+    "kind": "word",
+    "want": 46,
+    "returned": 46,
+    "outside": 14,
+    "hit": 46,
+    "recall": 1.0,
+    "precision": 1.0,
+    "ms": 73.3
+   },
+   "en|history": {
+    "kind": "word",
+    "want": 25,
+    "returned": 25,
+    "outside": 6,
+    "hit": 25,
+    "recall": 1.0,
+    "precision": 1.0,
+    "ms": 70.9
+   },
+   "en|search": {
+    "kind": "word",
+    "want": 24,
+    "returned": 24,
+    "outside": 18,
+    "hit": 24,
+    "recall": 1.0,
+    "precision": 1.0,
+    "ms": 53.8
+   },
+   "en|knowledge management": {
+    "kind": "two words",
+    "want": 34,
+    "returned": 34,
+    "outside": 0,
+    "hit": 34,
+    "recall": 1.0,
+    "precision": 1.0,
+    "ms": 21.0
+   },
+   "en|deployment server": {
+    "kind": "two words",
+    "want": 4,
+    "returned": 56,
+    "outside": 12,
+    "hit": 4,
+    "recall": 1.0,
+    "precision": 0.07142857142857142,
+    "ms": 75.5
+   }
+  },
+  "mem_after_search_mib": {
+   "jw": 87.15
+  },
+  "proc_rss_mib": {
+   "jw": 107.828125
+  },
+  "restart_s": [
+   2.695755034,
+   2.792700061,
+   2.711244736
+  ],
+  "mem_after_restart_mib": {
+   "jw": 71.16
+  }
+ },
+ "Wiki.js 3": {
+  "fresh_start_s": [
+   5.048025192,
+   5.075234583,
+   4.891483363
+  ],
+  "mem_empty_mib": {
+   "wj-app": 368.4,
+   "wj-pg": 48.73
+  },
+  "load_s": 37.872407784000075,
+  "mem_loaded_mib": {
+   "wj-app": 472.1,
+   "wj-pg": 96.69
+  },
+  "search": {
+   "zh|部署": {
+    "kind": "整詞",
+    "want": 25,
+    "returned": 0,
+    "outside": 0,
+    "hit": 0,
+    "recall": 0.0,
+    "precision": null,
+    "ms": 29.4
+   },
+   "zh|伺服器": {
+    "kind": "整詞",
+    "want": 28,
+    "returned": 0,
+    "outside": 0,
+    "hit": 0,
+    "recall": 0.0,
+    "precision": null,
+    "ms": 19.9
+   },
+   "zh|單一登入": {
+    "kind": "整詞",
+    "want": 27,
+    "returned": 0,
+    "outside": 0,
+    "hit": 0,
+    "recall": 0.0,
+    "precision": null,
+    "ms": 18.6
+   },
+   "zh|知識管理": {
+    "kind": "整詞",
+    "want": 41,
+    "returned": 0,
+    "outside": 0,
+    "hit": 0,
+    "recall": 0.0,
+    "precision": null,
+    "ms": 19.6
+   },
+   "zh|權限": {
+    "kind": "詞的一部分",
+    "want": 33,
+    "returned": 0,
+    "outside": 0,
+    "hit": 0,
+    "recall": 0.0,
+    "precision": null,
+    "ms": 18.9
+   },
+   "zh|備份": {
+    "kind": "詞的一部分",
+    "want": 26,
+    "returned": 0,
+    "outside": 0,
+    "hit": 0,
+    "recall": 0.0,
+    "precision": null,
+    "ms": 17.7
+   },
+   "zh|搜尋": {
+    "kind": "詞的一部分",
+    "want": 23,
+    "returned": 0,
+    "outside": 0,
+    "hit": 0,
+    "recall": 0.0,
+    "precision": null,
+    "ms": 17.0
+   },
+   "zh|部署 伺服器": {
+    "kind": "兩個詞",
+    "want": 1,
+    "returned": 0,
+    "outside": 0,
+    "hit": 0,
+    "recall": 0.0,
+    "precision": null,
+    "ms": 18.6
+   },
+   "ja|デプロイ": {
+    "kind": "整詞",
+    "want": 32,
+    "returned": 0,
+    "outside": 0,
+    "hit": 0,
+    "recall": 0.0,
+    "precision": null,
+    "ms": 18.2
+   },
+   "ja|サーバー": {
+    "kind": "整詞",
+    "want": 34,
+    "returned": 0,
+    "outside": 0,
+    "hit": 0,
+    "recall": 0.0,
+    "precision": null,
+    "ms": 16.5
+   },
+   "ja|シングルサインオン": {
+    "kind": "整詞",
+    "want": 40,
+    "returned": 0,
+    "outside": 0,
+    "hit": 0,
+    "recall": 0.0,
+    "precision": null,
+    "ms": 18.3
+   },
+   "ja|ナレッジ管理": {
+    "kind": "整詞",
+    "want": 30,
+    "returned": 0,
+    "outside": 0,
+    "hit": 0,
+    "recall": 0.0,
+    "precision": null,
+    "ms": 17.2
+   },
+   "ja|権限": {
+    "kind": "詞的一部分",
+    "want": 24,
+    "returned": 0,
+    "outside": 0,
+    "hit": 0,
+    "recall": 0.0,
+    "precision": null,
+    "ms": 17.0
+   },
+   "ja|履歴": {
+    "kind": "詞的一部分",
+    "want": 26,
+    "returned": 0,
+    "outside": 0,
+    "hit": 0,
+    "recall": 0.0,
+    "precision": null,
+    "ms": 16.9
+   },
+   "ja|検索": {
+    "kind": "詞的一部分",
+    "want": 31,
+    "returned": 0,
+    "outside": 0,
+    "hit": 0,
+    "recall": 0.0,
+    "precision": null,
+    "ms": 16.1
+   },
+   "ja|デプロイ サーバー": {
+    "kind": "兩個詞",
+    "want": 2,
+    "returned": 0,
+    "outside": 0,
+    "hit": 0,
+    "recall": 0.0,
+    "precision": null,
+    "ms": 17.3
+   },
+   "ko|배포": {
+    "kind": "整詞+助詞",
+    "want": 39,
+    "returned": 21,
+    "outside": 0,
+    "hit": 21,
+    "recall": 0.5384615384615384,
+    "precision": 1.0,
+    "ms": 25.5
+   },
+   "ko|서버": {
+    "kind": "整詞+助詞",
+    "want": 27,
+    "returned": 10,
+    "outside": 0,
+    "hit": 10,
+    "recall": 0.37037037037037035,
+    "precision": 1.0,
+    "ms": 21.2
+   },
+   "ko|백업": {
+    "kind": "整詞+助詞",
+    "want": 23,
+    "returned": 4,
+    "outside": 0,
+    "hit": 4,
+    "recall": 0.17391304347826086,
+    "precision": 1.0,
+    "ms": 20.2
+   },
+   "ko|권한": {
+    "kind": "整詞",
+    "want": 28,
+    "returned": 28,
+    "outside": 0,
+    "hit": 28,
+    "recall": 1.0,
+    "precision": 1.0,
+    "ms": 23.5
+   },
+   "ko|로그인": {
+    "kind": "整詞",
+    "want": 28,
+    "returned": 15,
+    "outside": 0,
+    "hit": 15,
+    "recall": 0.5357142857142857,
+    "precision": 1.0,
+    "ms": 21.6
+   },
+   "ko|검색": {
+    "kind": "整詞",
+    "want": 42,
+    "returned": 42,
+    "outside": 0,
+    "hit": 42,
+    "recall": 1.0,
+    "precision": 1.0,
+    "ms": 24.4
+   },
+   "ko|지식 관리": {
+    "kind": "兩個詞",
+    "want": 31,
+    "returned": 14,
+    "outside": 0,
+    "hit": 14,
+    "recall": 0.45161290322580644,
+    "precision": 1.0,
+    "ms": 20.7
+   },
+   "ko|배포 서버": {
+    "kind": "兩個詞",
+    "want": 3,
+    "returned": 0,
+    "outside": 0,
+    "hit": 0,
+    "recall": 0.0,
+    "precision": null,
+    "ms": 18.3
+   },
+   "en|deployment": {
+    "kind": "word",
+    "want": 34,
+    "returned": 34,
+    "outside": 0,
+    "hit": 34,
+    "recall": 1.0,
+    "precision": 1.0,
+    "ms": 24.2
+   },
+   "en|server": {
+    "kind": "word",
+    "want": 26,
+    "returned": 26,
+    "outside": 0,
+    "hit": 26,
+    "recall": 1.0,
+    "precision": 1.0,
+    "ms": 26.0
+   },
+   "en|permissions": {
+    "kind": "word",
+    "want": 36,
+    "returned": 36,
+    "outside": 0,
+    "hit": 36,
+    "recall": 1.0,
+    "precision": 1.0,
+    "ms": 28.0
+   },
+   "en|backup": {
+    "kind": "word",
+    "want": 46,
+    "returned": 46,
+    "outside": 0,
+    "hit": 46,
+    "recall": 1.0,
+    "precision": 1.0,
+    "ms": 28.4
+   },
+   "en|history": {
+    "kind": "word",
+    "want": 25,
+    "returned": 25,
+    "outside": 0,
+    "hit": 25,
+    "recall": 1.0,
+    "precision": 1.0,
+    "ms": 23.4
+   },
+   "en|search": {
+    "kind": "word",
+    "want": 24,
+    "returned": 24,
+    "outside": 0,
+    "hit": 24,
+    "recall": 1.0,
+    "precision": 1.0,
+    "ms": 23.8
+   },
+   "en|knowledge management": {
+    "kind": "two words",
+    "want": 34,
+    "returned": 34,
+    "outside": 0,
+    "hit": 34,
+    "recall": 1.0,
+    "precision": 1.0,
+    "ms": 27.2
+   },
+   "en|deployment server": {
+    "kind": "two words",
+    "want": 4,
+    "returned": 4,
+    "outside": 0,
+    "hit": 4,
+    "recall": 1.0,
+    "precision": 1.0,
+    "ms": 21.8
+   }
+  },
+  "mem_after_search_mib": {
+   "wj-app": 472.4,
+   "wj-pg": 96.71
+  },
+  "proc_rss_mib": {
+   "wj-app": 531.8515625,
+   "wj-pg": 192.359375
+  },
+  "restart_s": [
+   4.099127901,
+   4.119220344,
+   4.221320239
+  ],
+  "mem_after_restart_mib": {
+   "wj-app": 365.8,
+   "wj-pg": 29.88
+  }
+ }
+}

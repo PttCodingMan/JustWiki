@@ -5,7 +5,12 @@ of the SQLite layer. The integration tests in test_search.py verify
 end-to-end behavior.
 """
 
-from app.services.search import build_fts_query, build_like_words
+from app.services.search import (
+    build_fts_query,
+    build_like_words,
+    build_strict_fts_query,
+    split_terms,
+)
 
 
 # ── build_fts_query ────────────────────────────────────────────────────────
@@ -108,3 +113,25 @@ def test_like_words_dedupes():
 def test_like_words_empty_input():
     assert build_like_words("") == []
     assert build_like_words("   ") == []
+
+
+# ── split_terms / build_strict_fts_query ───────────────────────────────────
+
+
+def test_split_terms_keeps_order_and_dedupes():
+    assert split_terms("  部署  伺服器 部署 ") == ["部署", "伺服器"]
+    assert split_terms("   ") == []
+
+
+def test_strict_fts_query_ands_long_terms_as_phrases():
+    assert build_strict_fts_query(["單一登入", "server"]) == '"單一登入" AND "server"'
+
+
+def test_strict_fts_query_leaves_short_terms_to_like():
+    # "部署" is 2 chars: no trigram to match it with, so the caller uses LIKE.
+    assert build_strict_fts_query(["部署", "伺服器"]) == '"伺服器"'
+    assert build_strict_fts_query(["部署", "ab"]) is None
+
+
+def test_strict_fts_query_escapes_embedded_double_quote():
+    assert build_strict_fts_query(['say"hi']) == '"say""hi"'
