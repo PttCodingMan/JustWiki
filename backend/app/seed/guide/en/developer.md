@@ -70,7 +70,7 @@ Everything the UI does goes through the same REST API. Interactive API docs are 
 
 ### API tokens
 
-Create a personal token (starting with `jwk_`) under **Profile → API Tokens**, with an expiry in days or none. The token is shown in full only once, carries your own permissions, and should be revoked when no longer needed. Viewer accounts can't create tokens.
+Create a personal token (starting with `jwk_`) under **Profile → API Tokens**, with an expiry in days or none. The token is shown in full only once, carries your own permissions, and should be revoked when no longer needed. Viewer accounts can't create tokens. Changing your password, or an admin resetting or suspending your account, revokes all your tokens along with your sessions.
 
 Choose **Read & write** or **Read only** when creating it. A read-only token can only make reads such as `GET`; any change returns **403**. When an AI tool only needs to look things up, give it a read-only token.
 

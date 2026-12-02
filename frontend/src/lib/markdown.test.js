@@ -477,3 +477,22 @@ describe('renderMarkdown autolinks', () => {
     expect(html).toContain('href="mailto:ops@example.com"')
   })
 })
+
+describe('renderMarkdown wikilink limits', () => {
+  it('renders a long run of unclosed [[ in linear time', () => {
+    const timeFor = (n) => {
+      const started = performance.now()
+      renderMarkdown('[['.repeat(n) + ' tail')
+      return performance.now() - started
+    }
+    timeFor(10000)
+    // 4 倍輸入：線性約 4 倍時間，平方級約 16 倍
+    expect(timeFor(400000) / timeFor(100000)).toBeLessThan(7)
+  })
+
+  it('still renders ordinary wikilinks next to stray brackets', () => {
+    const html = renderMarkdown('[[[[ see [[abc123|Title]] and ![[xyz]]')
+    expect(html).toContain('abc123')
+    expect(html).toContain('Title')
+  })
+})

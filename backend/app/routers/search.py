@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from app.auth import get_current_user
 from app.database import get_db
 from app.services.markdown_text import markdown_to_plain
-from app.services.search import search_readable_pages, snippet_text
+from app.services.search import MAX_QUERY_LENGTH, search_readable_pages, snippet_text
 
 router = APIRouter(prefix="/api/search", tags=["search"])
 
@@ -26,7 +26,7 @@ def make_snippet(text: str, query: str, max_len: int = 200) -> str:
 
 @router.get("")
 async def search_pages(
-    q: str = "",
+    q: str = Query("", max_length=MAX_QUERY_LENGTH),
     tag: str | None = None,
     page: int = Query(1, ge=1),
     per_page: int = Query(20, ge=1, le=100),

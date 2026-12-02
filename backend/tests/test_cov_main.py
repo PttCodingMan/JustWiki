@@ -282,13 +282,13 @@ async def test_production_weak_stored_password_replaced_and_sessions_revoked(db,
         monkeypatch.setattr(settings, "ADMIN_PASS", SecretStr("fresh-strong-pass"))
         await main._enforce_admin_password()
         rows = await db.execute_fetchall(
-            "SELECT password_hash, sessions_revoked_at FROM users WHERE id = ?", (cur.lastrowid,)
+            "SELECT password_hash, session_gen FROM users WHERE id = ?", (cur.lastrowid,)
         )
         from app.auth import verify_password
 
         assert verify_password("fresh-strong-pass", rows[0]["password_hash"])
         assert not verify_password("123456", rows[0]["password_hash"])
-        assert rows[0]["sessions_revoked_at"] is not None
+        assert rows[0]["session_gen"] == 1
     finally:
         await db.execute("DELETE FROM users WHERE id = ?", (cur.lastrowid,))
         await db.commit()
@@ -304,6 +304,9 @@ async def test_lifespan_boot_order_and_shutdown(dev_env, monkeypatch):
 
     def _check():
         events.append("check_security")
+
+    async def _backup():
+        events.append("backup_before_migrations")
 
     async def _init_db():
         events.append("init_db")
@@ -336,6 +339,7 @@ async def test_lifespan_boot_order_and_shutdown(dev_env, monkeypatch):
         events.append("close_db")
 
     monkeypatch.setattr(main, "_check_security", _check)
+    monkeypatch.setattr(main, "backup_before_migrations", _backup)
     monkeypatch.setattr(main, "init_db", _init_db)
     monkeypatch.setattr(main, "_enforce_admin_password", _enforce)
     monkeypatch.setattr(main, "ensure_admin_exists", _ensure)
@@ -350,6 +354,7 @@ async def test_lifespan_boot_order_and_shutdown(dev_env, monkeypatch):
 
     assert events == [
         "check_security",
+        "backup_before_migrations",
         "init_db",
         "enforce_admin_password",
         "ensure_admin_exists",

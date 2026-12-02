@@ -1,6 +1,5 @@
 import asyncio
 import hashlib
-import time
 from datetime import datetime, timedelta, timezone
 from fastapi import Depends, HTTPException, status, Request, Response
 import jwt
@@ -85,13 +84,15 @@ def create_token(
     username: str,
     role: str,
     max_age: int | None = None,
+    session_gen: int = 0,
 ) -> str:
     """Issue a session JWT. `max_age` (seconds) defaults to TOKEN_EXPIRE_HOURS;
     login routes go through `set_session_cookie`, which passes the
     admin-configured value from site settings.
 
-    The `iat` claim lets `revoke_sessions` invalidate every token issued
-    before a password change / reset / suspension."""
+    The `gen` claim is the user's session generation at minting time;
+    `revoke_sessions` bumps it, which invalidates every token issued before a
+    password change / reset / suspension."""
     if max_age is None:
         max_age = TOKEN_EXPIRE_HOURS * 3600
     now = datetime.now(timezone.utc)
@@ -100,6 +101,7 @@ def create_token(
         "sub": str(user_id),
         "username": username,
         "role": role,
+        "gen": session_gen,
         "iat": int(now.timestamp()),
         "exp": expire,
     }
@@ -113,7 +115,11 @@ async def set_session_cookie(response: Response, user: dict) -> None:
     session length so they always expire together.
     """
     max_age = await site_settings.get_session_max_age()
-    token = create_token(user["id"], user["username"], user["role"], max_age=max_age)
+    db = await get_db()
+    rows = await db.execute_fetchall("SELECT session_gen FROM users WHERE id = ?", (user["id"],))
+    token = create_token(
+        user["id"], user["username"], user["role"], max_age=max_age, session_gen=rows[0]["session_gen"]
+    )
     response.set_cookie(
         key="token",
         value=token,
@@ -134,18 +140,34 @@ def is_cookie_session(request: Request) -> bool:
     return bool(token) and not token.startswith(API_TOKEN_PREFIX)
 
 
-async def revoke_sessions(db, user_id: int) -> None:
-    """Invalidate every session JWT issued to `user_id` so far.
+def _single_session_cookie(request: Request) -> str | None:
+    """The `token` cookie, or None when the request carries more than one.
 
-    Records the current second in `users.sessions_revoked_at`; tokens whose
-    `iat` is older are rejected. A token minted in the same second (e.g. the
-    fresh cookie handed to the browser that just changed its password) stays
-    valid. Call inside a write transaction. API tokens are unaffected — they
-    have their own per-token revocation.
+    A sibling subdomain (or a plain-HTTP page) can set a `token` cookie for
+    the parent domain next to ours. Starlette keeps the last of duplicate
+    names, which may be the planted one, so a request with two is refused
+    rather than signed in as whoever planted it."""
+    names = [part.split("=", 1)[0].strip() for part in request.headers.get("cookie", "").split(";")]
+    if names.count("token") > 1:
+        return None
+    return request.cookies.get("token")
+
+
+async def revoke_sessions(db, user_id: int) -> None:
+    """Invalidate every session JWT and API token issued to `user_id` so far.
+
+    Bumps `users.session_gen`; session JWTs minted under an older generation
+    are rejected, whenever in the current second they were issued. A session
+    issued afterwards (e.g. the fresh cookie handed to the browser that just
+    changed its password) carries the new generation. API tokens are revoked
+    too: one minted from a stolen session must not outlive the password
+    change, reset or suspension meant to end it. Call inside a write
+    transaction.
     """
+    await db.execute("UPDATE users SET session_gen = session_gen + 1 WHERE id = ?", (user_id,))
     await db.execute(
-        "UPDATE users SET sessions_revoked_at = ? WHERE id = ?",
-        (int(time.time()), user_id),
+        "UPDATE api_tokens SET revoked_at = CURRENT_TIMESTAMP WHERE user_id = ? AND revoked_at IS NULL",
+        (user_id,),
     )
 
 
@@ -237,20 +259,21 @@ async def resolve_request_credentials(request: Request) -> dict | None:
         if token.startswith(API_TOKEN_PREFIX):
             return await _resolve_api_token(token)
     if not token:
-        token = request.cookies.get("token")
+        token = _single_session_cookie(request)
     if not token or token.startswith(API_TOKEN_PREFIX):
         return None
 
     try:
         payload = jwt.decode(token, settings.SECRET_KEY.get_secret_value(), algorithms=[ALGORITHM])
         user_id = int(payload["sub"])
-        issued_at = int(payload.get("iat", 0))
+        username = payload["username"]
+        session_gen = int(payload.get("gen", 0))
     except (jwt.PyJWTError, KeyError, ValueError, TypeError):
         return None
 
     db = await get_db()
     row = await db.execute_fetchall(
-        "SELECT id, username, role, display_name, email, sessions_revoked_at FROM users "
+        "SELECT id, username, role, display_name, email, session_gen FROM users "
         "WHERE id = ? AND deleted_at IS NULL AND is_active = 1",
         (user_id,),
     )
@@ -258,8 +281,12 @@ async def resolve_request_credentials(request: Request) -> dict | None:
         return None
     user = dict(row[0])
     # Sessions issued before the last password change / revocation are dead.
-    revoked_at = user.pop("sessions_revoked_at")
-    if revoked_at is not None and issued_at < revoked_at:
+    if user.pop("session_gen") != session_gen:
+        return None
+    # A restore rolls the id counter back, so a later account can get the id
+    # of one that only existed after the backup: the id alone doesn't prove
+    # the token belongs to this account.
+    if user["username"] != username:
         return None
     return user
 

@@ -29,7 +29,7 @@ Leave a field blank to restore the built-in default.
 
 ## Groups
 
-Create groups and add members, then grant a whole group access in page permissions. With LDAP, `LDAP_SYNC_GROUPS=true` syncs groups from the directory.
+Create groups and add members, then grant a whole group access in page permissions. With LDAP, `LDAP_SYNC_GROUPS=true` syncs groups from the directory. A group that is the only entry in some page's permissions can't be deleted until those pages get other permissions: deleting it would leave them open to everyone.
 
 ## Templates
 
@@ -83,6 +83,8 @@ Digests are off by default; each person turns theirs on in **Profile**.
 - Click **Back up now** for an immediate backup, or download any backup from the list
 
 When there are more backups than it keeps, JustWiki deletes only files it named itself (`just-wiki-backup-….zip`); anything else in the folder is left alone.
+
+**Pre-upgrade backup**: when a new version starts and has database migrations to run, it first writes `just-wiki-before-<new version>-<time>.zip` to the backup folder, then migrates. Rotation never deletes this file. If it can't be written, nothing is migrated and the server doesn't start; the log says why and what to do. To go back to the previous version, switch the image back and restore from this backup (steps under "Upgrading" in [[install|Installation]]).
 
 :::tip
 A backup on the same disk as the database is lost with it if the disk fails, and the admin page says so. Mount another disk or a NAS into the container and point the backup folder at it:

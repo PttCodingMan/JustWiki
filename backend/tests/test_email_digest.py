@@ -486,3 +486,34 @@ async def test_one_click_unsubscribe_accepts_the_mail_client_form_post(client, d
 async def test_unsubscribe_rejects_a_forged_token(client):
     res = await client.post("/api/digest/unsubscribe", params={"token": "not-a-token"})
     assert res.status_code == 400
+
+
+# ── Addresses that can't be a single mailbox ───────────────────────────────
+
+
+async def test_profile_rejects_an_email_with_a_line_break(db):
+    uid = await _make_user(db, "dg-crlf")
+    async with _client_for(uid, "dg-crlf") as c:
+        res = await c.put("/api/auth/profile", json={"email": "dg@example.test\r\nBcc: x@example.test"})
+    assert res.status_code in (400, 422)
+
+
+async def test_admin_cannot_set_an_email_with_a_line_break(db, admin_client):
+    uid = await _make_user(db, "dg-crlf-admin")
+    res = await admin_client.put(f"/api/users/{uid}", json={"email": "a@example.test\nb@example.test"})
+    assert res.status_code in (400, 422)
+
+
+async def test_one_unusable_stored_address_does_not_stop_other_digests(admin_client, db, smtp):
+    bad = await _subscribe(db, "dg-bad")
+    # 舊資料或直接改資料庫留下的無效地址，不能卡住其他人的摘要
+    await db.execute("UPDATE users SET email = ? WHERE id = ?", ("dg-bad@example.test\r\nBcc: x@example.test", bad))
+    await db.commit()
+    good = await _subscribe(db, "dg-good")
+    page = await _page(admin_client, "dg shared page")
+    await _notify(db, bad, "page.review_due", page)
+    await _notify(db, good, "page.review_due", page)
+
+    await send_due_digests(db, now=_tomorrow())
+
+    assert len(_mails_to(smtp, "dg-good@example.test")) == 1

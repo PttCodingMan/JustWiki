@@ -321,7 +321,7 @@ async def provision_ldap_user(db, lu: LdapUser) -> dict:
         elif username_row is None:
             user_id = await create_sso_user(
                 db, lu.username, _derive_role([cn_of(dn) for dn in lu.groups]),
-                lu.display_name, lu.email, "ldap", lu.dn,
+                lu.display_name, lu.email, "ldap", lu.dn, email_trusted=True,
             )
         elif username_row["password_hash"] != DISABLED_PASSWORD_HASH:
             # Username taken by a real local account — refuse to avoid takeover.
@@ -329,7 +329,17 @@ async def provision_ldap_user(db, lu: LdapUser) -> dict:
                 f"User '{lu.username}' exists as a local account; an admin must link it manually."
             )
         else:
-            # Username belongs to a shell account (invited for SSO). Link it.
+            # A password-less account is either an invited shell nobody has
+            # claimed yet, or an account another SSO identity already owns
+            # (OIDC signups share the '!' hash). Only the former may be linked
+            # by username alone.
+            claimed = await db.execute_fetchall(
+                "SELECT 1 FROM auth_identities WHERE user_id = ? LIMIT 1", (username_row["id"],)
+            )
+            if claimed:
+                raise LdapError(
+                    f"User '{lu.username}' already signs in another way; an admin must link it manually."
+                )
             user_id = username_row["id"]
             await link_identity(db, user_id, "ldap", lu.dn, lu.email)
 

@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException, Response, Depends, Request
 from app.schemas import LoginRequest, UserResponse
 from datetime import datetime, timezone
 from typing import Literal, Optional
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from app.auth import (
     hash_password,
     verify_password_async,
@@ -21,7 +21,7 @@ from app.config import settings
 from app.database import get_db, write_transaction
 from app.services import mailer, site_settings
 from app.services.email_digest import newest_notification_id
-from app.services.accounts import DISABLED_PASSWORD_HASH
+from app.services.accounts import DISABLED_PASSWORD_HASH, DISPLAY_NAME_MAX_LEN, is_valid_email
 from app.services.client_ip import client_ip
 
 logger = logging.getLogger(__name__)
@@ -165,7 +165,7 @@ BIO_MAX_LEN = 1000
 
 
 class ProfileUpdateRequest(BaseModel):
-    display_name: Optional[str] = None
+    display_name: Optional[str] = Field(default=None, max_length=DISPLAY_NAME_MAX_LEN)
     email: Optional[str] = None
     bio: Optional[str] = None
     digest_frequency: Optional[Literal["off", "daily", "weekly"]] = None
@@ -202,6 +202,8 @@ async def update_profile(body: ProfileUpdateRequest, user=Depends(require_real_u
     email_after = (current["email"] or "").strip()
     if body.email is not None:
         email = body.email.strip()
+        if email and not is_valid_email(email):
+            raise HTTPException(status_code=400, detail="A valid email is required")
         email_after = email
         if email.lower() != (current["email"] or "").lower():
             if email:

@@ -153,7 +153,16 @@ docker compose pull
 docker compose up -d
 ```
 
-The database schema migrates automatically on startup. Back up `data/` first.
+The database schema migrates automatically on startup; there is nothing to run by hand. When there are migrations to apply, startup first writes `just-wiki-before-<new version>-<time>.zip` to the backup folder (`data/backups/` by default), in the same format as Download Backup. Scheduled-backup rotation never deletes it. If that backup can't be written, nothing is migrated and JustWiki doesn't start; the log says why and what to do.
+
+**Going back to the previous version**: downgrading isn't supported, since the old version can't read a database the new one has migrated. Restore the pre-upgrade backup instead:
+
+1. `docker compose down`
+2. In `docker-compose.yml`, set `image` back to the version you had, e.g. `ghcr.io/pttcodingman/justwiki:0.1.11`
+3. Move `just-wiki.db`, `just-wiki.db-wal`, `just-wiki.db-shm` and `media/` out of `data/`, then unpack the backup: `unzip data/backups/just-wiki-before-….zip -d data/`
+4. `docker compose up -d`
+
+Anything added or changed after the upgrade is not in that backup.
 
 > **Upgrading from the old two-image layout (backend + frontend)**: switch to the new `docker-compose.yml` and run `docker compose up -d --remove-orphans`. The `./data` directory and host port 3000 are unchanged. The old compose file forced `TRUST_PROXY` on and the new one doesn't — set it in `.env` if you have a proxy in front.
 
