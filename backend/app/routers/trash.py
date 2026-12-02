@@ -53,6 +53,9 @@ async def list_trash(user=Depends(get_current_user)):
             base_sql + " AND p.created_by = ? ORDER BY p.deleted_at DESC",
             (user["id"],),
         )
+        # Being the creator is no read grant: the page may have been
+        # restricted away from them before it was trashed.
+        rows = [r for r in rows if has_permission(await resolve_page_permission(db, user, r["id"]), "read")]
     return {"items": [dict(r) for r in rows]}
 
 

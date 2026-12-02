@@ -133,6 +133,7 @@ export default function Profile() {
             <input
               type="text"
               value={form.display_name}
+              maxLength={100}
               onChange={(e) => setForm({ ...form, display_name: e.target.value })}
               placeholder={t('profile.edit.displayNamePlaceholder')}
               className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text focus:outline-none focus:border-primary"
@@ -143,6 +144,7 @@ export default function Profile() {
             <input
               type="email"
               value={form.email}
+              maxLength={254}
               onChange={(e) => setForm({ ...form, email: e.target.value })}
               placeholder={t('profile.edit.emailPlaceholder')}
               className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text focus:outline-none focus:border-primary"

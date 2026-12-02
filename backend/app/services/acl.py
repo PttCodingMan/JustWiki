@@ -44,6 +44,10 @@ from app.database import fetch_one_or_404, get_db
 # deep in real wikis, but the cap prevents a corrupted cyclic chain from
 # locking the DB. Writes are already cycle-checked in pages.py.
 _MAX_CHAIN_DEPTH = 50
+# Create and move keep every page within this many ancestors, so the chain
+# walks above always reach the top. A chain they can't finish is treated as
+# restricted: an unseen anchor above the cut-off may well exist.
+MAX_PAGE_ANCESTORS = _MAX_CHAIN_DEPTH
 
 # ── In-memory TTL cache for list_readable_page_ids ──────────────────
 # Key: user_id → (monotonic_timestamp, frozenset[int])
@@ -142,6 +146,8 @@ async def resolve_page_permission(db, user: dict, page_id: int) -> str:
     )
 
     if not rows:
+        if await count_ancestors(db, page_id) > MAX_PAGE_ANCESTORS:
+            return "none"
         # No anchor anywhere in chain → open default; the creator owns it.
         best = "write"
         if role != "viewer":
@@ -162,6 +168,38 @@ async def resolve_page_permission(db, user: dict, page_id: int) -> str:
     if best == "none":
         return "none"
     return _cap_for_role(role, best)
+
+
+async def count_ancestors(db, page_id: int) -> int:
+    """How many ancestors `page_id` has, counting at most MAX_PAGE_ANCESTORS + 1."""
+    rows = await db.execute_fetchall(
+        f"""WITH RECURSIVE chain(id, parent_id, depth) AS (
+               SELECT id, parent_id, 0 FROM pages WHERE id = ?
+               UNION ALL
+               SELECT p.id, p.parent_id, c.depth + 1
+               FROM pages p JOIN chain c ON p.id = c.parent_id
+               WHERE c.parent_id IS NOT NULL AND c.depth <= {MAX_PAGE_ANCESTORS}
+             )
+             SELECT COALESCE(MAX(depth), 0) AS n FROM chain""",
+        (page_id,),
+    )
+    return rows[0]["n"]
+
+
+async def subtree_height(db, page_id: int) -> int:
+    """Levels of live descendants below `page_id`, counting at most MAX_PAGE_ANCESTORS + 1."""
+    rows = await db.execute_fetchall(
+        f"""WITH RECURSIVE sub(id, depth) AS (
+               SELECT id, 0 FROM pages WHERE id = ?
+               UNION ALL
+               SELECT p.id, s.depth + 1
+               FROM pages p JOIN sub s ON p.parent_id = s.id
+               WHERE p.deleted_at IS NULL AND s.depth <= {MAX_PAGE_ANCESTORS}
+             )
+             SELECT COALESCE(MAX(depth), 0) AS n FROM sub""",
+        (page_id,),
+    )
+    return rows[0]["n"]
 
 
 async def require_readable(db, user: dict, page_id: int, detail: str = "Page not found") -> str:
@@ -251,7 +289,14 @@ async def list_readable_page_ids(db, user: dict) -> set[int]:
     FROM pages p
     WHERE p.deleted_at IS NULL
       AND (
-        NOT EXISTS (SELECT 1 FROM acl_depths ad WHERE ad.page_id = p.id)
+        (
+          NOT EXISTS (SELECT 1 FROM acl_depths ad WHERE ad.page_id = p.id)
+          -- 鏈在上限處被截斷：上面可能還有沒看到的限制，視為受限
+          AND NOT EXISTS (
+            SELECT 1 FROM chain c3 JOIN pages a3 ON a3.id = c3.ancestor_id
+            WHERE c3.page_id = p.id AND c3.depth = {_MAX_CHAIN_DEPTH} AND a3.parent_id IS NOT NULL
+          )
+        )
         OR EXISTS (
           SELECT 1
           FROM chain c2

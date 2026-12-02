@@ -685,6 +685,7 @@
     "revert": "戻す",
     "revertTitle": "このバージョンに戻す",
     "selectTwo": "比較する 2 つのバージョンを選択してください",
+    "tooLarge": "これらのバージョンは大きすぎて比較できません。",
     "diffOldHeader": "バージョン {{v}}（旧）",
     "diffNewHeader": "バージョン {{v}}（新）",
     "confirmTitle": "v{{v}} に戻しますか？",
@@ -939,6 +940,7 @@
     "ssoErrors": {
       "not_invited": "この Wiki は招待制です。管理者にメールアドレスの追加を依頼してください。",
       "domain_not_allowed": "このメールドメインは許可されていません。",
+      "email_not_verified": "ログインサービスでこのメールアドレスがまだ確認されていません。",
       "email_not_allowed": "このメールアドレスは招待リストにありません。",
       "group_not_allowed": "アカウントに必要なグループメンバーシップがありません。",
       "github_no_email": "GitHub アカウントに認証済みのプライマリメールがありません。先に公開または認証を行ってください。",

@@ -196,7 +196,8 @@ def _fetch_oidc_userinfo(provider: str, token) -> UserInfo:
         provider=provider,
         subject=str(subject),
         email=email,
-        email_verified=bool(userinfo.get("email_verified", False)),
+        # Only a JSON true counts; some IdPs send the string "false".
+        email_verified=userinfo.get("email_verified") is True,
         display_name=userinfo.get("name") or userinfo.get("preferred_username") or "",
         groups=list(userinfo.get("groups") or []),
     )
@@ -213,7 +214,10 @@ def check_access_gates(info: UserInfo) -> None:
     """Raise OAuthAccessError if any configured gate rejects this user.
 
     Gates are independent: each one only applies if its config is non-empty.
+    The email gates only accept an address the identity provider verified.
     """
+    if (settings.OIDC_ALLOWED_EMAIL_DOMAINS or settings.OIDC_ALLOWED_EMAILS) and not info.email_verified:
+        raise OAuthAccessError("email_not_verified", "Your identity provider has not verified this email address.")
     if settings.OIDC_ALLOWED_EMAIL_DOMAINS:
         allowed = [d.lower() for d in _split_csv(settings.OIDC_ALLOWED_EMAIL_DOMAINS)]
         domain = info.email.rsplit("@", 1)[-1].lower() if "@" in info.email else ""
@@ -315,7 +319,7 @@ async def authenticate_and_provision(info: UserInfo) -> dict:
     async with write_transaction(db):
         user_id = await create_sso_user(
             db, username, settings.OIDC_DEFAULT_ROLE, info.display_name, info.email,
-            info.provider, info.subject,
+            info.provider, info.subject, email_trusted=info.email_verified,
         )
     logger.info("Provisioned new SSO user %s (id=%d) via %s", username, user_id, info.provider)
     return await _load_user_by_id(db, user_id)

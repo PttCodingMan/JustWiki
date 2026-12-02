@@ -17,8 +17,9 @@ from mdit_py_plugins.tasklists import tasklists_plugin
 from app.auth import require_admin
 from app.config import settings
 from app.database import get_db
-from app.services.acl import PageAccess, page_dep
+from app.services.acl import PageAccess, can_read_media, page_dep
 from app.services.markdown_text import wikilink_rule
+from app.services.media_ref import media_ids_named_in
 
 
 # Matches `src="/api/media/<name>"` (optionally with a scheme+host prefix or
@@ -32,18 +33,22 @@ _MEDIA_SRC_PATTERN = re.compile(
 )
 
 
-def _inline_media_srcs(html: str) -> str:
+def _inline_media_srcs(html: str, allowed: set[str] | None = None) -> str:
     """Rewrite ``/api/media/<file>`` image srcs into ``data:`` URIs.
 
     Without this, downloaded HTML opened via ``file://`` and print-dialog
     PDFs saved from the browser can't resolve the media URLs, so embedded
     images silently disappear from the export. Inlining keeps the artifact
-    self-contained.
+    self-contained. Only filenames in ``allowed`` are inlined (``None``:
+    all, for the admin-only site export); naming a file in a page must not
+    hand its bytes to someone who may not read it.
     """
     media_dir = Path(settings.MEDIA_DIR).resolve()
 
     def _replace(match: re.Match) -> str:
         filename = match.group("filename")
+        if allowed is not None and filename not in allowed:
+            return match.group(0)
         try:
             filepath = (media_dir / filename).resolve()
             if not filepath.is_relative_to(media_dir) or not filepath.is_file():
@@ -56,6 +61,17 @@ def _inline_media_srcs(html: str) -> str:
         return f'{match.group("prefix")}data:{mime};base64,{b64}"'
 
     return _MEDIA_SRC_PATTERN.sub(_replace, html)
+
+async def _readable_media_filenames(user: dict, content_md: str) -> set[str]:
+    db = await get_db()
+    readable = [m for m in await media_ids_named_in(db, content_md) if await can_read_media(db, user, m)]
+    if not readable:
+        return set()
+    rows = await db.execute_fetchall(
+        f"SELECT filename FROM media WHERE id IN ({','.join('?' * len(readable))})", readable
+    )
+    return {r["filename"] for r in rows}
+
 
 router = APIRouter(prefix="/api/export", tags=["export"])
 
@@ -167,11 +183,12 @@ def md_to_simple_html(text):
 @router.get("/page/{slug}")
 async def export_page(slug: str, ctx: PageAccess = Depends(page_dep("read"))):
     page = ctx.page
+    allowed = await _readable_media_filenames(ctx.user, page["content_md"])
     # Render + inline media in a thread: _inline_media_srcs reads files
     # synchronously and md_to_simple_html does CPU work. Pages with many
     # embedded images would otherwise stall the event loop.
     html_content = await asyncio.to_thread(
-        lambda: _inline_media_srcs(md_to_simple_html(page["content_md"]))
+        lambda: _inline_media_srcs(md_to_simple_html(page["content_md"]), allowed)
     )
     # Escape title/slug: they're rendered into <title>, <h1>, and a meta
     # breadcrumb as raw text, so a page title containing e.g. `<script>` would

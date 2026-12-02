@@ -29,7 +29,7 @@ Leave a field blank to restore the built-in default.
 
 ## Groups
 
-Create groups and add members, then grant a whole group access in page permissions. With LDAP, `LDAP_SYNC_GROUPS=true` syncs groups from the directory.
+Create groups and add members, then grant a whole group access in page permissions. With LDAP, `LDAP_SYNC_GROUPS=true` syncs groups from the directory. A group that is the only entry in some page's permissions can't be deleted until those pages get other permissions: deleting it would leave them open to everyone.
 
 ## Templates
 

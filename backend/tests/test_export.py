@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 
 from app.config import settings
+from app.database import get_db
 
 @pytest.mark.asyncio
 async def test_export_page(auth_client):
@@ -50,6 +51,15 @@ async def test_export_page_inlines_media_images(auth_client):
     filename = "export-test-pixel.png"
     filepath = Path(settings.MEDIA_DIR) / filename
     filepath.write_bytes(png_bytes)
+    # A media row of the caller's own: export only inlines media they can read.
+    me = (await auth_client.get("/api/auth/me")).json()
+    db = await get_db()
+    await db.execute(
+        "INSERT INTO media (filename, original_name, filepath, mime_type, size_bytes, uploaded_by) "
+        "VALUES (?, ?, ?, 'image/png', ?, ?)",
+        (filename, filename, str(filepath), len(png_bytes), me["id"]),
+    )
+    await db.commit()
 
     try:
         created = await auth_client.post("/api/pages", json={
@@ -67,6 +77,8 @@ async def test_export_page_inlines_media_images(auth_client):
         assert f'src="/api/media/{filename}"' not in body
     finally:
         filepath.unlink(missing_ok=True)
+        await db.execute("DELETE FROM media WHERE filename = ?", (filename,))
+        await db.commit()
 
 
 @pytest.mark.asyncio

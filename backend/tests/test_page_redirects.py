@@ -39,21 +39,23 @@ def assert_redirects(resp, slug):
     assert resp.headers["location"] == f"/page/{slug}"
 
 
-async def test_old_url_redirects_to_imported_page_without_login(admin_client, client, db, media_dir):
+async def test_old_url_redirects_a_reader_to_the_imported_page(admin_client, client, db, media_dir):
     slugs = await _import(admin_client, db)
-    assert_redirects(await client.get("/guide/setup"), slugs["Setup"])
-    assert_redirects(await client.get("/guide"), slugs["User Guide"])
-    assert_redirects(await client.head("/home"), slugs["Welcome"])
+    assert_redirects(await admin_client.get("/guide/setup"), slugs["Setup"])
+    assert_redirects(await admin_client.get("/guide"), slugs["User Guide"])
+    assert_redirects(await admin_client.head("/home"), slugs["Welcome"])
+    # Signed out, the app answers (and sends the visitor to log in first).
+    assert (await client.get("/guide/setup")).status_code != 301
 
 
 async def test_locale_prefix_trailing_slash_case_and_encoding_still_match(admin_client, client, db, media_dir):
     slugs = await _import(admin_client, db)
-    assert_redirects(await client.get("/en/guide/setup"), slugs["Setup"])
-    assert_redirects(await client.get("/en"), slugs["Welcome"])
-    assert_redirects(await client.get("/zh"), slugs["首頁"])
-    assert_redirects(await client.get("/zh/home"), slugs["首頁"])
-    assert_redirects(await client.get("/Guide/Setup/"), slugs["Setup"])
-    assert_redirects(await client.get("/%E6%96%87%E4%BB%B6/%E9%83%A8%E7%BD%B2"), slugs["部署"])
+    assert_redirects(await admin_client.get("/en/guide/setup"), slugs["Setup"])
+    assert_redirects(await admin_client.get("/en"), slugs["Welcome"])
+    assert_redirects(await admin_client.get("/zh"), slugs["首頁"])
+    assert_redirects(await admin_client.get("/zh/home"), slugs["首頁"])
+    assert_redirects(await admin_client.get("/Guide/Setup/"), slugs["Setup"])
+    assert_redirects(await admin_client.get("/%E6%96%87%E4%BB%B6/%E9%83%A8%E7%BD%B2"), slugs["部署"])
 
 
 async def test_unknown_paths_and_other_methods_are_not_redirected(admin_client, client, db, media_dir):
@@ -77,10 +79,10 @@ async def test_trashed_page_stops_redirecting_and_purge_drops_the_redirect(admin
     slugs = await _import(admin_client, db)
     slug = slugs["Setup"]
     assert (await admin_client.delete(f"/api/pages/{slug}")).status_code in (200, 204)
-    assert (await client.get("/guide/setup")).status_code == 404
+    assert (await admin_client.get("/guide/setup")).status_code == 404
 
     assert (await admin_client.post(f"/api/trash/{slug}/restore")).status_code == 200
-    assert_redirects(await client.get("/guide/setup"), slug)
+    assert_redirects(await admin_client.get("/guide/setup"), slug)
 
     assert (await admin_client.delete(f"/api/pages/{slug}")).status_code in (200, 204)
     assert (await admin_client.delete(f"/api/trash/{slug}")).status_code == 204
@@ -90,7 +92,7 @@ async def test_trashed_page_stops_redirecting_and_purge_drops_the_redirect(admin
 async def test_reimport_points_old_path_at_newest_page(admin_client, client, db, media_dir):
     await _import(admin_client, db)
     newer = await _import(admin_client, db)
-    assert_redirects(await client.get("/guide/setup"), newer["Setup"])
+    assert_redirects(await admin_client.get("/guide/setup"), newer["Setup"])
 
 
 def test_reserved_segments_cover_every_frontend_route():

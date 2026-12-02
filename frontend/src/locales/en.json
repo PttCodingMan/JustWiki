@@ -690,6 +690,7 @@
     "revert": "Revert",
     "revertTitle": "Revert to this version",
     "selectTwo": "Select two versions to compare",
+    "tooLarge": "These versions are too large to compare.",
     "diffOldHeader": "Version {{v}} (old)",
     "diffNewHeader": "Version {{v}} (new)",
     "confirmTitle": "Revert to v{{v}}?",
@@ -944,6 +945,7 @@
     "ssoErrors": {
       "not_invited": "This wiki is invitation-only. Ask an admin to add your email.",
       "domain_not_allowed": "Your email domain is not allowed here.",
+      "email_not_verified": "Your sign-in provider has not verified this email address.",
       "email_not_allowed": "Your email is not on the invite list.",
       "group_not_allowed": "Your account is missing a required group membership.",
       "github_no_email": "Your GitHub account has no verified primary email. Set one to public or verified first.",
