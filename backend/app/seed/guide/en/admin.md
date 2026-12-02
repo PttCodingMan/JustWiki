@@ -98,6 +98,7 @@ Supported sources:
 | **Obsidian vault** (auto-detected via `.obsidian/`) | `[[notes]]`, aliases, `![[images]]`, `![[note]]` embeds, `> [!note]` callouts, `#tags`, `%%comments%%`, line breaks per the vault's Strict line breaks setting |
 | **HackMD / HedgeDoc** | First H1 as title, `###### tags:`, `:::success` / `:::spoiler`, `{%youtube %}`-style embeds, `[TOC]` |
 | **Wiki.js 2.x** (a Local File System or Git storage folder, auto-detected) | Page paths → hierarchy, `title` / `tags` metadata, absolute links and `/uploads` images, locale folders, `{.is-info}` callouts, visual-editor `.html` pages converted to Markdown, `diagram` blocks → SVG images |
+| **Notion** (Settings → Export, "Markdown & CSV" with subpages; the zip as downloaded, auto-detected) | Page tree with the id dropped from titles, multi-part exports, links between pages and `notion.so` links to exported pages, images, callouts, databases → a table page (every property) with the row pages under it, relation values → links |
 
 Links whose target isn't in the upload are kept as text and listed in the import report. Pages are created as the importing admin without notifications; original authors, timestamps and history are not carried over.
 

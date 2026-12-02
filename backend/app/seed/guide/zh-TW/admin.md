@@ -98,6 +98,7 @@ JustWiki 使用 SQLite 的 WAL 模式。在伺服器上直接複製資料庫檔�
 | **Obsidian vault**（自動偵測 `.obsidian/`） | `[[筆記]]`、別名、`![[圖片]]`、`![[筆記]]` 嵌入、`> [!note]` callout、`#標籤`、`%%註解%%`、換行規則依 vault 的 Strict line breaks 設定 |
 | **HackMD / HedgeDoc** | 第一個 H1 當標題、`###### tags:`、`:::success` / `:::spoiler`、`{%youtube %}` 等嵌入、`[TOC]` |
 | **Wiki.js 2.x**（「本機檔案系統」或 Git 儲存的資料夾，自動偵測） | 頁面路徑 → 階層，`title` / `tags` 等 metadata，絕對路徑連結與 `/uploads` 圖片、語系資料夾，`{.is-info}` 提示區塊，視覺編輯器的 `.html` 頁面轉成 Markdown，`diagram` 區塊轉成 SVG 圖片 |
+| **Notion**（設定 → 匯出選「Markdown & CSV」並包含子頁面，直接上傳下載的 zip，自動偵測） | 頁面階層（標題去掉 ID）、分成多個檔案的匯出、頁面之間的連結與指向匯出內頁面的 `notion.so` 連結、圖片、callout、資料庫 → 表格頁面（所有屬性）並把每一列的頁面放在底下、關聯欄位 → 連結 |
 
 找不到目標的連結會保留文字並列在匯入報告中。頁面建立者為執行匯入的管理員，不會發送通知；原始的作者、時間與版本歷史不會搬過來。
 

@@ -3,6 +3,7 @@ import base64
 import io
 import itertools
 import zipfile
+from pathlib import Path
 
 import pytest
 
@@ -504,6 +505,136 @@ def test_html_pages_skipped_outside_wikijs():
     assert any(w["file"] == "b.html" and "Skipped" in w["message"] for w in r.warnings)
 
 
+# ── Converter: Notion ───────────────────────────────────────────────────────
+
+# A hand-made export laid out like Notion's "Markdown & CSV" download: each
+# Part-N folder is one inner `Export-<id>-Part-N.zip` of the outer zip.
+NOTION_FIXTURE = Path(__file__).parent / "fixtures" / "notion_export"
+NOTION_EXPORT = "Export-0f3c9a52-7d4e-4b8a-9c21-5e6f7a8b9c0d"
+
+
+def notion_part(part: str) -> bytes:
+    root = NOTION_FIXTURE / part
+    return make_zip({p.relative_to(root).as_posix(): p.read_bytes()
+                     for p in sorted(root.rglob("*")) if p.is_file()})
+
+
+def notion_export() -> bytes:
+    return make_zip({f"{NOTION_EXPORT}-{part}.zip": notion_part(part) for part in ("Part-1", "Part-2")})
+
+
+def plan(content: bytes, flavor="auto"):
+    counter = itertools.count()
+    return convert(ImportSource.from_upload("export.zip", content), flavor,
+                   new_slug=lambda: f"s{next(counter):07d}", max_asset_bytes=10 * 1024 * 1024)
+
+
+def test_notion_multi_part_export_is_unpacked_and_autodetected():
+    r = plan(notion_export())
+    assert r.flavor == "notion"
+    pages = by_title(r)
+    # IDs are dropped from titles; index.html and the _all.csv twin make no page.
+    assert set(pages) == {"Team Wiki", "Onboarding", "第一週", "Tasks", "Write handbook",
+                          "Set up laptop", "Untitled", "Meeting Notes"}
+    parent = {t: next((q.title for q in r.pages if q.key == p.parent_key), None) for t, p in pages.items()}
+    assert parent == {
+        "Team Wiki": None, "Meeting Notes": None, "Onboarding": "Team Wiki", "第一週": "Onboarding",
+        "Tasks": "Team Wiki", "Write handbook": "Tasks", "Set up laptop": "Tasks", "Untitled": "Team Wiki",
+    }
+    assert r.warnings == []
+    assert len(r.media) == 1 and r.media[0].original_name == "office.png"
+
+
+def test_notion_single_part_zip_imports_the_same_tree():
+    r = plan(notion_part("Part-1"))
+    assert r.flavor == "notion"
+    assert "Team Wiki" in by_title(r) and "Meeting Notes" not in by_title(r)
+
+
+def test_notion_links_resolve_by_path_and_notion_url():
+    pages = by_title(plan(notion_export()))
+    slug = {t: p.slug for t, p in pages.items()}
+    wiki = pages["Team Wiki"].content_md
+    assert f"[[{slug['Onboarding']}|Onboarding]]" in wiki
+    # A database is linked both as `<name>.md` and as its `.csv`.
+    assert wiki.count(f"[[{slug['Tasks']}|Tasks]]") == 2
+    assert f"[[{slug['Untitled']}|Untitled]]" in wiki
+    assert f"[[{slug['Meeting Notes']}|Meeting Notes]]" in wiki
+    assert "[Notion help](https://www.notion.so/help)" in wiki
+    assert f"[[{slug['Team Wiki']}|Team Wiki]]" in pages["第一週"].content_md
+    assert f"[[{slug['Team Wiki']}|Team Wiki]]" in pages["Meeting Notes"].content_md
+    onboarding = pages["Onboarding"].content_md
+    assert "![Our office](/api/media/" in onboarding
+    assert f"[[{slug['第一週']}|第一週]]" in onboarding
+
+
+def test_notion_title_h1_dropped_and_soft_breaks_kept():
+    onboarding = by_title(plan(notion_export()))["Onboarding"].content_md
+    assert not onboarding.startswith("# ")
+    assert "Line one  \nline two" in onboarding
+
+
+def test_notion_callouts_become_info_callouts():
+    pages = by_title(plan(notion_export()))
+    wiki = pages["Team Wiki"].content_md
+    assert wiki.startswith(":::info\n\n💡 **Tip:** Start with [[")
+    assert "<aside>" not in wiki and "</aside>" not in wiki
+    onboarding = pages["Onboarding"].content_md
+    assert onboarding.startswith(":::info\n\n**Notion Tip:** Ask your buddy.\n\n:::")
+    assert "notion.so/icons" not in onboarding
+
+
+def test_notion_database_becomes_a_table_of_all_properties():
+    pages = by_title(plan(notion_export()))
+    lines = pages["Tasks"].content_md.strip().split("\n")
+    assert lines[0] == "| Name | Status | Assignee | Blocked By | Notes |"
+    assert lines[1] == "| --- | --- | --- | --- | --- |"
+    assert lines[2] == (f"| Write handbook | In progress | Ada | [[{pages['Set up laptop'].slug}\\|Set up laptop]] "
+                        "| Needs a \\| pipe and a newline |")
+    assert lines[3] == "| Set up laptop | Done |  |  |  |"
+    assert pages["Untitled"].content_md.strip() == "| Name | Tags |\n| --- | --- |\n| Idea |  |"
+
+
+def test_notion_row_page_properties_keep_lines_and_link_relations():
+    pages = by_title(plan(notion_export()))
+    assert pages["Write handbook"].content_md.startswith(
+        "Status: In progress  \nAssignee: Ada  \n"
+        f"Blocked By: [[{pages['Set up laptop'].slug}|Set up laptop]]\n\nDraft the handbook.")
+
+
+def nid(n: int) -> str:
+    return f"{n:032x}"
+
+
+def test_notion_relations_in_a_row_page_database_resolve_from_that_page():
+    # Notion writes a database's relation paths relative to the folder of the
+    # page holding the database, not to the CSV's own folder.
+    proj, projects, tasks, p1, t1, inline = (f"{name} {nid(i)}" for i, name in enumerate(
+        ("Proj", "Projects", "Tasks", "Launch", "Write copy", "Subtasks"), start=1))
+    r = run({
+        f"{proj}.md": "# Proj\n",
+        f"{proj}/{projects}.csv": "Name\nLaunch\n",
+        f"{proj}/{projects}/{p1}.md": "# Launch\n",
+        f"{proj}/{projects}/{p1}/{inline}.csv": f"Name,Task\nCopy,Write copy (../{tasks.replace(' ', '%20')}/{t1.replace(' ', '%20')}.md)\n",
+        f"{proj}/{tasks}.csv": "Name\nWrite copy\n",
+        f"{proj}/{tasks}/{t1}.md": "# Write copy\n",
+    })
+    pages = by_title(r)
+    assert f"[[{pages['Write copy'].slug}\\|Write copy]]" in pages["Subtasks"].content_md
+    assert r.warnings == []
+
+
+def test_mac_archive_folder_does_not_keep_the_wrapper_folder():
+    r = run({"Vault/a.md": "x", "__MACOSX/Vault/._a.md": "junk"})
+    assert [p.title for p in r.pages] == ["a"]
+
+
+def test_single_folder_beside_obsidian_config_is_not_a_wrapper():
+    r = run({".obsidian/app.json": "{}", "Notes/a.md": "x"})
+    assert r.flavor == "obsidian"
+    assert [p.title for p in r.pages] == ["Notes", "a"]
+
+
 # ── API ─────────────────────────────────────────────────────────────────────
 
 
@@ -597,7 +728,7 @@ async def test_import_bad_inputs(admin_client, media_dir):
     assert (await _upload(admin_client, b"nope")).status_code == 400
     assert (await _upload(admin_client, make_zip({"a.png": PNG}))).status_code == 400
     assert (await _upload(admin_client, make_zip({"a.md": "x"}), parent_slug="nosuch")).status_code == 400
-    assert (await _upload(admin_client, make_zip({"a.md": "x"}), source="notion")).status_code == 400
+    assert (await _upload(admin_client, make_zip({"a.md": "x"}), source="confluence")).status_code == 400
 
 
 async def test_import_failure_rolls_back_and_removes_media(admin_client, db, media_dir, monkeypatch):
@@ -613,3 +744,14 @@ async def test_import_failure_rolls_back_and_removes_media(admin_client, db, med
     after = (await db.execute_fetchall("SELECT COUNT(*) AS n FROM pages"))[0]["n"]
     assert after == before
     assert list(media_dir.iterdir()) == []
+
+
+async def test_import_notion_export_end_to_end(admin_client, db, media_dir):
+    resp = await _upload(admin_client, notion_export(), filename="Export-0f3c9a52.zip")
+    assert resp.status_code == 200, resp.text
+    data = resp.json()
+    assert data["source"] == "notion"
+    assert data["pages_created"] == 8
+    assert data["media_imported"] == 1
+    assert data["warnings"] == []
+    assert {p["title"] for p in data["root_pages"]} == {"Team Wiki", "Meeting Notes"}

@@ -6,6 +6,10 @@ Covers the sources whose export *is* plain Markdown on disk:
     Docusaurus, GitBook, a plain notes folder, …)
   * ``obsidian`` — an Obsidian vault (auto-detected via ``.obsidian/``)
   * ``hackmd``   — HackMD / HedgeDoc notes (a single ``.md`` or a zip of them)
+  * ``notion``   — a Notion "Markdown & CSV" export (auto-detected from the
+    32-hex page id Notion appends to every file name). A page with children
+    has a folder of the same name; a database is ``<name>.csv`` (the current
+    view) plus ``<name>_all.csv`` (every property) and a folder of row pages.
   * ``wikijs``   — a Wiki.js 2.x "Local File System" / Git storage dump
     (auto-detected from its page metadata block). Pages are ``<path>.md`` or,
     for the visual editor, ``<path>.html``; non-default locales sit under a
@@ -33,6 +37,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import csv
 import functools
 import io
 import itertools
@@ -49,7 +54,7 @@ from urllib.parse import unquote
 from app.services.html_to_md import html_to_markdown
 from app.services.page_redirect import is_reserved, normalize_old_path
 
-FLAVORS = ("markdown", "obsidian", "hackmd", "wikijs")
+FLAVORS = ("markdown", "obsidian", "hackmd", "wikijs", "notion")
 
 DOC_EXTS = (".md", ".markdown")
 # Page formats some sources produce that only a source-specific mode reads.
@@ -132,8 +137,8 @@ class ImportSource:
             return cls({name: lambda limit: content[:limit]}, has_obsidian_dir=False)
         raise ImportFailed("Upload a .zip archive or a single .md file")
 
-    @classmethod
-    def _from_zip(cls, content: bytes) -> "ImportSource":
+    @staticmethod
+    def _members(content: bytes) -> dict[str, tuple[zipfile.ZipFile, zipfile.ZipInfo]]:
         try:
             zf = zipfile.ZipFile(io.BytesIO(content))
         except zipfile.BadZipFile:
@@ -142,7 +147,7 @@ class ImportSource:
         if len(infos) > MAX_ENTRIES:
             raise ImportFailed(f"Archive has more than {MAX_ENTRIES} files")
 
-        raw: dict[str, zipfile.ZipInfo] = {}
+        members: dict[str, tuple[zipfile.ZipFile, zipfile.ZipInfo]] = {}
         for info in infos:
             name = info.filename
             if not info.flag_bits & 0x800:
@@ -154,31 +159,57 @@ class ImportSource:
                     pass
             path = _clean_path(name)
             if path:
-                raw[path] = info
+                members[path] = (zf, info)
+        return members
+
+    @classmethod
+    def _from_zip(cls, content: bytes) -> "ImportSource":
+        raw = cls._members(content)
+        # Notion hands a large export over as a zip holding only
+        # `Export-<id>-Part-N.zip` files; their contents form one tree.
+        if raw and all(_ext(p) == ".zip" for p in raw):
+            budget = MAX_TOTAL_UNCOMPRESSED
+            inner: dict[str, tuple[zipfile.ZipFile, zipfile.ZipInfo]] = {}
+            for zf, info in raw.values():
+                data = _read_member(zf, info, budget + 1)
+                budget -= len(data)
+                if budget < 0:
+                    raise ImportFailed("Archive expands to more than 1 GiB")
+                inner.update(cls._members(data))
+            if len(inner) > MAX_ENTRIES:
+                raise ImportFailed(f"Archive has more than {MAX_ENTRIES} files")
+            raw = inner
 
         # A zip of a folder wraps everything in one top-level directory —
         # strip it so the vault's own folders become the top-level pages.
-        tops = {p.split("/", 1)[0] for p in raw}
-        if len(tops) == 1 and all("/" in p for p in raw):
+        # macOS adds a __MACOSX/ folder and .DS_Store beside it. A hidden
+        # folder such as .obsidian/ still counts: the zip is the vault itself.
+        visible = [p for p in raw if p.split("/", 1)[0] not in _SKIP_DIRS
+                   and not ("/" not in p and p.startswith("."))]
+        tops = {p.split("/", 1)[0] for p in visible}
+        if len(tops) == 1 and all("/" in p for p in visible):
             prefix = next(iter(tops)) + "/"
-            raw = {p[len(prefix):]: i for p, i in raw.items()}
+            raw = {p[len(prefix):]: i for p, i in raw.items() if p.startswith(prefix)}
 
         has_obsidian = any(p.startswith(".obsidian/") for p in raw)
         obsidian_config: dict = {}
         app_json = raw.get(".obsidian/app.json")
-        if app_json is not None and app_json.file_size <= 1024 * 1024:
+        if app_json is not None and app_json[1].file_size <= 1024 * 1024:
             try:
-                loaded = json.loads(zf.read(app_json))
+                loaded = json.loads(app_json[0].read(app_json[1]))
                 if isinstance(loaded, dict):
                     obsidian_config = loaded
             except (ValueError, UnicodeDecodeError):
                 pass
 
         entries = {
-            p: functools.partial(_read_member, zf, i) for p, i in raw.items()
-            if not any(part.startswith(".") or part in _SKIP_DIRS for part in p.split("/"))
+            p: functools.partial(_read_member, zf, i) for p, (zf, i) in raw.items() if not _is_skipped(p)
         }
         return cls(entries, has_obsidian_dir=has_obsidian, obsidian_config=obsidian_config)
+
+
+def _is_skipped(path: str) -> bool:
+    return any(part.startswith(".") or part in _SKIP_DIRS for part in path.split("/"))
 
 
 def _read_member(zf: zipfile.ZipFile, info: zipfile.ZipInfo, limit: int) -> bytes:
@@ -565,6 +596,35 @@ def _wikijs_callouts(text: str) -> str:
 
 # ── Link rewriting ──────────────────────────────────────────────────────────
 
+# ── Notion specifics ────────────────────────────────────────────────────────
+
+_NOTION_ID_RE = re.compile(r" ([0-9a-f]{32})$")
+_NOTION_FILE_RE = re.compile(r" [0-9a-f]{32}(?:_all)?\.(?:md|csv)$")
+_NOTION_ALL_CSV = "_all.csv"
+_NOTION_URL_RE = re.compile(r"https?://(?:www\.)?notion\.(?:so|site)/[^?#]*?([0-9a-f]{32})(?:[?#]|$)")
+_NOTION_ASIDE_OPEN_RE = re.compile(r"^<aside>[ \t]*$", re.M)
+_NOTION_ASIDE_CLOSE_RE = re.compile(r"^</aside>[ \t]*$", re.M)
+_NOTION_ICON_RE = re.compile(r'<img\b[^>]*\bsrc="https://www\.notion\.so/icons/[^"]*"[^>]*>[ \t]*')
+_NOTION_PROPERTY_RE = re.compile(r"^([^\s:][^:\n]*): (.*)$")
+# A relation value: `Name (Name%20<id>.md)`, comma-separated when several.
+_NOTION_RELATION_RE = re.compile(r"(?:^|(?<=, ))([^,]+?) \(([^\s()]+?\.(?:md|csv))\)")
+
+
+def _looks_like_notion(source: ImportSource) -> bool:
+    return any(_NOTION_FILE_RE.search(p) for p in source.paths)
+
+
+def _strip_notion_id(name: str) -> str:
+    return _NOTION_ID_RE.sub("", name) or name
+
+
+def _notion_callouts(text: str) -> str:
+    """Notion writes a callout as an ``<aside>`` block whose first line
+    starts with its icon: an emoji (kept) or a Notion icon image (dropped)."""
+    text = _NOTION_ICON_RE.sub("", text)
+    return _NOTION_ASIDE_CLOSE_RE.sub(":::", _NOTION_ASIDE_OPEN_RE.sub(":::info", text))
+
+
 _WIKILINK_RE = re.compile(r"(!?)\[\[([^\[\]\n]+?)\]\]")
 _MD_LINK_RE = re.compile(
     r"(!?)\[((?:\\.|[^\[\]\\]|\[(?:\\.|[^\[\]\\])*\])*)\]"
@@ -637,6 +697,7 @@ class _Doc:
     frontmatter_raw: str | None = None
     breaks: bool | None = None  # frontmatter `breaks:` override
     description: str = ""
+    csv_rows: list[list[str]] | None = None  # a Notion database
 
 
 class _Converter:
@@ -649,19 +710,29 @@ class _Converter:
         self.warnings_truncated = 0
         # Obsidian (unless "Strict line breaks" is on) and HackMD render a
         # single newline as a line break; plain Markdown follows CommonMark.
-        self.soft_breaks = flavor == "hackmd" or (
+        self.soft_breaks = flavor in ("hackmd", "notion") or (
             flavor == "obsidian" and not source.obsidian_config.get("strictLineBreaks"))
 
-        # Wiki.js stores visual-editor pages as .html next to the .md ones.
-        self.doc_exts = DOC_EXTS + (".html",) if flavor == "wikijs" else DOC_EXTS
+        # Wiki.js stores visual-editor pages as .html next to the .md ones;
+        # a Notion database is a .csv.
+        self.doc_exts = DOC_EXTS + {"wikijs": (".html",), "notion": (".csv",)}.get(flavor, ())
         self.docs: dict[str, _Doc] = {}
+        self.read_path: dict[str, str] = {}  # doc path → file holding its content
         self.asset_paths: dict[str, str] = {}  # lower path → real path
         self.asset_by_name: dict[str, list[str]] = {}
         self.skipped_pages: list[str] = []
         for path in source.paths:
             ext = _ext(path)
-            if ext in self.doc_exts:
-                self.docs[path] = _Doc(path)
+            if flavor == "notion" and path.lower() == "index.html":
+                continue  # Notion's table of contents of the export
+            if flavor == "notion" and path.lower().endswith(_NOTION_ALL_CSV):
+                # Same database as `<name>.csv`, with every property rather
+                # than the current view's columns.
+                plain = path[:-len(_NOTION_ALL_CSV)] + ".csv"
+                self.read_path[plain] = path
+                self.docs.setdefault(plain, _Doc(plain))
+            elif ext in self.doc_exts:
+                self.docs.setdefault(path, _Doc(path))
             elif ext in _OTHER_PAGE_EXTS:
                 self.skipped_pages.append(path)
             else:
@@ -678,6 +749,7 @@ class _Converter:
         self.doc_by_alias: dict[str, list[str]] = {}
         self.media: dict[str, PlannedMedia | None] = {}  # asset path → media (None = rejected)
         self.media_order: list[PlannedMedia] = []
+        self.notion_slugs: dict[str, str] = {}  # Notion page id → slug
 
     def _noext(self, path: str) -> str:
         return _strip_doc_ext(path, self.doc_exts)
@@ -694,7 +766,7 @@ class _Converter:
         wikijs = self.flavor == "wikijs"
         consumed = _CONSUMED_FM_KEYS | (_WIKIJS_FM_KEYS if wikijs else set())
         for path in list(self.docs):
-            data = self.source.read(path, MAX_DOC_BYTES)
+            data = self.source.read(self.read_path.get(path, path), MAX_DOC_BYTES)
             if data is None:
                 self.warn(path, "Skipped: file is larger than 10 MB")
                 del self.docs[path]
@@ -705,6 +777,9 @@ class _Converter:
             except UnicodeDecodeError:
                 text = data.decode("utf-8", errors="replace")
                 self.warn(path, "Not valid UTF-8; undecodable bytes were replaced")
+            if _ext(path) == ".csv":
+                self.docs[path].csv_rows = list(csv.reader(io.StringIO(text, newline="")))
+                continue
             text = text.replace("\r\n", "\n").replace("\r", "\n")
             if _ext(path) == ".html":  # Wiki.js visual-editor page
                 m = _HTML_META_RE.match(text)
@@ -772,11 +847,11 @@ class _Converter:
         children: dict[str, list[tuple[bool, str, str]]] = {}
         for folder in folders:
             children.setdefault(posixpath.dirname(folder), []).append(
-                (True, posixpath.basename(folder), folder))
+                (True, self._display_name(folder), folder))
         for path in self.docs:
             if path not in claimed:
                 children.setdefault(posixpath.dirname(path), []).append(
-                    (False, posixpath.basename(self._noext(path)), path))
+                    (False, self._display_name(self._noext(path)), path))
 
         def visit(folder: str, parent_key: str | None) -> None:
             entries = sorted(children.get(folder, []), key=lambda e: (
@@ -791,6 +866,10 @@ class _Converter:
                     visit(ref, key)
 
         visit("", None)
+
+    def _display_name(self, path: str) -> str:
+        name = posixpath.basename(path)
+        return _strip_notion_id(name) if self.flavor == "notion" else name
 
     def _title_for(self, doc_path: str | None, fallback: str) -> str:
         if doc_path is None:
@@ -895,6 +974,8 @@ class _Converter:
     # ── content conversion ──
     def convert_doc(self, doc_path: str) -> str:
         doc = self.docs[doc_path]
+        if doc.csv_rows is not None:
+            return self._notion_table(doc)
         page = self.pages[self.doc_page[doc_path]]
         text = doc.text
 
@@ -910,10 +991,53 @@ class _Converter:
             text = _wikijs_callouts(text)
             if doc.description:
                 text = f"*{_escape_md(doc.description)}*\n\n{text}"
+        if self.flavor == "notion":
+            text = _notion_callouts(self._notion_properties(text))
         out = _map_prose(_convert_callouts(text), lambda chunk: self._convert_prose(chunk, doc)).strip("\n")
         if doc.frontmatter_raw:
             out = f"```yaml\n{doc.frontmatter_raw}\n```\n\n{out}".rstrip("\n")
         return out + "\n" if out else ""
+
+    @staticmethod
+    def _notion_properties(text: str) -> str:
+        """A database row page opens with one ``Property: value`` line per
+        property. Relation values name their pages with a bare path in
+        parentheses; make them links so the link pass resolves them."""
+        block, sep, rest = text.partition("\n\n")
+        props = [_NOTION_PROPERTY_RE.match(line) for line in block.split("\n")]
+        if not all(props):
+            return text
+        linked = [f"{m.group(1)}: {_NOTION_RELATION_RE.sub(r'[\1](\2)', m.group(2))}" for m in props]
+        return "\n".join(linked) + sep + rest
+
+    def _notion_table(self, doc: _Doc) -> str:
+        rows = [row for row in doc.csv_rows if any(cell.strip() for cell in row)]
+        if not rows:
+            return ""
+        width = max(len(row) for row in rows)
+        # Relation paths are relative to the page holding the database: the
+        # parent of the folder the CSV sits in.
+        from_dir = posixpath.dirname(posixpath.dirname(doc.path))
+
+        def relation(m: re.Match) -> str:
+            name, target = m.group(1), unquote(m.group(2))
+            linked = self.resolve_doc(target, from_dir)
+            if linked is None:
+                self.warn(doc.path, f"Link target not found in the import: {target}")
+                return name
+            # `\|` keeps the table cell from splitting at the label separator.
+            return f"[[{self._doc_slug(linked)}\\|{_safe_label(name)}]]"
+
+        def cell(value: str) -> str:
+            value = " ".join(value.split()).replace("|", "\\|")
+            return _NOTION_RELATION_RE.sub(relation, value)
+
+        def line(row: list[str]) -> str:
+            return "| " + " | ".join(cell(v) for v in row + [""] * (width - len(row))) + " |"
+
+        table = [line(rows[0]), "| " + " | ".join(["---"] * width) + " |"]
+        table += [line(row) for row in rows[1:]]
+        return "\n".join(table) + "\n"
 
     def _convert_prose(self, chunk: str, doc: _Doc) -> str:
         doc_path = doc.path
@@ -977,6 +1101,8 @@ class _Converter:
         'page' (value=slug), 'media' (value=url) or 'broken'; None = leave."""
         t = raw_target[1:-1] if raw_target.startswith("<") and raw_target.endswith(">") else raw_target
         # `/api/media/…` and `/page/…` targets were produced by an earlier pass.
+        if self.flavor == "notion" and (m := _NOTION_URL_RE.match(t)) and m.group(1) in self.notion_slugs:
+            return "page", self.notion_slugs[m.group(1)]
         if not t or t.startswith(("/api/media/", "/page/")) or _EXTERNAL_RE.match(t):
             return None
         absolute = t.startswith("/")  # site-absolute: only Wiki.js links are resolvable
@@ -1151,6 +1277,10 @@ class _Converter:
             raise ImportFailed("No Markdown (.md) files found in the upload")
         self.plan_tree()
         self.folder_pages = {k[4:].lower(): k for k in self.pages if k.startswith("dir:")}
+        if self.flavor == "notion":
+            for key, page in self.pages.items():
+                if m := _NOTION_ID_RE.search(self._noext(key[4:])):
+                    self.notion_slugs[m.group(1)] = page.slug
         for doc_path, key in self.doc_page.items():
             page = self.pages[key]
             page.content_md = self.convert_doc(doc_path)
@@ -1166,7 +1296,8 @@ def convert(source: ImportSource, flavor: str = "auto", *,
     """Plan an import. ``flavor`` is one of FLAVORS or 'auto'."""
     if flavor == "auto":
         flavor = ("obsidian" if source.has_obsidian_dir
-                  else "wikijs" if _looks_like_wikijs(source) else "markdown")
+                  else "wikijs" if _looks_like_wikijs(source)
+                  else "notion" if _looks_like_notion(source) else "markdown")
     if flavor not in FLAVORS:
         raise ImportFailed(f"Unknown source type: {flavor}")
     return _Converter(source, flavor, new_slug, max_asset_bytes).run()

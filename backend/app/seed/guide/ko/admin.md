@@ -98,6 +98,7 @@ JustWiki는 SQLite를 WAL 모드로 사용합니다. 서버에서 데이터베�
 | **Obsidian 볼트** (`.obsidian/`으로 자동 감지) | `[[notes]]`, 별칭, `![[images]]`, `![[note]]` 임베드, `> [!note]` 콜아웃, `#tags`, `%%comments%%`, 볼트의 Strict line breaks 설정에 따른 줄바꿈 |
 | **HackMD / HedgeDoc** | 첫 번째 H1을 제목으로, `###### tags:`, `:::success` / `:::spoiler`, `{%youtube %}` 형식의 임베드, `[TOC]` |
 | **Wiki.js 2.x** (Local File System 또는 Git 스토리지 폴더, 자동 감지) | 페이지 경로 → 계층 구조, `title` / `tags` 메타데이터, 절대 링크와 `/uploads` 이미지, 로케일 폴더, `{.is-info}` 콜아웃, 비주얼 편집기의 `.html` 페이지는 Markdown으로 변환, `diagram` 블록 → SVG 이미지 |
+| **Notion** (설정 → 내보내기에서 "Markdown & CSV", 하위 페이지 포함. 내려받은 zip 그대로, 자동 감지) | 페이지 계층(제목에서 ID 제거), 여러 개로 나뉜 내보내기, 페이지 간 링크와 내보낸 페이지를 가리키는 `notion.so` 링크, 이미지, 콜아웃, 데이터베이스 → 표 페이지(모든 속성)와 그 아래 각 행의 페이지, 관계 값 → 링크 |
 
 업로드에 대상 페이지가 없는 링크는 텍스트로 남고 가져오기 보고서에 나열됩니다. 페이지는 가져오기를 실행한 관리자 이름으로 알림 없이 만들어지며, 원래 작성자, 시각, 기록은 옮겨지지 않습니다.
 
