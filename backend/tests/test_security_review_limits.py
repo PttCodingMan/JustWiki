@@ -100,10 +100,15 @@ async def test_diff_of_huge_versions_is_refused(db, monkeypatch):
 # ── Markdown parsing ───────────────────────────────────────────────────────
 
 
-def test_unclosed_wikilinks_parse_in_linear_time():
+def _seconds(fn, n):
     started = time.perf_counter()
-    markdown_to_plain("[[" * 25_000 + " tail")
-    assert time.perf_counter() - started < 0.5
+    fn("[[" * n + " tail")
+    return time.perf_counter() - started
+
+
+def test_unclosed_wikilinks_parse_in_linear_time():
+    # 4 倍輸入：線性約 4 倍時間，平方級約 16 倍；用比例不受機器快慢影響
+    assert _seconds(markdown_to_plain, 40_000) / _seconds(markdown_to_plain, 10_000) < 8
 
 
 # ── Profile fields copied into other users' responses ─────────────────────
@@ -120,7 +125,6 @@ async def test_display_name_and_email_have_a_length_limit(db):
 
 def test_unclosed_wikilinks_extract_backlinks_in_linear_time():
     from app.services.wikilink import extract_wikilink_slugs
-    started = time.perf_counter()
     assert extract_wikilink_slugs("[[" * 25_000 + " tail") == set()
-    assert time.perf_counter() - started < 0.5
+    assert _seconds(extract_wikilink_slugs, 40_000) / _seconds(extract_wikilink_slugs, 10_000) < 8
     assert extract_wikilink_slugs("see [[abc123|Title]] and ![[xyz]]") == {"abc123", "xyz"}
