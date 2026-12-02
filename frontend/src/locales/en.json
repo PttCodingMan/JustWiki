@@ -597,13 +597,15 @@
     "toolbar": "Editing",
     "status": {
       "unsaved": "Unsaved changes",
-      "clean": "No changes yet"
+      "clean": "No changes yet",
+      "draftSaved": "Draft saved",
+      "unsynced": "Draft not synced"
     },
     "publicWarning": "This page is publicly accessible. Any edit will be visible to the world.",
     "shortcutHint": "Press Ctrl+S to save · Type / for commands",
     "draft": {
       "title": "Unsaved draft found",
-      "detail": "This browser has unsaved changes from {{time}}.",
+      "detail": "You left unsaved changes on {{time}}.",
       "stale": "The page has changed since (draft is based on v{{draftVersion}}, current is v{{currentVersion}}), so saving will ask you to resolve the conflict.",
       "restore": "Restore draft",
       "discard": "Discard draft"
@@ -1030,5 +1032,14 @@
     "showInPage": "Show in page",
     "quoteMissing": "The quoted text is no longer on the page",
     "openThread": "Open comments on “{{quote}}”"
+  },
+  "presence": {
+    "otherEditors": "Other editors",
+    "alsoEditing_one": "{{names}} is also editing this page",
+    "alsoEditing_other": "{{names}} are also editing this page",
+    "since": "(since {{time}})",
+    "conflictHint": "You can both keep writing. Whoever saves second will be asked to resolve the conflict.",
+    "isEditing_one": "{{names}} is editing",
+    "isEditing_other": "{{names}} are editing"
   }
 }

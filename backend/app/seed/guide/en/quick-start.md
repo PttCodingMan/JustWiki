@@ -24,7 +24,7 @@ Page URLs use a short generated code (such as `/page/aB3xK9pQ`), so renaming or 
 
 ## Editing a page
 
-Click **Edit** or press `Ctrl+E`. Your changes are autosaved in the browser, so if you close the tab or crash you will be offered the draft next time — see [[editor|The Editor]].
+Click **Edit** or press `Ctrl+E`. Your changes are autosaved as a draft, so if you close the tab, crash or switch computers you will be offered the draft next time — see [[editor|The Editor]].
 
 When two people edit the same page at once, whoever saves second gets a conflict prompt instead of silently overwriting the other — see [[collaboration|Collaboration]].
 

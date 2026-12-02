@@ -592,13 +592,15 @@
     "toolbar": "編集ツールバー",
     "status": {
       "unsaved": "未保存の変更があります",
-      "clean": "変更はまだありません"
+      "clean": "変更はまだありません",
+      "draftSaved": "下書き保存済み",
+      "unsynced": "下書き未同期"
     },
     "publicWarning": "このページは公開されています。編集内容は誰でも閲覧できます。",
     "shortcutHint": "Ctrl+S で保存 · / でコマンド",
     "draft": {
       "title": "未保存の下書きがあります",
-      "detail": "このブラウザに {{time}} の未保存の変更が残っています。",
+      "detail": "{{time}} に保存されていない変更が残っています。",
       "stale": "その後ページが更新されています（下書きは v{{draftVersion}}、現在は v{{currentVersion}}）。保存時に競合の解決が必要です。",
       "restore": "下書きを復元",
       "discard": "下書きを破棄"
@@ -1022,5 +1024,12 @@
     "showInPage": "ページ内で表示",
     "quoteMissing": "引用した文章はページに見つかりません",
     "openThread": "「{{quote}}」へのコメントを開く"
+  },
+  "presence": {
+    "otherEditors": "ほかの編集者",
+    "alsoEditing_other": "{{names}} もこのページを編集中です",
+    "since": "（{{time}} から）",
+    "conflictHint": "どちらも編集を続けられます。後から保存した人に競合の解決をお願いします。",
+    "isEditing_other": "{{names}} が編集中"
   }
 }

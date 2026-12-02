@@ -592,13 +592,15 @@
     "toolbar": "編輯工具列",
     "status": {
       "unsaved": "有尚未儲存的變更",
-      "clean": "尚無變更"
+      "clean": "尚無變更",
+      "draftSaved": "草稿已保存",
+      "unsynced": "草稿未同步"
     },
     "publicWarning": "此頁面為公開頁面，任何編輯都會被全世界看到。",
     "shortcutHint": "按 Ctrl+S 儲存 · 輸入 / 開啟指令",
     "draft": {
       "title": "找到未儲存的草稿",
-      "detail": "這個瀏覽器裡有 {{time}} 留下的未儲存變更。",
+      "detail": "你在 {{time}} 留下了未儲存的變更。",
       "stale": "頁面在那之後已被修改（草稿基於 v{{draftVersion}}，目前是 v{{currentVersion}}），儲存時會請你處理衝突。",
       "restore": "還原草稿",
       "discard": "捨棄草稿"
@@ -1022,5 +1024,12 @@
     "showInPage": "在頁面中顯示",
     "quoteMissing": "頁面裡已經找不到這段文字",
     "openThread": "開啟「{{quote}}」的留言"
+  },
+  "presence": {
+    "otherEditors": "其他編輯者",
+    "alsoEditing_other": "{{names}} 也正在編輯這一頁",
+    "since": "（{{time}} 開始）",
+    "conflictHint": "兩邊都可以繼續寫，後儲存的人會被要求處理衝突。",
+    "isEditing_other": "{{names}} 正在編輯"
   }
 }

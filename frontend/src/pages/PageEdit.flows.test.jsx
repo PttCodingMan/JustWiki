@@ -72,17 +72,21 @@ vi.mock('../components/MindmapLayoutSelect', () => ({
   ),
 }))
 vi.mock('../lib/drafts', () => ({
-  loadDraft: vi.fn(() => null),
+  loadDraft: vi.fn(),
   saveDraft: vi.fn(),
   clearDraft: vi.fn(),
-  pruneDrafts: vi.fn(),
+  saveDraftOnUnload: vi.fn(),
+}))
+vi.mock('../lib/legacyDrafts', () => ({
+  migrateLegacyDrafts: vi.fn(async () => {}),
 }))
 vi.mock('../api/client', () => ({
-  default: { get: vi.fn(), put: vi.fn(), post: vi.fn() },
+  default: { get: vi.fn(), put: vi.fn(), post: vi.fn(), delete: vi.fn() },
 }))
 
 import api from '../api/client'
-import { loadDraft, clearDraft, pruneDrafts } from '../lib/drafts'
+import { loadDraft, clearDraft, saveDraft } from '../lib/drafts'
+import { migrateLegacyDrafts } from '../lib/legacyDrafts'
 import PageEdit from './PageEdit'
 
 const SLUG = 'Xk3p9QaZ'
@@ -115,6 +119,11 @@ beforeEach(() => {
   h.authStore = { user: { id: 1, role: 'editor' } }
   api.get.mockResolvedValue({ data: {} })
   api.put.mockResolvedValue({ data: {} })
+  api.post.mockResolvedValue({ data: {} })
+  api.delete.mockResolvedValue({ data: {} })
+  loadDraft.mockResolvedValue(null)
+  saveDraft.mockResolvedValue(undefined)
+  clearDraft.mockResolvedValue(undefined)
   confirmMock = vi.fn(() => true)
   vi.stubGlobal('confirm', confirmMock)
   window.confirm = confirmMock
@@ -161,12 +170,12 @@ describe('PageEdit loading', () => {
     expect(await screen.findByText('home page')).toBeInTheDocument()
   })
 
-  it('passes the page content and slug to the editor and prunes drafts', async () => {
+  it('passes the page content and slug to the editor and moves browser drafts to the server', async () => {
     await ready()
     expect(screen.getByTestId('editor')).toHaveAttribute('data-default', 'body')
     expect(h.editorProps.pageSlug).toBe(SLUG)
     expect(screen.getByTestId('editor')).toHaveAttribute('data-delay', 'undefined')
-    expect(pruneDrafts).toHaveBeenCalled()
+    expect(migrateLegacyDrafts).toHaveBeenCalledWith(1)
   })
 
   it('warns when editing a public page', async () => {
@@ -187,7 +196,7 @@ describe('PageEdit saving', () => {
     expect(slug).toBe(SLUG)
     expect(payload).toEqual({ title: 'Deploy guide', content_md: 'line1  \nline2', base_version: 3 })
     expect(h.pagesStore.fetchTree).toHaveBeenCalled()
-    expect(clearDraft).toHaveBeenCalledWith(1, SLUG)
+    expect(clearDraft).toHaveBeenCalledWith(SLUG)
   })
 
   it('falls back to the debounced content when the editor has no markdown', async () => {
@@ -373,14 +382,14 @@ describe('PageEdit drafts', () => {
   const draft = { title: 'Draft title', content: 'draft body', baseVersion: 2, savedAt: Date.now() }
 
   it('clears a draft identical to the server copy without offering it', async () => {
-    loadDraft.mockReturnValue({ title: 'Deploy guide', content: 'body', savedAt: 1 })
+    loadDraft.mockResolvedValue({ title: 'Deploy guide', content: 'body', savedAt: 1 })
     await ready()
-    expect(clearDraft).toHaveBeenCalledWith(1, SLUG)
+    expect(clearDraft).toHaveBeenCalledWith(SLUG)
     expect(screen.queryByText('Unsaved draft found')).toBeNull()
   })
 
   it('offers a differing draft and restores it into the editor', async () => {
-    loadDraft.mockReturnValue(draft)
+    loadDraft.mockResolvedValue(draft)
     await ready()
     expect(screen.getByText('Unsaved draft found')).toBeInTheDocument()
     expect(screen.getByText(/draft is based on v2, current is v3/)).toBeInTheDocument()
@@ -395,7 +404,7 @@ describe('PageEdit drafts', () => {
   })
 
   it('restores a draft without a base version and keeps the page version', async () => {
-    loadDraft.mockReturnValue({ ...draft, baseVersion: null })
+    loadDraft.mockResolvedValue({ ...draft, baseVersion: null })
     await ready()
     expect(screen.queryByText(/draft is based on/)).toBeNull()
     fireEvent.click(screen.getByText('Restore draft'))
@@ -405,14 +414,50 @@ describe('PageEdit drafts', () => {
   })
 
   it('discards an offered draft', async () => {
-    loadDraft.mockReturnValue({ ...draft, baseVersion: 3 })
+    loadDraft.mockResolvedValue({ ...draft, baseVersion: 3 })
     await ready()
     expect(screen.queryByText(/draft is based on/)).toBeNull()
     clearDraft.mockClear()
     fireEvent.click(screen.getByText('Discard draft'))
-    expect(clearDraft).toHaveBeenCalledWith(1, SLUG)
+    expect(clearDraft).toHaveBeenCalledWith(SLUG)
     expect(screen.queryByText('Unsaved draft found')).toBeNull()
     expect(screen.getByDisplayValue('Deploy guide')).toBeInTheDocument()
+  })
+})
+
+describe('PageEdit draft sync and other editors', () => {
+  it('says whether the draft is safe on the server', async () => {
+    await ready()
+    fireEvent.click(screen.getByText('edit-body'))
+    expect(await screen.findByText('Draft saved', {}, { timeout: 3000 })).toBeInTheDocument()
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument()
+    expect(saveDraft).toHaveBeenCalledWith(SLUG, { title: 'Deploy guide', content: 'changed body', baseVersion: 3 })
+  })
+
+  it('warns when the draft could not be saved to the server', async () => {
+    saveDraft.mockRejectedValue(new Error('offline'))
+    await ready()
+    fireEvent.click(screen.getByText('edit-body'))
+    expect(await screen.findByText('Draft not synced', {}, { timeout: 3000 })).toBeInTheDocument()
+  })
+
+  it('shows who else is editing the page', async () => {
+    api.post.mockImplementation(async (url) => (url === `/pages/${SLUG}/editing`
+      ? { data: { editors: [
+        { id: 2, username: 'alice', display_name: 'Alice', since: '2026-12-02T03:00:00+00:00' },
+        { id: 3, username: 'bob', display_name: '', since: '2026-12-02T03:05:00+00:00' },
+      ] } }
+      : { data: {} }))
+    await ready()
+    const note = await screen.findByRole('status', { name: 'Other editors' })
+    expect(note).toHaveTextContent('Alice and bob are also editing this page')
+    expect(api.post).toHaveBeenCalledWith(`/pages/${SLUG}/editing`)
+  })
+
+  it('shows nothing when nobody else is editing', async () => {
+    await ready()
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith(`/pages/${SLUG}/editing`))
+    expect(screen.getByRole('status', { name: 'Other editors' })).toBeEmptyDOMElement()
   })
 })
 

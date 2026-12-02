@@ -38,9 +38,11 @@ When two people edit the same page at once, the first to save saves normally. Th
 
 This is optimistic locking: every save says "I edited version N", and the server answers 409 Conflict if the page has moved on. The API works the same way — see the [[developer|Developer Guide]].
 
+While someone is editing a page, everyone else sees "Alice is editing" under its title, and anyone else with the editor open sees who else is in there. It is only a notice: the page is not locked and everyone can keep writing. The notice disappears within a minute of the editor closing.
+
 ## Draft autosave
 
-Your in-progress edits are saved in the browser and can be restored after closing the tab or a crash. See [[editor|The Editor]].
+Your in-progress edits are saved as a draft on the server, so you can restore them after closing the tab, a crash or on another computer. See [[editor|The Editor]].
 
 ## Periodic review
 
