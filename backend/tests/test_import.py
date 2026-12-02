@@ -419,6 +419,36 @@ def test_wikijs_dump_autodetected_and_structure():
     assert any(f == "notes/readme.adoc" and "Skipped" in m for f, m in msgs)
 
 
+def test_wikijs_pages_remember_their_old_paths():
+    pages = by_title(run(WIKIJS_DUMP))
+    assert pages["Welcome"].old_path == "home"
+    assert pages["User Guide"].old_path == "guide"
+    assert pages["Setup"].old_path == "guide/setup"
+    assert pages["Visual Page"].old_path == "guide/visual"
+    assert pages["首頁"].old_path == "zh/home"
+    # A folder with no page of its own had no URL in Wiki.js.
+    assert pages["zh"].old_path is None
+
+
+def test_old_paths_are_only_kept_for_wikijs():
+    assert all(p.old_path is None for p in run(OBSIDIAN_VAULT).pages)
+
+
+def test_wikijs_page_on_a_justwiki_route_gets_no_old_path():
+    r = run({
+        "home.md": wikijs_file("Home", "x"),
+        "search.md": wikijs_file("Search Tips", "x"),
+        "Admin/Tips.md": wikijs_file("Admin Tips", "x"),
+    })
+    pages = by_title(r)
+    assert pages["Home"].old_path == "home"
+    assert pages["Search Tips"].old_path is None
+    assert pages["Admin Tips"].old_path is None
+    msgs = {(w["file"], w["message"]) for w in r.warnings}
+    assert ("search.md", "Old URL /search will not redirect: JustWiki uses that path") in msgs
+    assert ("Admin/Tips.md", "Old URL /Admin/Tips will not redirect: JustWiki uses that path") in msgs
+
+
 def test_wikijs_links_attrs_callouts_diagrams():
     r = run(WIKIJS_DUMP)
     pages = by_title(r)

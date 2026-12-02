@@ -128,6 +128,12 @@ async def import_markdown(
                         "INSERT OR IGNORE INTO page_tags (page_id, tag_id) VALUES (?, ?)",
                         (pid, tag_ids[name]),
                     )
+                if p.old_path is not None:
+                    await db.execute(
+                        """INSERT INTO page_redirects (old_path, page_id) VALUES (?, ?)
+                           ON CONFLICT(old_path) DO UPDATE SET page_id = excluded.page_id""",
+                        (p.old_path, pid),
+                    )
 
             roots = [p for p in result.pages if p.parent_key is None]
             await log_activity(

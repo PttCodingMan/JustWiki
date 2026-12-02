@@ -47,6 +47,7 @@ from typing import Callable
 from urllib.parse import unquote
 
 from app.services.html_to_md import html_to_markdown
+from app.services.page_redirect import is_reserved, normalize_old_path
 
 FLAVORS = ("markdown", "obsidian", "hackmd", "wikijs")
 
@@ -214,6 +215,7 @@ class PlannedPage:
     source_path: str | None
     content_md: str = ""
     tags: list[str] = field(default_factory=list)
+    old_path: str | None = None  # normalised path in the old wiki, for redirects
 
 
 @dataclass
@@ -1131,6 +1133,15 @@ class _Converter:
             return f"![{alt}]({value})"
         return alt or posixpath.basename(value)
 
+    def _old_path(self, doc_path: str) -> str | None:
+        """A Wiki.js page's URL is its file path without the extension."""
+        url_path = self._noext(doc_path)
+        old_path = normalize_old_path(url_path)
+        if is_reserved(old_path):
+            self.warn(doc_path, f"Old URL /{url_path} will not redirect: JustWiki uses that path")
+            return None
+        return old_path
+
     def run(self) -> ImportResult:
         for path in self.skipped_pages:
             self.warn(path, "Skipped: not a Markdown page (HTML pages are read in Wiki.js mode only;"
@@ -1144,6 +1155,8 @@ class _Converter:
             page = self.pages[key]
             page.content_md = self.convert_doc(doc_path)
             page.tags = _norm_tags(self.docs[doc_path].tags)
+            if self.flavor == "wikijs":
+                page.old_path = self._old_path(doc_path)
         return ImportResult(flavor=self.flavor, pages=list(self.pages.values()), media=self.media_order,
                             warnings=self.warnings, warnings_truncated=self.warnings_truncated)
 

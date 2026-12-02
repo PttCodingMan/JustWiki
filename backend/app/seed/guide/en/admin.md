@@ -101,6 +101,8 @@ Supported sources:
 
 Links whose target isn't in the upload are kept as text and listed in the import report. Pages are created as the importing admin without notifications; original authors, timestamps and history are not carried over.
 
+Pages imported from Wiki.js remember their old URLs. Once the old Wiki.js domain points at JustWiki, old links (such as `/en/guide/setup`) redirect to the matching page, so bookmarks and links pasted elsewhere keep working. An old URL that clashes with one of JustWiki's own paths (such as `/search`) does not redirect and is listed in the import report.
+
 ## Site export
 
 **Export Static Site (.zip)** turns the whole wiki into a static HTML site you can unzip and read offline in a browser — good for archiving or handing over.

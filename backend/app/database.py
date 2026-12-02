@@ -311,6 +311,16 @@ CREATE TABLE IF NOT EXISTS site_settings (
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
+-- Paths imported pages had in the old wiki, normalised by
+-- services/page_redirect.normalize_old_path. A request for one is answered
+-- with a 301 to the page, so links into the old wiki keep working.
+CREATE TABLE IF NOT EXISTS page_redirects (
+    old_path TEXT PRIMARY KEY,
+    page_id  INTEGER NOT NULL REFERENCES pages(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_page_redirects_page ON page_redirects(page_id);
+
 """
 
 # First-launch content lives as plain markdown under app/seed/ so it can be
