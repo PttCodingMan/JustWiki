@@ -61,3 +61,19 @@ python3 docs/bench/report.py results.json
 - Wiki.js 的頁面透過 REST API 建立，`render` 帶入對應的 HTML（編輯器平常也是送 HTML），預設語系 `en`；中日韓語系本來就會用 `simple` 字典，斷詞行為相同。
 - 冷啟動：從 `docker run`（Wiki.js 為兩個容器）到 `/api/health` 或 `/_api/bootstrap` 回 200，各量 3 次。
 - 語料是程式產生的，不是真實的 wiki 內容；冷啟動和記憶體會因機器而異。
+
+## 小主機長時間測試
+
+模擬小團隊在 512 MB 記憶體、1 顆 CPU 的機器上連續使用 2 小時，確認記憶體不會持續上升、不會被 OOM 終止、沒有 5xx，一般頁面讀取的 p95 在 500 ms 內（1.0 版的驗收條件）。
+
+```bash
+docker pull ghcr.io/pttcodingman/justwiki:beta
+python3 docs/bench/soak.py soak-results.json --minutes 120
+python3 docs/bench/soak_report.py soak-results.json
+```
+
+`soak-results-2026-12-02.json` 是 1.0 驗收時對 `beta` image（55a0896）跑的結果。
+
+- `soak.py`：以 `--memory 512m --cpus 1` 啟動 image（`JW_IMG` 可換），建立 300 頁（繁中、日、韓、英）和 6 個使用者，開啟每小時一次的自動備份，然後每個使用者隨機瀏覽、看樹狀目錄、搜尋、編輯（每段文字後自動存草稿，每 20 秒送一次「編輯中」心跳）、留言、上傳圖片、看通知，每個動作之間停 1–4 秒。每 30 秒記錄一次 `docker stats` 的記憶體，並記下每個請求的狀態碼與時間；沒拿到回應的請求連同例外一起記錄。
+- `soak_report.py`：輸出通過與否（OOM／重啟、5xx、頁面讀取 p95、後半段記憶體趨勢不超過 5 MiB/h）、每 10 分鐘的記憶體，以及各類請求的次數與延遲；有任何一項不通過就以非 0 結束。
+- 會用到 3300 port，以及名為 `jw-soak` 的容器與 volume（跑完會刪掉）。
