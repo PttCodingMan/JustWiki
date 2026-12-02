@@ -1,5 +1,5 @@
 """Bulk import of Markdown content (folder zip, Obsidian vault, HackMD notes,
-Wiki.js storage dump).
+Wiki.js storage dump, Notion export).
 
 The conversion itself lives in ``services/md_import.py`` and is pure; this
 router owns the side effects: writing media files, inserting pages/tags/media
@@ -127,6 +127,12 @@ async def import_markdown(
                     await db.execute(
                         "INSERT OR IGNORE INTO page_tags (page_id, tag_id) VALUES (?, ?)",
                         (pid, tag_ids[name]),
+                    )
+                if p.old_path is not None:
+                    await db.execute(
+                        """INSERT INTO page_redirects (old_path, page_id) VALUES (?, ?)
+                           ON CONFLICT(old_path) DO UPDATE SET page_id = excluded.page_id""",
+                        (p.old_path, pid),
                     )
 
             roots = [p for p in result.pages if p.parent_key is None]

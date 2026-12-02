@@ -26,6 +26,7 @@ from app.auth import (
     verify_password_async,
 )
 from app.services.accounts import DISABLED_PASSWORD_HASH
+from app.redirects import install_redirects
 from app.spa import install_spa
 from app.mcp_server import MCP_PATH, mcp_endpoint, mcp_session_manager
 from app.services.email_digest import digest_loop
@@ -474,3 +475,4 @@ app.router.add_route(MCP_PATH, mcp_endpoint, include_in_schema=False)
 # Serve the built frontend for every non-API path (Docker image only; a no-op
 # in dev). Installed as the router's fallback, so it never shadows an API route.
 install_spa(app, settings.FRONTEND_DIST_DIR)
+install_redirects(app)

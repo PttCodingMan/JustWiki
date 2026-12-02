@@ -33,25 +33,15 @@ export const fonts = {
 }
 
 const DEFAULT_FONT = 'sans'
-const DEFAULT_LIGHT_THEME = 'journal'
-const DEFAULT_DARK_THEME = 'lamplight'
-
-function systemPrefersDark() {
-  return typeof window !== 'undefined'
-    && typeof window.matchMedia === 'function'
-    && window.matchMedia('(prefers-color-scheme: dark)').matches
-}
-
-function defaultTheme() {
-  return systemPrefersDark() ? DEFAULT_DARK_THEME : DEFAULT_LIGHT_THEME
-}
+// 刻意不跟隨系統深色偏好：沒選過主題的人一律先看到 Journal
+const DEFAULT_THEME = 'journal'
 
 function applyFont(fontId) {
   document.documentElement.setAttribute('data-font', fontId)
 }
 
 function applyTheme(themeId) {
-  const theme = themes[themeId] || themes[DEFAULT_LIGHT_THEME]
+  const theme = themes[themeId] || themes[DEFAULT_THEME]
   const root = document.documentElement
   root.setAttribute('data-theme', themeId)
   root.classList.toggle('dark', theme.dark)
@@ -80,7 +70,7 @@ function safeSet(key, value) {
 }
 
 const useTheme = create((set) => ({
-  theme: safeGet('theme') || DEFAULT_LIGHT_THEME,
+  theme: safeGet('theme') || DEFAULT_THEME,
   dark: false,
   font: safeGet('font') || DEFAULT_FONT,
 
@@ -99,7 +89,7 @@ const useTheme = create((set) => ({
 
   init: () => {
     const saved = safeGet('theme')
-    const themeId = saved && themes[saved] ? saved : defaultTheme()
+    const themeId = saved && themes[saved] ? saved : DEFAULT_THEME
     const savedFont = safeGet('font')
     const fontId = savedFont && fonts[savedFont] ? savedFont : DEFAULT_FONT
     applyTheme(themeId)

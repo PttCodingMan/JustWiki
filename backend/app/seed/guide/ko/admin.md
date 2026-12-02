@@ -88,18 +88,7 @@ JustWiki는 SQLite를 WAL 모드로 사용합니다. 서버에서 데이터베�
 
 ## 다른 도구에서 가져오기
 
-관리 → **Markdown에서 가져오기**에서 `.zip`(또는 단일 `.md`)을 올리고 가져올 위치의 페이지를 고릅니다.
-
-지원하는 원본:
-
-| 원본 | 변환되는 내용 |
-| --- | --- |
-| **Markdown 폴더** (GitHub, MkDocs, Docusaurus…) | 폴더 → 상위 페이지(`index.md` / `README.md`가 폴더 페이지가 됨), 상대 `.md` 링크 → 위키링크, 이미지와 첨부 파일 → 미디어 라이브러리, 흔히 쓰는 HTML → Markdown, `:::note` 형식의 admonition |
-| **Obsidian 볼트** (`.obsidian/`으로 자동 감지) | `[[notes]]`, 별칭, `![[images]]`, `![[note]]` 임베드, `> [!note]` 콜아웃, `#tags`, `%%comments%%`, 볼트의 Strict line breaks 설정에 따른 줄바꿈 |
-| **HackMD / HedgeDoc** | 첫 번째 H1을 제목으로, `###### tags:`, `:::success` / `:::spoiler`, `{%youtube %}` 형식의 임베드, `[TOC]` |
-| **Wiki.js 2.x** (Local File System 또는 Git 스토리지 폴더, 자동 감지) | 페이지 경로 → 계층 구조, `title` / `tags` 메타데이터, 절대 링크와 `/uploads` 이미지, 로케일 폴더, `{.is-info}` 콜아웃, 비주얼 편집기의 `.html` 페이지는 Markdown으로 변환, `diagram` 블록 → SVG 이미지 |
-
-업로드에 대상 페이지가 없는 링크는 텍스트로 남고 가져오기 보고서에 나열됩니다. 페이지는 가져오기를 실행한 관리자 이름으로 알림 없이 만들어지며, 원래 작성자, 시각, 기록은 옮겨지지 않습니다.
+관리 → **Markdown에서 가져오기**로 Markdown 폴더, Obsidian, HackMD, Wiki.js, Notion의 내용을 가져올 수 있습니다. 원본별 내보내기 방법, 변환되는 내용, Wiki.js의 예전 URL을 유지하는 방법은 [[migrate|다른 도구에서 옮겨오기]]를 보세요.
 
 ## 사이트 내보내기
 

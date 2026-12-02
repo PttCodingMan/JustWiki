@@ -33,6 +33,7 @@ GUIDE_PAGES = [
     ("permissions", "index"),
     ("mcp", "index"),
     ("admin", "index"),
+    ("migrate", "index"),
     ("developer", "index"),
 ]
 
