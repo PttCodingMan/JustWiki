@@ -137,9 +137,11 @@ All data lives in `./data`:
 ```
 data/
 ├── just-wiki.db   # SQLite database (WAL mode; -wal / -shm files may sit beside it)
-└── media/         # uploaded images and files
+├── media/         # uploaded images and files
+└── backups/       # scheduled backups (default folder)
 ```
 
+- **Scheduled backups** — one every 24 hours by default, keeping 7, in `data/backups/`; set the interval, count and folder under Admin → Backup & Restore. To keep them on another disk, mount it into the container and point the folder at it
 - **From the UI** — Admin → Backup & Restore → Download Backup gives a `.zip` with the database and media; the same page restores from a `.zip`
 - **From the host** — stop the container and copy all of `data/`; if it's running, copy the `-wal` file too
 - **Moving servers** — put `docker-compose.yml`, `.env` and `data/` on the new machine and run `docker compose up -d`

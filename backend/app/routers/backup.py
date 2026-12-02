@@ -1,15 +1,22 @@
+import asyncio
 import io
+import os
 import shutil
 import sqlite3
+import tempfile
 import zipfile
 from pathlib import Path
+from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
-from fastapi.responses import StreamingResponse
+from fastapi.responses import FileResponse
+from pydantic import BaseModel, Field
+from starlette.background import BackgroundTask
 
 from app.auth import require_admin
 from app.config import settings
 from app.database import boot_db_context, close_db, get_db, init_db
+from app.services import auto_backup
 
 router = APIRouter(prefix="/api/backup", tags=["backup"])
 
@@ -17,33 +24,76 @@ router = APIRouter(prefix="/api/backup", tags=["backup"])
 @router.get("")
 async def create_backup(user=Depends(require_admin)):
     """Create a .zip backup containing the DB and media files."""
-    db_path = Path(settings.DB_PATH)
-    media_dir = Path(settings.MEDIA_DIR)
-
-    if not db_path.exists():
+    data_dir = Path(settings.DATA_DIR)
+    fd, tmp_name = tempfile.mkstemp(dir=data_dir, prefix=".download-", suffix=".zip")
+    os.close(fd)
+    tmp = Path(tmp_name)
+    try:
+        await asyncio.to_thread(auto_backup.write_backup_zip, tmp)
+    except FileNotFoundError:
+        tmp.unlink(missing_ok=True)
         raise HTTPException(status_code=500, detail="Database file not found")
-
-    # Flush WAL to main db before backup
-    db = await get_db()
-    await db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
-
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
-        # Add database
-        zf.write(db_path, "just-wiki.db")
-
-        # Add media files
-        if media_dir.exists():
-            for fpath in media_dir.iterdir():
-                if fpath.is_file():
-                    zf.write(fpath, f"media/{fpath.name}")
-
-    buf.seek(0)
-    return StreamingResponse(
-        buf,
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+    return FileResponse(
+        tmp,
         media_type="application/zip",
-        headers={"Content-Disposition": "attachment; filename=just-wiki-backup.zip"},
+        filename="just-wiki-backup.zip",
+        background=BackgroundTask(tmp.unlink, missing_ok=True),
     )
+
+
+class AutoBackupUpdate(BaseModel):
+    enabled: Optional[bool] = None
+    interval_hours: Optional[int] = Field(
+        default=None,
+        ge=auto_backup.INTERVAL_HOURS_RANGE[0],
+        le=auto_backup.INTERVAL_HOURS_RANGE[1],
+    )
+    keep: Optional[int] = Field(
+        default=None, ge=auto_backup.KEEP_RANGE[0], le=auto_backup.KEEP_RANGE[1]
+    )
+    # '' resets to the default directory under DATA_DIR.
+    dir: Optional[str] = Field(default=None, max_length=1024)
+
+
+@router.get("/auto")
+async def get_auto_backup(user=Depends(require_admin)):
+    return await auto_backup.status()
+
+
+@router.put("/auto")
+async def update_auto_backup(body: AutoBackupUpdate, user=Depends(require_admin)):
+    try:
+        await auto_backup.save_config(**body.model_dump(exclude_none=True))
+    except auto_backup.BackupDirError as exc:
+        raise HTTPException(status_code=400, detail={"code": exc.code, "message": exc.message})
+    return await auto_backup.status()
+
+
+@router.post("/auto/run")
+async def run_auto_backup(user=Depends(require_admin)):
+    try:
+        await auto_backup.run_backup()
+    except auto_backup.BackupBusy:
+        raise HTTPException(status_code=409, detail={"code": "backup_running", "message": ""})
+    except Exception as exc:
+        raise HTTPException(
+            status_code=500,
+            detail={"code": "backup_failed", "message": str(exc) or type(exc).__name__},
+        )
+    return await auto_backup.status()
+
+
+@router.get("/auto/files/{name}")
+async def download_auto_backup(name: str, user=Depends(require_admin)):
+    if not auto_backup.is_backup_name(name):
+        raise HTTPException(status_code=404, detail="Backup not found")
+    path = (await auto_backup.read_config()).dir / name
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="Backup not found")
+    return FileResponse(path, media_type="application/zip", filename=name)
 
 
 # Raises the app-wide request body cap (main.MAX_REQUEST_BODY) for this route;

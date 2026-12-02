@@ -95,6 +95,7 @@ docker rm -f justwiki
 |------|------|
 | `data/just-wiki.db` | SQLite 資料庫，旁邊可能有 `-wal`、`-shm` 檔 |
 | `data/media/` | 上傳的圖片與檔案 |
+| `data/backups/` | 自動備份（預設位置，可在管理頁更改） |
 
 停止容器後複製整個 `data` 就是完整備份；搬到新機器時，放好 `.env`、`docker-compose.yml` 與 `data` 再啟動即可。也可以在網頁上的 **管理 → 備份與還原** 下載與還原備份，詳見 [[admin|管理員指南]]。
 
