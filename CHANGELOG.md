@@ -29,6 +29,28 @@ The first stable release. Upgrading from any 0.1.x needs nothing beyond pulling 
 
 - The Journal theme is the default regardless of the system dark-mode setting.
 - PRs into `beta` run the tests, and `main` requires them to pass.
+- Changing your password, or an admin resetting or suspending an account, also revokes that user's API tokens. Anyone whose sessions had been revoked before upgrading signs in again once.
+- Old Wiki.js URLs redirect only for someone who can read the page; signed-out visitors log in first.
+- Pages can be nested at most 50 levels deep.
+- A group that is the only entry in a page's permissions can't be deleted until the page gets other permissions.
+
+### Security
+
+A review of sign-in, sessions, permissions, CSRF, upload and restore, import, MCP, webhooks, public pages and outbound requests found and fixed:
+
+- Session revocation spared tokens minted in the same second; sessions now carry a generation (migration 023).
+- API tokens created from a stolen session survived a password change, reset or suspension.
+- After restoring an older backup, a session could sign in as a new account that reused its user id.
+- A second `token` cookie planted by a sibling subdomain could switch the browser into another account.
+- A first LDAP login could take over a password-less account created by OIDC signup with the same username.
+- OIDC signup accepted unverified emails for the email allowlists and trusted them for account linking; a string `"false"` counted as verified.
+- Pages nested more than 50 levels below a restricted page were treated as unrestricted.
+- Deleting a group could open pages that were restricted only to it.
+- The trash list showed a page's content to its creator after their access was removed.
+- Old-URL redirects revealed restricted imported pages to people who couldn't read them.
+- Naming a media file in your own page granted access to it, and export inlined it.
+- Quadratic wikilink parsing, unbounded search terms and version diffs could stall the server; import under-counted its decompression budget and parsed huge archive directories before checking the entry limit.
+- A profile email with a line break stopped email digests for other users; display names had no length limit.
 
 ## 0.1.11 — 2026-11-30
 
