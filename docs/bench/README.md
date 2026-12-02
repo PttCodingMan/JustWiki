@@ -72,7 +72,7 @@ python3 docs/bench/soak.py soak-results.json --minutes 120
 python3 docs/bench/soak_report.py soak-results.json
 ```
 
-`soak-results-2026-12-02.json` 是 1.0 驗收時對 `beta` image（55a0896）跑的結果。
+`soak-results-2026-12-02.json` 與 `soak-results-2026-12-03.json` 是 1.0 驗收時對 `beta` image（55a0896）跑的兩次結果；第一次有 3 個草稿請求沒拿到回應（當時還沒記錄例外），第二次加上例外記錄後沒有再出現。
 
 - `soak.py`：以 `--memory 512m --cpus 1` 啟動 image（`JW_IMG` 可換），建立 300 頁（繁中、日、韓、英）和 6 個使用者，開啟每小時一次的自動備份，然後每個使用者隨機瀏覽、看樹狀目錄、搜尋、編輯（每段文字後自動存草稿，每 20 秒送一次「編輯中」心跳）、留言、上傳圖片、看通知，每個動作之間停 1–4 秒。每 30 秒記錄一次 `docker stats` 的記憶體，並記下每個請求的狀態碼與時間；沒拿到回應的請求連同例外一起記錄。
 - `soak_report.py`：輸出通過與否（OOM／重啟、5xx、頁面讀取 p95、後半段記憶體趨勢不超過 5 MiB/h）、每 10 分鐘的記憶體，以及各類請求的次數與延遲；有任何一項不通過就以非 0 結束。
