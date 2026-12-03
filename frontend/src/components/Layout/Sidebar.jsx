@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next'
 import usePages from '../../store/usePages'
 import useBookmarks from '../../store/useBookmarks'
 import useAuth from '../../store/useAuth'
+import useSettings from '../../store/useSettings'
+import { guideSlugFor } from '../../hooks/useHomeSlug'
 import AppFooter from '../AppFooter'
 import ConfirmDialog from '../ConfirmDialog'
 import useDismiss from '../../hooks/useDismiss'
@@ -17,16 +19,20 @@ import { countDescendants } from '../../lib/pageTree'
 //
 // `active` is the shared `{ ids, activeId, path }` object for rows on the
 // path from the root to the current page, and null for every other row.
-const TreeNode = memo(function TreeNode({ node, depth = 0, parentId = null, index = 0, active = null, canAuthor, go }) {
+//
+// Rows start expanded at the top level, except `startCollapsed` ones (the
+// built-in guides in languages other than the visitor's).
+const TreeNode = memo(function TreeNode({ node, depth = 0, parentId = null, index = 0, active = null, startCollapsed = false, canAuthor, go }) {
   const { t } = useTranslation()
   const movePage = usePages((s) => s.movePage)
   const deletePage = usePages((s) => s.deletePage)
   const fetchTree = usePages((s) => s.fetchTree)
   const isActive = active?.activeId === node.id
   const hasChildren = node.children?.length > 0
-  const [expanded, setExpanded] = useState(() => !!active || depth < 1)
+  const [expanded, setExpanded] = useState(() => !!active || (depth < 1 && !startCollapsed))
   const activePath = active?.path ?? null
   const [trackedPath, setTrackedPath] = useState(activePath)
+  const [trackedStartCollapsed, setTrackedStartCollapsed] = useState(startCollapsed)
   const [dropPosition, setDropPosition] = useState(null) // 'before' | 'inside' | 'after'
   const [menuOpen, setMenuOpen] = useState(false)
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
@@ -42,6 +48,16 @@ const TreeNode = memo(function TreeNode({ node, depth = 0, parentId = null, inde
     setTrackedPath(activePath)
     if (activePath !== null && hasChildren) {
       setExpanded(true)
+    }
+  }
+
+  // The guide languages are known only once settings load, and switching
+  // the UI language moves which guide is open; follow both unless the row
+  // is on the active page's path.
+  if (trackedStartCollapsed !== startCollapsed) {
+    setTrackedStartCollapsed(startCollapsed)
+    if (activePath === null) {
+      setExpanded(!startCollapsed)
     }
   }
 
@@ -343,8 +359,9 @@ function SectionLabel({ children }) {
 }
 
 export default function Sidebar() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const tree = usePages((s) => s.tree)
+  const guides = useSettings((s) => s.guide_home_slugs)
   const bookmarks = useBookmarks((s) => s.bookmarks)
   const user = useAuth((s) => s.user)
   const { pathname } = useLocation()
@@ -353,6 +370,12 @@ export default function Sidebar() {
   // resolve to permission='read' and can't reorder pages.
   const canAuthor = user?.role !== 'viewer' && !user?.anonymous
   const active = useMemo(() => findActive(tree, pathname), [tree, pathname])
+  // Only the guide in the visitor's language starts open; the other
+  // languages' guide roots start collapsed.
+  const otherGuides = useMemo(() => {
+    const own = guideSlugFor(guides, i18n.resolvedLanguage)
+    return new Set(Object.values(guides || {}).filter((slug) => slug !== own))
+  }, [guides, i18n.resolvedLanguage])
   // Stable navigate wrapper so memoized rows don't re-render when the
   // router hands out a new navigate function after each location change.
   const navigateRef = useRef(navigate)
@@ -448,6 +471,7 @@ export default function Sidebar() {
               parentId={null}
               index={i}
               active={active?.ids.has(node.id) ? active : null}
+              startCollapsed={otherGuides.has(node.slug)}
               canAuthor={canAuthor}
               go={go}
             />
