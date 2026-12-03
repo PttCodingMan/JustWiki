@@ -139,6 +139,14 @@ jobs:
     # changed, so the published tag always pairs a frontend with the backend
     # from the same commit.
     needs: [changes, backend-tests, frontend-tests]
+    # Two merges in quick succession build in parallel, and whichever push
+    # finishes last owns the moving tag (`beta`, `latest`), so an older
+    # commit could win. Builds of the same ref run one at a time instead; a
+    # newer queued build replaces an older queued one, so the last to finish
+    # is always the newest commit. Tests still run in parallel.
+    concurrency:
+      group: build-and-push-${{ github.ref }}
+      cancel-in-progress: false
     if: |
       always() &&
       github.event_name != 'pull_request' &&
