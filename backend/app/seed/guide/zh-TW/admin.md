@@ -100,6 +100,24 @@ services:
 重建容器後，到管理頁把備份資料夾改成 `/backups`。備份資料夾沒有掛在 volume 上時，管理頁也會提醒：這種資料夾在重建容器後就會消失。
 :::
 
+**備份到 S3、MinIO 或 FTP**：用 [rclone](https://rclone.org/) 把雲端儲存或 FTP 掛載成伺服器上的資料夾，再把備份資料夾指過去即可，JustWiki 不用另外設定。rclone 也支援 SFTP、WebDAV 等其他服務。
+
+1. 用 `rclone config` 建立遠端，例如名為 `minio`、類型 S3 的遠端。
+2. 掛載時一定要加 `--vfs-cache-mode writes`：
+
+   ```bash
+   rclone mount minio:justwiki-backups /mnt/justwiki-backups \
+     --vfs-cache-mode writes --allow-other --daemon
+   ```
+
+3. 用 Docker 時，照上方的方式把 `/mnt/justwiki-backups` 掛進容器，再到管理頁把備份資料夾改成 `/backups`。
+
+:::warning
+- 沒加 `--vfs-cache-mode writes` 時，備份會以「disk I/O error」失敗：寫備份時需要在檔案中來回寫入，rclone 預設不支援。
+- 備份完成後，rclone 會在幾秒內於背景上傳。這段時間不要卸載或停止 rclone：雲端上的檔案仍會是完整的，但這台機器之後可能讀到空的快取，導致下載和還原失敗。發生時先卸載，刪掉 rclone 的快取資料夾（預設是 `~/.cache/rclone/vfs` 與 `~/.cache/rclone/vfsMeta`），再重新掛載。
+- Docker 以 root 執行，要加 `--allow-other`（`/etc/fuse.conf` 需開啟 `user_allow_other`）或用 root 掛載，容器才看得到內容；也要先掛載，再啟動容器。
+:::
+
 **Git 備份**：每隔一段時間把整個網站推送到一個 git 儲存庫，備份就放在另一台機器上。在 管理 → 備份與還原 → Git 備份 填入儲存庫的 HTTPS 網址、分支和可以推送的存取 token。內容有變動才會新增 commit，沒變動時不會推送。儲存庫裡有：
 
 - `just-wiki.sql`：整個資料庫的 SQL 文字檔，包含頁面、歷史版本、帳號、權限、留言與設定
