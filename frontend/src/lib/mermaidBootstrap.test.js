@@ -36,7 +36,7 @@ describe('ensureMermaid', () => {
     expect(config.theme).toBe('base')
     expect(config.themeVariables).toMatchObject({
       primaryColor: '#e3efea',
-      primaryBorderColor: '#17604f',
+      primaryBorderColor: '#7fa89e',
       primaryTextColor: '#1d2430',
       lineColor: '#545d6b',
       background: '#ffffff',
@@ -49,7 +49,19 @@ describe('ensureMermaid', () => {
     applyPalette('plain', { ...paper, '--color-primary': '#8f6d55' })
     ensureMermaid()
     const config = mermaid.initialize.mock.calls.at(-1)[0]
-    expect(config.themeVariables.primaryBorderColor).toBe('#8f6d55')
+    expect(config.themeVariables.primaryBorderColor).toBe('#c1afa2')
+  })
+
+  it('gives pie slices and mindmap branches distinct colours instead of one washed-out tint', () => {
+    applyPalette('journal', paper)
+    ensureMermaid()
+    const vars = mermaid.initialize.mock.calls.at(-1)[0].themeVariables
+    const slices = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => vars[`pie${i}`])
+    const branches = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => vars[`cScale${i}`])
+    expect(new Set(slices).size).toBe(8)
+    expect(new Set(branches).size).toBe(8)
+    expect(slices).not.toContain(paper['--color-primary-soft'])
+    for (const colour of [...slices, ...branches]) expect(colour).toMatch(/^#[0-9a-f]{6}$/)
   })
 
   it('does not re-initialise when the theme has not changed', () => {
