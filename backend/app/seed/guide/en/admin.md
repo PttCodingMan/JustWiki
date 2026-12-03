@@ -100,6 +100,36 @@ services:
 After recreating the container, set the backup folder to `/backups` on the admin page. The admin page also warns when the folder is not on a mounted volume, because such a folder disappears when the container is recreated.
 :::
 
+**Back up to S3, MinIO or FTP**: mount the bucket or FTP server as a folder on the server with [rclone](https://rclone.org/), then point the backup folder at it. JustWiki needs nothing else. rclone also covers SFTP, WebDAV and many other services.
+
+1. Create a remote with `rclone config`, for example an S3 remote named `minio`.
+2. Mount it, always with `--vfs-cache-mode writes`:
+
+   ```bash
+   rclone mount minio:justwiki-backups /mnt/justwiki-backups \
+     --vfs-cache-mode writes --allow-other --daemon
+   ```
+
+3. With Docker, mount `/mnt/justwiki-backups` into the container as shown above, then set the backup folder to `/backups` in the admin page.
+
+:::warning
+- Without `--vfs-cache-mode writes`, backups fail with "disk I/O error": writing a backup needs to write back and forth within a file, which rclone doesn't support by default.
+- rclone uploads a finished backup in the background a few seconds later. Don't unmount or stop rclone during that time: the copy in the bucket is still complete, but this machine may later read an empty cached file, so downloads and restores fail. If that happens, unmount, delete rclone's cache folders (`~/.cache/rclone/vfs` and `~/.cache/rclone/vfsMeta` by default) and mount again.
+- Docker runs as root, so mount with `--allow-other` (needs `user_allow_other` in `/etc/fuse.conf`) or as root, or the container sees an empty folder. Mount before starting the container.
+:::
+
+**Git backup**: pushes the whole site to a git repository on a schedule, so a copy lives on another machine. Under Admin → Backup & Restore → Git backup, enter the repository's HTTPS address, a branch and an access token that can push to it. A commit is added only when something changed. The repository holds:
+
+- `just-wiki.sql`: the whole database as SQL text: pages, history, accounts, permissions, comments and settings
+- `media/`: every media file
+- `pages/`: each page as Markdown, readable straight on GitHub or Gitea; not used for restoring
+
+:::warning
+The repository contains password hashes, API token hashes and SSO secrets, so **keep it private**. The git backup's own access token is never written into it.
+:::
+
+To restore from git: clone the repository and run `python3 restore.py` in it, which writes `just-wiki-backup.zip`. Upload that file with "Restore from the web UI" below, then enter the access token again under Git backup.
+
 **Back up from the web UI**: Admin → Backup & Restore → **Download Backup** gives you a `.zip` with the database and every media file.
 
 **Restore from the web UI**: upload a backup `.zip`. This **replaces all current data**.

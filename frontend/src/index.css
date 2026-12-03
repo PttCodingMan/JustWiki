@@ -2578,6 +2578,82 @@ mark {
 .backup-note-warning { --note-hue: #a77a24; }
 .backup-note-danger { --note-hue: var(--stamp); }
 
+/* ── Git backups ──
+   和備份帳本共用左側朱色裝訂線；最近一次推送的 commit 蓋成一枚朱印，
+   推送成功時落章，讓人一眼對到遠端上的那個 commit */
+.git-receipt,
+.git-receipt-empty,
+.git-steps {
+  border-left: 1.5px solid color-mix(in oklab, var(--stamp) 70%, transparent);
+  margin-left: 0.25rem;
+}
+.git-receipt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.75rem 0.25rem 0.75rem 1rem;
+}
+.git-receipt-empty {
+  padding: 0.55rem 1rem;
+  font-size: 0.875rem;
+  color: var(--color-text-secondary);
+}
+.git-stamp {
+  padding: 0.15rem 0.6rem;
+  font-family: var(--font-mono);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+.git-stamp.is-fresh { animation: stamp-land 0.35s var(--ease-out-expo) backwards; }
+.git-receipt-where {
+  min-width: 0;
+  font-size: 0.875rem;
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+.git-repo { color: var(--color-text); }
+.git-branch,
+.git-command {
+  padding: 0.05rem 0.35rem;
+  border-radius: 4px;
+  background: var(--color-surface-hover);
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+}
+.git-command { white-space: nowrap; }
+/* 還原真的要照順序做，所以編號；數字用手寫字、朱色，像在帳本邊上寫的步驟 */
+.git-steps { counter-reset: git-step; }
+.git-steps > li {
+  counter-increment: git-step;
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 1fr);
+  gap: 0.5rem;
+  padding: 0.45rem 0.25rem 0.45rem 1rem;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: var(--color-text);
+}
+.git-steps > li + li { border-top: 1px dashed var(--color-border); }
+.git-steps > li::before {
+  content: counter(git-step);
+  font-family: var(--font-display);
+  font-size: 1rem;
+  line-height: 1.4;
+  color: var(--stamp);
+}
+.git-token-remove {
+  /* 觸控目標至少 44px 高，用負邊界放大點擊範圍而不撐高標籤列 */
+  padding: 0.75rem 0.5rem;
+  margin: -0.75rem -0.5rem;
+  font-size: 0.8125rem;
+  color: var(--color-text-secondary);
+}
+.git-token-remove:hover { color: var(--stamp); text-decoration: underline; text-underline-offset: 0.2em; }
+.git-token-remove:disabled { opacity: 0.5; }
+
 /* ── Who is editing ──
    有人在寫的記號是一枚鋼筆尖，用標記連結的同一種灰綠墨色；筆尖的墨點緩慢亮暗，
    表示對方此刻還在寫。提示框沿用文章 callout 的左側墨線。 */

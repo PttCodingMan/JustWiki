@@ -16,7 +16,7 @@ from starlette.background import BackgroundTask
 from app.auth import require_admin
 from app.config import settings
 from app.database import boot_db_context, close_db, get_db, init_db
-from app.services import auto_backup
+from app.services import auto_backup, git_backup
 
 router = APIRouter(prefix="/api/backup", tags=["backup"])
 
@@ -95,6 +95,50 @@ async def download_auto_backup(name: str, user=Depends(require_admin)):
         raise HTTPException(status_code=404, detail="Backup not found")
     return FileResponse(path, media_type="application/zip", filename=name)
 
+
+
+class GitBackupUpdate(BaseModel):
+    enabled: Optional[bool] = None
+    # '' clears the remote.
+    remote: Optional[str] = Field(default=None, max_length=2048)
+    branch: Optional[str] = Field(default=None, max_length=255)
+    # Omitted keeps the saved token; '' clears it.
+    token: Optional[str] = Field(default=None, max_length=4096)
+    interval_hours: Optional[int] = Field(
+        default=None,
+        ge=git_backup.INTERVAL_HOURS_RANGE[0],
+        le=git_backup.INTERVAL_HOURS_RANGE[1],
+    )
+
+
+@router.get("/git")
+async def get_git_backup(user=Depends(require_admin)):
+    return await git_backup.status()
+
+
+@router.put("/git")
+async def update_git_backup(body: GitBackupUpdate, user=Depends(require_admin)):
+    try:
+        await git_backup.save_config(**body.model_dump(exclude_none=True))
+    except git_backup.GitBackupConfigError as exc:
+        raise HTTPException(status_code=400, detail={"code": exc.code, "message": ""})
+    return await git_backup.status()
+
+
+@router.post("/git/run")
+async def run_git_backup(user=Depends(require_admin)):
+    try:
+        await git_backup.run_backup()
+    except git_backup.GitBackupBusy:
+        raise HTTPException(status_code=409, detail={"code": "backup_running", "message": ""})
+    except git_backup.GitBackupConfigError as exc:
+        raise HTTPException(status_code=400, detail={"code": exc.code, "message": ""})
+    except Exception as exc:
+        raise HTTPException(
+            status_code=500,
+            detail={"code": "backup_failed", "message": str(exc) or type(exc).__name__},
+        )
+    return await git_backup.status()
 
 # Raises the app-wide request body cap (main.MAX_REQUEST_BODY) for this route;
 # a little headroom over the file limit below for multipart overhead.

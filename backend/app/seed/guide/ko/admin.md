@@ -100,6 +100,36 @@ services:
 컨테이너를 다시 만든 뒤 관리 페이지에서 백업 폴더를 `/backups`로 바꿉니다. 폴더가 마운트된 볼륨에 있지 않을 때도, 컨테이너를 다시 만들면 사라지므로 관리 페이지에 안내가 표시됩니다.
 :::
 
+**S3, MinIO, FTP로 백업**: [rclone](https://rclone.org/)으로 버킷이나 FTP 서버를 서버의 폴더로 마운트한 뒤, 백업 폴더를 그곳으로 지정하면 됩니다. JustWiki에서 따로 설정할 것은 없습니다. rclone은 SFTP, WebDAV 등 다른 서비스도 지원합니다.
+
+1. `rclone config`로 리모트를 만듭니다. 예: 이름이 `minio`인 S3 리모트.
+2. 마운트할 때는 반드시 `--vfs-cache-mode writes`를 붙입니다.
+
+   ```bash
+   rclone mount minio:justwiki-backups /mnt/justwiki-backups \
+     --vfs-cache-mode writes --allow-other --daemon
+   ```
+
+3. Docker를 쓴다면 위의 방법으로 `/mnt/justwiki-backups`를 컨테이너에 마운트한 뒤, 관리 페이지에서 백업 폴더를 `/backups`로 바꿉니다.
+
+:::warning
+- `--vfs-cache-mode writes`가 없으면 백업이 "disk I/O error"로 실패합니다. 백업을 쓸 때는 파일 안을 오가며 써야 하는데, rclone은 기본적으로 이를 지원하지 않습니다.
+- 백업이 끝나면 rclone은 몇 초 뒤 백그라운드에서 업로드합니다. 그동안 마운트를 해제하거나 rclone을 멈추지 마세요. 버킷의 파일은 온전하지만, 이 서버가 나중에 빈 캐시 파일을 읽어 다운로드와 복원이 실패할 수 있습니다. 그런 경우 마운트를 해제하고 rclone 캐시 폴더(기본값 `~/.cache/rclone/vfs`와 `~/.cache/rclone/vfsMeta`)를 지운 뒤 다시 마운트하세요.
+- Docker는 root로 실행되므로 `--allow-other`(`/etc/fuse.conf`에서 `user_allow_other` 활성화 필요)를 붙이거나 root로 마운트해야 컨테이너에서 내용이 보입니다. 컨테이너를 시작하기 전에 마운트하세요.
+:::
+
+**Git 백업**: 사이트 전체를 정기적으로 git 저장소에 푸시해 다른 머신에 백업을 둡니다. 관리 → 백업 및 복원 → Git 백업에서 저장소의 HTTPS 주소, 브랜치, 푸시할 수 있는 액세스 토큰을 입력합니다. 변경이 있을 때만 커밋이 추가됩니다. 저장소에는 다음이 들어 있습니다.
+
+- `just-wiki.sql`: 데이터베이스 전체를 담은 SQL 텍스트. 페이지, 이전 버전, 계정, 권한, 댓글, 설정을 포함합니다
+- `media/`: 모든 미디어 파일
+- `pages/`: 각 페이지의 Markdown. GitHub나 Gitea에서 바로 읽을 수 있으며 복원에는 쓰이지 않습니다
+
+:::warning
+저장소에는 비밀번호 해시, API 토큰 해시, SSO 비밀이 들어 있으니 **반드시 비공개로 두세요**. Git 백업의 액세스 토큰 자체는 기록되지 않습니다.
+:::
+
+git에서 복원하려면 저장소를 클론하고 그 안에서 `python3 restore.py`를 실행합니다. `just-wiki-backup.zip`이 생기면 아래 "웹 UI에서 복원"으로 업로드하고, 마지막으로 Git 백업에서 액세스 토큰을 다시 입력합니다.
+
 **웹 UI에서 백업**: 관리 → 백업 및 복원 → **백업 다운로드**를 누르면 데이터베이스와 모든 미디어 파일이 담긴 `.zip`을 받습니다.
 
 **웹 UI에서 복원**: 백업 `.zip`을 업로드합니다. **현재 모든 데이터를 대체**하니 주의하세요.

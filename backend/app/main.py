@@ -30,6 +30,7 @@ from app.redirects import install_redirects
 from app.spa import install_spa
 from app.mcp_server import MCP_PATH, mcp_endpoint, mcp_session_manager
 from app.services.auto_backup import backup_before_migrations, backup_loop
+from app.services.git_backup import git_backup_loop
 from app.services.email_digest import digest_loop
 from app.services.page_review import review_reminder_loop
 from app.routers import auth_router, oauth_router, drafts, pages, media, templates, search, tags, activity, bookmarks, versions, diagrams, users, comments, backup, export, imports, trash, notifications, watch, public, dashboard, acl, groups, tokens, reviews, thanks, digest, settings as settings_router
@@ -246,6 +247,7 @@ async def lifespan(app: FastAPI):
         asyncio.create_task(review_reminder_loop()),
         asyncio.create_task(digest_loop()),
         asyncio.create_task(backup_loop()),
+        asyncio.create_task(git_backup_loop()),
     ]
     async with mcp_session_manager():
         yield
