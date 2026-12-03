@@ -1481,7 +1481,10 @@ mark {
   margin: 1em 0;
   text-align: center;
 }
+/* Mermaid gives the SVG display:block, so text-align can't centre it */
 .mermaid-block svg {
+  display: block;
+  margin-inline: auto;
   max-width: 100%;
   height: auto;
 }
