@@ -27,6 +27,15 @@ on:
   pull_request:
     branches: [ main, beta ]
 
+# Runs for the same ref publish the same tag (`beta`, `latest`), and a run
+# started earlier can finish later and push an older image over a newer
+# one. Groups run in the order their pushes arrived, so cancelling the older
+# run leaves the tag on the newest commit. A job-level group would not do:
+# jobs reach it in the order their tests finish, not the order of the pushes.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ghcr.io/${{ github.repository }}
