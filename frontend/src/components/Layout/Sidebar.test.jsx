@@ -1,11 +1,13 @@
 import React from 'react'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, createEvent } from '@testing-library/react'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { render, screen, fireEvent, waitFor, createEvent, act, cleanup } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import Sidebar from './Sidebar'
 import usePages from '../../store/usePages'
 import useBookmarks from '../../store/useBookmarks'
 import useAuth from '../../store/useAuth'
+import useSettings from '../../store/useSettings'
+import i18n from '../../i18n'
 
 // Mock the stores
 vi.mock('../../store/usePages', () => ({
@@ -458,5 +460,60 @@ describe('Sidebar Component', () => {
     expect(screen.getByText('Recent Changes').closest('a')).toHaveClass('bg-sidebar-active')
     expect(screen.getByText('Graph View').closest('a')).not.toHaveClass('bg-sidebar-active')
   })
-})
 
+  describe('built-in guides', () => {
+    const guideTree = [
+      { id: 10, title: 'Guide', slug: 'gEn', children: [{ id: 11, title: 'Install', slug: 'gEn1', children: [] }] },
+      { id: 20, title: '導覽', slug: 'gTw', children: [{ id: 21, title: '安裝', slug: 'gTw1', children: [] }] },
+      { id: 30, title: 'ガイド', slug: 'gJa', children: [{ id: 31, title: 'インストール', slug: 'gJa1', children: [] }] },
+      { id: 40, title: 'Team', slug: 'team', children: [{ id: 41, title: 'Members', slug: 'members', children: [] }] },
+    ]
+    const guides = { en: 'gEn', 'zh-TW': 'gTw', ja: 'gJa' }
+    const expandedOf = (title) => screen.getByRole('button', { name: title }).getAttribute('aria-expanded')
+
+    beforeEach(() => {
+      mockStore(usePages, { tree: guideTree, movePage: vi.fn(), deletePage: vi.fn(), fetchTree: vi.fn() })
+      useSettings.setState({ guide_home_slugs: guides })
+    })
+    afterEach(async () => {
+      cleanup()
+      useSettings.setState({ guide_home_slugs: {} })
+      await act(() => i18n.changeLanguage('en'))
+    })
+
+    it('opens only the guide in the UI language', async () => {
+      await act(() => i18n.changeLanguage('zh-TW'))
+      render(<MemoryRouter><Sidebar /></MemoryRouter>)
+      expect(expandedOf('導覽')).toBe('true')
+      expect(expandedOf('Guide')).toBe('false')
+      expect(expandedOf('ガイド')).toBe('false')
+      expect(expandedOf('Team')).toBe('true')
+    })
+
+    it('falls back to the English guide when the language has none', async () => {
+      await act(() => i18n.changeLanguage('ko'))
+      render(<MemoryRouter><Sidebar /></MemoryRouter>)
+      expect(expandedOf('Guide')).toBe('true')
+      expect(expandedOf('導覽')).toBe('false')
+      expect(expandedOf('ガイド')).toBe('false')
+    })
+
+    it('follows a language switch and late-loading settings', async () => {
+      useSettings.setState({ guide_home_slugs: {} })
+      render(<MemoryRouter><Sidebar /></MemoryRouter>)
+      expect(expandedOf('ガイド')).toBe('true')
+      act(() => useSettings.setState({ guide_home_slugs: guides }))
+      expect(expandedOf('Guide')).toBe('true')
+      expect(expandedOf('ガイド')).toBe('false')
+      await act(() => i18n.changeLanguage('ja'))
+      expect(expandedOf('ガイド')).toBe('true')
+      expect(expandedOf('Guide')).toBe('false')
+    })
+
+    it('keeps another language\'s guide open while viewing one of its pages', async () => {
+      render(<MemoryRouter initialEntries={['/page/gJa1']}><Sidebar /></MemoryRouter>)
+      expect(expandedOf('ガイド')).toBe('true')
+      expect(screen.getByText('インストール')).toBeInTheDocument()
+    })
+  })
+})
