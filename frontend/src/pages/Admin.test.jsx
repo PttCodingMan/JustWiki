@@ -43,6 +43,23 @@ const GET_DEFAULTS = {
   '/webhooks': [],
   '/pages/tree': [],
   '/backup/auto': autoBackupStatus(),
+  '/backup/git': gitBackupStatus(),
+}
+
+function gitBackupStatus(overrides = {}) {
+  return {
+    enabled: false,
+    remote: '',
+    branch: 'main',
+    interval_hours: 24,
+    token_set: false,
+    warnings: [],
+    running: false,
+    last_success_at: null,
+    last_commit: null,
+    error: null,
+    ...overrides,
+  }
 }
 
 function autoBackupStatus(overrides = {}) {
@@ -756,6 +773,131 @@ describe('Scheduled backups', () => {
     await renderAdmin()
     expect(await card().findByText(/The last backup failed .*: Disk full/)).toBeInTheDocument()
     expect(card().getByText("Can't read the backup folder: Not a directory")).toBeInTheDocument()
+  })
+})
+
+describe('Git backup', () => {
+  const COMMIT = '3f9a2c71d0e84b5a9c6f1e2d3b4a5c6d7e8f9a0b'
+  const connected = (overrides) => gitBackupStatus({
+    enabled: true,
+    remote: 'https://github.com/team/wiki-backup.git',
+    token_set: true,
+    ...overrides,
+  })
+  const git = async () => within(await screen.findByRole('region', { name: 'Git backup' }))
+
+  it('asks for a repository before anything can be pushed', async () => {
+    await renderAdmin()
+    const el = await git()
+    expect(el.getByText('No repository yet. Add one below to push the first backup.')).toBeInTheDocument()
+    expect(el.getByRole('button', { name: 'Push now' })).toBeDisabled()
+    expect(el.getByText('Nothing pushed yet.')).toBeInTheDocument()
+  })
+
+  it('saves the repository, branch, token and schedule', async () => {
+    api.put.mockResolvedValue({ data: connected({ branch: 'backups', interval_hours: 6 }) })
+    await renderAdmin()
+    const el = await git()
+    fireEvent.click(el.getByRole('checkbox', { name: 'Push to git on a schedule' }))
+    fireEvent.change(el.getByRole('spinbutton', { name: 'Hours between pushes' }), { target: { value: '6' } })
+    fireEvent.change(el.getByRole('textbox', { name: 'Repository URL' }), {
+      target: { value: ' https://github.com/team/wiki-backup.git ' },
+    })
+    fireEvent.change(el.getByRole('textbox', { name: 'Branch' }), { target: { value: 'backups' } })
+    fireEvent.change(el.getByLabelText('Access token'), { target: { value: 'ghp_secret' } })
+    fireEvent.click(el.getByRole('button', { name: 'Save git backup settings' }))
+
+    expect(await el.findByText('Git backup settings saved')).toBeInTheDocument()
+    expect(api.put).toHaveBeenCalledWith('/backup/git', {
+      enabled: true,
+      interval_hours: 6,
+      remote: 'https://github.com/team/wiki-backup.git',
+      branch: 'backups',
+      token: 'ghp_secret',
+    })
+    expect(el.getByLabelText('Access token')).toHaveValue('')
+    expect(el.getByLabelText('Access token')).toHaveAttribute('placeholder', 'Saved. Leave blank to keep it.')
+  })
+
+  it('keeps the saved token when the field is left blank, and can remove it', async () => {
+    getRoutes['/backup/git'] = connected()
+    api.put.mockResolvedValue({ data: connected() })
+    await renderAdmin()
+    const el = await git()
+    fireEvent.click(el.getByRole('button', { name: 'Save git backup settings' }))
+    await el.findByText('Git backup settings saved')
+    expect(api.put.mock.calls[0][1]).not.toHaveProperty('token')
+
+    api.put.mockResolvedValue({ data: connected({ token_set: false }) })
+    fireEvent.click(el.getByRole('button', { name: 'Remove saved token' }))
+    await waitFor(() => expect(api.put).toHaveBeenLastCalledWith('/backup/git', { token: '' }))
+    expect(await el.findByText('Token removed')).toBeInTheDocument()
+    expect(el.queryByRole('button', { name: 'Remove saved token' })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['remote_invalid', 'Repository URL', /Use an http:\/\/ or https:\/\/ address/],
+    ['remote_required', 'Repository URL', 'Add a repository URL first.'],
+    ['branch_invalid', 'Branch', 'Not a valid branch name.'],
+  ])('ties a refused %s to its field', async (code, field, message) => {
+    api.put.mockRejectedValue(apiError({ code, message: '' }, 400))
+    await renderAdmin()
+    const el = await git()
+    fireEvent.click(el.getByRole('button', { name: 'Save git backup settings' }))
+
+    const error = await el.findByText(message)
+    const input = el.getByRole('textbox', { name: field })
+    expect(input).toHaveAttribute('aria-invalid', 'true')
+    expect(input.getAttribute('aria-describedby')).toContain(error.id)
+    fireEvent.change(input, { target: { value: 'x' } })
+    expect(input).not.toHaveAttribute('aria-invalid')
+  })
+
+  it('pushes now and stamps the new commit', async () => {
+    getRoutes['/backup/git'] = connected()
+    let resolve
+    api.post.mockImplementation((url) => (url === '/backup/git/run'
+      ? new Promise((r) => { resolve = r })
+      : Promise.resolve({ data: {} })))
+    await renderAdmin()
+    const el = await git()
+    fireEvent.click(el.getByRole('button', { name: 'Push now' }))
+    expect(await el.findByRole('button', { name: 'Pushing...' })).toBeDisabled()
+
+    resolve({ data: connected({ last_commit: COMMIT, last_success_at: '2026-12-02T03:00:00+00:00' }) })
+
+    expect(await el.findByText('Backup pushed')).toBeInTheDocument()
+    expect(el.getByText('3f9a2c7')).toHaveAttribute('title', COMMIT)
+    expect(el.getByText(/Last pushed/)).toBeInTheDocument()
+    expect(el.getByText('github.com/team/wiki-backup.git')).toBeInTheDocument()
+  })
+
+  it('shows why a push failed', async () => {
+    getRoutes['/backup/git'] = connected()
+    api.post.mockRejectedValue(apiError({ code: 'backup_failed', message: 'Authentication failed' }, 500))
+    await renderAdmin()
+    fireEvent.click((await git()).getByRole('button', { name: 'Push now' }))
+    expect(await (await git()).findByRole('alert')).toHaveTextContent('Push failed: Authentication failed')
+  })
+
+  it('warns about plain http and shows the last failure', async () => {
+    getRoutes['/backup/git'] = connected({
+      remote: 'http://gitea.lan/team/wiki.git',
+      warnings: ['insecure_remote'],
+      error: { at: '2026-12-02T03:00:00+00:00', message: 'Could not resolve host' },
+    })
+    await renderAdmin()
+    const el = await git()
+    expect(el.getByText(/sent unencrypted/)).toBeInTheDocument()
+    expect(el.getByText(/The last push failed .*: Could not resolve host/)).toBeInTheDocument()
+  })
+
+  it('explains how to restore from the repository, in order', async () => {
+    await renderAdmin()
+    const steps = (await git()).getByRole('list', { name: 'Restoring from git' })
+    const items = within(steps).getAllByRole('listitem')
+    expect(items).toHaveLength(3)
+    expect(items[1]).toHaveTextContent('python3 restore.py')
   })
 })
 

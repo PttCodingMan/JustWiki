@@ -291,6 +291,54 @@
           "backup_failed": "バックアップに失敗しました：{{message}}",
           "backup_running": "すでにバックアップを実行中です。"
         }
+      },
+      "git": {
+        "title": "Git バックアップ",
+        "notConnected": "リポジトリが未設定です。下で設定すると最初のバックアップをプッシュできます。",
+        "neverPushed": "まだプッシュしていません",
+        "lastSuccess": "前回のプッシュ：{{relative}}",
+        "off": "定期プッシュはオフです。",
+        "next": "次回：{{relative}}",
+        "nextSoon": "次回のプッシュは数分以内に開始します",
+        "runNow": "今すぐプッシュ",
+        "running": "プッシュ中…",
+        "ran": "バックアップをプッシュしました",
+        "runFailed": "プッシュに失敗しました",
+        "enabled": "定期的に git へプッシュする",
+        "schedule": "<0/> 時間ごとにプッシュ",
+        "intervalLabel": "プッシュ間隔（時間）",
+        "remote": "リポジトリ URL",
+        "remoteHint": "空のリポジトリの HTTPS アドレス。必ず非公開にしてください：バックアップにはパスワードハッシュを含むデータベース全体が入ります。GitLab ではユーザー名を含めてください：https://name@gitlab.com/…",
+        "branch": "ブランチ",
+        "branchHint": "変更があったときだけ、このブランチに 1 つコミットを追加します。",
+        "token": "アクセストークン",
+        "tokenHint": "このリポジトリにプッシュできるトークン。このサーバーにのみ保存され、バックアップには書き込まれません。",
+        "tokenSaved": "保存済み。空欄のままなら引き続き使います。",
+        "removeToken": "保存したトークンを削除",
+        "tokenRemoved": "トークンを削除しました",
+        "save": "Git バックアップ設定を保存",
+        "saving": "保存中…",
+        "saved": "Git バックアップ設定を保存しました",
+        "saveFailed": "保存に失敗しました",
+        "loadFailed": "Git バックアップ設定を読み込めませんでした",
+        "latest": "最新のプッシュ",
+        "nothingPushed": "まだプッシュしていません。",
+        "pushedTo": "<1>{{repo}}</1> の <0>{{branch}}</0> ブランチ",
+        "restoreTitle": "git から復元する",
+        "restoreClone": "リポジトリをクローンします。",
+        "restoreRun": "その中で <0>python3 restore.py</0> を実行すると <0>just-wiki-backup.zip</0> ができます。",
+        "restoreUpload": "下の「バックアップから復元」でそのファイルをアップロードし、アクセストークンを再入力します。",
+        "warnings": {
+          "insecure_remote": "このアドレスは http:// で始まるため、トークンが暗号化されずに送信されます。信頼できるネットワーク内の git サーバーでなければ https:// を使ってください。"
+        },
+        "lastError": "前回のプッシュに失敗しました（{{relative}}）：{{message}}",
+        "errors": {
+          "remote_invalid": "パスワードを含まない http:// または https:// のアドレスを入力してください（例：https://github.com/team/wiki-backup.git）。",
+          "remote_required": "先にリポジトリ URL を入力してください。",
+          "branch_invalid": "有効なブランチ名ではありません。",
+          "backup_failed": "プッシュに失敗しました：{{message}}",
+          "backup_running": "プッシュはすでに実行中です。"
+        }
       }
     },
     "export": {

@@ -296,6 +296,54 @@
           "backup_failed": "Backup failed: {{message}}",
           "backup_running": "A backup is already running."
         }
+      },
+      "git": {
+        "title": "Git backup",
+        "notConnected": "No repository yet. Add one below to push the first backup.",
+        "neverPushed": "Nothing pushed yet",
+        "lastSuccess": "Last pushed {{relative}}",
+        "off": "Scheduled pushes are off.",
+        "next": "Next push {{relative}}",
+        "nextSoon": "The next push starts within minutes",
+        "runNow": "Push now",
+        "running": "Pushing...",
+        "ran": "Backup pushed",
+        "runFailed": "Push failed",
+        "enabled": "Push to git on a schedule",
+        "schedule": "Push every <0/> hours",
+        "intervalLabel": "Hours between pushes",
+        "remote": "Repository URL",
+        "remoteHint": "The HTTPS address of an empty repository. Keep it private: the backup holds the whole database, password hashes included. On GitLab, add your username: https://name@gitlab.com/…",
+        "branch": "Branch",
+        "branchHint": "Each push adds one commit to this branch, only when something changed.",
+        "token": "Access token",
+        "tokenHint": "A token allowed to push to this repository. It stays on this server and is never written into the backup.",
+        "tokenSaved": "Saved. Leave blank to keep it.",
+        "removeToken": "Remove saved token",
+        "tokenRemoved": "Token removed",
+        "save": "Save git backup settings",
+        "saving": "Saving...",
+        "saved": "Git backup settings saved",
+        "saveFailed": "Save failed",
+        "loadFailed": "Could not load the git backup settings",
+        "latest": "Latest push",
+        "nothingPushed": "Nothing pushed yet.",
+        "pushedTo": "On <0>{{branch}}</0> in <1>{{repo}}</1>",
+        "restoreTitle": "Restoring from git",
+        "restoreClone": "Clone the repository.",
+        "restoreRun": "Run <0>python3 restore.py</0> in it. It writes <0>just-wiki-backup.zip</0>.",
+        "restoreUpload": "Upload that file under Restore from Backup below, then enter the access token again.",
+        "warnings": {
+          "insecure_remote": "This address starts with http://, so the token is sent unencrypted. Use https:// unless the git server is on a network you trust."
+        },
+        "lastError": "The last push failed ({{relative}}): {{message}}",
+        "errors": {
+          "remote_invalid": "Use an http:// or https:// address without a password, like https://github.com/team/wiki-backup.git.",
+          "remote_required": "Add a repository URL first.",
+          "branch_invalid": "Not a valid branch name.",
+          "backup_failed": "Push failed: {{message}}",
+          "backup_running": "A push is already running."
+        }
       }
     },
     "export": {

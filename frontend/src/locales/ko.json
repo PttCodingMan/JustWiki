@@ -291,6 +291,54 @@
           "backup_failed": "백업에 실패했습니다: {{message}}",
           "backup_running": "이미 백업이 진행 중입니다."
         }
+      },
+      "git": {
+        "title": "Git 백업",
+        "notConnected": "아직 저장소가 없습니다. 아래에서 설정하면 첫 백업을 푸시할 수 있습니다.",
+        "neverPushed": "아직 푸시하지 않았습니다",
+        "lastSuccess": "마지막 푸시: {{relative}}",
+        "off": "정기 푸시가 꺼져 있습니다.",
+        "next": "다음 푸시: {{relative}}",
+        "nextSoon": "다음 푸시는 몇 분 안에 시작합니다",
+        "runNow": "지금 푸시",
+        "running": "푸시 중…",
+        "ran": "백업을 푸시했습니다",
+        "runFailed": "푸시 실패",
+        "enabled": "정기적으로 git에 푸시",
+        "schedule": "<0/>시간마다 푸시",
+        "intervalLabel": "푸시 간격(시간)",
+        "remote": "저장소 URL",
+        "remoteHint": "빈 저장소의 HTTPS 주소. 반드시 비공개로 두세요: 백업에는 비밀번호 해시를 포함한 데이터베이스 전체가 들어 있습니다. GitLab은 사용자 이름을 넣어 주세요: https://name@gitlab.com/…",
+        "branch": "브랜치",
+        "branchHint": "변경이 있을 때만 이 브랜치에 커밋을 하나 추가합니다.",
+        "token": "액세스 토큰",
+        "tokenHint": "이 저장소에 푸시할 수 있는 토큰. 이 서버에만 저장되며 백업에는 기록되지 않습니다.",
+        "tokenSaved": "저장됨. 비워 두면 계속 사용합니다.",
+        "removeToken": "저장된 토큰 삭제",
+        "tokenRemoved": "토큰을 삭제했습니다",
+        "save": "Git 백업 설정 저장",
+        "saving": "저장 중…",
+        "saved": "Git 백업 설정을 저장했습니다",
+        "saveFailed": "저장 실패",
+        "loadFailed": "Git 백업 설정을 불러올 수 없습니다",
+        "latest": "최근 푸시",
+        "nothingPushed": "아직 푸시하지 않았습니다.",
+        "pushedTo": "<1>{{repo}}</1>의 <0>{{branch}}</0> 브랜치",
+        "restoreTitle": "git에서 복원",
+        "restoreClone": "저장소를 클론합니다.",
+        "restoreRun": "그 안에서 <0>python3 restore.py</0>를 실행하면 <0>just-wiki-backup.zip</0>이 생깁니다.",
+        "restoreUpload": "아래 '백업에서 복원'에서 그 파일을 업로드한 뒤 액세스 토큰을 다시 입력합니다.",
+        "warnings": {
+          "insecure_remote": "이 주소는 http://로 시작하므로 토큰이 암호화되지 않고 전송됩니다. 신뢰하는 네트워크 안의 git 서버가 아니라면 https://를 사용하세요."
+        },
+        "lastError": "마지막 푸시 실패({{relative}}): {{message}}",
+        "errors": {
+          "remote_invalid": "비밀번호가 없는 http:// 또는 https:// 주소를 입력하세요. 예: https://github.com/team/wiki-backup.git",
+          "remote_required": "먼저 저장소 URL을 입력하세요.",
+          "branch_invalid": "올바른 브랜치 이름이 아닙니다.",
+          "backup_failed": "푸시 실패: {{message}}",
+          "backup_running": "이미 푸시가 진행 중입니다."
+        }
       }
     },
     "export": {

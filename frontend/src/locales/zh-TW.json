@@ -291,6 +291,54 @@
           "backup_failed": "備份失敗：{{message}}",
           "backup_running": "已經有備份正在進行。"
         }
+      },
+      "git": {
+        "title": "Git 備份",
+        "notConnected": "還沒有設定儲存庫。在下方填好後就能推送第一份備份。",
+        "neverPushed": "還沒有推送過",
+        "lastSuccess": "上次推送：{{relative}}",
+        "off": "定期推送已關閉。",
+        "next": "下一次預計 {{relative}}",
+        "nextSoon": "下一次推送幾分鐘內就會開始",
+        "runNow": "立即推送",
+        "running": "推送中…",
+        "ran": "已推送備份",
+        "runFailed": "推送失敗",
+        "enabled": "定期推送到 git",
+        "schedule": "每 <0/> 小時推送一次",
+        "intervalLabel": "推送間隔（小時）",
+        "remote": "儲存庫網址",
+        "remoteHint": "空的儲存庫的 HTTPS 網址。請務必設為私人：備份裡是整個資料庫，包含密碼雜湊。GitLab 請在網址裡加上帳號：https://帳號@gitlab.com/…",
+        "branch": "分支",
+        "branchHint": "內容有變動才會在這個分支上新增一個 commit。",
+        "token": "存取 token",
+        "tokenHint": "可以推送到這個儲存庫的 token。只存在這台伺服器上，不會寫進備份。",
+        "tokenSaved": "已儲存，留空會沿用。",
+        "removeToken": "移除已儲存的 token",
+        "tokenRemoved": "已移除 token",
+        "save": "儲存 Git 備份設定",
+        "saving": "儲存中…",
+        "saved": "Git 備份設定已儲存",
+        "saveFailed": "儲存失敗",
+        "loadFailed": "無法載入 Git 備份設定",
+        "latest": "最近一次推送",
+        "nothingPushed": "還沒有推送過。",
+        "pushedTo": "<1>{{repo}}</1> 的 <0>{{branch}}</0> 分支",
+        "restoreTitle": "從 git 還原",
+        "restoreClone": "clone 這個儲存庫。",
+        "restoreRun": "在裡面執行 <0>python3 restore.py</0>，會產生 <0>just-wiki-backup.zip</0>。",
+        "restoreUpload": "在下方「從備份還原」上傳這個檔案，再重新填一次存取 token。",
+        "warnings": {
+          "insecure_remote": "這個網址是 http:// 開頭，token 會以明文傳送。除非 git 伺服器在你信任的內網，否則請改用 https://。"
+        },
+        "lastError": "上一次推送失敗（{{relative}}）：{{message}}",
+        "errors": {
+          "remote_invalid": "請輸入不含密碼的 http:// 或 https:// 網址，例如 https://github.com/team/wiki-backup.git。",
+          "remote_required": "請先填寫儲存庫網址。",
+          "branch_invalid": "不是有效的分支名稱。",
+          "backup_failed": "推送失敗：{{message}}",
+          "backup_running": "已經有推送正在進行。"
+        }
       }
     },
     "export": {
