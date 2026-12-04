@@ -2,12 +2,28 @@
 
 JustWiki follows [Semantic Versioning](https://semver.org/). See "Versioning" in the README for what 1.x promises not to break.
 
-## Unreleased
+## 1.1.0
+
+Upgrading from 1.0 needs only the new image: this release has no database migrations.
+
+### Upgrading
+
+- Comments now update over a server-sent event stream. The Caddy and nginx examples in the README work unchanged; any other reverse proxy or CDN in front of JustWiki must not buffer `text/event-stream` responses.
 
 ### Added
 
 - Git backup: pushes the whole site (database as SQL, media, and a Markdown copy of each page) to a git repository over HTTPS on a schedule, committing only when something changed. A `restore.py` in the repository turns a clone back into a backup `.zip` for Restore. The Docker image now includes `git`.
+- New, edited, deleted, resolved and reopened comments show up for everyone who has the page open, without a reload.
 - `CSP_EXTRA_SCRIPT_SRC` adds `https://` hosts to the Content-Security-Policy's `script-src`, for scripts a proxy injects into every page, such as Cloudflare Web Analytics. Unset, the policy is unchanged.
+
+### Changed
+
+- Flowcharts are laid out with ELK by default, so edges run at right angles and fan-outs line up; `layout: dagre` in a diagram's front matter brings back the old layout. Pie slices, mindmap branches, Gantt bars, subgraphs and other diagram colours follow the active theme, and diagrams are centred.
+- The sidebar opens only the built-in guide in the visitor's language; the guides in other languages start collapsed.
+
+### Fixed
+
+- An image build that started earlier, or was cancelled, can no longer publish over a newer image with the same tag.
 
 ## 1.0.0
 
