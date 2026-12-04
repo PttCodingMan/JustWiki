@@ -14,7 +14,7 @@ A lightweight, self-hosted wiki for small teams. Markdown-first, and all your da
   <img src="docs/images/hero-en.png" alt="JustWiki main UI: page tree on the left, table of contents on the right, Markdown viewer in the middle" width="100%">
 </p>
 
-**📖 Documentation and live demo: <https://codingman.cc/JustWiki/>**
+**📖 Documentation and live demo: <https://justwiki.cc/>**
 
 Features, how-tos, permissions, SSO, MCP and administration are all covered in the documentation, which is itself a read-only JustWiki. This README only covers deployment.
 
@@ -132,7 +132,7 @@ Everything is configured in `.env`; run `docker compose up -d` after a change to
 | `SMTP_HOST` and other `SMTP_*` | Mail server; set it to enable email digests (see `.env.example`) | email off |
 | `TZ` | Server time zone; sets when digests go out | `UTC` |
 
-For SSO and LDAP details see the [Admin Guide](https://codingman.cc/JustWiki/page/45OdDUPI) in the documentation.
+For SSO and LDAP details see the [Admin Guide](https://justwiki.cc/page/45OdDUPI) in the documentation.
 
 ## Data and backups
 
@@ -193,7 +193,7 @@ cp .env.example .env   # edit as described above
 docker compose up -d --build
 ```
 
-For local development, tests and the project layout, see the [Developer Guide](https://codingman.cc/JustWiki/page/g2G5CdAM).
+For local development, tests and the project layout, see the [Developer Guide](https://justwiki.cc/page/g2G5CdAM).
 
 ## License
 

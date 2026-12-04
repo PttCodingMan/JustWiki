@@ -55,11 +55,8 @@ jobs:
           VITE_DEMO: 'true'
           # e.g. "/JustWiki/" for a project site, "/" for a custom domain.
           VITE_BASE: ${{ steps.pages.outputs.base_path }}/
-          PAGES_BASE_URL: ${{ steps.pages.outputs.base_url }}
+          DEMO_SITE_URL: ${{ steps.pages.outputs.base_url }}
         run: |
-          # codingman.cc 的 HTTPS 由 Cloudflare 負責，Pages 沒勾 Enforce HTTPS，所以 base_url 是 http://；
-          # canonical 與 og:url 要用訪客實際看到的 https 網址。
-          export DEMO_SITE_URL="https://${PAGES_BASE_URL#*://}"
           cd frontend
           npm ci
           npm run build

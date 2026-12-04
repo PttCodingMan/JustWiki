@@ -10,7 +10,7 @@
   <strong>中文</strong> · <a href="README.en.md">English</a>
 </p>
 
-**📖 說明文件與線上 demo：<https://codingman.cc/JustWiki/>**
+**📖 說明文件與線上 demo：<https://justwiki.cc/>**
 
 功能介紹、使用教學、權限、SSO、MCP 與管理功能都寫在說明文件裡，它本身就是一個唯讀的 JustWiki。這份 README 只講怎麼部署。
 
@@ -128,7 +128,7 @@ server {
 | `SMTP_HOST` 等 `SMTP_*` | 寄信伺服器；設定後可開啟 Email 摘要（見 `.env.example`） | 不寄信 |
 | `TZ` | 伺服器時區，決定摘要寄送時間 | `UTC` |
 
-SSO 與 LDAP 的詳細設定請看說明文件的 [管理員指南](https://codingman.cc/JustWiki/page/mjfkfJ8l)。
+SSO 與 LDAP 的詳細設定請看說明文件的 [管理員指南](https://justwiki.cc/page/mjfkfJ8l)。
 
 ## 資料與備份
 
@@ -189,7 +189,7 @@ cp .env.example .env   # 依上方說明修改
 docker compose up -d --build
 ```
 
-本地開發、測試與專案結構請看說明文件的 [開發者指南](https://codingman.cc/JustWiki/page/7Jx7n0Zl)。
+本地開發、測試與專案結構請看說明文件的 [開發者指南](https://justwiki.cc/page/7Jx7n0Zl)。
 
 ## 授權
 

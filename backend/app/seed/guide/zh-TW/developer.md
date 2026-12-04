@@ -119,4 +119,4 @@ curl -X PUT https://wiki.example.com/api/pages/aB3xK9pQ \
 
 這份導覽是 JustWiki 內建的內容：新安裝的 wiki 會為每種介面語言各建立一棵導覽樹，原始 Markdown 放在 repo 的 `backend/app/seed/guide/`。不需要時，刪除該語言的導覽首頁，整棵樹就會一起移到回收桶。
 
-[線上 demo](https://codingman.cc/JustWiki/) 顯示的也是同一份導覽：把真正的前端以 demo 模式建置（`VITE_DEMO=true`），再由 `backend/scripts/build_static_demo.py` 啟動一個暫時的 JustWiki、寫入導覽、把介面會呼叫的每個讀取 API 回應存成 JSON。前端改從這些 JSON 讀資料，所以能放在 GitHub Pages 這種純靜態主機上，每次 push 到 main 都會自動更新。
+[線上 demo](https://justwiki.cc/) 顯示的也是同一份導覽：把真正的前端以 demo 模式建置（`VITE_DEMO=true`），再由 `backend/scripts/build_static_demo.py` 啟動一個暫時的 JustWiki、寫入導覽、把介面會呼叫的每個讀取 API 回應存成 JSON。前端改從這些 JSON 讀資料，所以能放在 GitHub Pages 這種純靜態主機上，每次 push 到 main 都會自動更新。
