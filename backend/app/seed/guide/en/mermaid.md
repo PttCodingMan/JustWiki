@@ -327,8 +327,8 @@ flowchart LR
 
 | Layout | How it places nodes | Good for |
 |---|---|---|
-| `dagre` | In layers along the flow direction. The default for everything except Mermaid mindmaps | Most diagrams |
-| `elk` | In layers too, but works harder at fewer crossings and straighter edges | Large or tangled flowcharts |
+| `dagre` | In layers along the flow direction. The default for state, class, entity relationship and requirement diagrams | Most diagrams |
+| `elk` | In layers too, but works harder at fewer crossings and routes edges at right angles. The default for flowcharts | Flowcharts, especially large or tangled ones |
 | `elk.mrtree` | As a tree growing from the root | Hierarchies where each node has one parent |
 | `elk.stress` | Keeps nodes about as far apart as the path between them is long, with no main direction | Networks with undirected links (`---`) |
 | `elk.force` | Like springs: edges pull their nodes together, all nodes push each other apart | Small networks, spotting clusters |
@@ -344,7 +344,7 @@ Not every pairing works:
 
 ### dagre and elk
 
-The same flowchart with the default layout:
+The same flowchart with the default layout (`elk` for flowcharts):
 
 ```mermaid
 flowchart LR
@@ -359,12 +359,12 @@ flowchart LR
     Mailer --> DB
 ```
 
-And with `layout: elk`:
+And with `layout: dagre`:
 
 ```mermaid
 ---
 config:
-  layout: elk
+  layout: dagre
 ---
 flowchart LR
     Editor --> API

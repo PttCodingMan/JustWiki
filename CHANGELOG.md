@@ -2,6 +2,13 @@
 
 JustWiki follows [Semantic Versioning](https://semver.org/). See "Versioning" in the README for what 1.x promises not to break.
 
+## Unreleased
+
+### Added
+
+- Git backup: pushes the whole site (database as SQL, media, and a Markdown copy of each page) to a git repository over HTTPS on a schedule, committing only when something changed. A `restore.py` in the repository turns a clone back into a backup `.zip` for Restore. The Docker image now includes `git`.
+- `CSP_EXTRA_SCRIPT_SRC` adds `https://` hosts to the Content-Security-Policy's `script-src`, for scripts a proxy injects into every page, such as Cloudflare Web Analytics. Unset, the policy is unchanged.
+
 ## 1.0.0
 
 The first stable release. Upgrading from any 0.1.x needs nothing beyond pulling the new image: the database migrates on startup.

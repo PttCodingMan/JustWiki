@@ -108,6 +108,9 @@ server {
 ```
 
 > [!NOTE]
+> Live comments use a long-lived Server-Sent Events connection. JustWiki sends `X-Accel-Buffering: no`, so the Caddy and nginx examples above work as they are. With another reverse proxy or a CDN, make sure it doesn't buffer `text/event-stream` responses, or other people's comments only show up after a reload.
+
+> [!NOTE]
 > On a LAN with no proxy, connecting to `http://<host IP>:3000` directly, you still need that URL in `ALLOWED_ORIGINS` (comma-separated for several) or editing won't work. Leave `TRUST_PROXY` at `false`.
 
 ## Configuration
@@ -121,6 +124,7 @@ Everything is configured in `.env`; run `docker compose up -d` after a change to
 | `PUBLIC_BASE_URL_DOCKER` | Public URL (Compose) | `http://localhost:3000` |
 | `ALLOWED_ORIGINS` | Origins allowed to send writes, comma-separated | localhost only |
 | `TRUST_PROXY` | Set to `true` behind a reverse proxy | `false` |
+| `CSP_EXTRA_SCRIPT_SRC` | Extra script sources, space-separated `https://` hosts, for a script your proxy injects into pages; Cloudflare Web Analytics needs `https://static.cloudflareinsights.com` | none |
 | `COOKIE_SECURE` | Force secure cookies (automatic with an https public URL) | `false` |
 | `ANONYMOUS_READ` | Let signed-out visitors read the whole wiki | `false` |
 | `OIDC_ENABLED` / `LDAP_ENABLED` | Turn on SSO / LDAP sign-in (requires HTTPS) | `false` |

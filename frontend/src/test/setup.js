@@ -50,3 +50,33 @@ Object.defineProperty(window, 'matchMedia', {
     dispatchEvent: vi.fn(),
   })),
 })
+
+// jsdom has no EventSource. This stand-in records each stream a test opens
+// so it can play server events into it.
+class FakeEventSource {
+  static instances = []
+
+  constructor(url) {
+    this.url = url
+    this.closed = false
+    this.listeners = {}
+    FakeEventSource.instances.push(this)
+  }
+
+  addEventListener(type, listener) {
+    ;(this.listeners[type] ||= []).push(listener)
+  }
+
+  emit(type) {
+    for (const listener of this.listeners[type] || []) listener(new Event(type))
+  }
+
+  close() {
+    this.closed = true
+  }
+
+  static open() {
+    return FakeEventSource.instances.filter((s) => !s.closed)
+  }
+}
+globalThis.EventSource = FakeEventSource

@@ -1,11 +1,13 @@
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.sse import EventSourceResponse, ServerSentEvent
 from pydantic import BaseModel, Field, field_validator
 
-from app.auth import require_real_user
-from app.database import fetch_one_or_404, get_db, write_transaction
-from app.services.acl import PageAccess, page_dep
+from app.auth import get_current_user, require_real_user
+from app.database import fetch_one_or_404, get_db, request_db_context, write_transaction
+from app.services import comment_events
+from app.services.acl import PageAccess, load_page_access, page_dep
 from app.services.mention import notify_mentions
 from app.routers.activity import log_activity
 
@@ -16,6 +18,9 @@ router = APIRouter(prefix="/api/pages/{slug}/comments", tags=["comments"])
 # repeated phrases apart.
 MAX_QUOTE_LEN = 2000
 MAX_CONTEXT_LEN = 200
+
+# How long a browser waits before reconnecting a dropped stream.
+RECONNECT_MS = 3000
 
 
 class CommentAnchor(BaseModel):
@@ -132,6 +137,45 @@ async def list_comments(
     }
 
 
+async def _still_readable(request: Request, slug: str) -> bool:
+    """Whether the stream's caller may still read the page.
+
+    Checked again before each signal because a stream outlives the request
+    that opened it: the session can be revoked, the page restricted or
+    deleted meanwhile. The request's own DB scope is gone by now, so this
+    borrows a fresh one.
+    """
+    async with request_db_context():
+        try:
+            user = await get_current_user(request)
+            await load_page_access(await get_db(), user, slug, "read")
+        except HTTPException:
+            return False
+    return True
+
+
+def _signal(name: str, **fields) -> ServerSentEvent:
+    # A browser's EventSource drops an event without a data line, so even a
+    # bare signal carries an empty one.
+    return ServerSentEvent(event=name, raw_data="", **fields)
+
+
+@router.get("/events", response_class=EventSourceResponse)
+async def comment_event_stream(
+    slug: str,
+    request: Request,
+    ctx: PageAccess = Depends(page_dep("read")),
+):
+    with comment_events.subscribe(ctx.page["id"]) as subscription:
+        # Sent once subscribed, so a list the client re-reads on "ready"
+        # cannot miss a change made while it was connecting.
+        yield _signal("ready", retry=RECONNECT_MS)
+        while await subscription.next_change():
+            if not await _still_readable(request, slug):
+                return
+            yield _signal("changed")
+
+
 @router.post("", status_code=201)
 async def create_comment(
     slug: str,
@@ -181,6 +225,7 @@ async def create_comment(
         comment_id=comment_id,
     )
 
+    comment_events.publish(page_id)
     return await _comment_out(db, cursor.lastrowid)
 
 
@@ -214,6 +259,7 @@ async def update_comment(
         old_content_md=old_content,
     )
 
+    comment_events.publish(page_id)
     return await _comment_out(db, comment_id)
 
 
@@ -231,6 +277,7 @@ async def delete_comment(
 
     async with write_transaction(db):
         await db.execute("DELETE FROM comments WHERE id = ?", (comment_id,))
+    comment_events.publish(page_id)
 
 
 async def _set_resolved(comment_id: int, ctx: PageAccess, resolved: bool) -> dict:
@@ -247,6 +294,7 @@ async def _set_resolved(comment_id: int, ctx: PageAccess, resolved: bool) -> dic
                 "UPDATE comments SET resolved_at = NULL, resolved_by = NULL WHERE id = ?",
                 (comment_id,),
             )
+    comment_events.publish(ctx.page["id"])
     return await _comment_out(db, comment_id)
 
 

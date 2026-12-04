@@ -92,7 +92,7 @@ def default_dir() -> Path:
     return Path(settings.DATA_DIR).resolve() / "backups"
 
 
-def _clamp(raw: Optional[str], default: int, bounds: tuple[int, int]) -> int:
+def clamp(raw: Optional[str], default: int, bounds: tuple[int, int]) -> int:
     try:
         value = int(raw) if raw is not None else default
     except ValueError:
@@ -109,10 +109,10 @@ async def read_config() -> BackupConfig:
     values = {r["key"]: r["value"] for r in rows}
     return BackupConfig(
         enabled=values.get("backup_enabled", "1") == "1",
-        interval_hours=_clamp(
+        interval_hours=clamp(
             values.get("backup_interval_hours"), DEFAULT_INTERVAL_HOURS, INTERVAL_HOURS_RANGE
         ),
-        keep=_clamp(values.get("backup_keep"), DEFAULT_KEEP, KEEP_RANGE),
+        keep=clamp(values.get("backup_keep"), DEFAULT_KEEP, KEEP_RANGE),
         dir=Path(values["backup_dir"]) if values.get("backup_dir") else default_dir(),
     )
 
@@ -213,7 +213,7 @@ def dir_warnings(directory: Path) -> list[str]:
     return warnings
 
 
-def _snapshot_db(dest: Path) -> None:
+def snapshot_db(dest: Path) -> None:
     db_path = Path(settings.DB_PATH)
     if not db_path.is_file():
         raise FileNotFoundError(f"Database file not found: {db_path}")
@@ -235,7 +235,7 @@ def write_backup_zip(dest: Path) -> None:
     media_dir = Path(settings.MEDIA_DIR)
     with tempfile.TemporaryDirectory(dir=dest.parent, prefix=".just-wiki-staging-") as staging:
         snapshot = Path(staging) / "just-wiki.db"
-        _snapshot_db(snapshot)
+        snapshot_db(snapshot)
         with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as zf:
             zf.write(snapshot, "just-wiki.db")
             if media_dir.exists():

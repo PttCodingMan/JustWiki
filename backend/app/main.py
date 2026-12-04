@@ -2,6 +2,8 @@ import asyncio
 import contextlib
 import logging
 import secrets
+import signal
+import threading
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -9,7 +11,7 @@ from fastapi.responses import JSONResponse
 from starlette.middleware.sessions import SessionMiddleware
 
 from app import __version__
-from app.config import settings
+from app.config import Settings, settings
 from app.database import (
     boot_db_context,
     close_db,
@@ -30,8 +32,10 @@ from app.redirects import install_redirects
 from app.spa import install_spa
 from app.mcp_server import MCP_PATH, mcp_endpoint, mcp_session_manager
 from app.services.auto_backup import backup_before_migrations, backup_loop
+from app.services.git_backup import git_backup_loop
 from app.services.email_digest import digest_loop
 from app.services.page_review import review_reminder_loop
+from app.services import comment_events
 from app.routers import auth_router, oauth_router, drafts, pages, media, templates, search, tags, activity, bookmarks, versions, diagrams, users, comments, backup, export, imports, trash, notifications, watch, public, dashboard, acl, groups, tokens, reviews, thanks, digest, settings as settings_router
 
 logger = logging.getLogger("justwiki")
@@ -230,6 +234,41 @@ async def _enforce_admin_password() -> None:
     )
 
 
+@contextlib.contextmanager
+def end_comment_streams_on_exit():
+    """End the open comment streams as soon as an exit signal arrives.
+
+    uvicorn waits for every open response before it stops, and a comment
+    stream never finishes by itself, so without this a shutdown only ends
+    by its graceful-shutdown timeout, cancelling each stream with an error
+    in the log. ASGI tells the app nothing until those responses are done,
+    so this chains onto the handlers uvicorn installs before it runs the
+    lifespan; should that order change, the timeout still ends shutdown.
+    """
+    # Python only lets the main thread set signal handlers.
+    if threading.current_thread() is not threading.main_thread():
+        yield
+        return
+    loop = asyncio.get_running_loop()
+    replaced = {}
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        previous = signal.getsignal(sig)
+        if not callable(previous):
+            continue
+
+        def handler(signum, frame, previous=previous):
+            loop.call_soon_threadsafe(comment_events.close_all)
+            previous(signum, frame)
+
+        signal.signal(sig, handler)
+        replaced[sig] = previous
+    try:
+        yield
+    finally:
+        for sig, previous in replaced.items():
+            signal.signal(sig, previous)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     _check_security()
@@ -246,9 +285,11 @@ async def lifespan(app: FastAPI):
         asyncio.create_task(review_reminder_loop()),
         asyncio.create_task(digest_loop()),
         asyncio.create_task(backup_loop()),
+        asyncio.create_task(git_backup_loop()),
     ]
-    async with mcp_session_manager():
-        yield
+    with end_comment_streams_on_exit():
+        async with mcp_session_manager():
+            yield
     for task in background:
         task.cancel()
     for task in background:
@@ -375,21 +416,26 @@ async def csrf_guard(request: Request, call_next):
 #   fonts.googleapis/gstatic – web fonts in index.html
 #   img https: http:        – pages may embed external images by URL
 #   embed.diagrams.net      – the Draw.io editor iframe
-_CSP = "; ".join([
-    "default-src 'self'",
-    "script-src 'self'",
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-    "font-src 'self' data: https://fonts.gstatic.com",
-    "img-src 'self' data: blob: https: http:",
-    "media-src 'self' blob:",
-    "connect-src 'self'",
-    "frame-src https://embed.diagrams.net",
-    "worker-src 'self' blob:",
-    "object-src 'none'",
-    "base-uri 'self'",
-    "form-action 'self'",
-    "frame-ancestors 'none'",
-])
+def build_csp(config: Settings) -> str:
+    script_src = " ".join(["'self'", *config.CSP_EXTRA_SCRIPT_SRC.split()])
+    return "; ".join([
+        "default-src 'self'",
+        f"script-src {script_src}",
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+        "font-src 'self' data: https://fonts.gstatic.com",
+        "img-src 'self' data: blob: https: http:",
+        "media-src 'self' blob:",
+        "connect-src 'self'",
+        "frame-src https://embed.diagrams.net",
+        "worker-src 'self' blob:",
+        "object-src 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+        "frame-ancestors 'none'",
+    ])
+
+
+_CSP = build_csp(settings)
 # Swagger UI / ReDoc pull their bundle from a CDN with an inline bootstrap
 # script, so the SPA policy would blank them out.
 _CSP_EXEMPT_PREFIXES = ("/docs", "/redoc")

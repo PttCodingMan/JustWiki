@@ -104,6 +104,9 @@ server {
 ```
 
 > [!NOTE]
+> 留言即時同步用的是長時間開著的 Server-Sent Events 連線。JustWiki 會在回應加上 `X-Accel-Buffering: no`，所以上面的 Caddy 和 nginx 設定不用改；換成其他 reverse proxy 或 CDN 時，要確認它不會緩衝 `text/event-stream` 回應，不然別人的留言要重新整理才看得到。
+
+> [!NOTE]
 > 只在內網使用、直接以 `http://<主機 IP>:3000` 連線時，同樣要把這個網址加進 `ALLOWED_ORIGINS`（多個用逗號分隔），否則無法編輯；`TRUST_PROXY` 維持 `false`。
 
 ## 設定
@@ -117,6 +120,7 @@ server {
 | `PUBLIC_BASE_URL_DOCKER` | 對外網址（Compose） | `http://localhost:3000` |
 | `ALLOWED_ORIGINS` | 允許送出寫入請求的來源，逗號分隔 | 只有 localhost |
 | `TRUST_PROXY` | 前面有 reverse proxy 時設 `true` | `false` |
+| `CSP_EXTRA_SCRIPT_SRC` | 額外允許載入的腳本來源，空白分隔，只接受 `https://` 主機；用在代理伺服器會注入腳本的情況，例如 Cloudflare Web Analytics 要設 `https://static.cloudflareinsights.com` | 不加 |
 | `COOKIE_SECURE` | 強制安全 cookie（對外網址為 https 時自動開啟） | `false` |
 | `ANONYMOUS_READ` | 未登入也能閱讀整個 wiki | `false` |
 | `OIDC_ENABLED` / `LDAP_ENABLED` | 啟用 SSO / LDAP 登入（需要 HTTPS） | `false` |

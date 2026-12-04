@@ -1,7 +1,12 @@
-from pydantic import SecretStr
+import re
+
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings
 from pathlib import Path
 from typing import Literal
+
+
+_CSP_HTTPS_SOURCE = re.compile(r"https://[A-Za-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._~/-]*)?")
 
 
 class Settings(BaseSettings):
@@ -26,6 +31,12 @@ class Settings(BaseSettings):
     # always-included localhost dev origins. Set this to your public URL(s)
     # in production, e.g. "https://wiki.example.com".
     ALLOWED_ORIGINS: str = ""
+
+    # Space-separated https:// sources added to the CSP script-src, for a
+    # script a proxy injects into every page (e.g. Cloudflare Web Analytics:
+    # "https://static.cloudflareinsights.com"). Plain hosts only, so a typo
+    # can't open the policy up or append another directive.
+    CSP_EXTRA_SCRIPT_SRC: str = ""
 
     # When deployed behind a reverse proxy (nginx/Caddy/ALB/Traefik), the
     # direct TCP peer is the proxy — rate limiters keyed on `request.client.host`
@@ -134,6 +145,16 @@ class Settings(BaseSettings):
     #
     # extra='ignore' so renaming/removing a setting doesn't crash on existing
     # deployments where the user's .env still has the old key.
+    @field_validator("CSP_EXTRA_SCRIPT_SRC")
+    @classmethod
+    def _plain_https_sources(cls, value: str) -> str:
+        for source in value.split():
+            if not _CSP_HTTPS_SOURCE.fullmatch(source):
+                raise ValueError(
+                    f"CSP_EXTRA_SCRIPT_SRC: {source!r} is not an https:// host source"
+                )
+        return value
+
     @property
     def cookie_secure(self) -> bool:
         """Effective Secure flag for auth cookies: COOKIE_SECURE, or implied

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import DOMPurify from 'dompurify'
 import useAuth from '../store/useAuth'
 import useComments, { groupThreads } from '../store/useComments'
+import useLiveComments from '../hooks/useLiveComments'
 import { renderMentionsOnly } from '../lib/markdown'
 import MentionAutocomplete from './MentionAutocomplete'
 
@@ -232,6 +233,7 @@ export default function Comments({ slug, canWrite = false }) {
   const threadEls = useRef(new Map())
 
   useEffect(() => { load(slug) }, [slug, load])
+  useLiveComments(slug)
 
   const threads = useMemo(() => groupThreads(comments), [comments])
   const openThreads = threads.filter((th) => !th.root.resolved_at)
