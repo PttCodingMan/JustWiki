@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs'
 import process from 'node:process'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { demoMeta } from './demoMeta.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
 
@@ -24,7 +25,11 @@ const APP_VERSION = readVersion()
 export default defineConfig({
   // The static demo is served from a GitHub Pages project path (/<repo>/).
   base: process.env.VITE_BASE || '/',
-  plugins: [react(), tailwindcss()],
+  plugins: [
+    react(),
+    tailwindcss(),
+    ...(process.env.VITE_DEMO === 'true' ? [demoMeta(process.env.DEMO_SITE_URL)] : []),
+  ],
   define: {
     __APP_VERSION__: JSON.stringify(APP_VERSION),
   },
