@@ -64,6 +64,16 @@ describe('ensureMermaid', () => {
     for (const colour of [...slices, ...branches]) expect(colour).toMatch(/^#[0-9a-f]{6}$/)
   })
 
+  it('accepts the 3-digit hex the production CSS minifier writes', () => {
+    applyPalette('plain', { ...paper, '--color-surface': '#fff' })
+    ensureMermaid()
+    const vars = mermaid.initialize.mock.calls.at(-1)[0].themeVariables
+    for (const name of ['primaryBorderColor', 'nodeBorder', 'pie1', 'cScale0', 'critBkgColor', 'noteBkgColor']) {
+      expect(vars[name]).toMatch(/^#[0-9a-f]{6}$/)
+    }
+    expect(vars.primaryBorderColor).toBe('#7fa89e')
+  })
+
   it('does not re-initialise when the theme has not changed', () => {
     applyPalette('lamplight', paper)
     ensureMermaid()

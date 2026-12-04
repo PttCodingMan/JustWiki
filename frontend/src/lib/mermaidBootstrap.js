@@ -106,7 +106,9 @@ function seriesVariables(prefix, colours, firstIndex) {
 }
 
 function hexChannels(hex) {
-  return [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
+  // 正式建置的 CSS minifier 會把 #ffffff 縮成 #fff
+  const full = hex.length === 4 ? '#' + [...hex.slice(1)].map((c) => c + c).join('') : hex
+  return [1, 3, 5].map((i) => parseInt(full.slice(i, i + 2), 16))
 }
 
 function channelsToHex(channels) {
