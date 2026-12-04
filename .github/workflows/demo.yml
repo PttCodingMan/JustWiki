@@ -55,6 +55,8 @@ jobs:
           VITE_DEMO: 'true'
           # e.g. "/JustWiki/" for a project site, "/" for a custom domain.
           VITE_BASE: ${{ steps.pages.outputs.base_path }}/
+          # 給 canonical 與 og:url 用的完整網址，例如 "https://codingman.cc/JustWiki"。
+          DEMO_SITE_URL: ${{ steps.pages.outputs.base_url }}
         run: |
           cd frontend
           npm ci
