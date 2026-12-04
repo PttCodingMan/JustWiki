@@ -40,6 +40,7 @@ const item = (text) => screen.getByText(text).closest('.flex.gap-3\\.5')
 
 describe('Comments', () => {
   beforeEach(() => {
+    EventSource.instances.length = 0
     vi.clearAllMocks()
     vi.restoreAllMocks()
     useComments.setState(useComments.getInitialState())
@@ -226,6 +227,21 @@ describe('Comments', () => {
     )
     expect(await screen.findByText('Discussion')).toBeInTheDocument()
     expect(api.get).toHaveBeenCalledWith('/pages/b/comments', { params: { per_page: 200 } })
+  })
+
+  it('shows a comment someone else just posted, leaving the draft alone', async () => {
+    renderComments()
+    await screen.findByText('Discussion (3)')
+    fireEvent.change(composer(), { target: { value: 'half-written' } })
+
+    const fresh = { ...theirs, id: 4, content: 'Posted elsewhere', updated_at: T0 }
+    listing = { comments: [mine, theirs, orphan, fresh], total: 4 }
+    const [stream] = EventSource.open().filter((s) => s.url === '/api/pages/pg/comments/events')
+    await act(async () => { stream.emit('changed') })
+
+    expect(await screen.findByText('Posted elsewhere')).toBeInTheDocument()
+    expect(screen.getByText('Discussion (4)')).toBeInTheDocument()
+    expect(composer()).toHaveValue('half-written')
   })
 })
 

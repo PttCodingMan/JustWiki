@@ -108,6 +108,9 @@ server {
 ```
 
 > [!NOTE]
+> Live comments use a long-lived Server-Sent Events connection. JustWiki sends `X-Accel-Buffering: no`, so the Caddy and nginx examples above work as they are. With another reverse proxy or a CDN, make sure it doesn't buffer `text/event-stream` responses, or other people's comments only show up after a reload.
+
+> [!NOTE]
 > On a LAN with no proxy, connecting to `http://<host IP>:3000` directly, you still need that URL in `ALLOWED_ORIGINS` (comma-separated for several) or editing won't work. Leave `TRUST_PROXY` at `false`.
 
 ## Configuration
