@@ -64,6 +64,13 @@ describe('ensureMermaid', () => {
     for (const colour of [...slices, ...branches]) expect(colour).toMatch(/^#[0-9a-f]{6}$/)
   })
 
+  it('writes subgraph titles in the same ink as node labels', () => {
+    applyPalette('title-ink', paper)
+    ensureMermaid()
+    const vars = mermaid.initialize.mock.calls.at(-1)[0].themeVariables
+    expect(vars.titleColor).toBe(paper['--color-text'])
+  })
+
   it('accepts the 3-digit hex the production CSS minifier writes', () => {
     applyPalette('plain', { ...paper, '--color-surface': '#fff' })
     ensureMermaid()

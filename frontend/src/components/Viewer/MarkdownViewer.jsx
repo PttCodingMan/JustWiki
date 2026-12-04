@@ -6,6 +6,7 @@ import DOMPurify from 'dompurify'
 import 'katex/dist/katex.min.css'
 import { escapeHtml, renderMarkdown } from '../../lib/markdown'
 import { ensureMermaid } from '../../lib/mermaidBootstrap'
+import { liftClusterTitles } from '../../lib/mermaidClusterTitles'
 import { sanitizeDiagramSvg } from '../../lib/diagramSvg'
 import { highlightCodeElement } from '../../lib/codeHighlight'
 import useTheme from '../../store/useTheme'
@@ -343,6 +344,7 @@ export default function MarkdownViewer({
         const id = `mermaid-${stamp}-${Math.random().toString(36).slice(2, 8)}-${i}`
         const { svg } = await mermaid.render(id, code)
         el.innerHTML = svg
+        liftClusterTitles(el.querySelector('svg'))
       } catch (err) {
         el.innerHTML = `<pre class="mermaid-error">Mermaid error: ${escapeHtml(err.message || 'Unknown error')}</pre>`
       }

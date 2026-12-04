@@ -54,6 +54,8 @@ function themeVariables() {
     edgeLabelBackground: surface,
     lineColor: textSecondary,
     textColor: text,
+    // Mermaid 預設從 textColor 再壓暗一階當子圖標題色，比節點文字還重
+    titleColor: text,
     fontFamily: getComputedStyle(document.body).fontFamily,
     fontSize: '15px',
     ...seriesVariables('pie', series, 1),
