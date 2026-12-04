@@ -46,6 +46,18 @@ describe('useComments', () => {
     expect(useComments.getState().comments.map((x) => x.id)).toEqual([2])
   })
 
+  it('keeps the newest list when an older request answers last', async () => {
+    let resolveOlder
+    api.get
+      .mockReturnValueOnce(new Promise((r) => { resolveOlder = r }))
+      .mockResolvedValueOnce({ data: { comments: [c(1), c(2)], total: 2 } })
+    const older = useComments.getState().load('pg')
+    await useComments.getState().reload()
+    resolveOlder({ data: { comments: [c(1)], total: 1 } })
+    await older
+    expect(useComments.getState()).toMatchObject({ total: 2 })
+  })
+
   it('posts an inline comment and reloads', async () => {
     api.get.mockResolvedValue({ data: { comments: [], total: 0 } })
     api.post.mockResolvedValue({ data: c(5) })

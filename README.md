@@ -104,6 +104,9 @@ server {
 ```
 
 > [!NOTE]
+> 留言即時同步用的是長時間開著的 Server-Sent Events 連線。JustWiki 會在回應加上 `X-Accel-Buffering: no`，所以上面的 Caddy 和 nginx 設定不用改；換成其他 reverse proxy 或 CDN 時，要確認它不會緩衝 `text/event-stream` 回應，不然別人的留言要重新整理才看得到。
+
+> [!NOTE]
 > 只在內網使用、直接以 `http://<主機 IP>:3000` 連線時，同樣要把這個網址加進 `ALLOWED_ORIGINS`（多個用逗號分隔），否則無法編輯；`TRUST_PROXY` 維持 `false`。
 
 ## 設定

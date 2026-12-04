@@ -21,6 +21,10 @@ export function groupThreads(comments) {
   return threads
 }
 
+// Lists can be requested back to back (a change announced while one is
+// loading); only the latest request's answer may land.
+let latestLoad = 0
+
 const useComments = create((set, get) => ({
   slug: null,
   comments: [],
@@ -34,13 +38,14 @@ const useComments = create((set, get) => ({
 
   load: async (slug) => {
     if (get().slug !== slug) set({ slug, comments: [], total: 0, loaded: false, placed: [], focusRequest: null })
+    const request = ++latestLoad
     try {
       // Threads need their replies, so fetch the page's whole discussion.
       const res = await api.get(`/pages/${slug}/comments`, { params: { per_page: 200 } })
-      if (get().slug !== slug) return
+      if (request !== latestLoad) return
       set({ comments: res.data?.comments || [], total: res.data?.total || 0, loaded: true })
     } catch {
-      if (get().slug === slug) set({ loaded: true })
+      if (request === latestLoad) set({ loaded: true })
     }
   },
 

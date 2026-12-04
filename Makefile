@@ -9,7 +9,7 @@ dev:
 	@make dev-frontend
 
 dev-backend:
-	source backend/.venv/bin/activate && PYTHON_GIL=1 uvicorn app.main:app --reload --reload-dir backend --port 8000 --app-dir backend
+	source backend/.venv/bin/activate && PYTHON_GIL=1 uvicorn app.main:app --reload --reload-dir backend --port 8000 --app-dir backend --timeout-graceful-shutdown 3
 
 dev-frontend:
 	cd frontend && npm run dev
