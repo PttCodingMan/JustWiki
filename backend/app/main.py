@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse
 from starlette.middleware.sessions import SessionMiddleware
 
 from app import __version__
-from app.config import settings
+from app.config import Settings, settings
 from app.database import (
     boot_db_context,
     close_db,
@@ -416,21 +416,26 @@ async def csrf_guard(request: Request, call_next):
 #   fonts.googleapis/gstatic – web fonts in index.html
 #   img https: http:        – pages may embed external images by URL
 #   embed.diagrams.net      – the Draw.io editor iframe
-_CSP = "; ".join([
-    "default-src 'self'",
-    "script-src 'self'",
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-    "font-src 'self' data: https://fonts.gstatic.com",
-    "img-src 'self' data: blob: https: http:",
-    "media-src 'self' blob:",
-    "connect-src 'self'",
-    "frame-src https://embed.diagrams.net",
-    "worker-src 'self' blob:",
-    "object-src 'none'",
-    "base-uri 'self'",
-    "form-action 'self'",
-    "frame-ancestors 'none'",
-])
+def build_csp(config: Settings) -> str:
+    script_src = " ".join(["'self'", *config.CSP_EXTRA_SCRIPT_SRC.split()])
+    return "; ".join([
+        "default-src 'self'",
+        f"script-src {script_src}",
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+        "font-src 'self' data: https://fonts.gstatic.com",
+        "img-src 'self' data: blob: https: http:",
+        "media-src 'self' blob:",
+        "connect-src 'self'",
+        "frame-src https://embed.diagrams.net",
+        "worker-src 'self' blob:",
+        "object-src 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+        "frame-ancestors 'none'",
+    ])
+
+
+_CSP = build_csp(settings)
 # Swagger UI / ReDoc pull their bundle from a CDN with an inline bootstrap
 # script, so the SPA policy would blank them out.
 _CSP_EXEMPT_PREFIXES = ("/docs", "/redoc")

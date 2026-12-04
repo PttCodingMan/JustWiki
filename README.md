@@ -120,6 +120,7 @@ server {
 | `PUBLIC_BASE_URL_DOCKER` | 對外網址（Compose） | `http://localhost:3000` |
 | `ALLOWED_ORIGINS` | 允許送出寫入請求的來源，逗號分隔 | 只有 localhost |
 | `TRUST_PROXY` | 前面有 reverse proxy 時設 `true` | `false` |
+| `CSP_EXTRA_SCRIPT_SRC` | 額外允許載入的腳本來源，空白分隔，只接受 `https://` 主機；用在代理伺服器會注入腳本的情況，例如 Cloudflare Web Analytics 要設 `https://static.cloudflareinsights.com` | 不加 |
 | `COOKIE_SECURE` | 強制安全 cookie（對外網址為 https 時自動開啟） | `false` |
 | `ANONYMOUS_READ` | 未登入也能閱讀整個 wiki | `false` |
 | `OIDC_ENABLED` / `LDAP_ENABLED` | 啟用 SSO / LDAP 登入（需要 HTTPS） | `false` |
