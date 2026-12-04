@@ -65,5 +65,5 @@
 :::info
 この手紙は JustWiki に付属するサンプルで、チームの Wiki がどんなふうに書けるかを見せるためのものです。コーヒーマシンも会議室もデプロイスクリプトも架空です。通常のページなので、そのまま自分たちのチーム版に書き換えても、不要なら削除してもかまいません。
 
-JustWiki の使い方は[オンラインのドキュメント](https://codingman.cc/JustWiki/page/jPrCMHxK)にあります。
+JustWiki の使い方は[オンラインのドキュメント](https://justwiki.cc/page/jPrCMHxK)にあります。
 :::

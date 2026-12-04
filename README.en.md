@@ -14,7 +14,7 @@ A lightweight, self-hosted wiki for small teams. Markdown-first, and all your da
   <img src="docs/images/hero-en.png" alt="JustWiki main UI: page tree on the left, table of contents on the right, Markdown viewer in the middle" width="100%">
 </p>
 
-**To see what JustWiki can do and how it compares with Outline, Wiki.js and BookStack, start with the [live demo](https://codingman.cc/JustWiki/).** How-tos, permissions, SSO, MCP and administration are covered there too, and the demo is itself a read-only JustWiki.
+**To see what JustWiki can do and how it compares with Outline, Wiki.js and BookStack, start with the [live demo](https://justwiki.cc/).** How-tos, permissions, SSO, MCP and administration are covered there too, and the demo is itself a read-only JustWiki.
 
 This README covers getting it running and contributing.
 
@@ -32,11 +32,11 @@ docker run -d --name justwiki --restart unless-stopped \
 
 Generate `SECRET_KEY` with `openssl rand -hex 32` and keep it once set. Open <http://localhost:3000> and sign in as `admin` with the `ADMIN_PASS` you chose.
 
-Docker Compose, serving it on a domain, configuration, backups, upgrading and going back to an older version are covered in [Installation](https://codingman.cc/JustWiki/page/CrOiaXgx) in the documentation.
+Docker Compose, serving it on a domain, configuration, backups, upgrading and going back to an older version are covered in [Installation](https://justwiki.cc/page/CrOiaXgx) in the documentation.
 
 ## Versioning
 
-Versions follow [Semantic Versioning](https://semver.org/), and every release is listed in [CHANGELOG.md](CHANGELOG.md). Downgrading isn't supported; what 1.x promises not to break and how to go back to an older version are under "Upgrading" in [Installation](https://codingman.cc/JustWiki/page/CrOiaXgx).
+Versions follow [Semantic Versioning](https://semver.org/), and every release is listed in [CHANGELOG.md](CHANGELOG.md). Downgrading isn't supported; what 1.x promises not to break and how to go back to an older version are under "Upgrading" in [Installation](https://justwiki.cc/page/CrOiaXgx).
 
 ## Building from source
 

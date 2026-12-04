@@ -65,5 +65,5 @@
 :::info
 이 편지는 JustWiki에 함께 들어 있는 예시로, 팀 위키를 어떻게 쓸 수 있는지 보여 주려고 넣었습니다. 커피 머신, 회의실, 배포 스크립트는 모두 지어낸 이야기입니다. 일반 페이지이므로 우리 팀 버전으로 바로 고쳐 써도 되고, 필요 없으면 지워도 됩니다.
 
-JustWiki 사용법은 [온라인 문서](https://codingman.cc/JustWiki/page/vpginpP9)에 있습니다.
+JustWiki 사용법은 [온라인 문서](https://justwiki.cc/page/vpginpP9)에 있습니다.
 :::
