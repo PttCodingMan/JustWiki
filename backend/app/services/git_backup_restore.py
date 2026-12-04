@@ -7,6 +7,7 @@ Run it from a clone of the backup repository:
 The output defaults to just-wiki-backup.zip next to this script. Uses only the
 Python standard library, so it runs anywhere Python 3.9+ is installed.
 """
+import argparse
 import sqlite3
 import sys
 import tempfile
@@ -39,7 +40,19 @@ def build_backup_zip(repo: Path, dest: Path) -> None:
 
 def main(argv: list) -> None:
     repo = Path(__file__).resolve().parent
-    dest = Path(argv[1]) if len(argv) > 1 else repo / DEFAULT_OUTPUT
+    parser = argparse.ArgumentParser(
+        prog="restore.py",
+        description="Turn this JustWiki git backup into a backup .zip for "
+        "Admin → Backup → Restore.",
+    )
+    parser.add_argument(
+        "output",
+        nargs="?",
+        type=Path,
+        default=repo / DEFAULT_OUTPUT,
+        help=f"where to write the .zip (default: {DEFAULT_OUTPUT} next to this script)",
+    )
+    dest = parser.parse_args(argv[1:]).output
     build_backup_zip(repo, dest)
     print(f"Wrote {dest}. Upload it in JustWiki: Admin → Backup → Restore.")
 
