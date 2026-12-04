@@ -2,7 +2,7 @@
 
 Run from ``backend/`` after building the frontend with ``VITE_DEMO=true``:
 
-    PYTHONPATH=. python scripts/build_static_demo.py ../frontend/dist
+    DEMO_SITE_URL=https://justwiki.cc PYTHONPATH=. python scripts/build_static_demo.py ../frontend/dist
 
 The script boots JustWiki against a throwaway data directory with
 ANONYMOUS_READ on, inserts the same guide a new wiki starts with
@@ -13,11 +13,17 @@ the guest UI uses (in-process, no server) and writes each response to
 Media files are copied to ``<out>/api/media/``, and ``_search.json`` holds the
 page text for the client-side search.
 
+Every page also gets ``<out>/page/<slug>.html``: the app shell with that
+page's title, description and canonical URL, so GitHub Pages answers a deep
+link with 200 instead of its 404 fallback. ``sitemap.xml`` and ``robots.txt``
+list those URLs under ``DEMO_SITE_URL``, the site's public address.
+
 Each guide page's slug is derived from its language and name, so page URLs
 stay the same from one build to the next even as pages are added.
 """
 import asyncio
 import hashlib
+import html
 import json
 import os
 import shutil
@@ -25,6 +31,18 @@ import sys
 import tempfile
 from pathlib import Path
 from urllib.parse import quote
+from xml.sax.saxutils import escape as xml_escape
+
+from app.services.markdown_text import markdown_to_plain
+
+SHELL_TITLE = "<title>JustWiki</title>"
+SITE_TITLE = "JustWiki: a lightweight, self-hosted wiki for small teams"
+SITE_DESCRIPTION = (
+    "A lightweight, self-hosted wiki for small teams. Markdown-first, and all your data "
+    "is one SQLite file plus a media folder — no external database."
+)
+# 搜尋結果摘要大約顯示這個長度，再長會被截掉
+DESCRIPTION_MAX_LEN = 160
 
 
 def _configure_env(tmp: Path) -> None:
@@ -107,7 +125,7 @@ def _out_path(root: Path, endpoint: str) -> Path:
     return root.joinpath(*parts[:-1], parts[-1] + ".json")
 
 
-async def _snapshot(out_dir: Path) -> None:
+async def _snapshot(out_dir: Path) -> list[dict]:
     from httpx import ASGITransport, AsyncClient
 
     from app.auth import ensure_admin_exists
@@ -165,6 +183,82 @@ async def _snapshot(out_dir: Path) -> None:
     shutil.copytree(settings.MEDIA_DIR, media_out)
 
     print(f"Wrote {len(endpoints)} responses and {len(pages)} pages to {api_root}")
+    return pages
+
+
+def _site_root(site_url: str) -> str:
+    if not site_url:
+        raise ValueError("DEMO_SITE_URL is required: canonical URLs and the sitemap need the site's public address")
+    return site_url.rstrip("/") + "/"
+
+
+def _description_of(content_md: str) -> str:
+    text = markdown_to_plain(content_md)
+    if len(text) <= DESCRIPTION_MAX_LEN:
+        return text
+    return text[:DESCRIPTION_MAX_LEN - 1].rstrip() + "…"
+
+
+def _with_meta(shell: str, *, title: str, description: str, url: str, image: str) -> str:
+    attr = html.escape
+    tags = [
+        f"<title>{attr(title)}</title>",
+        f'<meta name="description" content="{attr(description)}" />',
+        f'<link rel="canonical" href="{attr(url)}" />',
+        '<meta property="og:type" content="website" />',
+        f'<meta property="og:title" content="{attr(title)}" />',
+        f'<meta property="og:description" content="{attr(description)}" />',
+        f'<meta property="og:url" content="{attr(url)}" />',
+        f'<meta property="og:image" content="{attr(image)}" />',
+        '<meta name="twitter:card" content="summary_large_image" />',
+    ]
+    return shell.replace(SHELL_TITLE, "\n    ".join(tags))
+
+
+def _sitemap(urls: list[str]) -> str:
+    entries = "".join(f"  <url><loc>{xml_escape(u)}</loc></url>\n" for u in urls)
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        f"{entries}</urlset>\n"
+    )
+
+
+def write_static_pages(out_dir: Path, site_url: str, pages: list[dict]) -> None:
+    """Write the HTML entry points, 404 fallback, sitemap.xml and robots.txt.
+
+    Only the demo gets these: the Docker image's index.html is shared by every
+    self-hosted wiki, so project metadata or a canonical URL there would make
+    search engines treat those wikis as copies of the demo.
+    """
+    root = _site_root(site_url)
+    shell = (out_dir / "index.html").read_text(encoding="utf-8")
+    if SHELL_TITLE not in shell:
+        raise ValueError(f"index.html has no {SHELL_TITLE} to replace; was it already processed?")
+    image = root + "logo.png"
+
+    home = _with_meta(shell, title=SITE_TITLE, description=SITE_DESCRIPTION, url=root, image=image)
+    (out_dir / "index.html").write_text(home, encoding="utf-8")
+    # GitHub Pages serves 404.html for unknown paths; making it the SPA shell
+    # lets the app's other routes load instead of a 404.
+    (out_dir / "404.html").write_text(home, encoding="utf-8")
+
+    page_dir = out_dir / "page"
+    page_dir.mkdir(exist_ok=True)
+    urls = [root]
+    for p in pages:
+        slug = quote(p["slug"], safe="")
+        url = f"{root}page/{slug}"
+        # GitHub Pages serves page/<slug>.html at /page/<slug> without a redirect.
+        (page_dir / f"{slug}.html").write_text(
+            _with_meta(shell, title=f"{p['title']} - JustWiki",
+                       description=_description_of(p["content_md"]), url=url, image=image),
+            encoding="utf-8",
+        )
+        urls.append(url)
+
+    (out_dir / "sitemap.xml").write_text(_sitemap(urls), encoding="utf-8")
+    (out_dir / "robots.txt").write_text(f"User-agent: *\nAllow: /\n\nSitemap: {root}sitemap.xml\n", encoding="utf-8")
 
 
 def main() -> None:
@@ -172,16 +266,20 @@ def main() -> None:
     if not (out_dir / "index.html").is_file():
         sys.exit(f"{out_dir} has no index.html; build the frontend with VITE_DEMO=true first")
 
+    site_url = os.environ.get("DEMO_SITE_URL", "")
+    try:
+        _site_root(site_url)
+    except ValueError as e:
+        sys.exit(str(e))
+
     tmp = Path(tempfile.mkdtemp(prefix="justwiki-demo-"))
     try:
         _configure_env(tmp)
-        asyncio.run(_snapshot(out_dir))
+        pages = asyncio.run(_snapshot(out_dir))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
-    # GitHub Pages serves 404.html for unknown paths; making it the SPA shell
-    # lets deep links like /page/<slug> load the app instead of a 404.
-    shutil.copyfile(out_dir / "index.html", out_dir / "404.html")
+    write_static_pages(out_dir, site_url, pages)
 
 
 if __name__ == "__main__":

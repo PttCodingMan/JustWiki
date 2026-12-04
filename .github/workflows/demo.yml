@@ -55,13 +55,14 @@ jobs:
           VITE_DEMO: 'true'
           # e.g. "/JustWiki/" for a project site, "/" for a custom domain.
           VITE_BASE: ${{ steps.pages.outputs.base_path }}/
-          DEMO_SITE_URL: ${{ steps.pages.outputs.base_url }}
         run: |
           cd frontend
           npm ci
           npm run build
 
       - name: Snapshot demo data
+        env:
+          DEMO_SITE_URL: ${{ steps.pages.outputs.base_url }}
         run: |
           cd backend
           uv venv
