@@ -115,6 +115,74 @@ curl -X PUT https://wiki.example.com/api/pages/aB3xK9pQ \
 
 AI 도구 연결, 도구 목록, 스킬 설치는 [[mcp|AI 도구(MCP)]]에 있습니다.
 
+## 명령줄 동기화(jw)
+
+`jw`는 페이지를 내 컴퓨터의 폴더에 Markdown 파일로 저장합니다. 원하는 편집기나 스크립트로 고치고, git에서 바뀐 내용을 확인한 뒤 wiki로 다시 보낼 수 있습니다. API 토큰으로 REST API를 호출하므로 읽고 고칠 수 있는 범위는 본인과 같습니다.
+
+[uv](https://docs.astral.sh/uv/)로 설치합니다. Python 3.11 이상이 필요하고, 양쪽 수정 사항을 병합할 때 git을 씁니다.
+
+```bash
+uv tool install "git+https://github.com/PttCodingMan/JustWiki#subdirectory=cli"
+```
+
+환경 변수 두 개로 연결할 wiki를 지정한 뒤 clone합니다.
+
+```bash
+export JW_URL=https://wiki.example.com
+export JW_TOKEN=jwk_xxxxxxxx      # 읽기·쓰기 토큰
+jw clone --subtree aB3xK9pQ docs  # 이 페이지와 그 아래 페이지만
+cd docs
+```
+
+`--subtree`를 빼면 읽을 수 있는 모든 페이지를 가져옵니다. 각 페이지는 `<slug>.md`가 되고, 제목과 상위 페이지는 front matter에 들어갑니다. `.jw/state.json`에는 마지막 동기화 때 각 페이지의 버전이 기록됩니다.
+
+| 명령 | 하는 일 |
+|------|---------|
+| `jw status` | 로컬에서 바뀐 페이지, 서버에서 바뀐 페이지, 새 페이지를 나열 |
+| `jw diff [파일]` | 마지막 동기화 이후 로컬에서 고친 내용 표시 |
+| `jw pull` | 서버의 수정 사항을 가져와 로컬 수정과 병합 |
+| `jw push` | 로컬 수정 사항을 전송. 그사이 서버에서도 바뀐 페이지는 충돌로 보고하고 덮어쓰지 않음 |
+| `jw push --allow-delete` | 파일을 지운 페이지도 휴지통으로 이동 |
+| `jw open <파일>` | 그 페이지를 브라우저에서 열기 |
+
+- 페이지를 만들려면 front matter에 `title:`과 `parent:`를 적은 `.md` 파일을 추가합니다. `jw push`가 페이지를 만들고 파일 이름을 새 페이지의 slug로 바꿉니다.
+- 페이지를 옮기려면 `parent`를 바꿉니다. 정렬 순서와 공개 설정은 웹 화면에서 바꿉니다. `jw`는 보여 주기만 하고 전송하지 않습니다.
+- `![](img/flow.png)`처럼 상대 경로로 연결한 이미지는 push할 때 업로드됩니다.
+- 양쪽에서 같은 줄을 고쳤으면 `jw pull`이 파일에 `<<<<<<<` 충돌 표시를 씁니다. 남길 내용을 고르고 표시를 지운 뒤 `jw push`하세요. 충돌이 남아 있는 동안 `jw push`와 `jw pull`은 종료 코드 1로 끝나므로 스크립트와 CI가 거기서 멈춥니다.
+- `jw`로 보낸 수정도 브라우저에서 편집한 것과 똑같이 지켜보는 사람에게 알림이 가고 웹훅이 호출됩니다.
+
+### git 저장소로 문서 관리하기
+
+작업 공간을 `.jw/state.json`까지 함께 commit하면 문서도 코드처럼 pull request로 다룰 수 있습니다. 병합할 때마다 `jw push`를 실행하고 갱신된 `state.json`을 commit합니다. GitHub Actions라면 다음과 같습니다.
+
+```yaml
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+concurrency: wiki-sync
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uvx --from "git+https://github.com/PttCodingMan/JustWiki#subdirectory=cli" jw push
+        env:
+          JW_URL: https://wiki.example.com
+          JW_TOKEN: ${{ secrets.JW_TOKEN }}
+      - run: |
+          git config user.name "jw"
+          git config user.email "jw@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || (git commit -m "Record page versions after jw push" && git push)
+```
+
+마지막 동기화 이후 누군가 브라우저에서 그중 한 페이지를 고쳤다면, 작업은 그 페이지에서 실패하고 나머지 페이지는 전송됩니다. 내 컴퓨터에서 `jw pull`을 실행해 병합 결과를 commit하고 pull request를 다시 여세요.
+
+파일 형식은 저장소의 `docs/sync-format.md`에 설명되어 있습니다.
+
 ## 이 가이드와 온라인 데모
 
 이 가이드는 JustWiki와 함께 제공됩니다. 새 위키에는 저장소의 `backend/app/seed/guide/`에 있는 Markdown으로 UI 언어마다 가이드 트리가 하나씩 만들어집니다. 더 이상 필요 없으면 그 언어의 가이드 홈 페이지를 삭제하세요. 트리 전체가 함께 휴지통으로 이동합니다.

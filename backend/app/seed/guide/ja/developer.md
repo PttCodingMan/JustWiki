@@ -115,6 +115,74 @@ curl -X PUT https://wiki.example.com/api/pages/aB3xK9pQ \
 
 AI ツールの接続、ツール一覧、スキルのインストールは [[mcp|AI ツール（MCP）]] を参照してください。
 
+## コマンドライン同期（jw）
+
+`jw` はページを手元のフォルダに Markdown ファイルとして置きます。好きなエディタやスクリプトで編集し、git で変更を確認してから wiki に戻せます。API トークンで REST API を呼ぶので、読み書きできる範囲はあなた自身と同じです。
+
+[uv](https://docs.astral.sh/uv/) でインストールします。Python 3.11 以上が必要で、両側の変更をマージするときに git を使います。
+
+```bash
+uv tool install "git+https://github.com/PttCodingMan/JustWiki#subdirectory=cli"
+```
+
+接続先の wiki を 2 つの環境変数で指定してから clone します。
+
+```bash
+export JW_URL=https://wiki.example.com
+export JW_TOKEN=jwk_xxxxxxxx      # 読み書きできるトークン
+jw clone --subtree aB3xK9pQ docs  # このページと配下のページだけ
+cd docs
+```
+
+`--subtree` を付けなければ、読めるページをすべて取得します。各ページは `<slug>.md` になり、タイトルと親ページは front matter に入ります。`.jw/state.json` には前回の同期時点での各ページのバージョンが記録されます。
+
+| コマンド | 内容 |
+|----------|------|
+| `jw status` | 手元で変更したページ、サーバーで変更されたページ、新しいページを一覧表示 |
+| `jw diff [ファイル]` | 前回の同期以降の手元の変更を表示 |
+| `jw pull` | サーバーでの変更を取り込み、手元の変更とマージ |
+| `jw push` | 手元の変更を送信。その間にサーバーでも変更されたページは衝突として報告し、上書きしません |
+| `jw push --allow-delete` | ファイルを削除したページもゴミ箱へ移動 |
+| `jw open <ファイル>` | そのページをブラウザで開く |
+
+- ページを作るには、front matter に `title:` と `parent:` を書いた `.md` ファイルを追加します。`jw push` がページを作り、ファイル名をその slug に変えます。
+- ページを移動するには `parent` を変えます。並び順と公開設定は Web 画面で変更します。`jw` は表示しますが送信しません。
+- `![](img/flow.png)` のように相対パスでリンクした画像は、push 時にアップロードされます。
+- 両側で同じ行を変更した場合、`jw pull` はファイルに `<<<<<<<` の衝突マーカーを書き込みます。残したい内容を選んでマーカーを消し、`jw push` してください。衝突が残っている間、`jw push` と `jw pull` は終了コード 1 で終わるので、スクリプトや CI はそこで止まります。
+- `jw` で送った変更も、ブラウザでの編集と同じようにウォッチしている人へ通知され、Webhook も送られます。
+
+### git リポジトリでドキュメントを管理する
+
+ワークスペースを `.jw/state.json` ごと commit すれば、ドキュメントもコードと同じように pull request で扱えます。マージのたびに `jw push` を実行し、更新された `state.json` を commit します。GitHub Actions なら次のとおりです。
+
+```yaml
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+concurrency: wiki-sync
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uvx --from "git+https://github.com/PttCodingMan/JustWiki#subdirectory=cli" jw push
+        env:
+          JW_URL: https://wiki.example.com
+          JW_TOKEN: ${{ secrets.JW_TOKEN }}
+      - run: |
+          git config user.name "jw"
+          git config user.email "jw@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || (git commit -m "Record page versions after jw push" && git push)
+```
+
+前回の同期後に誰かがブラウザでいずれかのページを編集していると、ジョブはそのページで失敗し、残りのページは送信されます。手元で `jw pull` を実行してマージ結果を commit し、もう一度 pull request を出してください。
+
+ファイル形式はリポジトリの `docs/sync-format.md` に書いてあります。
+
 ## このガイドとオンラインデモ
 
 このガイドは JustWiki に同梱されています。新しい Wiki には、リポジトリの `backend/app/seed/guide/` にある Markdown から、UI の言語ごとに 1 つずつガイドのツリーが作られます。不要になったら、その言語のガイドのトップページを削除すれば、ツリー全体が一緒にゴミ箱へ移動します。

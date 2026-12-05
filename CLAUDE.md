@@ -60,6 +60,10 @@ cd frontend && npm test -- src/path/to/file.test.jsx
 - **Routing**: React Router v7 in `App.jsx`, PrivateRoute wrapper for auth
 - **Keyboard shortcuts**: `hooks/useKeyboard.jsx` (Ctrl+E edit, Ctrl+K search, etc.)
 
+### CLI (`cli/justwiki_cli/`)
+
+`jw` is a separate Python package (`justwiki-cli`, depends only on httpx) that syncs pages with a folder of `<slug>.md` files: `clone`, `status`, `diff`, `pull`, `push`, `open`. It talks to the public REST API with a `jwk_` token and the server has no code for it; the folder format is specified in `docs/sync-format.md`. `.jw/state.json` records each page's version, title, parent and content hash at the last sync. Local files and server pages are each compared with that base: `push` sends its version as `base_version`, and `pull` merges content with `git merge-file`, reading the base content from the page history. The tests live in `backend/tests/test_cli_*.py` and drive `justwiki_cli.main.run` against the real app through `ASGITransport`, so the backend venv installs the package (`make setup`, CI).
+
 ### Editor and Viewer (dual rendering paths)
 
 These are separate systems with independent rendering logic — changes to one do not affect the other. **Always verify both when modifying markdown-related features.**
