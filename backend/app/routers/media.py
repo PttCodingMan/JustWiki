@@ -12,6 +12,10 @@ from app.services import site_settings
 
 router = APIRouter(prefix="/api/media", tags=["media"])
 
+# 略高於管理員「上傳大小上限」設定允許的最大值（100 MB，見
+# services/site_settings.py），實際上限由 upload_media 依設定判斷。
+MAX_UPLOAD_BODY = 105 * 1024 * 1024
+
 # Canonical on-disk extension per allowed MIME. The stored filename's
 # extension is derived from the *validated* content type — never from the
 # uploader-supplied filename — so a `text/plain` upload named "x.html" can't
@@ -114,7 +118,7 @@ def check_media_content(content: bytes, content_type: str) -> str | None:
     return None
 
 
-@router.post("/upload", response_model=MediaResponse, status_code=201)
+@router.post("/upload", response_model=MediaResponse, status_code=201, max_body_size=MAX_UPLOAD_BODY)
 async def upload_media(
     file: UploadFile = File(...),
     user=Depends(get_current_user),
@@ -124,9 +128,9 @@ async def upload_media(
     if file.content_type not in ALLOWED_TYPES:
         raise HTTPException(status_code=400, detail=f"Unsupported file type: {file.content_type}")
 
-    # Admin-configurable (Admin → Site settings); the app-wide request body
-    # cap (main.MAX_REQUEST_BODY) sits above the setting's max, so this check
-    # is the one that decides.
+    # Admin-configurable (Admin → Site settings); this route's body cap
+    # (MAX_UPLOAD_BODY) sits above the setting's max, so this check is the
+    # one that decides.
     max_mb = await site_settings.get_int("max_upload_mb")
     content = await file.read()
     size = len(content)
