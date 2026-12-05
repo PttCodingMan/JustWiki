@@ -6,6 +6,7 @@ import gzip
 import pytest
 
 from app.main import MAX_REQUEST_BODY, app
+from app.routers.media import MAX_UPLOAD_BODY
 from app.spa import SPAStaticFiles, install_spa
 
 INDEX = "<!doctype html><html><body>JustWiki shell</body></html>"
@@ -150,7 +151,7 @@ async def test_oversized_body_rejected_before_auth(client):
 async def test_oversized_content_length_rejected(client):
     r = await client.post(
         "/api/media/upload",
-        content=b"0" * (MAX_REQUEST_BODY + 1),
+        content=b"0" * (MAX_UPLOAD_BODY + 1),
         headers={"Content-Type": "application/octet-stream"},
     )
     assert r.status_code == 413

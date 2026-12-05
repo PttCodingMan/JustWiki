@@ -5,7 +5,10 @@ import secrets
 import signal
 import threading
 from contextlib import asynccontextmanager
+from urllib.parse import urlsplit
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.encoders import jsonable_encoder
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.middleware.sessions import SessionMiddleware
@@ -41,9 +44,42 @@ from app.routers import auth_router, oauth_router, drafts, pages, media, templat
 
 logger = logging.getLogger("justwiki")
 
-_ALLOWED_ORIGINS = {"http://localhost:5173", "http://localhost:3000", "http://localhost"} | {
-    o.strip() for o in settings.ALLOWED_ORIGINS.split(",") if o.strip()
-}
+_LOCAL_HOSTNAMES = ("localhost", "127.0.0.1")
+_DEV_ORIGINS = frozenset({"http://localhost:5173", "http://localhost:3000", "http://localhost"})
+
+
+def _is_localhost(url: str | None) -> bool:
+    # Exact host match, not a prefix — startswith("http://localhost")
+    # would wrongly accept attacker origins like http://localhost.evil.com.
+    if not url:
+        return False
+    try:
+        return urlsplit(url).hostname in _LOCAL_HOSTNAMES
+    except ValueError:
+        return False
+
+
+def _serves_localhost(config: Settings) -> bool:
+    # 以對外網址判斷而不是 _looks_production：Docker 快速開始也會被當成正式環境，
+    # 但它的對外網址是 http://localhost:3000，仍需要放行 localhost。
+    return _is_localhost(config.PUBLIC_BASE_URL)
+
+
+def allowed_origins(config: Settings) -> set[str]:
+    configured = {o.strip() for o in config.ALLOWED_ORIGINS.split(",") if o.strip()}
+    if _serves_localhost(config):
+        return configured | _DEV_ORIGINS
+    return configured
+
+
+def origin_allowed(origin: str | None, config: Settings) -> bool:
+    if origin in allowed_origins(config):
+        return True
+    # 本機開發時前後端 port 不固定，任何 localhost port 都放行。
+    return _serves_localhost(config) and _is_localhost(origin)
+
+
+_ALLOWED_ORIGINS = allowed_origins(settings)
 _SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 _CSRF_EXEMPT_PATHS = {"/api/auth/login", "/api/auth/logout"}
 
@@ -300,12 +336,11 @@ async def lifespan(app: FastAPI):
     await close_db()
 
 
-# Default cap on any request body, enforced while the body streams in (so an
-# oversized upload is rejected without being buffered). It sits just above the
-# largest value the admin "max upload size" setting allows (100 MB,
-# services/site_settings.py); the media router enforces the configured value.
-# Routes that legitimately take more (backup restore) raise it per-route.
-MAX_REQUEST_BODY = 105 * 1024 * 1024
+# 所有請求 body 的預設上限，在 body 串流進來時就檢查，超過的不會先被整個讀進記憶體。
+# 要容得下單頁內容：匯入的單一文件上限是 10 MB（services/md_import.py），
+# 存回時經過 JSON 跳脫還會再變大。需要更大的路由（媒體上傳、匯入、備份還原）
+# 各自在路由上調高。
+MAX_REQUEST_BODY = 20 * 1024 * 1024
 
 app = FastAPI(
     title="JustWiki",
@@ -313,6 +348,17 @@ app = FastAPI(
     lifespan=lifespan,
     max_body_size=MAX_REQUEST_BODY,
 )
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error_without_input(request: Request, exc: RequestValidationError):
+    # FastAPI 預設會把錯誤的 input 原樣放回回應：大 body 會被放大回傳，
+    # 深層巢狀的 input 在 jsonable_encoder 裡遞迴過深變成 500。
+    errors = [
+        {k: v for k, v in err.items() if k not in ("input", "ctx")}
+        for err in exc.errors()
+    ]
+    return JSONResponse(status_code=422, content={"detail": jsonable_encoder(errors)})
 
 
 @app.middleware("http")
@@ -383,8 +429,6 @@ async def csrf_guard(request: Request, call_next):
         if not url:
             return None
         try:
-            from urllib.parse import urlsplit
-
             parts = urlsplit(url)
             if not parts.scheme or not parts.netloc:
                 return None
@@ -392,18 +436,7 @@ async def csrf_guard(request: Request, call_next):
         except ValueError:
             return None
 
-    def _is_localhost(url: str | None) -> bool:
-        # Exact host match, not a prefix — startswith("http://localhost")
-        # would wrongly accept attacker origins like http://localhost.evil.com.
-        if not url:
-            return False
-        from urllib.parse import urlsplit
-
-        return urlsplit(url).hostname in ("localhost", "127.0.0.1")
-
-    candidate = origin or _origin_of(referer)
-    is_localhost = _is_localhost(candidate)
-    if not is_localhost and candidate not in _ALLOWED_ORIGINS:
+    if not origin_allowed(origin or _origin_of(referer), settings):
         return JSONResponse(
             status_code=403,
             content={"detail": "CSRF check failed: origin not allowed"},
@@ -441,6 +474,14 @@ _CSP = build_csp(settings)
 # Swagger UI / ReDoc pull their bundle from a CDN with an inline bootstrap
 # script, so the SPA policy would blank them out.
 _CSP_EXEMPT_PREFIXES = ("/docs", "/redoc")
+_PERMISSIONS_POLICY = ", ".join(
+    f"{feature}=()"
+    for feature in (
+        "camera", "microphone", "geolocation", "payment", "usb",
+        "serial", "bluetooth", "midi", "accelerometer", "gyroscope",
+        "magnetometer", "browsing-topics",
+    )
+)
 
 
 @app.middleware("http")
@@ -451,6 +492,8 @@ async def security_headers(request: Request, call_next):
     h = response.headers
     h.setdefault("X-Content-Type-Options", "nosniff")
     h.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    h.setdefault("Permissions-Policy", _PERMISSIONS_POLICY)
+    h.setdefault("Cross-Origin-Opener-Policy", "same-origin")
     if response.headers.get("content-type", "").startswith("text/html"):
         h.setdefault("X-Frame-Options", "DENY")
         if not request.url.path.startswith(_CSP_EXEMPT_PREFIXES):
@@ -517,7 +560,7 @@ app.include_router(settings_router.router)
 app.include_router(sync_targets.router)
 
 
-@app.get("/api/health")
+@app.api_route("/api/health", methods=["GET", "HEAD"])
 async def health():
     return {"status": "ok"}
 
