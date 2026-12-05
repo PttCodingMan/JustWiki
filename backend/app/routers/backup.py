@@ -17,6 +17,7 @@ from app.auth import require_admin
 from app.config import settings
 from app.database import boot_db_context, close_db, get_db, init_db
 from app.services import auto_backup, git_backup
+from app.services.git_remote import RemoteConfigError
 
 router = APIRouter(prefix="/api/backup", tags=["backup"])
 
@@ -120,7 +121,7 @@ async def get_git_backup(user=Depends(require_admin)):
 async def update_git_backup(body: GitBackupUpdate, user=Depends(require_admin)):
     try:
         await git_backup.save_config(**body.model_dump(exclude_none=True))
-    except git_backup.GitBackupConfigError as exc:
+    except RemoteConfigError as exc:
         raise HTTPException(status_code=400, detail={"code": exc.code, "message": ""})
     return await git_backup.status()
 
@@ -131,7 +132,7 @@ async def run_git_backup(user=Depends(require_admin)):
         await git_backup.run_backup()
     except git_backup.GitBackupBusy:
         raise HTTPException(status_code=409, detail={"code": "backup_running", "message": ""})
-    except git_backup.GitBackupConfigError as exc:
+    except RemoteConfigError as exc:
         raise HTTPException(status_code=400, detail={"code": exc.code, "message": ""})
     except Exception as exc:
         raise HTTPException(

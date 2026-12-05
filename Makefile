@@ -65,7 +65,7 @@ docker-down:
 
 setup:
 	@echo "Setting up backend..."
-	cd backend && uv venv && source .venv/bin/activate && uv pip install -r requirements.txt -r requirements-dev.txt -e ../cli
+	cd backend && uv venv && source .venv/bin/activate && uv pip install -r requirements.txt -r requirements-dev.txt
 	@echo "Setting up frontend..."
 	cd frontend && npm install && npm install -D vitest jsdom @testing-library/react @testing-library/jest-dom @testing-library/dom
 	@echo "Creating .env..."

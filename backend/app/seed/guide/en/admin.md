@@ -128,7 +128,20 @@ After recreating the container, set the backup folder to `/backups` on the admin
 The repository contains password hashes, API token hashes and SSO secrets, so **keep it private**. The git backup's own access token is never written into it.
 :::
 
-To restore from git: clone the repository and run `python3 restore.py` in it, which writes `just-wiki-backup.zip`. Upload that file with "Restore from the web UI" below, then enter the access token again under Git backup.
+To restore from git: clone the repository and run `python3 restore.py` in it, which writes `just-wiki-backup.zip`. Upload that file with "Restore from the web UI" below, then enter the access token again under Git backup, and each sync target's token under Sync targets.
+
+**Sync targets**: push part of the wiki to git repositories on a schedule, for read-only mirror sites to read from. Under Admin → Backup & Restore → Sync targets, add a target and choose which pages it pushes: one page and the pages under it, or all public pages. Then enter the repository's HTTPS address, a branch and an access token. Each target pushes to its own repository and branch, and adds a commit only when something changed. The repository holds:
+
+- `<slug>.md`: one file per page, in the same format as the `jw` command-line client: title, parent and order in front matter, then the page's Markdown
+- `media/`: only the files those pages use
+- `diagrams/`: the draw.io diagrams those pages embed
+- `justwiki-sync.json`: the format version and which pages the target covers
+
+Pages with their own permissions are never pushed, and neither are the pages under them; the target lists them so you can see what was left out. Accounts, permissions, comments and history stay on this site.
+
+:::warning
+Anything pushed stays in the repository's history. If a page should not have gone out, for example one that was public and is now restricted, use **Rebuild history** on the target: the branch is replaced by a single commit with what is pushed now. Clones and forks made earlier keep the old content.
+:::
 
 **Back up from the web UI**: Admin → Backup & Restore → **Download Backup** gives you a `.zip` with the database and every media file.
 

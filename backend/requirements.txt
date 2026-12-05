@@ -19,3 +19,5 @@ ldap3>=2.9
 markdown-it-py[linkify]>=3.0
 mdit-py-plugins>=0.4
 mcp>=2.3
+# 同步目標的匯出器用 jw 的頁面檔格式（cli/justwiki_cli/page_file.py），格式只維護這一份
+-e ../cli

@@ -33,10 +33,11 @@ from app.spa import install_spa
 from app.mcp_server import MCP_PATH, mcp_endpoint, mcp_session_manager
 from app.services.auto_backup import backup_before_migrations, backup_loop
 from app.services.git_backup import git_backup_loop
+from app.services.sync_targets import sync_targets_loop
 from app.services.email_digest import digest_loop
 from app.services.page_review import review_reminder_loop
 from app.services import comment_events
-from app.routers import auth_router, oauth_router, drafts, pages, media, templates, search, tags, activity, bookmarks, versions, diagrams, users, comments, backup, export, imports, trash, notifications, watch, public, dashboard, acl, groups, tokens, reviews, thanks, digest, settings as settings_router
+from app.routers import auth_router, oauth_router, drafts, pages, media, templates, search, tags, activity, bookmarks, versions, diagrams, users, comments, backup, export, imports, trash, notifications, watch, public, dashboard, acl, groups, tokens, reviews, thanks, digest, sync_targets, settings as settings_router
 
 logger = logging.getLogger("justwiki")
 
@@ -286,6 +287,7 @@ async def lifespan(app: FastAPI):
         asyncio.create_task(digest_loop()),
         asyncio.create_task(backup_loop()),
         asyncio.create_task(git_backup_loop()),
+        asyncio.create_task(sync_targets_loop()),
     ]
     with end_comment_streams_on_exit():
         async with mcp_session_manager():
@@ -512,6 +514,7 @@ app.include_router(thanks.router)
 app.include_router(drafts.router)
 app.include_router(digest.router)
 app.include_router(settings_router.router)
+app.include_router(sync_targets.router)
 
 
 @app.get("/api/health")
