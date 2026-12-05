@@ -92,7 +92,7 @@ jobs:
         run: |
           cd backend
           uv venv
-          uv pip install -r requirements.txt -r requirements-dev.txt -e ../cli
+          uv pip install -r requirements.txt -r requirements-dev.txt
           
       - name: Run tests
         run: |

@@ -4,8 +4,13 @@ JustWiki follows [Semantic Versioning](https://semver.org/). See "Versioning" in
 
 ## Unreleased
 
+### Upgrading
+
+- One database migration adds the sync targets table and gives every draw.io diagram a key that stays the same across sites. It runs on startup, after the usual pre-upgrade backup.
+
 ### Added
 
+- Sync targets push part of the wiki to git repositories on a schedule, for read-only mirrors to read from. A target covers a page and the pages under it, or all public pages, and writes them as Markdown files in the `jw` format with the media and diagrams they use. Pages with their own permissions are never pushed. "Rebuild history" replaces the branch with a single commit when something should not have gone out. The access tokens are left out of git backups.
 - `jw`, a command-line client in `cli/` that keeps pages as Markdown files in a local folder. `jw pull` brings in edits made on the site and merges them with local ones; `jw push` sends local edits back and reports pages changed on the site in the meantime as conflicts. Commit the folder to git and docs can go through pull requests, with CI running `jw push` after each merge. The server is unchanged: `jw` uses the REST API with an API token.
 
 ## 1.1.0

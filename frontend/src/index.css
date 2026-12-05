@@ -2657,6 +2657,144 @@ mark {
 .git-token-remove:hover { color: var(--stamp); text-decoration: underline; text-underline-offset: 0.2em; }
 .git-token-remove:disabled { opacity: 0.5; }
 
+/* ── Sync targets ──
+   每個同步目標是帳本上的一列，同樣靠在朱色裝訂線上：左邊寫推哪些頁、推到哪裡，
+   右邊一枚章說明最新狀態。成功是 commit 短碼的朱印；失敗是同色的「推送失敗」；
+   還沒推過的章用虛線淡墨，像還沒蓋實的空白印框 */
+.sync-ledger,
+.sync-empty {
+  border-left: 1.5px solid color-mix(in oklab, var(--stamp) 70%, transparent);
+  margin-left: 0.25rem;
+}
+.sync-empty {
+  padding: 0.55rem 1rem;
+  font-size: 0.875rem;
+  color: var(--color-text-secondary);
+}
+.sync-row {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem 0.25rem 1.1rem 1rem;
+}
+.sync-row + .sync-row { border-top: 1px dashed var(--color-border); }
+/* 手機上章和按鈕緊跟在說明之後、提示之前；寬螢幕時章和按鈕靠右成一欄，提示只占左欄 */
+.sync-row-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "main" "side" "notes";
+  gap: 0.75rem;
+}
+@media (min-width: 640px) {
+  .sync-row-head {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "main side" "notes side";
+    column-gap: 2rem;
+  }
+}
+.sync-row-main { grid-area: main; min-width: 0; }
+.sync-notes { grid-area: notes; }
+.sync-name {
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+.sync-scope {
+  margin-top: 0.2rem;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--color-text);
+}
+.sync-where,
+.sync-when {
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+.sync-where { margin-top: 0.35rem; }
+.sync-when { font-variant-numeric: tabular-nums; }
+.sync-row-side {
+  grid-area: side;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+}
+@media (min-width: 640px) {
+  .sync-row-side { flex-direction: column; flex-wrap: nowrap; align-items: flex-end; align-self: start; }
+}
+.sync-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1rem; }
+.sync-edit {
+  /* 觸控目標至少 44px 高，用負邊界放大點擊範圍而不撐高按鈕列 */
+  padding: 0.75rem 0.25rem;
+  margin: -0.75rem -0.25rem;
+  font-size: 0.875rem;
+  color: var(--color-primary);
+}
+.sync-edit:hover { text-decoration: underline; text-underline-offset: 0.2em; }
+.sync-edit[aria-expanded="true"] { color: var(--color-text-secondary); }
+.sync-notes { display: grid; gap: 0.5rem; }
+.sync-notes:empty { display: none; }
+.sync-stamp { white-space: nowrap; }
+.sync-stamp-failed {
+  padding: 0.15rem 0.6rem;
+  background: color-mix(in oklab, var(--stamp) 9%, transparent);
+  font-size: 0.875rem;
+  letter-spacing: 0.04em;
+  /* 失敗的章蓋得歪一點，和成功的章一眼分開 */
+  transform: rotate(2deg);
+}
+.sync-stamp-none {
+  display: inline-flex;
+  padding: 0.15rem 0.6rem;
+  border: 1.5px dashed var(--color-border);
+  border-radius: 3px;
+  color: var(--color-text-secondary);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  transform: rotate(-3deg);
+}
+.sync-skipped {
+  display: flex;
+  flex-wrap: wrap;
+  margin-top: 0.15rem;
+  color: var(--color-text);
+}
+.sync-skipped > li:not(:last-child)::after { content: ", "; white-space: pre; }
+.sync-skipped:lang(zh) > li:not(:last-child)::after,
+.sync-skipped:lang(ja) > li:not(:last-child)::after { content: "、"; }
+/* 編輯中的那一列把表單攤開在自己底下，用淡紙色和其他列分開 */
+.sync-row.is-editing { background: color-mix(in oklab, var(--color-surface-hover) 55%, transparent); }
+.sync-form {
+  display: grid;
+  gap: 1.25rem;
+  padding: 1.1rem 1.1rem 1rem;
+  border: 1px solid var(--color-hairline);
+  border-radius: 0.75rem;
+  background: var(--color-surface);
+}
+.sync-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px dashed var(--color-border);
+}
+.sync-danger-link {
+  /* 觸控目標至少 44px 高，用負邊界放大點擊範圍而不撐高按鈕列 */
+  padding: 0.75rem 0.25rem;
+  margin: -0.75rem -0.25rem;
+  font-size: 0.8125rem;
+  color: var(--color-text-secondary);
+}
+.sync-danger-link:hover:not(:disabled) { color: var(--stamp); text-decoration: underline; text-underline-offset: 0.2em; }
+.sync-danger-link:disabled { opacity: 0.5; cursor: not-allowed; }
+
 /* ── Who is editing ──
    有人在寫的記號是一枚鋼筆尖，用標記連結的同一種灰綠墨色；筆尖的墨點緩慢亮暗，
    表示對方此刻還在寫。提示框沿用文章 callout 的左側墨線。 */

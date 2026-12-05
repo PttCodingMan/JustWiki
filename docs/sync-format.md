@@ -79,6 +79,24 @@ A file is changed locally when its title, parent or content hash differs from it
 - A conflict is written into the content as `<<<<<<< local` / `=======` / `>>>>>>> server` markers. A title or parent changed on both sides keeps the local value and adds a marker block showing both at the top of the content.
 - A page deleted on the server, or moved out of the subtree, has its file removed if it was unchanged. A changed file is kept and reported.
 
+## Exported repositories
+
+A sync target (Admin → Backup & Restore → Sync targets) pushes a scope of pages to a git repository for read-only mirrors. Its page files use the format above, so `jw` and mirrors read the same files. The repository has no `.jw/state.json`: versions belong to the source site.
+
+```
+justwiki-sync.json          {"format": 1, "scope": "subtree:<slug>"} or {"format": 1, "scope": "public"}
+.gitattributes              * -text, so checkouts keep the bytes of every file
+<slug>.md                   one file per exported page
+media/<filename>            files referenced by exported pages
+diagrams/<sync_key>.drawio  draw.io XML of diagrams embedded by exported pages
+```
+
+- The scope is a page and every page under it, or every public page. Pages with an ACL of their own, and the pages under them, are always left out.
+- `parent` is written only when the parent is exported too, so an exported page whose parent stays behind is a top-level page on the mirror.
+- `::drawio[<id>]` in page content is rewritten to `::drawio[<sync_key>]`. Diagram ids are per-site integers, so a mirror maps each key back to its own diagram.
+- Media are found through the pages' media references, and transclusions (`![[slug]]`) stay as written. A transcluded page outside the scope is a broken link on the mirror.
+- A commit is added only when the exported files change.
+
 ## Changing the format
 
 A change that an older `jw` would misread increases `format`. Adding a new read-only front matter key also counts, because format 1 rejects unknown keys.
