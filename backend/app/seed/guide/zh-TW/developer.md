@@ -115,6 +115,74 @@ curl -X PUT https://wiki.example.com/api/pages/aB3xK9pQ \
 
 接上 AI 工具、工具清單與安裝 skill 見 [[mcp|AI 工具（MCP）]]。
 
+## 命令列同步（jw）
+
+`jw` 把頁面存成電腦上一個資料夾裡的 Markdown 檔。你可以用任何編輯器或腳本修改，在 git 裡檢查改了什麼，再推回 wiki。它透過 API token 呼叫 REST API，能讀能改的範圍和你本人一樣。
+
+用 [uv](https://docs.astral.sh/uv/) 安裝，需要 Python 3.11 以上；合併兩邊的修改時會用到 git：
+
+```bash
+uv tool install "git+https://github.com/PttCodingMan/JustWiki#subdirectory=cli"
+```
+
+用兩個環境變數指定要連的 wiki，再 clone：
+
+```bash
+export JW_URL=https://wiki.example.com
+export JW_TOKEN=jwk_xxxxxxxx      # 讀寫權限的 token
+jw clone --subtree aB3xK9pQ docs  # 只拉這一頁和它底下的頁面
+cd docs
+```
+
+不加 `--subtree` 會拉下你讀得到的所有頁面。每頁存成 `<slug>.md`，標題和父頁寫在 front matter；`.jw/state.json` 記錄上次同步時每頁的版本。
+
+| 指令 | 作用 |
+|------|------|
+| `jw status` | 列出本機改過、站上改過，以及新增的頁面 |
+| `jw diff [檔案]` | 顯示上次同步後你在本機改了什麼 |
+| `jw pull` | 拉下站上的修改，和你的修改合併 |
+| `jw push` | 送出你的修改。這段期間站上也改過的頁面會列為衝突，不會覆蓋 |
+| `jw push --allow-delete` | 另外把你刪掉檔案的頁面移到垃圾桶 |
+| `jw open <檔案>` | 在瀏覽器開啟這一頁 |
+
+- 要新增頁面，就加一個 `.md` 檔，在 front matter 寫上 `title:` 和 `parent:`。`jw push` 建立頁面後，會把檔名改成新頁面的 slug。
+- 要搬移頁面，改它的 `parent`。排列順序和公開分享在網頁上設定，`jw` 會顯示但不會推送。
+- 用相對路徑連結的圖片，例如 `![](img/flow.png)`，push 時會自動上傳。
+- 兩邊改到同幾行時，`jw pull` 會在檔案裡寫入 `<<<<<<<` 衝突標記。留下你要的內容、刪掉標記後再 `jw push`。還有衝突沒解決時，`jw push` 和 `jw pull` 會以狀態碼 1 結束，腳本和 CI 會在這裡停下。
+- 用 `jw` 推送的修改也會通知關注這頁的人並觸發 webhook，跟在網頁上編輯一樣。
+
+### 用 git repo 管理文件
+
+把工作區連同 `.jw/state.json` 一起 commit，文件就能跟程式碼一樣走 pull request 流程。每次合併後執行 `jw push`，再把更新過的 `state.json` commit 回去。用 GitHub Actions 的話：
+
+```yaml
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+concurrency: wiki-sync
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uvx --from "git+https://github.com/PttCodingMan/JustWiki#subdirectory=cli" jw push
+        env:
+          JW_URL: https://wiki.example.com
+          JW_TOKEN: ${{ secrets.JW_TOKEN }}
+      - run: |
+          git config user.name "jw"
+          git config user.email "jw@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || (git commit -m "Record page versions after jw push" && git push)
+```
+
+如果上次同步後有人在網頁上改了其中某頁，這個 job 會在那一頁失敗，其他頁照常推送。這時在自己電腦上執行 `jw pull`，commit 合併結果，再開一個 pull request。
+
+檔案格式的說明在 repo 裡的 `docs/sync-format.md`。
+
 ## 這份導覽與線上 demo
 
 這份導覽是 JustWiki 內建的內容：新安裝的 wiki 會為每種介面語言各建立一棵導覽樹，原始 Markdown 放在 repo 的 `backend/app/seed/guide/`。不需要時，刪除該語言的導覽首頁，整棵樹就會一起移到回收桶。

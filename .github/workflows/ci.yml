@@ -67,6 +67,8 @@ jobs:
             backend:
               - *shared
               - 'backend/**'
+              # jw 的測試跑在後端測試裡，對真實的 app 收發
+              - 'cli/**'
             frontend:
               - *shared
               - 'frontend/**'
@@ -90,7 +92,7 @@ jobs:
         run: |
           cd backend
           uv venv
-          uv pip install -r requirements.txt -r requirements-dev.txt
+          uv pip install -r requirements.txt -r requirements-dev.txt -e ../cli
           
       - name: Run tests
         run: |

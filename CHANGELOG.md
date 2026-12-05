@@ -2,6 +2,12 @@
 
 JustWiki follows [Semantic Versioning](https://semver.org/). See "Versioning" in the README for what 1.x promises not to break.
 
+## Unreleased
+
+### Added
+
+- `jw`, a command-line client in `cli/` that keeps pages as Markdown files in a local folder. `jw pull` brings in edits made on the site and merges them with local ones; `jw push` sends local edits back and reports pages changed on the site in the meantime as conflicts. Commit the folder to git and docs can go through pull requests, with CI running `jw push` after each merge. The server is unchanged: `jw` uses the REST API with an API token.
+
 ## 1.1.0
 
 Upgrading from 1.0 needs only the new image: this release has no database migrations.

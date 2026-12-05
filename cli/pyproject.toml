@@ -1,0 +1,14 @@
+[project]
+name = "justwiki-cli"
+version = "0.1.0"
+description = "jw: sync JustWiki pages with a local folder of Markdown files"
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = ["httpx>=0.27"]
+
+[project.scripts]
+jw = "justwiki_cli.main:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
