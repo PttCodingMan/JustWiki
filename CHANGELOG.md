@@ -6,7 +6,8 @@ JustWiki follows [Semantic Versioning](https://semver.org/). See "Versioning" in
 
 ### Added
 
-- Inviting a user by email now gives the admin a one-time link to pass on, valid for 72 hours, on which the invitee sets a password. Invited accounts could only sign in through SSO before, so on a site without SSO they were stuck. **Setup link** in Admin → Users makes a new one for any account that has no password yet.
+- Inviting a user by email now gives the admin a one-time link to pass on, valid for 72 hours, on which the invitee sets a password. Invited accounts could only sign in through SSO before, so on a site without SSO they were stuck. **Setup link** in Admin → Users makes a new one for an invited account nobody has signed in to yet, and cancels the earlier ones. Links aren't offered while LDAP is enabled.
+- Deleting a user now also ends their sessions and API tokens, so restoring the account doesn't bring them back.
 
 ## 1.2.0
 

@@ -252,10 +252,14 @@ async def list_users(
     rows = await db.execute_fetchall(
         f"""SELECT id, username, original_username, role, email, email_trusted,
                    is_active, deleted_at, created_at,
-                   password_hash != ? AS has_password
+                   password_hash != ? AS has_password,
+                   (? AND password_hash = ? AND NOT EXISTS (
+                       SELECT 1 FROM auth_identities a WHERE a.user_id = users.id
+                   )) AS can_setup_link
             FROM users {where}
             ORDER BY id LIMIT ? OFFSET ?""",
-        (DISABLED_PASSWORD_HASH, per_page, offset),
+        (DISABLED_PASSWORD_HASH, 1 if password_setup.enabled() else 0, DISABLED_PASSWORD_HASH,
+         per_page, offset),
     )
     return {
         "users": [dict(r) for r in rows],
@@ -373,18 +377,25 @@ async def invite_user(body: UserInvite, user=Depends(require_admin)):
 
 @router.post("/{user_id}/setup-link")
 async def new_setup_link(user_id: int, user=Depends(require_admin)):
-    """Issue a fresh one-time setup link for an account that has no password
-    yet (invited, or SSO/LDAP-only), e.g. after the first one expired."""
+    """Issue a fresh one-time setup link for an invited account nobody has
+    claimed yet, e.g. after the first one expired or went to the wrong
+    person. Every earlier link for the account stops working."""
     db = await get_db()
     await fetch_one_or_404(
         db, "SELECT id FROM users WHERE id = ? AND deleted_at IS NULL",
         (user_id,), "User not found"
     )
+    if not password_setup.enabled():
+        raise HTTPException(
+            status_code=400,
+            detail="Setup links are off while LDAP is enabled: the person signs in with LDAP",
+        )
     link = await password_setup.issue(db, user_id)
     if link is None:
         raise HTTPException(
             status_code=400,
-            detail="Setup links are only for active accounts that have no password yet",
+            detail="Setup links are only for active accounts that have no password "
+                   "and have not signed in through SSO or LDAP yet",
         )
     return link
 
@@ -506,6 +517,9 @@ async def delete_user(user_id: int, user=Depends(require_admin)):
         await db.execute(
             "DELETE FROM auth_identities WHERE user_id = ?", (user_id,),
         )
+        # End the account's sessions, API tokens and setup links; a restore
+        # must not bring them back.
+        await revoke_sessions(db, user_id)
 
 
 @router.post("/{user_id}/restore")

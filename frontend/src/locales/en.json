@@ -470,7 +470,7 @@
       "setupLink": "Setup link",
       "setupLinkTitle": "Make a one-time link this user can set a password with",
       "setupLinkFor": "One-time setup link for {{username}}",
-      "setupLinkHint": "Send this to the user privately: whoever opens it can set the password. It works once and expires {{expires}}.",
+      "setupLinkHint": "Send this to the user privately: whoever opens it can set the password. It works once, expires {{expires}}, and stops working if you make a new link or the user signs in with SSO.",
       "setupLinkCopy": "Copy",
       "setupLinkCopied": "Copied!",
       "setupLinkClose": "Close",

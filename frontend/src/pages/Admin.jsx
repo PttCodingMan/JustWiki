@@ -1879,7 +1879,7 @@ function UsersSection() {
                       {t('admin.users.confirmEmail')}
                     </button>
                   )}
-                  {!inactive && !isTrue(u.has_password) && (
+                  {!inactive && isTrue(u.can_setup_link) && (
                     <button onClick={() => handleSetupLink(u)} title={t('admin.users.setupLinkTitle')} className={LINK_BTN}>
                       {t('admin.users.setupLink')}
                     </button>

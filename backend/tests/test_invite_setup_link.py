@@ -158,7 +158,9 @@ async def test_user_list_reports_has_password(admin_client, auth_user):
             break
         page += 1
     assert by_id[body["id"]]["has_password"] == 0
+    assert by_id[body["id"]]["can_setup_link"] == 1
     assert by_id[auth_user["user"]["id"]]["has_password"] == 1
+    assert by_id[auth_user["user"]["id"]]["can_setup_link"] == 0
 
 
 @pytest.mark.asyncio
@@ -185,3 +187,54 @@ async def test_bad_links_are_refused_before_any_password_hashing(admin_client, c
     for tok in ("garbage", expired, token):  # junk, expired, already used
         res = await client.post("/api/auth/setup-password", json={"token": tok, "password": "s3cret-pass"})
         assert res.status_code == 400
+
+
+async def _setup(client, token, password="s3cret-pass"):
+    return await client.post("/api/auth/setup-password", json={"token": token, "password": password})
+
+
+@pytest.mark.asyncio
+async def test_delete_then_restore_does_not_revive_the_link(admin_client, client):
+    body = await _invite(admin_client)
+    token = _token(body)
+    assert (await admin_client.delete(f"/api/users/{body['id']}")).status_code in (200, 204)
+    assert (await _setup(client, token)).status_code == 400
+    assert (await admin_client.post(f"/api/users/{body['id']}/restore", json={})).status_code == 200
+    assert (await _setup(client, token)).status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_new_link_revokes_earlier_ones(admin_client, client):
+    body = await _invite(admin_client)
+    first = _token(body)
+    second = _token((await admin_client.post(f"/api/users/{body['id']}/setup-link")).json())
+    assert (await _setup(client, first)).status_code == 400
+    assert (await _setup(client, second)).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_sso_claim_revokes_links_and_blocks_new_ones(admin_client, client, db):
+    body = await _invite(admin_client)
+    token = _token(body)
+    await db.execute(
+        "INSERT INTO auth_identities (user_id, provider, subject, email) VALUES (?, 'oidc:test', ?, ?)",
+        (body["id"], f"sub-{body['id']}", body["email"]),
+    )
+    await db.commit()
+    assert (await _setup(client, token)).status_code == 400
+    res = await admin_client.post(f"/api/users/{body['id']}/setup-link")
+    assert res.status_code == 400
+    assert "signed in through SSO or LDAP" in res.json()["detail"]
+
+
+@pytest.mark.asyncio
+async def test_no_setup_links_while_ldap_is_enabled(admin_client, client, monkeypatch):
+    body = await _invite(admin_client)
+    token = _token(body)
+    monkeypatch.setattr(settings, "LDAP_ENABLED", True)
+    assert (await _setup(client, token)).status_code == 400
+    invited = await _invite(admin_client)
+    assert "setup_path" not in invited
+    res = await admin_client.post(f"/api/users/{invited['id']}/setup-link")
+    assert res.status_code == 400
+    assert "LDAP" in res.json()["detail"]

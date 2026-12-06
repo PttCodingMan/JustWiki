@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import api from '../api/client'
 import useSettings from '../store/useSettings'
@@ -8,9 +8,8 @@ import { BTN, INPUT, errDetail } from '../lib/ui'
 
 // The token sits in the URL fragment (`#token=…`) so it never reaches server
 // logs or a Referer header.
-function tokenFromHash() {
-  const hash = typeof window !== 'undefined' ? window.location.hash : ''
-  return new URLSearchParams(hash.replace(/^#/, '')).get('token') || ''
+function tokenFromHash(hash) {
+  return new URLSearchParams((hash || '').replace(/^#/, '')).get('token') || ''
 }
 
 // Landing page for the one-time link an admin hands to an invited user, who
@@ -18,10 +17,17 @@ function tokenFromHash() {
 export default function SetupPassword() {
   const { t } = useTranslation()
   const siteName = useSettings((s) => s.site_name)
-  const [token] = useState(tokenFromHash)
+  const location = useLocation()
+  const navigate = useNavigate()
+  // Read on every render, not once at mount: pasting a newer link into the
+  // same tab changes only the fragment and doesn't remount the page.
+  const token = tokenFromHash(location.hash)
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
-  const [error, setError] = useState('')
+  // Kept with the token it was for, so pasting a new link clears it.
+  const [failure, setFailure] = useState(null)
+  const error = failure && failure.token === token ? failure.message : ''
+  const setError = (message) => setFailure(message ? { token, message } : null)
   const [busy, setBusy] = useState(false)
   const [username, setUsername] = useState(null)
 
@@ -37,7 +43,7 @@ export default function SetupPassword() {
       const res = await api.post('/auth/setup-password', { token, password })
       setUsername(res.data.username)
       // The token is spent; drop it from the address bar and history.
-      window.history.replaceState(null, '', window.location.pathname)
+      navigate(location.pathname, { replace: true })
     } catch (err) {
       setError(errDetail(err, t('setupPassword.failed')))
     } finally {
@@ -50,8 +56,8 @@ export default function SetupPassword() {
       <div className="w-full max-w-md bg-surface rounded-2xl shadow-sm border border-hairline p-6 sm:p-8 space-y-4">
         <p className="text-xs uppercase tracking-wider text-text-secondary">{siteName}</p>
         <h1 className="page-title">{t('setupPassword.title')}</h1>
-        {!token && <p className="text-sm text-text">{t('setupPassword.invalid')}</p>}
-        {token && username !== null && (
+        {!token && username === null && <p className="text-sm text-text">{t('setupPassword.invalid')}</p>}
+        {username !== null && (
           <>
             <p className="text-sm text-text">{t('setupPassword.done', { username })}</p>
             <Link to="/login" className={`inline-block ${BTN}`}>{t('setupPassword.signIn')}</Link>

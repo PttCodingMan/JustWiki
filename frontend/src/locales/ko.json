@@ -461,7 +461,7 @@
       "setupLink": "설정 링크",
       "setupLinkTitle": "이 사용자가 비밀번호를 설정할 수 있는 일회용 링크 만들기",
       "setupLinkFor": "{{username}}의 일회용 설정 링크",
-      "setupLinkHint": "본인에게만 따로 보내세요. 링크를 여는 사람은 누구나 비밀번호를 설정할 수 있습니다. 한 번만 쓸 수 있고 {{expires}}에 만료됩니다.",
+      "setupLinkHint": "본인에게만 따로 보내세요. 링크를 여는 사람은 누구나 비밀번호를 설정할 수 있습니다. 한 번만 쓸 수 있고 {{expires}}에 만료되며, 새 링크를 만들거나 사용자가 SSO로 로그인하면 더 이상 쓸 수 없습니다.",
       "setupLinkCopy": "복사",
       "setupLinkCopied": "복사했습니다!",
       "setupLinkClose": "닫기",

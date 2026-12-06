@@ -461,7 +461,7 @@
       "setupLink": "設密碼連結",
       "setupLinkTitle": "產生一次性連結，讓這位使用者設定密碼",
       "setupLinkFor": "{{username}} 的一次性設密碼連結",
-      "setupLinkHint": "請私下傳給對方：任何打開連結的人都能設定這個帳號的密碼。連結只能用一次，於 {{expires}} 失效。",
+      "setupLinkHint": "請私下傳給對方：任何打開連結的人都能設定這個帳號的密碼。連結只能用一次，於 {{expires}} 失效；重新產生連結或對方改用 SSO 登入後，舊連結也會失效。",
       "setupLinkCopy": "複製",
       "setupLinkCopied": "已複製！",
       "setupLinkClose": "關閉",

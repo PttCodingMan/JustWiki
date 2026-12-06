@@ -98,9 +98,9 @@ afterEach(() => {
 
 describe('Users', () => {
   const users = [
-    { id: 1, username: 'alice', role: 'editor', is_active: 1, email: 'alice@x.test', email_trusted: 0, has_password: 1, created_at: '2026-01-02T00:00:00Z' },
+    { id: 1, username: 'alice', role: 'editor', is_active: 1, email: 'alice@x.test', email_trusted: 0, has_password: 1, can_setup_link: 0, created_at: '2026-01-02T00:00:00Z' },
     { id: 2, username: 'bob smith', role: 'viewer', is_active: 0, created_at: null },
-    { id: 3, username: 'carol', role: 'admin', is_active: true, email: 'carol@x.test', email_trusted: 1, has_password: 0, created_at: '2026-02-03T00:00:00Z' },
+    { id: 3, username: 'carol', role: 'admin', is_active: true, email: 'carol@x.test', email_trusted: 1, has_password: 0, can_setup_link: 1, created_at: '2026-02-03T00:00:00Z' },
   ]
   const deleted = [
     { id: 9, original_username: 'dave', display_name: 'Dave D', role: 'editor', deleted_at: '2026-03-04T05:06:07Z' },

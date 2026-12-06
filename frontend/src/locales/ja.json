@@ -461,7 +461,7 @@
       "setupLink": "設定リンク",
       "setupLinkTitle": "このユーザーがパスワードを設定できるワンタイムリンクを作成",
       "setupLinkFor": "{{username}} のワンタイム設定リンク",
-      "setupLinkHint": "本人にだけ送ってください。リンクを開いた人は誰でもパスワードを設定できます。使えるのは 1 回だけで、{{expires}} に失効します。",
+      "setupLinkHint": "本人にだけ送ってください。リンクを開いた人は誰でもパスワードを設定できます。使えるのは 1 回だけで、{{expires}} に失効します。新しいリンクを作成するか、本人が SSO でサインインすると使えなくなります。",
       "setupLinkCopy": "コピー",
       "setupLinkCopied": "コピーしました！",
       "setupLinkClose": "閉じる",
