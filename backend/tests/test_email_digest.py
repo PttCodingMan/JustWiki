@@ -248,6 +248,7 @@ async def test_digest_needs_an_email_address(db, smtp):
     async with _client_for(uid, "dg-noemail") as c:
         res = await c.put("/api/auth/profile", json={"digest_frequency": "daily", "digest_language": "en"})
     assert res.status_code == 400
+    assert "need an email address" in res.json()["detail"]
 
 
 async def test_digest_needs_smtp(db, monkeypatch):
@@ -256,6 +257,32 @@ async def test_digest_needs_smtp(db, monkeypatch):
     async with _client_for(uid, "dg-nosmtp") as c:
         res = await c.put("/api/auth/profile", json={"digest_frequency": "daily", "digest_language": "en"})
     assert res.status_code == 400
+    assert "no SMTP settings" in res.json()["detail"]
+
+
+async def test_resent_digest_frequency_does_not_block_other_fields(db, smtp, monkeypatch):
+    """A client re-sending the whole profile keeps working after SMTP goes away."""
+    uid = await _subscribe(db, "dg-resend")
+    monkeypatch.setattr(settings, "SMTP_HOST", "")
+    async with _client_for(uid, "dg-resend") as c:
+        current = (await c.get("/api/auth/profile")).json()["digest_frequency"]
+        assert current != "off"
+        res = await c.put(
+            "/api/auth/profile",
+            json={"display_name": "Renamed", "bio": "hi", "digest_frequency": current, "digest_language": "en"},
+        )
+    assert res.status_code == 200
+    assert res.json()["display_name"] == "Renamed"
+    assert res.json()["digest_frequency"] == current
+
+
+async def test_off_and_unchanged_frequency_pass_without_email_or_smtp(db, monkeypatch):
+    monkeypatch.setattr(settings, "SMTP_HOST", "")
+    uid = await _make_user(db, "dg-offonly")
+    async with _client_for(uid, "dg-offonly") as c:
+        res = await c.put("/api/auth/profile", json={"display_name": "Off", "digest_frequency": "off"})
+    assert res.status_code == 200
+    assert res.json()["display_name"] == "Off"
 
 
 async def test_clearing_the_email_turns_the_digest_off(db, smtp):
