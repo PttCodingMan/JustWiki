@@ -6,6 +6,8 @@ JustWiki follows [Semantic Versioning](https://semver.org/). See "Versioning" in
 
 ### Added
 
+- `POST /api/pages` accepts `is_public`, so a page can be created already shared publicly. It needs the same `manage` permission as turning sharing on later.
+
 
 ### Fixed
 
