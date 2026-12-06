@@ -752,6 +752,7 @@ class _Converter:
         self.max_asset_bytes = max_asset_bytes
         self.warnings: list[dict] = []
         self.warnings_truncated = 0
+        self.too_large = 0  # documents skipped for exceeding MAX_DOC_BYTES
         # Obsidian (unless "Strict line breaks" is on) and HackMD render a
         # single newline as a line break; plain Markdown follows CommonMark.
         self.soft_breaks = flavor in ("hackmd", "notion") or (
@@ -813,6 +814,7 @@ class _Converter:
             data = self.source.read(self.read_path.get(path, path), MAX_DOC_BYTES)
             if data is None:
                 self.warn(path, "Skipped: file is larger than 10 MB")
+                self.too_large += 1
                 del self.docs[path]
                 continue
             data = data.removeprefix(b"\xef\xbb\xbf")
@@ -1318,6 +1320,13 @@ class _Converter:
                             " AsciiDoc is not supported)")
         self.load_docs()
         if not self.docs:
+            if self.too_large:
+                # Everything was skipped for size: say so rather than claim
+                # the upload had no Markdown at all.
+                raise ImportFailed(
+                    "Every Markdown file in the upload is larger than 10 MB, "
+                    "the limit for a single page"
+                )
             raise ImportFailed("No Markdown (.md) files found in the upload")
         self.plan_tree()
         self.folder_pages = {k[4:].lower(): k for k in self.pages if k.startswith("dir:")}
