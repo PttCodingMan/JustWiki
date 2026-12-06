@@ -2,7 +2,7 @@
 // as an old URL kept from an imported wiki, is answered by the server.
 // Mirrored by RESERVED_SEGMENTS in backend/app/services/page_redirect.py.
 export const APP_ROUTE_SEGMENTS = new Set([
-  '', 'login', 'public', 'unsubscribe', 'new', 'search', 'activity', 'graph',
+  '', 'login', 'public', 'unsubscribe', 'setup-password', 'new', 'search', 'activity', 'graph',
   'admin', 'dashboard', 'profile', 'u', 'trash', 'reviews', 'page',
 ])
 

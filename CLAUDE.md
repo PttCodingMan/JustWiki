@@ -42,6 +42,7 @@ cd frontend && npm test -- src/path/to/file.test.jsx
   - **Cookie session** (web UI): JWT in httpOnly `token` cookie, bcrypt passwords, rate-limited login. `auth.revoke_sessions` bumps `users.session_gen` and revokes the user's API tokens; JWTs carry the generation (`gen`) and the username they were minted for, and either mismatching rejects them (password change, admin reset, deactivation; the username check covers ids reused after a restore). Duplicate `token` cookies are refused. The cookie only ever carries a JWT — `jwk_` API tokens are accepted from the `Authorization` header only
   - **Bearer API token** (`Authorization: Bearer jwk_…`): hashed SHA-256 on store, plaintext returned once at creation, revocable; managed via `routers/tokens.py`. `scope` is `read` or `write`; `get_current_user` rejects non-GET/HEAD/OPTIONS requests from `read` tokens
   - **SSO**: OIDC (Google/GitHub/generic, PKCE, authlib state stored in signed session cookie) via `routers/oauth_router.py` + `services/oidc.py`; LDAP via `services/ldap_auth.py`; invitation-only mode gates first-time signup. SSO links to an existing account by email only when `users.email_trusted=1` (set by admin/invite/LDAP; a self-edited profile email clears it)
+  - **Setup links**: `services/password_setup.py` — an invite (or `POST /api/users/{id}/setup-link`, admin) returns a one-time `setup_path` (`/setup-password#token=…`) for an unclaimed account (no password, no SSO/LDAP identity); `POST /api/auth/setup-password` sets the first password. The token is a JWT with its own audience and a key derived from SECRET_KEY, bound to the user's `session_gen`, which issuing a link bumps (so only the newest works), as do reset, deactivation and delete. Valid 72 h, single-use, and off while `LDAP_ENABLED`
   - **CSRF**: origin/referer check in `main.py` for mutating cookie-auth requests; Bearer-token and login/logout paths are exempt
   - **Startup / headers**: `main._check_security` + `_enforce_admin_password` refuse to boot an exposed instance (Docker image sets `RUNNING_IN_DOCKER`) with a default SECRET_KEY or admin password. `security_headers` middleware adds CSP (SPA HTML only), `X-Frame-Options`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`, HSTS when cookies are secure — new frontend features that load third-party scripts/frames/fonts must update `_CSP`
 - **Config**: `config.py` — Pydantic Settings reading from `.env`
@@ -97,7 +98,7 @@ All endpoints under `/api/`. Vite dev server proxies `/api` to `localhost:8000`.
 - Permission check: `GET /api/pages/{slug}/my-permission` → `{permission: 'admin'|'write'|'read'|'none'}`
 - Search: `/api/search?q=...&tag=...` (`q` or `tag` required; a tag alone lists every readable page with that tag)
 - Media upload: `POST /api/media/upload` (20MB limit)
-- Auth: `/api/auth/login`, `/api/auth/me`
+- Auth: `/api/auth/login`, `/api/auth/me`, `/api/auth/setup-password` (first password from an admin-issued one-time link)
 - API tokens: `GET/POST/DELETE /api/auth/tokens` — personal Bearer tokens (plaintext returned only on create)
 - SSO: `GET /api/auth/providers`, `GET /api/auth/oauth/{provider}/login`, `GET /api/auth/oauth/{provider}/callback`
 - ACL: `/api/acl/pages/{page_id}` (GET/PUT page-level access rules)

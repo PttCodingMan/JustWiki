@@ -64,7 +64,7 @@
 | OIDC SSO | Google、GitHub，以及任何標準 OIDC 服務（Keycloak、Authentik、Okta、Auth0…），採 PKCE |
 | LDAP / AD | 綁定企業目錄，自動對應 email 與顯示名稱，可同步群組 |
 
-SSO 預設是 **邀請制**：管理員在 **管理 → 使用者 → 邀請 (SSO)** 先用 email 建立帳號，對方用 SSO 登入時以 email 配對。也可以設定成首次登入自動建立帳號，並以 email 白名單、網域或群組限制誰能登入。設定方式見 [[admin|管理員指南]]。
+SSO 預設是 **邀請制**：管理員在 **管理 → 使用者 → 以 Email 邀請** 先用 email 建立帳號，對方用 SSO 登入時以 email 配對。也可以設定成首次登入自動建立帳號，並以 email 白名單、網域或群組限制誰能登入。設定方式見 [[admin|管理員指南]]。
 
 ## 個人設定
 

@@ -22,7 +22,7 @@ Leave a field blank to restore the built-in default.
 ## Users
 
 - **+ Add User** — create a local account with a role (admin / editor / viewer; see [[permissions|Permissions & Accounts]])
-- **Invite (SSO)** — pre-create an account by email; it's matched when that person signs in with Google / GitHub / company SSO
+- **Invite by email** — pre-create an account by email; it's matched when that person signs in with Google / GitHub / company SSO. No email is sent: you also get a one-time link to pass on, valid for 72 hours, on which they can set a password instead. **Setup link** on a user who hasn't signed in yet makes a new one and cancels the earlier links. No links are offered while LDAP is enabled
 - **Deactivate** — signs the user out and blocks sign-in; their pages and history stay, and they can be reactivated
 - **Delete** — deleted accounts are listed under the "Deleted" tab
 - Resetting a password or deactivating an account signs that user out everywhere
