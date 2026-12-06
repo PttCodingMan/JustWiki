@@ -8,7 +8,6 @@ JustWiki follows [Semantic Versioning](https://semver.org/). See "Versioning" in
 
 - `POST /api/pages` accepts `is_public`, so a page can be created already shared publicly. It needs the same `manage` permission as turning sharing on later.
 
-
 ### Fixed
 
 - Importing a Markdown file over the 10 MB per-page limit, or an archive whose only Markdown files are over it, now says the files are too large instead of reporting that the upload has no Markdown.
