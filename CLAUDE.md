@@ -82,7 +82,7 @@ Schema auto-migrates on startup — DDL lives in `database.py`, versioned migrat
 
 ### Optimistic locking on page edits
 
-`PUT /api/pages/{slug}` **requires a `base_version`** in the body whenever `content` or `title` changes. If it doesn't match the current `pages.version`, the server returns **409** with `{"error": "base_version_stale" | "base_version_required", "your_version": …, "current_version": …}` so clients can resolve the conflict rather than silently clobbering a concurrent edit. New clients must send `base_version` — don't add a fallback.
+`PUT /api/pages/{slug}` **requires a `base_version`** in the body whenever `content` or `title` changes. Without it the server returns **400** with `{"detail": {"error": "base_version_required", "current_version": …}}`. If it doesn't match the current `pages.version`, the server returns **409** with `{"detail": {"error": "conflict", "your_version": …, "current_version": …}}` so clients can resolve the conflict rather than silently clobbering a concurrent edit. New clients must send `base_version` — don't add a fallback.
 
 ### Wikilinks
 
