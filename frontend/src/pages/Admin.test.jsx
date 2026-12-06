@@ -44,6 +44,7 @@ const GET_DEFAULTS = {
   '/pages/tree': [],
   '/backup/auto': autoBackupStatus(),
   '/backup/git': gitBackupStatus(),
+  '/sync-targets': [],
 }
 
 function gitBackupStatus(overrides = {}) {
@@ -898,6 +899,224 @@ describe('Git backup', () => {
     const items = within(steps).getAllByRole('listitem')
     expect(items).toHaveLength(3)
     expect(items[1]).toHaveTextContent('python3 restore.py')
+  })
+})
+
+describe('Sync targets', () => {
+  const COMMIT = '9c1e4f2ab3d4e5f60718293a4b5c6d7e8f901234'
+  const target = (overrides = {}) => ({
+    id: 1,
+    name: 'Docs mirror',
+    remote: 'https://github.com/team/docs-mirror.git',
+    branch: 'main',
+    scope_kind: 'subtree',
+    scope_slug: 'aB3xK9pQ',
+    scope_title: 'Product docs',
+    interval_hours: 24,
+    enabled: true,
+    token_set: true,
+    warnings: [],
+    running: false,
+    last_success_at: null,
+    last_commit: null,
+    error: null,
+    exported_count: 5,
+    skipped: [],
+    ...overrides,
+  })
+  const sync = async () => within(await screen.findByRole('region', { name: 'Sync targets' }))
+  const row = async (name) => within((await sync()).getByRole('listitem', { name }))
+
+  it('invites adding the first target', async () => {
+    await renderAdmin()
+    const el = await sync()
+    expect(el.getByText('No sync targets yet. Add one to choose which pages go to which repository.')).toBeInTheDocument()
+  })
+
+  it('lists each target with its pages, repository and last push', async () => {
+    getRoutes['/sync-targets'] = [
+      target({ last_commit: COMMIT, last_success_at: '2026-12-02T03:00:00+00:00' }),
+      target({
+        id: 2, name: 'Handbook', scope_kind: 'public', scope_slug: null, scope_title: null,
+        remote: 'http://gitea.lan/team/handbook.git', branch: 'mirror', enabled: false,
+        exported_count: 1, warnings: ['insecure_remote'],
+        error: { at: '2026-12-02T03:00:00+00:00', message: 'Authentication failed' },
+        skipped: [{ slug: 'x1', title: 'Salaries' }, { slug: 'x2', title: 'HR rules' }],
+      }),
+    ]
+    await renderAdmin()
+
+    const docs = await row('Docs mirror')
+    expect(docs.getByText('“Product docs” and the pages under it, 5 pages')).toBeInTheDocument()
+    expect(docs.getByText('github.com/team/docs-mirror.git')).toBeInTheDocument()
+    expect(docs.getByText('9c1e4f2')).toHaveAttribute('title', COMMIT)
+    expect(docs.getByText(/Every 24 hours, last pushed/)).toBeInTheDocument()
+
+    const handbook = await row('Handbook')
+    expect(handbook.getByText('All public pages, 1 page')).toBeInTheDocument()
+    expect(handbook.getByText('Failed')).toBeInTheDocument()
+    expect(handbook.getByText('Only when pushed by hand, never pushed')).toBeInTheDocument()
+    expect(handbook.getByText(/The last push failed .*: Authentication failed/)).toBeInTheDocument()
+    expect(handbook.getByText(/sent unencrypted/)).toBeInTheDocument()
+    expect(handbook.getByText('2 pages have their own permissions and are not pushed:')).toBeInTheDocument()
+    expect(handbook.getByText('Salaries')).toBeInTheDocument()
+  })
+
+  it('adds a target for the public pages', async () => {
+    api.post.mockResolvedValue({ data: target({ id: 7, name: 'Public site', scope_kind: 'public', scope_title: null }) })
+    await renderAdmin()
+    const el = await sync()
+    fireEvent.click(el.getByRole('button', { name: 'Add sync target' }))
+    const form = within(el.getByRole('form', { name: 'New sync target' }))
+    fireEvent.change(form.getByRole('textbox', { name: 'Name' }), { target: { value: ' Public site ' } })
+    fireEvent.click(form.getByRole('radio', { name: 'All public pages' }))
+    fireEvent.change(form.getByRole('textbox', { name: 'Repository URL' }), {
+      target: { value: 'https://github.com/team/public.git' },
+    })
+    fireEvent.change(form.getByLabelText('Access token'), { target: { value: 'ghp_secret' } })
+    fireEvent.click(form.getByRole('button', { name: 'Save sync target' }))
+
+    expect(await el.findByText('Sync target added')).toBeInTheDocument()
+    expect(api.post).toHaveBeenCalledWith('/sync-targets', {
+      name: 'Public site',
+      scope_kind: 'public',
+      scope_slug: null,
+      remote: 'https://github.com/team/public.git',
+      branch: 'main',
+      token: 'ghp_secret',
+      enabled: false,
+      interval_hours: 24,
+    })
+    expect(el.getByRole('listitem', { name: 'Public site' })).toBeInTheDocument()
+    expect(el.queryByRole('form', { name: 'New sync target' })).not.toBeInTheDocument()
+  })
+
+  it('picks the starting page from the page tree', async () => {
+    usePages.setState({ tree: [{ slug: 'root1', title: 'Product docs', children: [{ slug: 'kid1', title: 'Install', children: [] }] }] })
+    getRoutes['/pages/tree'] = usePages.getState().tree
+    api.post.mockResolvedValue({ data: target({ id: 9, name: 'Install docs', scope_slug: 'kid1', scope_title: 'Install' }) })
+    await renderAdmin()
+    const el = await sync()
+    fireEvent.click(el.getByRole('button', { name: 'Add sync target' }))
+    const form = within(el.getByRole('form', { name: 'New sync target' }))
+    const page = form.getByRole('combobox', { name: 'Starting page' })
+    expect(within(page).getAllByRole('option').map((o) => o.value)).toEqual(['', 'root1', 'kid1'])
+    fireEvent.change(form.getByRole('textbox', { name: 'Name' }), { target: { value: 'Install docs' } })
+    fireEvent.change(page, { target: { value: 'kid1' } })
+    fireEvent.change(form.getByRole('textbox', { name: 'Repository URL' }), { target: { value: 'https://x.org/a.git' } })
+    fireEvent.click(form.getByRole('button', { name: 'Save sync target' }))
+
+    await waitFor(() => expect(api.post).toHaveBeenCalled())
+    expect(api.post.mock.calls[0][1]).toMatchObject({ scope_kind: 'subtree', scope_slug: 'kid1' })
+    expect(api.post.mock.calls[0][1]).not.toHaveProperty('token')
+  })
+
+  it('edits a target and keeps the saved token when left blank', async () => {
+    getRoutes['/sync-targets'] = [target()]
+    api.put.mockResolvedValue({ data: target({ interval_hours: 6 }) })
+    await renderAdmin()
+    fireEvent.click((await row('Docs mirror')).getByRole('button', { name: 'Edit' }))
+    const form = within((await sync()).getByRole('form', { name: 'Edit Docs mirror' }))
+    expect(form.getByLabelText('Access token')).toHaveAttribute('placeholder', 'Saved. Leave blank to keep it.')
+    fireEvent.change(form.getByRole('spinbutton', { name: 'Hours between pushes' }), { target: { value: '6' } })
+    fireEvent.click(form.getByRole('button', { name: 'Save sync target' }))
+
+    expect(await (await sync()).findByText('Sync target saved')).toBeInTheDocument()
+    expect(api.put).toHaveBeenCalledWith('/sync-targets/1', expect.objectContaining({ interval_hours: 6 }))
+    expect(api.put.mock.calls[0][1]).not.toHaveProperty('token')
+    expect((await row('Docs mirror')).getByText(/Every 6 hours/)).toBeInTheDocument()
+  })
+
+  it.each([
+    ['remote_invalid', 'Repository URL', /Use an http:\/\/ or https:\/\/ address/],
+    ['branch_invalid', 'Branch', 'Not a valid branch name.'],
+    ['name_required', 'Name', 'Give the target a name.'],
+    ['target_exists', 'Branch', 'Another target already pushes to this branch of this repository.'],
+  ])('ties a refused %s to its field', async (code, field, message) => {
+    api.post.mockRejectedValue(apiError({ code, message: '' }, code === 'target_exists' ? 409 : 400))
+    await renderAdmin()
+    const el = await sync()
+    fireEvent.click(el.getByRole('button', { name: 'Add sync target' }))
+    const form = within(el.getByRole('form', { name: 'New sync target' }))
+    fireEvent.click(form.getByRole('radio', { name: 'All public pages' }))
+    fireEvent.click(form.getByRole('button', { name: 'Save sync target' }))
+
+    const error = await form.findByText(message)
+    const input = form.getByRole('textbox', { name: field })
+    expect(input).toHaveAttribute('aria-invalid', 'true')
+    expect(input.getAttribute('aria-describedby')).toContain(error.id)
+  })
+
+  it('pushes now and stamps the new commit', async () => {
+    getRoutes['/sync-targets'] = [target()]
+    let resolve
+    api.post.mockImplementation((url) => (url === '/sync-targets/1/run'
+      ? new Promise((r) => { resolve = r })
+      : Promise.resolve({ data: {} })))
+    await renderAdmin()
+    fireEvent.click((await row('Docs mirror')).getByRole('button', { name: 'Push now' }))
+    expect(await (await row('Docs mirror')).findByRole('button', { name: 'Pushing...' })).toBeDisabled()
+
+    resolve({ data: target({ last_commit: COMMIT, last_success_at: '2026-12-02T03:00:00+00:00' }) })
+
+    const docs = await row('Docs mirror')
+    expect(await docs.findByText('Pushed')).toBeInTheDocument()
+    expect(docs.getByText('9c1e4f2')).toHaveAttribute('title', COMMIT)
+  })
+
+  it('shows why a push failed', async () => {
+    getRoutes['/sync-targets'] = [target()]
+    api.post.mockRejectedValue(apiError({ code: 'sync_failed', message: 'Authentication failed' }, 500))
+    await renderAdmin()
+    fireEvent.click((await row('Docs mirror')).getByRole('button', { name: 'Push now' }))
+    expect(await (await row('Docs mirror')).findByRole('alert')).toHaveTextContent('Push failed: Authentication failed')
+  })
+
+  it('moves focus into an opened form and back to its button when it closes', async () => {
+    getRoutes['/sync-targets'] = [target()]
+    await renderAdmin()
+    const el = await sync()
+    const add = el.getByRole('button', { name: 'Add sync target' })
+    fireEvent.click(add)
+    expect(within(el.getByRole('form', { name: 'New sync target' })).getByRole('textbox', { name: 'Name' })).toHaveFocus()
+    fireEvent.click(el.getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(add).toHaveFocus())
+
+    const edit = (await row('Docs mirror')).getByRole('button', { name: 'Edit' })
+    fireEvent.click(edit)
+    expect(within(el.getByRole('form', { name: 'Edit Docs mirror' })).getByRole('textbox', { name: 'Name' })).toHaveFocus()
+    fireEvent.click(el.getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(edit).toHaveFocus())
+  })
+
+  it('rebuilds the history only after confirming', async () => {
+    getRoutes['/sync-targets'] = [target({ last_commit: COMMIT })]
+    api.post.mockResolvedValue({ data: target({ last_commit: 'abcdef0123456789' }) })
+    await renderAdmin()
+    fireEvent.click((await row('Docs mirror')).getByRole('button', { name: 'Edit' }))
+    fireEvent.click((await sync()).getByRole('button', { name: 'Rebuild history' }))
+    expect(api.post).not.toHaveBeenCalled()
+
+    const dialog = within(await screen.findByRole('dialog'))
+    expect(dialog.getByText('Rebuild the history of “Docs mirror”?')).toBeInTheDocument()
+    fireEvent.click(dialog.getByRole('button', { name: 'Rebuild history' }))
+
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/sync-targets/1/rebuild'))
+    expect(await (await sync()).findByText('History rebuilt')).toBeInTheDocument()
+  })
+
+  it('deletes a target only after confirming', async () => {
+    getRoutes['/sync-targets'] = [target()]
+    await renderAdmin()
+    fireEvent.click((await row('Docs mirror')).getByRole('button', { name: 'Edit' }))
+    fireEvent.click((await sync()).getByRole('button', { name: 'Delete target' }))
+    const dialog = within(await screen.findByRole('dialog'))
+    expect(dialog.getByText(/The repository and what was pushed to it stay as they are/)).toBeInTheDocument()
+    fireEvent.click(dialog.getByRole('button', { name: 'Delete target' }))
+
+    await waitFor(() => expect(api.delete).toHaveBeenCalledWith('/sync-targets/1'))
+    expect(await (await sync()).findByText('Sync target deleted')).toBeInTheDocument()
+    expect((await sync()).queryByRole('listitem', { name: 'Docs mirror' })).not.toBeInTheDocument()
   })
 })
 

@@ -34,6 +34,8 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 
 COPY backend/requirements.txt .
+# requirements.txt 以 ../cli 安裝 jw 的套件，後端匯出同步目標時用它的頁面檔格式
+COPY cli/ /cli/
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY backend/ .

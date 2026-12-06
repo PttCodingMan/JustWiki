@@ -106,7 +106,7 @@ curl -X PUT https://wiki.example.com/api/pages/aB3xK9pQ \
 If someone changed the page in the meantime you get a **409**:
 
 ```json
-{ "error": "base_version_stale", "your_version": 7, "current_version": 8 }
+{ "detail": { "error": "conflict", "your_version": 7, "current_version": 8 } }
 ```
 
 Re-read the latest content, merge, and send again. Omitting `base_version` returns `base_version_required`.
@@ -114,6 +114,74 @@ Re-read the latest content, merge, and send again. Omitting `base_version` retur
 ## MCP
 
 Connecting AI tools, the tool list and installing the agent skill are in [[mcp|AI Tools (MCP)]].
+
+## Command-line sync (jw)
+
+`jw` keeps pages as Markdown files in a folder on your computer, so you can edit them with any editor or script, review the changes in git, and send them back. It uses the REST API with an API token, so it can read and change only what you can.
+
+Install it with [uv](https://docs.astral.sh/uv/). It needs Python 3.11+, and git for merging:
+
+```bash
+uv tool install "git+https://github.com/PttCodingMan/JustWiki#subdirectory=cli"
+```
+
+Point it at your wiki with two environment variables, then clone:
+
+```bash
+export JW_URL=https://wiki.example.com
+export JW_TOKEN=jwk_xxxxxxxx      # a Read & write token
+jw clone --subtree aB3xK9pQ docs  # one page and everything under it
+cd docs
+```
+
+Without `--subtree` you get every page you can read. Each page becomes `<slug>.md`, with its title and parent in front matter, and `.jw/state.json` records each page's version at the last sync.
+
+| Command | What it does |
+|---------|--------------|
+| `jw status` | Lists pages changed locally, changed on the server, or new |
+| `jw diff [file]` | Shows your edits since the last sync |
+| `jw pull` | Brings in edits made on the server and merges them with yours |
+| `jw push` | Sends your edits. A page that changed on the server in the meantime is reported as a conflict and left alone |
+| `jw push --allow-delete` | Also moves pages whose files you deleted to the trash |
+| `jw open <file>` | Opens the page in the browser |
+
+- To create a page, add a `.md` file with `title:` and `parent:` in its front matter. `jw push` creates it and renames the file after its slug.
+- To move a page, change its `parent`. Order and public sharing are set in the web UI: `jw` shows them but does not push them.
+- Images linked by a relative path, such as `![](img/flow.png)`, are uploaded on push.
+- When both sides changed the same lines, `jw pull` writes `<<<<<<<` markers into the file. Keep what you want, remove the markers, then run `jw push`. While a conflict is left, `jw push` and `jw pull` exit with status 1, so scripts and CI stop there.
+- Edits pushed with `jw` notify watchers and fire webhooks, like edits made in the browser.
+
+### Docs in a git repository
+
+Commit the workspace, `.jw/state.json` included, and docs can go through pull requests like code. After each merge, run `jw push` and commit the updated `state.json`. With GitHub Actions:
+
+```yaml
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+concurrency: wiki-sync
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uvx --from "git+https://github.com/PttCodingMan/JustWiki#subdirectory=cli" jw push
+        env:
+          JW_URL: https://wiki.example.com
+          JW_TOKEN: ${{ secrets.JW_TOKEN }}
+      - run: |
+          git config user.name "jw"
+          git config user.email "jw@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || (git commit -m "Record page versions after jw push" && git push)
+```
+
+If someone edited one of the pages in the browser after the last sync, the job fails on that page and pushes the rest. Run `jw pull` on your computer, commit the merge, and open another pull request.
+
+The file format is described in `docs/sync-format.md` in the repository.
 
 ## This guide and the online demo
 

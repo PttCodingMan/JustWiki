@@ -165,6 +165,8 @@ CREATE TABLE IF NOT EXISTS diagrams (
     name       TEXT NOT NULL,
     xml_data   TEXT NOT NULL,
     svg_cache  TEXT,
+    -- 跨站穩定的 id：同步目標匯出時 ::drawio[id] 改寫成它，兩站的整數 id 會撞
+    sync_key   TEXT,
     created_by INTEGER REFERENCES users(id),
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -322,6 +324,22 @@ CREATE TABLE IF NOT EXISTS site_settings (
     key        TEXT PRIMARY KEY,
     value      TEXT NOT NULL DEFAULT '',
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- services/sync_targets.py 把指定範圍的頁面推到這些 git repo，給唯讀鏡像站讀
+-- token 不會進 Git 備份的 SQL dump
+CREATE TABLE IF NOT EXISTS sync_targets (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    name           TEXT    NOT NULL,
+    remote         TEXT    NOT NULL,
+    branch         TEXT    NOT NULL DEFAULT 'main',
+    token          TEXT,
+    scope_kind     TEXT    NOT NULL CHECK (scope_kind IN ('subtree', 'public')),
+    scope_slug     TEXT,
+    interval_hours INTEGER NOT NULL DEFAULT 24,
+    enabled        INTEGER NOT NULL DEFAULT 0,
+    created_at     TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (remote, branch)
 );
 
 -- Paths imported pages had in the old wiki, normalised by

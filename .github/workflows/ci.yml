@@ -67,6 +67,8 @@ jobs:
             backend:
               - *shared
               - 'backend/**'
+              # jw 的測試跑在後端測試裡，對真實的 app 收發
+              - 'cli/**'
             frontend:
               - *shared
               - 'frontend/**'

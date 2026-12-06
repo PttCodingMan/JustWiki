@@ -20,6 +20,7 @@ Ground rules:
 """
 import logging
 import re
+import uuid
 from typing import Awaitable, Callable
 
 import aiosqlite
@@ -676,6 +677,36 @@ async def _m023_session_generation(db: aiosqlite.Connection) -> None:
         await db.execute("ALTER TABLE users DROP COLUMN sessions_revoked_at")
 
 
+async def _m024_sync_targets(db: aiosqlite.Connection) -> None:
+    """同步目標，以及每個 diagram 跨站穩定的 sync_key。
+
+    頁面用 ::drawio[整數 id] 引用 diagram，同一個 id 在別站是另一張圖，所以匯出時
+    改寫成 sync_key。既有的 diagram 在這裡補上隨機值，新的在建立時產生。
+    """
+    await db.execute(
+        """CREATE TABLE IF NOT EXISTS sync_targets (
+            id             INTEGER PRIMARY KEY AUTOINCREMENT,
+            name           TEXT    NOT NULL,
+            remote         TEXT    NOT NULL,
+            branch         TEXT    NOT NULL DEFAULT 'main',
+            token          TEXT,
+            scope_kind     TEXT    NOT NULL CHECK (scope_kind IN ('subtree', 'public')),
+            scope_slug     TEXT,
+            interval_hours INTEGER NOT NULL DEFAULT 24,
+            enabled        INTEGER NOT NULL DEFAULT 0,
+            created_at     TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE (remote, branch)
+        )"""
+    )
+    if not await _column_exists(db, "diagrams", "sync_key"):
+        await db.execute("ALTER TABLE diagrams ADD COLUMN sync_key TEXT")
+    rows = await db.execute_fetchall("SELECT id FROM diagrams WHERE sync_key IS NULL")
+    for row in rows:
+        await db.execute(
+            "UPDATE diagrams SET sync_key = ? WHERE id = ?", (uuid.uuid4().hex, row["id"])
+        )
+
+
 MIGRATIONS: list[Migration] = [
     (1, "user_profile_columns", _m001_user_profile_columns),
     (2, "user_soft_delete", _m002_user_soft_delete),
@@ -700,6 +731,7 @@ MIGRATIONS: list[Migration] = [
     (21, "user_email_digest", _m021_user_email_digest),
     (22, "comment_threads", _m022_comment_threads),
     (23, "session_generation", _m023_session_generation),
+    (24, "sync_targets", _m024_sync_targets),
 ]
 
 
@@ -728,6 +760,7 @@ _INDEX_INVARIANTS = (
     # without this. Declared in SCHEMA_SQL but that's skipped on upgrades
     # where the backfill marks m006 as already applied.
     "CREATE INDEX IF NOT EXISTS idx_auth_identities_user ON auth_identities(user_id)",
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_diagrams_sync_key ON diagrams(sync_key)",
 )
 
 

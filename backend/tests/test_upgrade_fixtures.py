@@ -215,6 +215,8 @@ async def test_media_and_diagrams_stay_referenced(upgraded_db):
             assert r.status_code == 200
             assert r.json()["page_id"] == expected["page_ids"]["root"]
             assert "部署" in r.json()["xml_data"]
+            # 同步目標匯出時用它取代站內的整數 id
+            assert r.json()["sync_key"]
             r = await admin.get(f"/api/diagrams/{expected['diagram_id']}/svg")
             assert r.status_code == 200
 

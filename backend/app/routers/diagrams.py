@@ -1,3 +1,5 @@
+import uuid
+
 from fastapi import APIRouter, Depends, HTTPException
 from app.schemas import (
     DiagramCreate,
@@ -132,9 +134,9 @@ async def create_diagram(
             )
     async with write_transaction(db):
         cursor = await db.execute(
-            """INSERT INTO diagrams (name, xml_data, page_id, created_by, updated_at)
-               VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)""",
-            (body.name, body.xml_data, body.page_id, user["id"]),
+            """INSERT INTO diagrams (name, xml_data, page_id, created_by, sync_key, updated_at)
+               VALUES (?, ?, ?, ?, ?, CURRENT_TIMESTAMP)""",
+            (body.name, body.xml_data, body.page_id, user["id"], uuid.uuid4().hex),
         )
     row = await db.execute_fetchall(
         "SELECT * FROM diagrams WHERE id = ?", (cursor.lastrowid,)

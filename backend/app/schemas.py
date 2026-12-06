@@ -152,6 +152,7 @@ class DiagramResponse(BaseModel):
     created_by: int | None = None
     created_at: str | None = None
     updated_at: str | None = None
+    sync_key: str | None = None
 
 
 class DiagramReferencedPage(BaseModel):
