@@ -14,7 +14,7 @@ import aiosqlite
 # App.jsx (a test keeps them in step), the built assets, and the API, MCP
 # and OpenAPI endpoints. "" is the home page.
 RESERVED_SEGMENTS = frozenset({
-    "", "login", "public", "unsubscribe", "new", "search", "activity", "graph",
+    "", "login", "public", "unsubscribe", "setup-password", "new", "search", "activity", "graph",
     "admin", "dashboard", "profile", "u", "trash", "reviews", "page",
     "assets", "api", "mcp", "docs", "redoc", "openapi.json",
 })

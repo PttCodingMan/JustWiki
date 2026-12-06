@@ -238,6 +238,24 @@ def test_nothing_to_import():
         ImportSource.from_upload("x.docx", b"whatever")
 
 
+BIG_DOC = b"x" * (10 * 1024 * 1024 + 1)
+
+
+def test_oversized_markdown_is_reported_as_too_large():
+    # A single .md over the per-file limit used to get the same message as an
+    # archive with no Markdown in it.
+    with pytest.raises(ImportFailed, match="larger than 10 MB"):
+        run(BIG_DOC, filename="huge.md")
+    with pytest.raises(ImportFailed, match="larger than 10 MB"):
+        run({"huge.md": BIG_DOC})
+    with pytest.raises(ImportFailed, match="No Markdown"):
+        run({"image.png": PNG})
+    # Alongside a normal page, the big one is only a warning.
+    r = run({"huge.md": BIG_DOC, "ok.md": "fine"})
+    assert [p.title for p in r.pages] == ["ok"]
+    assert any("larger than 10 MB" in w["message"] for w in r.warnings)
+
+
 def test_natural_sort_order():
     r = run({"2 b.md": "", "10 c.md": "", "1 a.md": ""})
     assert [p.title for p in sorted(r.pages, key=lambda p: p.sort_order)] == ["1 a", "2 b", "10 c"]
@@ -655,6 +673,12 @@ async def _upload(client, content, filename="vault.zip", **form):
 async def test_import_requires_admin(auth_client, media_dir):
     resp = await _upload(auth_client, make_zip({"a.md": "x"}))
     assert resp.status_code == 403
+
+
+async def test_import_oversized_single_file_says_too_large(admin_client, media_dir):
+    resp = await _upload(admin_client, BIG_DOC, filename="huge.md")
+    assert resp.status_code == 400
+    assert "larger than 10 MB" in resp.json()["detail"]
 
 
 async def test_import_vault_end_to_end(admin_client, db, media_dir):

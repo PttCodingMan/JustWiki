@@ -18,6 +18,9 @@ import { clearDraft, loadDraft } from '../lib/drafts'
 import { migrateLegacyDrafts } from '../lib/legacyDrafts'
 import { stripBrTags } from '../lib/markdown'
 
+// Mirrors MAX_TITLE_LENGTH in backend/app/schemas.py.
+const MAX_TITLE_LENGTH = 500
+
 // Whether unsaved edits are at least safe as a server draft.
 const SYNC_NOTE = {
   saved: 'pageEdit.status.draftSaved',
@@ -64,6 +67,8 @@ export default function PageEdit() {
   const drawio = useDrawio(editorRef, { pageId: page?.id, content })
   const { diagrams, diagramIds } = drawio
   const mindmapBlock = useMindmapBlock(editorRef)
+
+  const titleTooLong = title.length > MAX_TITLE_LENGTH
 
   useUnsavedWarning(dirty, t('pageEdit.unsavedWarning'))
 
@@ -136,7 +141,7 @@ export default function PageEdit() {
   }, [slug])
 
   const handleSave = useCallback(async () => {
-    if (!title.trim() || saving) return
+    if (!title.trim() || title.length > MAX_TITLE_LENGTH || saving) return
     setSaving(true)
     setError('')
     setConflict(null)
@@ -174,7 +179,10 @@ export default function PageEdit() {
         setError('')
       } else {
         const detail = err?.response?.data?.detail
-        const msg = typeof detail === 'string' ? detail : detail?.message || err.message || t('pageEdit.saveFailed')
+        // FastAPI validation errors (422) carry a list; don't surface Axios's bare status text.
+        const msg = Array.isArray(detail)
+          ? (detail.some((d) => d?.loc?.includes('title')) ? t('pageEdit.titleTooLong', { max: MAX_TITLE_LENGTH }) : detail[0]?.msg || t('pageEdit.saveFailed'))
+          : typeof detail === 'string' ? detail : detail?.message || err.message || t('pageEdit.saveFailed')
         setError(msg)
       }
       setSaving(false)
@@ -282,7 +290,7 @@ export default function PageEdit() {
             ref={saveBtnRef}
             type="button"
             onClick={handleSave}
-            disabled={saving || !title.trim()}
+            disabled={saving || !title.trim() || titleTooLong}
             className="btn-primary"
           >
             {t('pageEdit.save')}
@@ -333,6 +341,7 @@ export default function PageEdit() {
           </div>
         </div>
       )}
+      {titleTooLong && <Notice className="mb-3 px-3 py-2">{t('pageEdit.titleTooLong', { max: MAX_TITLE_LENGTH })}</Notice>}
       {error && <Notice className="mb-3 px-3 py-2">{error}</Notice>}
       {conflict && (
         <div className="mb-3 px-3 py-3 bg-amber-500/10 text-amber-900 dark:text-amber-300 text-sm rounded-lg border border-amber-500/35">

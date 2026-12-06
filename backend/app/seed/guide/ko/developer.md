@@ -66,7 +66,7 @@ JustWiki/
 
 ## REST API
 
-UI가 하는 모든 일은 같은 REST API를 거칩니다. 대화형 API 문서는 각자의 인스턴스에서 `https://your-host/docs`로 제공됩니다.
+UI가 하는 모든 일은 같은 REST API를 거칩니다. 대화형 API 문서는 각자의 인스턴스에서 `https://your-host/docs`로 제공됩니다. 단, 관리자가 `EXPOSE_API_DOCS=false`로 설정하면 제공되지 않습니다.
 
 ### API 토큰
 

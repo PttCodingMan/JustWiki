@@ -15,7 +15,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.auth import (
     API_TOKEN_DISPLAY_PREFIX_LEN,
@@ -43,6 +43,10 @@ _MAX_EXPIRES_DAYS = 365
 
 
 class TokenCreate(BaseModel):
+    # A misspelt field (e.g. `scopes`) must fail loudly: dropping it would
+    # quietly mint a token with the default `write` scope.
+    model_config = ConfigDict(extra="forbid")
+
     name: str = Field(min_length=1, max_length=100)
     expires_in_days: Optional[int] = Field(
         default=_DEFAULT_EXPIRES_DAYS,

@@ -148,8 +148,10 @@ function mathBlockRule(state, startLine, endLine, silent) {
 // (URL paths like `github.com/@octo`), or by an alphanumeric/underscore.
 // That keeps `foo@bar.com` an email and `@@@bob` parses as junk rather
 // than as nested mentions. Group must be tested BEFORE user — `@@bob`
-// is a group, never a user.
-const MENTION_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9_-]*/
+// is a group, never a user. Interior dots are allowed (`@john.doe`); a
+// trailing dot is sentence punctuation. Keep in step with
+// backend/app/services/mention.py.
+const MENTION_NAME_RE = /^[A-Za-z0-9](?:[A-Za-z0-9_.-]*[A-Za-z0-9_-])?/
 
 function mentionRule(state, silent) {
   const src = state.src
@@ -430,7 +432,8 @@ export function createMarkdown() {
       return `<span class="mention mention-group" data-group="${safe}">@@${safe}</span>`
     }
     // User mentions deep-link to the user's profile page. The name regex
-    // restricts characters to [A-Za-z0-9_-]+, so it's URL-safe as-is.
+    // restricts characters to [A-Za-z0-9_.-] (never `.` alone or `..` at
+    // the start), so it's URL-safe as-is.
     return `<a href="/u/${safe}" class="mention mention-user" data-user="${safe}">@${safe}</a>`
   }
 
@@ -520,13 +523,13 @@ export function renderMarkdown(source) {
 // The output is sanitization-safe by construction: every byte of input
 // is HTML-escaped, then mention regions are replaced with markup that
 // only ever embeds the matched name, which is itself constrained to
-// `[A-Za-z0-9_-]+`. Newlines are preserved as `<br>` so the existing
+// `[A-Za-z0-9_.-]` (starting alphanumeric, no trailing dot). Newlines are preserved as `<br>` so the existing
 // `whitespace-pre-wrap` styling can be dropped on the consumer side
 // without losing line breaks.
 // Capture groups: (1) leading boundary char (or empty at start), (2) `@`
 // or `@@` sigil, (3) name. Boundary class blocks alphanumeric, `_`, `@`,
 // and `/` (URL paths) to stay in lockstep with the inline rule above.
-const _MENTION_SCAN_RE = /(^|[^A-Za-z0-9_@/])(@@?)([A-Za-z0-9][A-Za-z0-9_-]*)/g
+const _MENTION_SCAN_RE = /(^|[^A-Za-z0-9_@/])(@@?)([A-Za-z0-9](?:[A-Za-z0-9_.-]*[A-Za-z0-9_-])?)/g
 
 export function escapeHtml(text) {
   return String(text).replace(/[&<>"']/g, (c) => ({

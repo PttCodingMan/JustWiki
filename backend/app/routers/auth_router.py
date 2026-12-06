@@ -23,7 +23,7 @@ from app.auth import (
 )
 from app.config import settings
 from app.database import get_db, write_transaction
-from app.services import mailer, mfa, site_settings
+from app.services import mailer, mfa, password_setup, site_settings
 from app.services.email_digest import newest_notification_id
 from app.services.accounts import DISABLED_PASSWORD_HASH, DISPLAY_NAME_MAX_LEN, is_valid_email
 from app.services.client_ip import client_ip
@@ -331,11 +331,25 @@ async def update_profile(body: ProfileUpdateRequest, user=Depends(require_real_u
         updates.append("digest_language = ?")
         values.append(body.digest_language)
     frequency = body.digest_frequency
+    # Only a change of frequency is checked: a client that re-sends the whole
+    # profile with the current value must still be able to edit other fields
+    # (e.g. after SMTP was removed from the server).
+    unchanged = frequency is not None and frequency == current["digest_frequency"]
+    if unchanged:
+        frequency = None
     if frequency not in (None, "off"):
         if not mailer.email_enabled():
-            raise HTTPException(status_code=400, detail="Email is not configured on this server")
+            raise HTTPException(
+                status_code=400,
+                detail="Email digests are unavailable: SMTP is not fully configured on this "
+                       "server (it needs SMTP_HOST and a sender, SMTP_FROM or SMTP_USER). "
+                       "Ask an admin to set it up.",
+            )
         if not email_after:
-            raise HTTPException(status_code=400, detail="Add an email address before turning on digests")
+            raise HTTPException(
+                status_code=400,
+                detail="Email digests need an email address: add one to your profile first.",
+            )
     if not email_after and frequency is None and current["digest_frequency"] != "off":
         # Nowhere to send it, so a digest left on would only look active.
         frequency = "off"
@@ -350,14 +364,17 @@ async def update_profile(body: ProfileUpdateRequest, user=Depends(require_real_u
             updates.append("digest_sent_at = ?")
             values.append(datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"))
 
-    if not updates:
+    if not updates and not unchanged:
         raise HTTPException(status_code=400, detail="No fields to update")
 
-    values.append(user["id"])
-    async with write_transaction(db):
-        await db.execute(
-            f"UPDATE users SET {', '.join(updates)} WHERE id = ?", values
-        )
+    # Re-sending only the current frequency is a no-op, but still a 200:
+    # PUT stays idempotent.
+    if updates:
+        values.append(user["id"])
+        async with write_transaction(db):
+            await db.execute(
+                f"UPDATE users SET {', '.join(updates)} WHERE id = ?", values
+            )
 
     rows = await db.execute_fetchall(
         f"SELECT {_PROFILE_COLUMNS} FROM users WHERE id = ?",
@@ -408,3 +425,32 @@ async def change_password(
     if is_cookie_session(request):
         await set_session_cookie(response, user, user["login_method"])
     return {"ok": True}
+
+
+class SetupPasswordRequest(BaseModel):
+    token: str = Field(max_length=4096)
+    password: str
+
+
+@router.post("/setup-password")
+async def setup_password(body: SetupPasswordRequest):
+    """Set the first password of an invited account from an admin-issued
+    one-time link (see services/password_setup.py). Unauthenticated: the
+    token is the credential. Does not sign in; the client sends the invitee
+    to the login page with the returned username."""
+    invalid = HTTPException(
+        status_code=400,
+        detail="This setup link is invalid, has expired or has already been used. "
+               "Ask an admin for a new one.",
+    )
+    db = await get_db()
+    # Check the link before any bcrypt work, so junk tokens are cheap to refuse.
+    claims = await password_setup.check(db, body.token)
+    if claims is None:
+        raise invalid
+    await check_password_policy(body.password)
+    new_hash = await hash_password_async(body.password)
+    if not await password_setup.consume(db, claims, new_hash):
+        raise invalid
+    logger.info("password set from setup link user=%s", claims[1])
+    return {"ok": True, "username": claims[1]}

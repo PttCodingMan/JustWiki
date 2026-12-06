@@ -2,6 +2,30 @@
 
 JustWiki follows [Semantic Versioning](https://semver.org/). See "Versioning" in the README for what 1.x promises not to break.
 
+## Unreleased
+
+### Upgrading
+
+- Page titles are capped at 500 characters. A page that already has a longer title has to have it shortened on its next edit before it can be saved.
+- `POST /api/auth/tokens` answers 422 when the request has a field it doesn't know, such as `scopes` for `scope`, instead of ignoring it and creating a write token.
+- Setting the home page in the admin settings to a slug with no live page is refused with 422. Clearing it still works, and saving the other settings is not blocked by a home page that was deleted later.
+- `DELETE /api/diagrams/{id}` answers 404 instead of 403 to a non-admin for a diagram they can't see, the same as `GET`.
+- Responses carry `Cross-Origin-Resource-Policy: same-origin`, so other sites can no longer embed this wiki's images, media or diagram SVGs, public pages included.
+
+### Added
+
+- Inviting a user by email now gives the admin a one-time link to pass on, valid for 72 hours, on which the invitee sets a password. Invited accounts could only sign in through SSO before, so on a site without SSO they were stuck. **Setup link** in Admin → Users makes a new one for an invited account nobody has signed in to yet, and cancels the earlier ones. Links aren't offered while LDAP is enabled.
+- Deleting a user now also ends their sessions and API tokens, so restoring the account doesn't bring them back.
+- `POST /api/pages` accepts `is_public`, so a page can be created already shared publicly. It needs the same `manage` permission as turning sharing on later.
+- `EXPOSE_API_DOCS` (default `true`). Set it to `false` and `/docs`, `/redoc` and `/openapi.json` are no longer served; those paths show the app instead.
+- `HSTS_INCLUDE_SUBDOMAINS` (default `false`). On an HTTPS site, `true` adds `includeSubDomains` to the HSTS header, so browsers use HTTPS for every subdomain of the wiki's host for a year. Turn it on only when all of them serve valid HTTPS, because turning it off again doesn't undo it for past visitors.
+
+### Fixed
+
+- Importing a Markdown file over the 10 MB per-page limit, or an archive whose only Markdown files are over it, now says the files are too large instead of reporting that the upload has no Markdown.
+- Saving a profile that re-sends the current digest setting no longer fails when the server has no SMTP or the user has no email, so other profile fields can still be edited. Turning digests on without them now says which one is missing.
+- @mentions of usernames with a dot, such as the `john.doe` an invite or SSO sign-in derives from an email address, now notify that user. Before, the dot ended the name, so `@john.doe` notified `john` or nobody. The @ suggestions now stay open while you type the dot. A dot followed directly by letters is part of the name, so `@alice.md` mentions `alice.md`. Deactivated users no longer get mention or watch notifications, and they no longer show up in the @ suggestions.
+
 ## 1.2.0
 
 Upgrading from 1.1 needs only the new image. The one database migration runs on startup, after the usual pre-upgrade backup.

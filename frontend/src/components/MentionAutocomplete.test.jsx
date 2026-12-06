@@ -53,6 +53,13 @@ describe('MentionAutocomplete', () => {
     expect(screen.queryByText('@@admins')).toBeNull()
   })
 
+  it('keeps the menu open through a dotted name', async () => {
+    render(<Harness />)
+    type('hi @john.d')
+    expect(api.get).toHaveBeenCalledWith('/users/mentionable', { params: { page_slug: 'pg1', q: 'john.d' } })
+    expect(await screen.findByText('@alice')).toBeInTheDocument()
+  })
+
   it('fetches groups for "@@query"', async () => {
     render(<Harness />)
     type('@@ad')
