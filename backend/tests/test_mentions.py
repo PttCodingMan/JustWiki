@@ -106,11 +106,22 @@ def test_extract_drops_leading_hyphen_username():
     assert out["users"] == {"alice"}
 
 
-def test_extract_drops_dot_username():
-    # `.` is intentionally not a valid mention char; usernames containing
-    # `.` are not mention-targetable.
-    out = extract_mentions("@alice.smith")
-    assert out["users"] == {"alice"}  # only the prefix is consumed
+def test_extract_keeps_interior_dots():
+    # Invites and SSO derive `john.doe` from the email local part, so dots
+    # inside a name are part of the mention.
+    out = extract_mentions("@alice.smith and @@ops.team")
+    assert out["users"] == {"alice.smith"}
+    assert out["groups"] == {"ops.team"}
+
+
+def test_extract_drops_trailing_dot():
+    # A dot at the end is sentence punctuation, not part of the name.
+    out = extract_mentions("Thanks @alice.smith. Also @bob.")
+    assert out["users"] == {"alice.smith", "bob"}
+
+
+def test_extract_dotted_email_is_not_a_mention():
+    assert extract_mentions("mail john.doe@example.com")["users"] == set()
 
 
 # ── Resolve + ACL filter (uses DB fixtures) ────────────────────────────────
@@ -488,3 +499,99 @@ async def test_page_update_does_not_renotify_existing_mention(auth_client, db):
             if i["event"] == "mention" and i["page_slug"] == slug
         )
         assert after_count == before_count, "edit must not re-notify existing mentions"
+
+
+async def _mention_count(user: dict, slug: str) -> int:
+    async with await _client_for(user) as client:
+        items = (await client.get("/api/notifications")).json()["items"]
+    return sum(1 for i in items if i["event"] == "mention" and i["page_slug"] == slug)
+
+
+async def _new_page(client, content: str = "x") -> str:
+    res = await client.post("/api/pages", json={"title": "Mention HTTP", "content_md": content})
+    assert res.status_code == 201
+    return res.json()["slug"]
+
+
+@pytest.mark.asyncio
+async def test_dotted_username_mention_notifies(auth_client, db):
+    """The red-team gap: `@john.doe` used to notify `john` (or nobody)."""
+    dotted = await _make_user(db, "john.doe")
+    prefix = await _make_user(db, "john")
+    slug = await _new_page(auth_client, "ping @john.doe.")
+    assert await _mention_count(dotted, slug) == 1
+    assert await _mention_count(prefix, slug) == 0
+
+    res = await auth_client.post(
+        f"/api/pages/{slug}/comments", json={"content": "and again @john.doe"}
+    )
+    assert res.status_code == 201
+    assert await _mention_count(dotted, slug) == 2
+
+
+@pytest.mark.asyncio
+async def test_repeated_mention_in_one_edit_notifies_once(auth_client, db):
+    target = await _make_user(db, "repeat_target")
+    slug = await _new_page(auth_client)
+    res = await auth_client.put(
+        f"/api/pages/{slug}",
+        json={"content_md": "@repeat_target one @repeat_target two @repeat_target", "base_version": 1},
+    )
+    assert res.status_code == 200
+    assert await _mention_count(target, slug) == 1
+
+
+@pytest.mark.asyncio
+async def test_comment_edit_notifies_only_new_mentions(auth_client, db):
+    old = await _make_user(db, "cedit_old")
+    new = await _make_user(db, "cedit_new")
+    slug = await _new_page(auth_client)
+    res = await auth_client.post(f"/api/pages/{slug}/comments", json={"content": "hi @cedit_old"})
+    comment_id = res.json()["id"]
+    assert await _mention_count(old, slug) == 1
+
+    res = await auth_client.put(
+        f"/api/pages/{slug}/comments/{comment_id}",
+        json={"content": "hi @cedit_old and @cedit_new"},
+    )
+    assert res.status_code == 200
+    assert await _mention_count(old, slug) == 1
+    assert await _mention_count(new, slug) == 1
+
+
+@pytest.mark.asyncio
+async def test_mention_skips_self_unreadable_and_inactive(auth_client, auth_user, db):
+    actor = auth_user["user"]
+    reader = await _make_user(db, "http_reader")
+    outsider = await _make_user(db, "http_outsider")
+    inactive = await _make_user(db, "http_inactive")
+    await db.execute("UPDATE users SET is_active = 0 WHERE id = ?", (inactive["id"],))
+    slug = await _new_page(auth_client)
+    page_id = (await db.execute_fetchall("SELECT id FROM pages WHERE slug = ?", (slug,)))[0]["id"]
+    for uid, perm in ((actor["id"], "write"), (reader["id"], "read"), (inactive["id"], "read")):
+        await db.execute(
+            "INSERT INTO page_acl (page_id, principal_type, principal_id, permission) "
+            "VALUES (?, 'user', ?, ?)",
+            (page_id, uid, perm),
+        )
+    await db.commit()
+
+    body = f"@{actor['username']} @http_reader @http_outsider @http_inactive"
+    res = await auth_client.put(f"/api/pages/{slug}", json={"content_md": body, "base_version": 1})
+    assert res.status_code == 200
+    rows = await db.execute_fetchall(
+        "SELECT user_id FROM notifications WHERE event = 'mention' AND page_id = ?", (page_id,)
+    )
+    assert {r["user_id"] for r in rows} == {reader["id"]}
+
+
+@pytest.mark.asyncio
+async def test_mentionable_endpoint_hides_inactive_users(auth_client, db):
+    inactive = await _make_user(db, "ment_inactive")
+    await db.execute("UPDATE users SET is_active = 0 WHERE id = ?", (inactive["id"],))
+    await db.commit()
+    slug = await _new_page(auth_client)
+    res = await auth_client.get(
+        "/api/users/mentionable", params={"page_slug": slug, "q": "ment_inactive"}
+    )
+    assert res.json()["users"] == []

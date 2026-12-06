@@ -76,4 +76,13 @@ describe('remarkMention', () => {
   it('round-trips @@group without mangling', () => {
     expect(roundtrip('cc @@team-x review')).toBe('cc @@team-x review')
   })
+
+  it('keeps interior dots in a name but drops a trailing dot', () => {
+    const mentions = findMentions(parseTree('thanks @john.doe. and @a.b-c'))
+    expect(mentions.map((m) => m.name)).toEqual(['john.doe', 'a.b-c'])
+  })
+
+  it('round-trips a dotted @user', () => {
+    expect(roundtrip('ping @john.doe today')).toBe('ping @john.doe today')
+  })
 })

@@ -83,7 +83,7 @@ async def mentionable_targets(
     candidate_rows = await db.execute_fetchall(
         """SELECT id, username, display_name, role
            FROM users
-           WHERE deleted_at IS NULL
+           WHERE deleted_at IS NULL AND is_active = 1
              AND (username LIKE ? OR display_name LIKE ?)
            ORDER BY username
            LIMIT ?""",
