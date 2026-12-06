@@ -234,11 +234,25 @@ async def update_profile(body: ProfileUpdateRequest, user=Depends(require_real_u
         updates.append("digest_language = ?")
         values.append(body.digest_language)
     frequency = body.digest_frequency
+    # Only a change of frequency is checked: a client that re-sends the whole
+    # profile with the current value must still be able to edit other fields
+    # (e.g. after SMTP was removed from the server).
+    unchanged = frequency is not None and frequency == current["digest_frequency"]
+    if unchanged:
+        frequency = None
     if frequency not in (None, "off"):
         if not mailer.email_enabled():
-            raise HTTPException(status_code=400, detail="Email is not configured on this server")
+            raise HTTPException(
+                status_code=400,
+                detail="Email digests are unavailable: SMTP is not fully configured on this "
+                       "server (it needs SMTP_HOST and a sender, SMTP_FROM or SMTP_USER). "
+                       "Ask an admin to set it up.",
+            )
         if not email_after:
-            raise HTTPException(status_code=400, detail="Add an email address before turning on digests")
+            raise HTTPException(
+                status_code=400,
+                detail="Email digests need an email address: add one to your profile first.",
+            )
     if not email_after and frequency is None and current["digest_frequency"] != "off":
         # Nowhere to send it, so a digest left on would only look active.
         frequency = "off"
@@ -253,14 +267,17 @@ async def update_profile(body: ProfileUpdateRequest, user=Depends(require_real_u
             updates.append("digest_sent_at = ?")
             values.append(datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"))
 
-    if not updates:
+    if not updates and not unchanged:
         raise HTTPException(status_code=400, detail="No fields to update")
 
-    values.append(user["id"])
-    async with write_transaction(db):
-        await db.execute(
-            f"UPDATE users SET {', '.join(updates)} WHERE id = ?", values
-        )
+    # Re-sending only the current frequency is a no-op, but still a 200:
+    # PUT stays idempotent.
+    if updates:
+        values.append(user["id"])
+        async with write_transaction(db):
+            await db.execute(
+                f"UPDATE users SET {', '.join(updates)} WHERE id = ?", values
+            )
 
     rows = await db.execute_fetchall(
         f"SELECT {_PROFILE_COLUMNS} FROM users WHERE id = ?",
