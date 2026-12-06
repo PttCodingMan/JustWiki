@@ -135,6 +135,29 @@ describe('Users', () => {
     expect(row('carol').queryByRole('button', { name: 'Confirm email' })).not.toBeInTheDocument()
   })
 
+  it('shows who has two-step verification and lets an admin reset it', async () => {
+    getRoutes['/users'] = { users: users.map((u) => ({ ...u, mfa_enabled: u.id === 3 ? 1 : 0 })) }
+    await renderAdmin()
+    expect(card().getByRole('columnheader', { name: 'Two-step' })).toBeInTheDocument()
+    expect(row('carol').getByText('On')).toBeInTheDocument()
+    expect(row('alice').getByText('Off')).toBeInTheDocument()
+    expect(row('alice').queryByRole('button', { name: 'Reset two-step' })).not.toBeInTheDocument()
+
+    const loads = getCalls('/users').length
+    fireEvent.click(row('carol').getByRole('button', { name: 'Reset two-step' }))
+    expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('carol'))
+    await waitFor(() => expect(api.delete).toHaveBeenCalledWith('/users/3/mfa'))
+    await waitFor(() => expect(getCalls('/users').length).toBe(loads + 1))
+  })
+
+  it('does not reset two-step verification when the admin cancels', async () => {
+    getRoutes['/users'] = { users: users.map((u) => ({ ...u, mfa_enabled: 1 })) }
+    window.confirm.mockReturnValue(false)
+    await renderAdmin()
+    fireEvent.click(row('carol').getByRole('button', { name: 'Reset two-step' }))
+    expect(api.delete).not.toHaveBeenCalled()
+  })
+
   it('tolerates a users response without a list', async () => {
     getRoutes['/users'] = {}
     await renderAdmin()

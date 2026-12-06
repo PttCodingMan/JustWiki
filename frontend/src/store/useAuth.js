@@ -20,8 +20,17 @@ const useAuth = create((set) => ({
   isAuthenticated: false,
   loading: true,
 
+  // 開了 MFA 的帳號只會回 { mfa_required: true }，要再呼叫 loginMfa 才算登入。
   login: async (username, password) => {
     const res = await api.post('/auth/login', { username, password })
+    if (res.data.mfa_required) return res.data
+    setGuestMode(false)
+    set({ user: res.data.user, isAuthenticated: true })
+    return res.data
+  },
+
+  loginMfa: async (code) => {
+    const res = await api.post('/auth/login/mfa', { code })
     setGuestMode(false)
     set({ user: res.data.user, isAuthenticated: true })
     return res.data

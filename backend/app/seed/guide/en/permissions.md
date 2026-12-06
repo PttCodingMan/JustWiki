@@ -66,10 +66,13 @@ To let anyone read the whole wiki without signing in — public project docs or 
 
 SSO is **invitation-only** by default: an admin pre-creates the account by email under **Admin → Users → Invite by email**, and the SSO login is matched by email. You can instead let first logins create accounts, limited by an email allow-list, domains or groups. Configuration is in the [[admin|Admin Guide]].
 
+**Two-step verification**: anyone who signs in with a password (local account or LDAP) can turn it on in **Profile**. Signing in then also asks for the 6-digit code from an authenticator app such as Google Authenticator, or for one of the one-time recovery codes shown at setup. Under **Admin → Site Settings**, admins can require it for admins or for everyone. SSO sign-in doesn't ask for it, since the identity provider handles that, and API tokens keep working as before.
+
 ## Your profile
 
 Open **Profile** from the menu at the top right to:
 
 - change your display name, email and bio (Markdown, wikilinks and @mentions work; it's shown on your public profile at `/u/<username>`)
 - change your password — this signs out your other devices
+- turn on **two-step verification**, make new recovery codes or turn it off — each of these signs out your other devices
 - manage **API Tokens** (see the [[developer|Developer Guide]])

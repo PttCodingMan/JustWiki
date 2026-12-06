@@ -42,6 +42,7 @@ vi.mock('./pages/Reviews', () => stub('Reviews'))
 vi.mock('./pages/PublicPageView', () => stub('PublicPageView'))
 vi.mock('./pages/PageOrPublicView', () => stub('PageOrPublicView'))
 vi.mock('./pages/Unsubscribe', () => stub('Unsubscribe'))
+vi.mock('./pages/MfaEnrollment', () => stub('MfaEnrollment'))
 
 import App from './App'
 
@@ -205,5 +206,21 @@ describe('App routes for anonymous visitors', () => {
     renderAt(url)
     expect(screen.getByTestId('where')).toHaveTextContent(target)
     expect(screen.getByTestId('screen')).toHaveTextContent('Login')
+  })
+})
+
+describe('required two-step verification', () => {
+  it('shows only the setup screen until the user enrolls, whatever the route', () => {
+    auth.user = { ...editor, mfa_enrollment_required: true }
+    renderAt('/page/abc')
+    expect(screen.getByTestId('screen')).toHaveTextContent('MfaEnrollment')
+    expect(screen.queryByTestId('layout')).not.toBeInTheDocument()
+  })
+
+  it('renders the app normally once enrolled', () => {
+    auth.user = { ...editor, mfa_enrollment_required: false }
+    renderAt('/activity')
+    expect(screen.getByTestId('layout')).toBeInTheDocument()
+    expect(screen.getByTestId('screen')).toHaveTextContent('Activity')
   })
 })

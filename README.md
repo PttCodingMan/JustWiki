@@ -115,7 +115,7 @@ server {
 
 | 變數 | 說明 | 預設值 |
 | ---- | ---- | ------ |
-| `SECRET_KEY` | Session 簽章金鑰，**必須更換** | `change-me-...` |
+| `SECRET_KEY` | Session 簽章金鑰，也用來加密兩步驟驗證金鑰，**必須更換**；之後再換掉的話，已綁定的驗證器都會失效，要用復原碼登入或請管理員重設 | `change-me-...` |
 | `ADMIN_USER` / `ADMIN_PASS` | 第一個管理員帳號；`ADMIN_PASS` **必須更換** | `admin` / `admin` |
 | `PUBLIC_BASE_URL_DOCKER` | 對外網址（Compose） | `http://localhost:3000` |
 | `ALLOWED_ORIGINS` | 允許送出寫入請求的來源，逗號分隔 | 只有 localhost |

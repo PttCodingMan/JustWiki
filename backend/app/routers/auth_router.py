@@ -1,13 +1,16 @@
 import asyncio
 import logging
 import math
+import secrets
 import time
+from dataclasses import dataclass
 from fastapi import APIRouter, HTTPException, Response, Depends, Request
 from app.schemas import LoginRequest, UserResponse
 from datetime import datetime, timezone
 from typing import Literal, Optional
 from pydantic import BaseModel, Field
 from app.auth import (
+    LOGIN_PASSWORD,
     hash_password,
     verify_password_async,
     check_password_policy,
@@ -20,7 +23,7 @@ from app.auth import (
 )
 from app.config import settings
 from app.database import get_db, write_transaction
-from app.services import mailer, password_setup, site_settings
+from app.services import mailer, mfa, password_setup, site_settings
 from app.services.email_digest import newest_notification_id
 from app.services.accounts import DISABLED_PASSWORD_HASH, DISPLAY_NAME_MAX_LEN, is_valid_email
 from app.services.client_ip import client_ip
@@ -43,6 +46,49 @@ _MAX_IPS = 10_000
 # password_hash='!') keeps the wall-time of failed logins indistinguishable
 # from successful ones, so an attacker can't enumerate usernames by timing.
 _DUMMY_PASSWORD_HASH = hash_password("dummy-constant-time-guard")
+
+
+# 密碼通過、還在等第二步的登入。只放在記憶體：重啟後使用者重新輸入密碼即可，
+# 和 page_presence 一樣依賴單一 worker。cookie 只帶隨機 nonce，不是登入憑證。
+MFA_CHALLENGE_TTL = 300  # seconds
+MFA_MAX_FAILURES = 5
+MFA_CHALLENGE_COOKIE = "mfa_pending"
+_MFA_CHALLENGE_COOKIE_PATH = "/api/auth/login"
+_MFA_CHALLENGE_EXPIRED = "MFA challenge expired"
+
+
+@dataclass
+class _MfaChallenge:
+    user_id: int
+    expires_at: float
+    failures: int = 0
+
+
+_mfa_challenges: dict[str, _MfaChallenge] = {}
+
+
+def _start_mfa_challenge(user_id: int) -> str:
+    now = mfa.now()
+    for nonce in [n for n, c in _mfa_challenges.items() if c.expires_at <= now]:
+        del _mfa_challenges[nonce]
+    if len(_mfa_challenges) >= _MAX_IPS:
+        for stale in list(_mfa_challenges)[: len(_mfa_challenges) - _MAX_IPS + 1]:
+            del _mfa_challenges[stale]
+    nonce = secrets.token_urlsafe(32)
+    _mfa_challenges[nonce] = _MfaChallenge(user_id=user_id, expires_at=now + MFA_CHALLENGE_TTL)
+    return nonce
+
+
+def _login_response(user: dict) -> dict:
+    return {
+        "user": {
+            "id": user["id"],
+            "username": user["username"],
+            "role": user["role"],
+            "display_name": user["display_name"] or "",
+            "email": user["email"] or "",
+        },
+    }
 
 
 def _check_rate_limit(ip: str):
@@ -123,17 +169,68 @@ async def login(body: LoginRequest, request: Request, response: Response):
         await asyncio.sleep(0.5)
         raise HTTPException(status_code=401, detail="Invalid credentials")
 
+    if await mfa.is_enabled(db, user["id"]):
+        logger.info("password ok, awaiting MFA user=%s", user["username"])
+        response.set_cookie(
+            key=MFA_CHALLENGE_COOKIE,
+            value=_start_mfa_challenge(user["id"]),
+            httponly=True,
+            secure=settings.cookie_secure,
+            samesite="strict",
+            max_age=MFA_CHALLENGE_TTL,
+            path=_MFA_CHALLENGE_COOKIE_PATH,
+        )
+        return {"mfa_required": True}
+
     logger.info("login ok user=%s role=%s", user["username"], user["role"])
-    await set_session_cookie(response, user)
-    return {
-        "user": {
-            "id": user["id"],
-            "username": user["username"],
-            "role": user["role"],
-            "display_name": user["display_name"] or "",
-            "email": user["email"] or "",
-        },
-    }
+    await set_session_cookie(response, user, LOGIN_PASSWORD)
+    return _login_response(user)
+
+
+class MfaCodeRequest(BaseModel):
+    code: str = Field(max_length=64)
+
+
+@router.post("/login/mfa")
+async def login_mfa(body: MfaCodeRequest, request: Request, response: Response):
+    """登入第二步：輸入驗證器的 6 位數驗證碼或一組復原碼。"""
+    _check_rate_limit(client_ip(request))
+
+    nonce = request.cookies.get(MFA_CHALLENGE_COOKIE) or ""
+    challenge = _mfa_challenges.get(nonce)
+    if challenge is None or challenge.expires_at <= mfa.now():
+        _mfa_challenges.pop(nonce, None)
+        raise HTTPException(status_code=401, detail=_MFA_CHALLENGE_EXPIRED)
+
+    db = await get_db()
+    rows = await db.execute_fetchall(
+        "SELECT id, username, role, display_name, email FROM users "
+        "WHERE id = ? AND deleted_at IS NULL AND is_active = 1",
+        (challenge.user_id,),
+    )
+    if not rows:
+        _mfa_challenges.pop(nonce, None)
+        raise HTTPException(status_code=401, detail=_MFA_CHALLENGE_EXPIRED)
+    user = dict(rows[0])
+
+    async with write_transaction(db):
+        passed = await mfa.verify_second_factor(db, user["id"], body.code)
+    if not passed:
+        challenge.failures += 1
+        logger.warning(
+            "MFA code rejected user=%s ip=%s failures=%d",
+            user["username"], client_ip(request), challenge.failures,
+        )
+        if challenge.failures >= MFA_MAX_FAILURES:
+            _mfa_challenges.pop(nonce, None)
+            raise HTTPException(status_code=401, detail=_MFA_CHALLENGE_EXPIRED)
+        raise HTTPException(status_code=401, detail="Invalid code")
+
+    _mfa_challenges.pop(nonce, None)
+    response.delete_cookie(MFA_CHALLENGE_COOKIE, path=_MFA_CHALLENGE_COOKIE_PATH)
+    logger.info("login ok (MFA) user=%s role=%s", user["username"], user["role"])
+    await set_session_cookie(response, user, LOGIN_PASSWORD)
+    return _login_response(user)
 
 
 @router.post("/logout")
@@ -156,7 +253,7 @@ async def me(request: Request, response: Response):
     # `session_days` without opening the wiki. Bearer / API-token callers are
     # left alone — they don't use the cookie.
     if is_cookie_session(request) and await site_settings.get_bool("session_auto_renew"):
-        await set_session_cookie(response, user)
+        await set_session_cookie(response, user, user["login_method"])
     return user
 
 
@@ -326,7 +423,7 @@ async def change_password(
         await revoke_sessions(db, user["id"])
     # ...but keep the browser that just changed the password signed in.
     if is_cookie_session(request):
-        await set_session_cookie(response, user)
+        await set_session_cookie(response, user, user["login_method"])
     return {"ok": True}
 
 

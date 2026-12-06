@@ -14,6 +14,9 @@ pyjwt>=2.10
 pypinyin>=0.53
 httpx>=0.27
 authlib>=1.3
+# MFA 的 TOTP 驗證碼；cryptography 用來加密存放 TOTP 密鑰
+pyotp>=2.9
+cryptography>=42
 itsdangerous>=2.2
 ldap3>=2.9
 markdown-it-py[linkify]>=3.0

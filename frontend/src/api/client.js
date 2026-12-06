@@ -2,6 +2,8 @@ import axios from 'axios'
 import { isGuestMode } from '../lib/authState'
 import { IS_DEMO, demoAdapter } from '../lib/demoApi'
 
+const MFA_ENROLLMENT_REQUIRED = 'MFA enrollment required'
+
 const api = axios.create({
   baseURL: '/api',
   withCredentials: true,
@@ -22,6 +24,11 @@ const api = axios.create({
 api.interceptors.response.use(
   (res) => res,
   (err) => {
+    // 站台剛開啟強制 MFA 時，已登入但還沒綁定的 session 會收到這個 403；
+    // 重新載入後 /auth/me 會帶出 mfa_enrollment_required，App 就只顯示綁定頁。
+    if (err.response?.status === 403 && err.response.data?.detail === MFA_ENROLLMENT_REQUIRED) {
+      window.location.reload()
+    }
     if (err.response?.status === 401) {
       const path = window.location.pathname
       const isAuthMe = err.config?.url === '/auth/me'

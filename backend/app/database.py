@@ -65,6 +65,26 @@ CREATE TABLE IF NOT EXISTS api_tokens (
 
 CREATE INDEX IF NOT EXISTS idx_api_tokens_user ON api_tokens(user_id);
 
+-- TOTP 兩步驟驗證（services/mfa.py）。secret_enc 是用 SECRET_KEY 衍生金鑰加密的密鑰；
+-- enabled_at 為 NULL 表示還在等使用者輸入第一組驗證碼確認；last_step 是最後用過的
+-- 30 秒區間，同一組驗證碼不能重複使用。
+CREATE TABLE IF NOT EXISTS user_mfa (
+    user_id    INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    secret_enc TEXT NOT NULL,
+    enabled_at TIMESTAMP,
+    last_step  INTEGER NOT NULL DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 復原碼只存 SHA-256，用掉就刪除。
+CREATE TABLE IF NOT EXISTS mfa_recovery_codes (
+    id        INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    code_hash TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_mfa_recovery_codes_user ON mfa_recovery_codes(user_id);
+
 -- SSO binding per user. A user may have zero or more identities alongside
 -- a local password (or instead of one, in which case users.password_hash
 -- is set to the sentinel '!' to disable local login while keeping the

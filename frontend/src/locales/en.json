@@ -215,7 +215,14 @@
       "saving": "Saving…",
       "save": "Save",
       "saveSuccess": "Settings saved.",
-      "saveFailed": "Failed to save settings"
+      "saveFailed": "Failed to save settings",
+      "mfaEnforcement": "Require two-step verification",
+      "mfaEnforcementOption": {
+        "off": "No one (each person decides)",
+        "admins": "Admins",
+        "all": "Everyone"
+      },
+      "mfaEnforcementHint": "Applies to password and LDAP sign-in. Anyone required who hasn't set it up is asked to right after signing in. Single sign-on relies on your identity provider's own checks."
     },
     "import": {
       "title": "Import from Markdown",
@@ -487,7 +494,8 @@
         "actions": "Actions",
         "originalUsername": "Original username",
         "displayName": "Display name",
-        "deleted": "Deleted"
+        "deleted": "Deleted",
+        "mfa": "Two-step"
       },
       "status": {
         "active": "Active",
@@ -515,7 +523,14 @@
         "editor": "Editor",
         "viewer": "Viewer",
         "admin": "Admin"
-      }
+      },
+      "mfa": {
+        "on": "On",
+        "off": "Off"
+      },
+      "resetMfa": "Reset two-step",
+      "confirmResetMfa": "Reset two-step verification for {{username}}? Their authenticator app and recovery codes stop working and they are signed out everywhere. Their next sign-in only needs a password.",
+      "resetMfaFailed": "Couldn't reset two-step verification."
     },
     "groups": {
       "title": "Groups",
@@ -1088,6 +1103,20 @@
       "email_link_blocked": "An account with this email exists but can't be linked automatically. Ask an admin to confirm your email.",
       "username_collision": "Could not generate a username. Ask an admin to invite you.",
       "default": "Sign-in failed."
+    },
+    "mfa": {
+      "title": "Two-step check",
+      "introApp": "Open your authenticator app and enter the 6-digit code it shows for this wiki.",
+      "introRecovery": "Enter one of the recovery codes you saved when you set up two-step verification. Each code works once.",
+      "appLabel": "Authenticator code",
+      "recoveryLabel": "Recovery code",
+      "verify": "Verify",
+      "useRecovery": "Use a recovery code",
+      "useApp": "Use the authenticator app",
+      "startOver": "Use a different account",
+      "invalidApp": "That code didn't work. Codes change every 30 seconds, so enter the one showing now.",
+      "invalidRecovery": "That code didn't work. It may be mistyped or already used.",
+      "expired": "This sign-in timed out or had too many wrong codes. Enter your password again."
     }
   },
   "appFooter": {
@@ -1187,5 +1216,67 @@
     "conflictHint": "You can both keep writing. Whoever saves second will be asked to resolve the conflict.",
     "isEditing_one": "{{names}} is editing",
     "isEditing_other": "{{names}} are editing"
+  },
+  "mfa": {
+    "title": "Two-step verification",
+    "stateOn": "On",
+    "stateOff": "Off",
+    "introOff": "Signing in with your password will also ask for a 6-digit code from an authenticator app on your phone, so a leaked password alone can't open your account.",
+    "introOn": "Signing in with your password also asks for a code from your authenticator app.",
+    "remaining_one": "{{count}} recovery code left",
+    "remaining_other": "{{count}} recovery codes left",
+    "lowCodes": "Make a new set before you run out.",
+    "requiredNote": "Your administrator requires two-step verification for your account, so it can't be turned off.",
+    "failedLoad": "Couldn't load your two-step verification settings.",
+    "cancel": "Cancel",
+    "confirmLabel": "Authenticator or recovery code",
+    "invalidApp": "That code didn't work. Codes change every 30 seconds, so enter the one showing now.",
+    "invalidEither": "That code didn't work. Enter the code showing in your authenticator app, or an unused recovery code.",
+    "actionFailed": "Couldn't save the change. Try again.",
+    "signedOutElsewhere": "Saved. Your other devices were signed out and need to sign in again.",
+    "setup": {
+      "start": "Set up two-step verification",
+      "startFailed": "Couldn't start the setup. Try again.",
+      "enableFailed": "Couldn't turn on two-step verification. Try again.",
+      "scanTitle": "Scan this QR code with your authenticator app",
+      "qrAlt": "QR code for adding this wiki to your authenticator app",
+      "apps": "Any app that supports time-based codes works, such as Google Authenticator, Microsoft Authenticator, or 1Password.",
+      "manual": "Can't scan it? Add an account in the app and type this key:",
+      "copyKey": "Copy key",
+      "copied": "Copied",
+      "codeTitle": "Enter the 6-digit code the app shows",
+      "codeLabel": "Code from the app",
+      "enable": "Turn on",
+      "saveTitle": "Save your recovery codes",
+      "saveHint": "After you turn it on, you'll get one-time codes for signing in without your phone."
+    },
+    "slip": {
+      "title": "Recovery codes",
+      "stamp": "Use once",
+      "intro": "If you lose your phone, each code lets you sign in once. Keep them somewhere safe and apart from your phone. They won't be shown again.",
+      "copy": "Copy codes",
+      "copied": "Copied",
+      "download": "Download as text file",
+      "saved": "I've saved these codes somewhere safe",
+      "done": "Done",
+      "fileHeading": "{{site}} recovery codes for {{username}}",
+      "fileFooter": "Each code works once. Use one when you can't get a code from your authenticator app."
+    },
+    "regen": {
+      "open": "Make new recovery codes",
+      "intro": "Your current recovery codes will stop working. Enter a code to confirm.",
+      "submit": "Replace my recovery codes"
+    },
+    "disable": {
+      "open": "Turn off",
+      "intro": "Signing in will only ask for your password. Enter a code to confirm.",
+      "submit": "Turn off two-step verification",
+      "done": "Two-step verification is off. Your other devices were signed out."
+    },
+    "enroll": {
+      "title": "Set up two-step verification",
+      "intro": "Your administrator requires two-step verification. Set it up to continue to {{site}}.",
+      "logout": "Log out"
+    }
   }
 }

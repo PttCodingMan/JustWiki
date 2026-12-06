@@ -13,6 +13,7 @@ from app.auth import (
     revoke_sessions,
 )
 from app.database import fetch_one_or_404, get_db, write_transaction
+from app.services import mfa
 from app.services.accounts import (
     DISABLED_PASSWORD_HASH, DISPLAY_NAME_MAX_LEN, derive_username, is_valid_email, pick_unique_username,
 )
@@ -262,7 +263,9 @@ async def list_users(
                    password_hash != ? AS has_password,
                    (? AND password_hash = ? AND NOT EXISTS (
                        SELECT 1 FROM auth_identities a WHERE a.user_id = users.id
-                   )) AS can_setup_link
+                   )) AS can_setup_link,
+                   EXISTS (SELECT 1 FROM user_mfa m
+                           WHERE m.user_id = users.id AND m.enabled_at IS NOT NULL) AS mfa_enabled
             FROM users {where}
             ORDER BY id LIMIT ? OFFSET ?""",
         (DISABLED_PASSWORD_HASH, 1 if password_setup.enabled() else 0, DISABLED_PASSWORD_HASH,
@@ -491,6 +494,19 @@ async def update_user(user_id: int, body: UserUpdate, user=Depends(require_admin
         (user_id,),
     )
     return dict(row[0])
+
+
+@router.delete("/{user_id}/mfa", status_code=204)
+async def reset_user_mfa(user_id: int, user=Depends(require_admin)):
+    """使用者遺失驗證器又沒有復原碼時，由管理員清掉綁定；下次只用密碼登入。"""
+    db = await get_db()
+    await fetch_one_or_404(
+        db, "SELECT id FROM users WHERE id = ? AND deleted_at IS NULL",
+        (user_id,), "User not found"
+    )
+    async with write_transaction(db):
+        await mfa.remove(db, user_id)
+        await revoke_sessions(db, user_id)
 
 
 @router.delete("/{user_id}", status_code=204)

@@ -111,4 +111,21 @@ describe('API Client', () => {
 
     expect(window.location.href).toBe('/page/some-slug')
   })
+
+  it('reloads into the setup screen when the server requires two-step verification', async () => {
+    window.location.reload = vi.fn()
+    const interceptor = api.interceptors.response.handlers[0].rejected
+    const err = { response: { status: 403, data: { detail: 'MFA enrollment required' } } }
+    await expect(interceptor(err)).rejects.toBe(err)
+    expect(window.location.reload).toHaveBeenCalled()
+  })
+
+  it('leaves other 403 responses to the caller', async () => {
+    window.location.reload = vi.fn()
+    const interceptor = api.interceptors.response.handlers[0].rejected
+    const err = { response: { status: 403, data: { detail: 'Admin required' } } }
+    await expect(interceptor(err)).rejects.toBe(err)
+    expect(window.location.reload).not.toHaveBeenCalled()
+  })
 })
+

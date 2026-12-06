@@ -5,7 +5,7 @@ from starlette.requests import Request
 from starlette.responses import Response
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from app.auth import anonymous_user, resolve_request_credentials
+from app.auth import anonymous_user, get_optional_user
 from app.config import settings
 from app.database import get_db
 from app.services.acl import resolve_page_permission
@@ -38,7 +38,7 @@ class OldPathRedirects:
         target = await find_redirect_target(db, scope["path"])
         if target is None:
             return None
-        user = await resolve_request_credentials(Request(scope))
+        user = await get_optional_user(Request(scope))
         if user is None and settings.ANONYMOUS_READ:
             user = anonymous_user()
         if user is None or await resolve_page_permission(db, user, target[0]) == "none":

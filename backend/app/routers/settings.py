@@ -8,7 +8,7 @@ Storage and defaults live in services/site_settings.py; missing keys fall
 through to the defaults so the API always returns the full set and the
 frontend can index by key without null-checks.
 """
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -43,6 +43,7 @@ class SettingsResponse(BaseModel):
     max_upload_mb: int
     password_min_length: int
     digest_hour: int
+    mfa_enforcement: str
     # Server-side toggle, surfaced read-only so the frontend can decide
     # whether an unauthenticated visitor should be rendered as a guest
     # (Layout + read-only UI) or bounced to /login. Driven by the
@@ -67,6 +68,7 @@ class SettingsUpdate(BaseModel):
     max_upload_mb: Optional[int] = _int_field("max_upload_mb")
     password_min_length: Optional[int] = _int_field("password_min_length")
     digest_hour: Optional[int] = _int_field("digest_hour")
+    mfa_enforcement: Optional[Literal["off", "admins", "all"]] = None
 
 
 async def _response() -> dict:

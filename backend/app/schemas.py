@@ -21,6 +21,8 @@ class UserResponse(BaseModel):
     display_name: str | None = ""
     email: str | None = ""
     created_at: str | None = None
+    # 站台強制這個角色用 MFA 但還沒綁定；前端據此只顯示綁定頁。
+    mfa_enrollment_required: bool = False
 
 
 # ── Pages ──

@@ -16,6 +16,7 @@ Admins reach the following from **Admin** in the sidebar.
 | Keep active users signed in | Extends the session on each visit |
 | Max upload size | Per-file media limit (1–100 MB, default 20) |
 | Minimum password length | Applied when creating users, resetting or changing passwords (8–128) |
+| Require two-step verification | No one, admins, or everyone. Applies to password and LDAP sign-in; anyone required who hasn't set it up is sent to setup right after signing in. SSO relies on the identity provider's own checks |
 
 Leave a field blank to restore the built-in default.
 
@@ -25,6 +26,7 @@ Leave a field blank to restore the built-in default.
 - **Invite by email** — pre-create an account by email; it's matched when that person signs in with Google / GitHub / company SSO. No email is sent: you also get a one-time link to pass on, valid for 72 hours, on which they can set a password instead. **Setup link** on a user who hasn't signed in yet makes a new one and cancels the earlier links. No links are offered while LDAP is enabled
 - **Deactivate** — signs the user out and blocks sign-in; their pages and history stay, and they can be reactivated
 - **Delete** — deleted accounts are listed under the "Deleted" tab
+- **Reset two-step** — for someone who lost both their phone and their recovery codes: removes their two-step verification and signs them out everywhere, so their next sign-in needs only the password
 - Resetting a password or deactivating an account signs that user out everywhere
 
 ## Groups
@@ -125,10 +127,10 @@ After recreating the container, set the backup folder to `/backups` on the admin
 - `pages/`: each page as Markdown, readable straight on GitHub or Gitea; not used for restoring
 
 :::warning
-The repository contains password hashes, API token hashes and SSO secrets, so **keep it private**. The git backup's own access token is never written into it.
+The repository contains password hashes, API token hashes, SSO secrets and two-step verification keys (encrypted with `SECRET_KEY`), so **keep it private**. The git backup's own access token is never written into it.
 :::
 
-To restore from git: clone the repository and run `python3 restore.py` in it, which writes `just-wiki-backup.zip`. Upload that file with "Restore from the web UI" below, then enter the access token again under Git backup, and each sync target's token under Sync targets.
+To restore from git: clone the repository and run `python3 restore.py` in it, which writes `just-wiki-backup.zip`. Upload that file with "Restore from the web UI" below, then enter the access token again under Git backup, and each sync target's token under Sync targets. Restoring onto a server with a different `SECRET_KEY` stops everyone's authenticator codes from working: people sign in with a recovery code, or an admin resets their two-step verification.
 
 **Sync targets**: push part of the wiki to git repositories on a schedule, for read-only mirror sites to read from. Under Admin → Backup & Restore → Sync targets, add a target and choose which pages it pushes: one page and the pages under it, or all public pages. Then enter the repository's HTTPS address, a branch and an access token. Each target pushes to its own repository and branch, and adds a commit only when something changed. The repository holds:
 
