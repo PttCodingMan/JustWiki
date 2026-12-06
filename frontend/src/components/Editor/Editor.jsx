@@ -450,7 +450,7 @@ class MentionMenu extends CursorMenu {
         users = res.data.users || []
         groups = res.data.groups || []
       } else {
-        const res = await api.get('/users/search', { params: { q: query, limit: 10 } })
+        const res = await api.get('/users/search', { params: { q: query, limit: 10, active_only: true } })
         users = (res.data || []).map((u) => ({ username: u.username, display_name: u.display_name || '' }))
       }
       // Drop out-of-order responses so a slow earlier request can't paint
@@ -707,10 +707,11 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
 
               // Find the latest `@` (or `@@`) start that is followed only by
               // mention-name chars up to the cursor. Stop on whitespace or
-              // anything outside `[A-Za-z0-9_-@]` so a previous mention on
-              // the same line doesn't keep the menu open forever.
+              // anything outside `[A-Za-z0-9_.-@]` so a previous mention on
+              // the same line doesn't keep the menu open forever. `.` keeps
+              // the menu open through dotted names like `@john.doe`.
               let i = textBefore.length - 1
-              while (i >= 0 && /[A-Za-z0-9_-]/.test(textBefore[i])) i--
+              while (i >= 0 && /[A-Za-z0-9_.-]/.test(textBefore[i])) i--
               if (i < 0 || textBefore[i] !== '@') {
                 mentionMenu.hide()
                 return

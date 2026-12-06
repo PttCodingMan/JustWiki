@@ -14,7 +14,7 @@ JustWiki follows [Semantic Versioning](https://semver.org/). See "Versioning" in
 
 - Importing a Markdown file over the 10 MB per-page limit, or an archive whose only Markdown files are over it, now says the files are too large instead of reporting that the upload has no Markdown.
 - Saving a profile that re-sends the current digest setting no longer fails when the server has no SMTP or the user has no email, so other profile fields can still be edited. Turning digests on without them now says which one is missing.
-- @mentions of usernames with a dot, such as the `john.doe` an invite or SSO sign-in derives from an email address, now notify that user. Before, the dot ended the name, so `@john.doe` notified `john` or nobody. Deactivated users no longer get mention notifications or show up in the @ suggestions.
+- @mentions of usernames with a dot, such as the `john.doe` an invite or SSO sign-in derives from an email address, now notify that user. Before, the dot ended the name, so `@john.doe` notified `john` or nobody. The @ suggestions now stay open while you type the dot. A dot followed directly by letters is part of the name, so `@alice.md` mentions `alice.md`. Deactivated users no longer get mention or watch notifications, and they no longer show up in the @ suggestions.
 
 ## 1.2.0
 

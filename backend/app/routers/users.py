@@ -212,9 +212,15 @@ async def user_profile(username: str, user=Depends(require_real_user)):
 async def search_users(
     q: str = Query("", description="Substring match on username or display_name"),
     limit: int = Query(20, ge=1, le=100),
+    active_only: bool = Query(False, description="Leave out deactivated users"),
     user=Depends(require_real_user),
 ):
     """Username lookup for the AclManager picker.
+
+    ``active_only`` is for the editor's @mention fallback on a page that
+    doesn't exist yet: deactivated users are never notified, so they
+    shouldn't be suggested. The ACL, group and review-owner pickers keep
+    listing suspended accounts, which an admin may still need to manage.
 
     Returns a minimal shape (id, username, display_name) to keep the
     response small. Available to any authenticated user since the
@@ -230,9 +236,10 @@ async def search_users(
         """SELECT id, username, display_name, role
            FROM users
            WHERE deleted_at IS NULL AND (username LIKE ? OR display_name LIKE ?)
+             AND (? = 0 OR is_active = 1)
            ORDER BY username
            LIMIT ?""",
-        (pattern, pattern, limit),
+        (pattern, pattern, 1 if active_only else 0, limit),
     )
     return [dict(r) for r in rows]
 

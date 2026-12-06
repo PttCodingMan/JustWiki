@@ -120,6 +120,14 @@ def test_extract_drops_trailing_dot():
     assert out["users"] == {"alice.smith", "bob"}
 
 
+def test_extract_dot_followed_by_text_joins_the_name():
+    # Documented trade-off of allowing dots: a dot directly followed by
+    # name characters is part of the name, so `@alice.Thanks` (no space after
+    # the full stop) and `@alice.md` mention `alice.Thanks` / `alice.md`.
+    out = extract_mentions("ping @alice.Thanks and see @alice.md")
+    assert out["users"] == {"alice.Thanks", "alice.md"}
+
+
 def test_extract_dotted_email_is_not_a_mention():
     assert extract_mentions("mail john.doe@example.com")["users"] == set()
 
@@ -595,3 +603,16 @@ async def test_mentionable_endpoint_hides_inactive_users(auth_client, db):
         "/api/users/mentionable", params={"page_slug": slug, "q": "ment_inactive"}
     )
     assert res.json()["users"] == []
+
+
+@pytest.mark.asyncio
+async def test_user_search_active_only_hides_inactive_users(auth_client, db):
+    """The editor's fallback on a new page asks for active users only; the
+    ACL and review pickers keep seeing suspended accounts."""
+    inactive = await _make_user(db, "search_inactive")
+    await db.execute("UPDATE users SET is_active = 0 WHERE id = ?", (inactive["id"],))
+    await db.commit()
+    res = await auth_client.get("/api/users/search", params={"q": "search_inactive", "active_only": True})
+    assert res.json() == []
+    res = await auth_client.get("/api/users/search", params={"q": "search_inactive"})
+    assert [u["username"] for u in res.json()] == ["search_inactive"]
