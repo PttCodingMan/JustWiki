@@ -105,6 +105,25 @@ async def test_update_creates_notification_for_watcher(auth_client, db):
 
 
 @pytest.mark.asyncio
+async def test_deactivated_watcher_is_not_notified(auth_client, db):
+    created = await auth_client.post("/api/pages", json={"title": "Watch Deact", "content_md": "x"})
+    slug = created.json()["slug"]
+    page_id = created.json()["id"]
+    watcher = await _make_second_user(db, "watcher_deact", role="editor")
+    async with await _client_for(watcher) as c:
+        assert (await c.post(f"/api/pages/{slug}/watch")).status_code in (200, 201)
+    await db.execute("UPDATE users SET is_active = 0 WHERE id = ?", (watcher["id"],))
+    await db.commit()
+
+    res = await auth_client.put(f"/api/pages/{slug}", json={"content_md": "edited", "base_version": 1})
+    assert res.status_code == 200
+    rows = await db.execute_fetchall(
+        "SELECT 1 FROM notifications WHERE user_id = ? AND page_id = ?", (watcher["id"], page_id)
+    )
+    assert rows == []
+
+
+@pytest.mark.asyncio
 async def test_actor_does_not_notify_self(auth_client, db):
     created = await auth_client.post("/api/pages", json={
         "title": "Self Notify",

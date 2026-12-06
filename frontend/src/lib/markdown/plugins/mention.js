@@ -17,8 +17,10 @@ import { findAndReplace } from 'mdast-util-find-and-replace'
 // Group must be tested before user — `@@bob` is a group, never a user.
 // Boundary class excludes alphanumeric/underscore/@/`/` so emails
 // (`foo@bar`), URL paths (`github.com/@octo`), and `@@@bob` triple-at
-// noise don't false-positive. Name must start with alphanumeric.
-const _NAME = '[A-Za-z0-9][A-Za-z0-9_-]*'
+// noise don't false-positive. Name must start with alphanumeric; interior
+// dots are allowed (`@john.doe`) but a trailing dot is punctuation.
+// Keep in step with backend/app/services/mention.py.
+const _NAME = '[A-Za-z0-9](?:[A-Za-z0-9_.-]*[A-Za-z0-9_-])?'
 export const GROUP_MENTION_RE = new RegExp(
   `(^|[^A-Za-z0-9_@/])@@(${_NAME})`,
   'g',

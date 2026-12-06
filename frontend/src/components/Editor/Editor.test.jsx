@@ -541,7 +541,7 @@ describe('Editor mention autocomplete', () => {
     typeAtCursor(view, '@al')
     expect(mentionMenu().style.display).toBe('')
     await waitFor(() => expect(rows()).toHaveLength(2))
-    expect(api.get).toHaveBeenCalledWith('/users/search', { params: { q: 'al', limit: 10 } })
+    expect(api.get).toHaveBeenCalledWith('/users/search', { params: { q: 'al', limit: 10, active_only: true } })
     // Names and display names are HTML-escaped
     expect(rows()[1].querySelector('.wikilink-menu-title').textContent).toBe('@al<x>')
     expect(rows()[1].innerHTML).toContain('al&lt;x&gt;')
@@ -572,6 +572,14 @@ describe('Editor mention autocomplete', () => {
     expect(rows()[1].classList.contains('active')).toBe(true)
     rows()[1].dispatchEvent(new MouseEvent('mousedown', { cancelable: true }))
     expect(findNodes(view.state.doc, 'mention')[0].node.attrs).toEqual({ name: 'all', group: true })
+  })
+
+  it('keeps the menu open through a dotted name', async () => {
+    const { view } = await mount({ pageSlug: 'pg' })
+    setParagraph(view, '')
+    typeAtCursor(view, '@john.d')
+    expect(mentionMenu().style.display).toBe('')
+    expect(api.get).toHaveBeenCalledWith('/users/mentionable', { params: { page_slug: 'pg', q: 'john.d' } })
   })
 
   it('lists users for a single @ with a page slug', async () => {
@@ -624,7 +632,7 @@ describe('Editor mention autocomplete', () => {
     const { view } = await mount()
     setParagraph(view, '@')
     expect(mentionMenu().style.display).toBe('')
-    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/users/search', { params: { q: '', limit: 10 } }))
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith('/users/search', { params: { q: '', limit: 10, active_only: true } }))
     const calls = api.get.mock.calls.length
     view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 2)))
     expect(api.get.mock.calls.length).toBe(calls)

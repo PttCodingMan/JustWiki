@@ -7,10 +7,12 @@ to be mentionable in autocomplete), and writes in-app notifications.
 
 Syntax rules:
 
-- Usernames and group names are matched as ``[A-Za-z0-9_-]+``. Usernames
-  containing ``.`` (allowed by ``users.username`` itself) are intentionally
-  not mention-targetable: allowing ``.`` in the regex makes ``user@host.``
-  ambiguous with email-like text.
+- Usernames and group names start with an alphanumeric and continue with
+  ``[A-Za-z0-9_.-]``, but never end in ``.``: invites and SSO derive names
+  like ``john.doe`` from the email local part, and a sentence ending in
+  ``@john.doe.`` still mentions ``john.doe``. Email-like text such as
+  ``user@host.com`` is ruled out by the boundary rule below, not by the
+  character set.
 - A mention must NOT be preceded by an alphanumeric or another ``@`` —
   ``foo@bar`` is an email, not a mention; ``@@@bob`` parses cleanly as
   no match rather than a nested group/user mention.
@@ -35,7 +37,9 @@ logger = logging.getLogger("justwiki.mentions")
 # never offered such a mention, so noticing one in a notification would
 # be surprising. Mention name anchored to start with alphanum so
 # `@-bob` / `@_bob` aren't surface forms (real usernames don't either).
-_NAME = r"[A-Za-z0-9][A-Za-z0-9_-]*"
+# Interior dots are allowed (`@john.doe`); a trailing dot is sentence
+# punctuation, not part of the name.
+_NAME = r"[A-Za-z0-9](?:[A-Za-z0-9_.-]*[A-Za-z0-9_-])?"
 GROUP_MENTION_RE = re.compile(rf"(?<![A-Za-z0-9_@/])@@({_NAME})")
 USER_MENTION_RE = re.compile(rf"(?<![A-Za-z0-9_@/])@(?!@)({_NAME})")
 
@@ -106,14 +110,15 @@ def extract_mentions(content_md: str) -> dict[str, set[str]]:
 
 
 async def _resolve_user_ids(db, usernames: set[str]) -> dict[str, dict]:
-    """Map ``username -> {id, username, display_name, role}`` for live users."""
+    """Map ``username -> {id, username, display_name, role}`` for live, active users."""
     if not usernames:
         return {}
     placeholders = ",".join("?" for _ in usernames)
     rows = await db.execute_fetchall(
         f"""SELECT id, username, display_name, role
             FROM users
-            WHERE username IN ({placeholders}) AND deleted_at IS NULL""",
+            WHERE username IN ({placeholders})
+              AND deleted_at IS NULL AND is_active = 1""",
         list(usernames),
     )
     return {r["username"]: dict(r) for r in rows}
@@ -129,7 +134,8 @@ async def _resolve_group_member_ids(db, group_names: set[str]) -> dict[str, set[
             FROM groups g
             JOIN group_members gm ON gm.group_id = g.id
             JOIN users u ON u.id = gm.user_id
-            WHERE g.name IN ({placeholders}) AND u.deleted_at IS NULL""",
+            WHERE g.name IN ({placeholders})
+              AND u.deleted_at IS NULL AND u.is_active = 1""",
         list(group_names),
     )
     out: dict[str, set[int]] = {}
@@ -139,7 +145,8 @@ async def _resolve_group_member_ids(db, group_names: set[str]) -> dict[str, set[
 
 
 async def filter_readable_users(db, user_ids: set[int], page_id: int) -> set[int]:
-    """Drop user_ids whose effective permission on ``page_id`` is ``none``.
+    """Drop user_ids whose effective permission on ``page_id`` is ``none``,
+    and deactivated or deleted users (they can't sign in to read anything).
 
     Calls ``resolve_page_permission`` per user. The set sizes here are
     bounded by how many distinct people get mentioned in a single edit,
@@ -152,7 +159,8 @@ async def filter_readable_users(db, user_ids: set[int], page_id: int) -> set[int
         # resolve_page_permission expects the user dict shape used by
         # routers/auth.py — only `id` and `role` are read.
         rows = await db.execute_fetchall(
-            "SELECT id, role FROM users WHERE id = ? AND deleted_at IS NULL", (uid,)
+            "SELECT id, role FROM users WHERE id = ? AND deleted_at IS NULL AND is_active = 1",
+            (uid,),
         )
         if not rows:
             continue
