@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import NotificationBell from './NotificationBell'
 import api from '../../api/client'
@@ -138,8 +138,12 @@ describe('NotificationBell', () => {
 
   it('closes on outside mousedown only', async () => {
     renderBell()
-    fireEvent.click(bell())
-    await screen.findByText('Ann updated “Doc”')
+    // 外部點擊的監聽器在 useDismiss 的 effect 裡才掛上；在 act 外開選單時，
+    // findByText 可能在 effect 跑之前就回來，負載高時 mouseDown 會落空。
+    await act(async () => {
+      fireEvent.click(bell())
+    })
+    expect(screen.getByText('Ann updated “Doc”')).toBeInTheDocument()
     fireEvent.mouseDown(screen.getByText('Ann updated “Doc”'))
     expect(screen.getByText('Ann updated “Doc”')).toBeInTheDocument()
     fireEvent.mouseDown(screen.getByText('outside'))
