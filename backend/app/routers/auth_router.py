@@ -20,7 +20,7 @@ from app.auth import (
 )
 from app.config import settings
 from app.database import get_db, write_transaction
-from app.services import mailer, site_settings
+from app.services import mailer, password_setup, site_settings
 from app.services.email_digest import newest_notification_id
 from app.services.accounts import DISABLED_PASSWORD_HASH, DISPLAY_NAME_MAX_LEN, is_valid_email
 from app.services.client_ip import client_ip
@@ -311,3 +311,32 @@ async def change_password(
     if is_cookie_session(request):
         await set_session_cookie(response, user)
     return {"ok": True}
+
+
+class SetupPasswordRequest(BaseModel):
+    token: str = Field(max_length=4096)
+    password: str
+
+
+@router.post("/setup-password")
+async def setup_password(body: SetupPasswordRequest):
+    """Set the first password of an invited account from an admin-issued
+    one-time link (see services/password_setup.py). Unauthenticated: the
+    token is the credential. Does not sign in; the client sends the invitee
+    to the login page with the returned username."""
+    invalid = HTTPException(
+        status_code=400,
+        detail="This setup link is invalid, has expired or has already been used. "
+               "Ask an admin for a new one.",
+    )
+    db = await get_db()
+    # Check the link before any bcrypt work, so junk tokens are cheap to refuse.
+    claims = await password_setup.check(db, body.token)
+    if claims is None:
+        raise invalid
+    await check_password_policy(body.password)
+    new_hash = await hash_password_async(body.password)
+    if not await password_setup.consume(db, claims, new_hash):
+        raise invalid
+    logger.info("password set from setup link user=%s", claims[1])
+    return {"ok": True, "username": claims[1]}

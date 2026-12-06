@@ -64,7 +64,7 @@ To let anyone read the whole wiki without signing in — public project docs or 
 | OIDC SSO | Google, GitHub and any standard OIDC provider (Keycloak, Authentik, Okta, Auth0…), with PKCE |
 | LDAP / AD | Binds to your directory, maps email and display name, can sync groups |
 
-SSO is **invitation-only** by default: an admin pre-creates the account by email under **Admin → Users → Invite (SSO)**, and the SSO login is matched by email. You can instead let first logins create accounts, limited by an email allow-list, domains or groups. Configuration is in the [[admin|Admin Guide]].
+SSO is **invitation-only** by default: an admin pre-creates the account by email under **Admin → Users → Invite by email**, and the SSO login is matched by email. You can instead let first logins create accounts, limited by an email allow-list, domains or groups. Configuration is in the [[admin|Admin Guide]].
 
 ## Your profile
 

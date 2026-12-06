@@ -28,6 +28,7 @@ import Reviews from './pages/Reviews'
 import PublicPageView from './pages/PublicPageView'
 import PageOrPublicView from './pages/PageOrPublicView'
 import Unsubscribe from './pages/Unsubscribe'
+import SetupPassword from './pages/SetupPassword'
 import { IS_DEMO } from './lib/demoApi'
 
 // Routes a guest (ANONYMOUS_READ visitor without a real session) is not
@@ -140,6 +141,7 @@ export default function App() {
       {/* Legacy alias — existing copied links still work. */}
       <Route path="/public/page/:slug" element={<PublicPageView />} />
       <Route path="/unsubscribe" element={<Unsubscribe />} />
+      <Route path="/setup-password" element={<SetupPassword />} />
 
       <Route element={<AuthGate />}>
         <Route path="/" element={<Home />} />

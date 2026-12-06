@@ -2,6 +2,12 @@
 
 JustWiki follows [Semantic Versioning](https://semver.org/). See "Versioning" in the README for what 1.x promises not to break.
 
+## Unreleased
+
+### Added
+
+- Inviting a user by email now gives the admin a one-time link to pass on, valid for 72 hours, on which the invitee sets a password. Invited accounts could only sign in through SSO before, so on a site without SSO they were stuck. **Setup link** in Admin → Users makes a new one for any account that has no password yet.
+
 ## 1.2.0
 
 Upgrading from 1.1 needs only the new image. The one database migration runs on startup, after the usual pre-upgrade backup.
