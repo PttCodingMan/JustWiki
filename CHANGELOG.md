@@ -2,16 +2,27 @@
 
 JustWiki follows [Semantic Versioning](https://semver.org/). See "Versioning" in the README for what 1.x promises not to break.
 
-## Unreleased
+## 1.2.0
+
+Upgrading from 1.1 needs only the new image. The one database migration runs on startup, after the usual pre-upgrade backup.
 
 ### Upgrading
 
-- One database migration adds the sync targets table and gives every draw.io diagram a key that stays the same across sites. It runs on startup, after the usual pre-upgrade backup.
+- The migration adds the sync targets table and gives every draw.io diagram a key that stays the same across sites.
+- Browser requests from `localhost` origins are now accepted only when `PUBLIC_BASE_URL` is itself a localhost URL. A frontend on `localhost` talking to a deployed site has to be listed in `ALLOWED_ORIGINS`.
+- Request bodies are capped at 20 MB by default. Media uploads keep their 105 MB cap and the upload size set by the admin; import and backup restore keep their own caps.
 
 ### Added
 
 - Sync targets push part of the wiki to git repositories on a schedule, for read-only mirrors to read from. A target covers a page and the pages under it, or all public pages, and writes them as Markdown files in the `jw` format with the media and diagrams they use. Pages with their own permissions are never pushed. "Rebuild history" replaces the branch with a single commit when something should not have gone out. The access tokens are left out of git backups.
 - `jw`, a command-line client in `cli/` that keeps pages as Markdown files in a local folder. `jw pull` brings in edits made on the site and merges them with local ones; `jw push` sends local edits back and reports pages changed on the site in the meantime as conflicts. Commit the folder to git and docs can go through pull requests, with CI running `jw push` after each merge. The server is unchanged: `jw` uses the REST API with an API token.
+- Responses carry `Permissions-Policy` (camera, microphone, geolocation and other unused features turned off) and `Cross-Origin-Opener-Policy: same-origin`.
+- A rate-limited login answers with `Retry-After`, and `HEAD /api/health` returns 200.
+
+### Fixed
+
+- Validation errors (422) no longer echo the request body back, so an oversized request can't double in size on the way out, and deeply nested JSON gets a 422 instead of a 500.
+- The developer guide's example of an edit conflict shows the error the server actually returns. Only new installs pick this up, since the guide is seeded on first launch.
 
 ## 1.1.0
 
