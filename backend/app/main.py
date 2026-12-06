@@ -349,6 +349,14 @@ def api_docs_urls(cfg: Settings) -> dict:
     return {"docs_url": None, "redoc_url": None, "openapi_url": None}
 
 
+def csp_exempt_prefixes(cfg: Settings) -> tuple[str, ...]:
+    """Paths whose HTML skips the SPA's CSP: Swagger UI / ReDoc pull their
+    bundle from a CDN with an inline bootstrap script, which the policy would
+    blank out. With the docs off those paths fall through to the SPA shell,
+    which must keep its CSP."""
+    return ("/docs", "/redoc") if cfg.EXPOSE_API_DOCS else ()
+
+
 app = FastAPI(
     title="JustWiki",
     version=__version__,
@@ -479,9 +487,7 @@ def build_csp(config: Settings) -> str:
 
 
 _CSP = build_csp(settings)
-# Swagger UI / ReDoc pull their bundle from a CDN with an inline bootstrap
-# script, so the SPA policy would blank them out.
-_CSP_EXEMPT_PREFIXES = ("/docs", "/redoc")
+_CSP_EXEMPT_PREFIXES = csp_exempt_prefixes(settings)
 _PERMISSIONS_POLICY = ", ".join(
     f"{feature}=()"
     for feature in (

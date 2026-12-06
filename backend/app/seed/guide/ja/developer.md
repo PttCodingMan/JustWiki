@@ -66,7 +66,7 @@ JustWiki/
 
 ## REST API
 
-UI の操作はすべて同じ REST API を通っています。対話型の API ドキュメントは、各自のインスタンスの `https://your-host/docs` で提供されます。
+UI の操作はすべて同じ REST API を通っています。対話型の API ドキュメントは、各自のインスタンスの `https://your-host/docs` で提供されます（管理者が `EXPOSE_API_DOCS=false` に設定している場合は提供されません）。
 
 ### API トークン
 

@@ -146,6 +146,44 @@ async def test_api_docs_off_serves_none_of_them():
             assert (await c.get(path)).status_code == 404, path
 
 
+@pytest.mark.asyncio
+async def test_api_docs_off_on_the_real_app_serves_the_spa_shell_with_csp(
+    client, monkeypatch, tmp_path
+):
+    # The app is built at import time, so reproduce what EXPOSE_API_DOCS=false
+    # gives it: no docs routes, no CSP exemption, and the built SPA installed.
+    from app import main
+    from app.config import Settings
+    from app.spa import install_spa
+
+    off = Settings(_env_file=None, EXPOSE_API_DOCS=False)
+    docs_paths = {"/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc"}
+    monkeypatch.setattr(
+        main.app.router, "routes",
+        [r for r in main.app.router.routes if getattr(r, "path", None) not in docs_paths],
+    )
+    monkeypatch.setattr(main, "_CSP_EXEMPT_PREFIXES", main.csp_exempt_prefixes(off))
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    (dist / "index.html").write_text("<!doctype html><title>shell</title>")
+    monkeypatch.setattr(main.app.router, "default", main.app.router.default)
+    assert install_spa(main.app, dist)
+
+    for path in ("/docs", "/redoc", "/openapi.json"):
+        res = await client.get(path)
+        assert "shell" in res.text, path
+        assert "openapi" not in res.text.lower(), path
+        assert "content-security-policy" in res.headers, path
+
+
+def test_csp_exemption_follows_the_docs_setting():
+    from app.config import Settings
+    from app.main import csp_exempt_prefixes
+
+    assert csp_exempt_prefixes(Settings(_env_file=None, EXPOSE_API_DOCS=True)) == ("/docs", "/redoc")
+    assert csp_exempt_prefixes(Settings(_env_file=None, EXPOSE_API_DOCS=False)) == ()
+
+
 def test_api_docs_setting_reads_the_environment(monkeypatch):
     from app.config import Settings
     from app.main import api_docs_urls
