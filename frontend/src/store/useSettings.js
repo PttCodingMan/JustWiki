@@ -17,6 +17,7 @@ const DEFAULTS = {
   session_auto_renew: false,
   max_upload_mb: 20,
   password_min_length: 8,
+  mfa_enforcement: 'off',
   digest_hour: 8,
   anonymous_read: false,
   email_enabled: false,

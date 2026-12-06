@@ -212,7 +212,14 @@
       "saving": "儲存中…",
       "save": "儲存",
       "saveSuccess": "設定已儲存。",
-      "saveFailed": "儲存設定失敗"
+      "saveFailed": "儲存設定失敗",
+      "mfaEnforcement": "強制使用兩步驟驗證",
+      "mfaEnforcementOption": {
+        "off": "不強制（由每個人自己決定）",
+        "admins": "管理員",
+        "all": "所有人"
+      },
+      "mfaEnforcementHint": "適用於密碼和 LDAP 登入。被要求但還沒設定的人，登入後會先被帶去設定。單一登入（SSO）交給身分提供者自己的驗證。"
     },
     "import": {
       "title": "從 Markdown 匯入",
@@ -470,7 +477,8 @@
         "actions": "操作",
         "originalUsername": "原使用者名稱",
         "displayName": "顯示名稱",
-        "deleted": "刪除時間"
+        "deleted": "刪除時間",
+        "mfa": "兩步驟驗證"
       },
       "status": {
         "active": "啟用中",
@@ -498,7 +506,14 @@
         "editor": "編輯者",
         "viewer": "檢視者",
         "admin": "管理員"
-      }
+      },
+      "mfa": {
+        "on": "已開啟",
+        "off": "未開啟"
+      },
+      "resetMfa": "重設兩步驟驗證",
+      "confirmResetMfa": "要重設 {{username}} 的兩步驟驗證嗎？對方的驗證器 App 和復原碼都會失效，所有裝置也會被登出。下次登入只需要密碼。",
+      "resetMfaFailed": "無法重設兩步驟驗證。"
     },
     "groups": {
       "title": "群組",
@@ -1070,6 +1085,20 @@
       "email_link_blocked": "已有使用此電子郵件的帳號，但無法自動連結。請聯絡管理員確認你的電子郵件。",
       "username_collision": "無法自動產生使用者名稱，請聯絡管理員邀請你。",
       "default": "登入失敗。"
+    },
+    "mfa": {
+      "title": "兩步驟驗證",
+      "introApp": "打開驗證器 App，輸入它為這個 Wiki 顯示的 6 位數驗證碼。",
+      "introRecovery": "輸入設定兩步驟驗證時保存的其中一組復原碼。每組只能用一次。",
+      "appLabel": "驗證碼",
+      "recoveryLabel": "復原碼",
+      "verify": "驗證",
+      "useRecovery": "改用復原碼",
+      "useApp": "改用驗證器 App",
+      "startOver": "換一個帳號登入",
+      "invalidApp": "驗證碼不對。驗證碼每 30 秒更新一次，請輸入現在顯示的那組。",
+      "invalidRecovery": "復原碼不對，可能打錯了，或已經用過。",
+      "expired": "這次登入已逾時，或輸錯太多次。請重新輸入密碼。"
     }
   },
   "appFooter": {
@@ -1152,5 +1181,66 @@
     "since": "（{{time}} 開始）",
     "conflictHint": "兩邊都可以繼續寫，後儲存的人會被要求處理衝突。",
     "isEditing_other": "{{names}} 正在編輯"
+  },
+  "mfa": {
+    "title": "兩步驟驗證",
+    "stateOn": "已開啟",
+    "stateOff": "未開啟",
+    "introOff": "用密碼登入時，還要輸入手機上驗證器 App 顯示的 6 位數驗證碼。就算密碼外洩，別人也登入不了你的帳號。",
+    "introOn": "用密碼登入時，還要輸入驗證器 App 顯示的驗證碼。",
+    "remaining_other": "還剩 {{count}} 組復原碼",
+    "lowCodes": "快用完了，先產生一組新的。",
+    "requiredNote": "管理員規定你的帳號必須使用兩步驟驗證，所以無法關閉。",
+    "failedLoad": "無法載入兩步驟驗證設定。",
+    "cancel": "取消",
+    "confirmLabel": "驗證碼或復原碼",
+    "invalidApp": "驗證碼不對。驗證碼每 30 秒更新一次，請輸入現在顯示的那組。",
+    "invalidEither": "驗證碼不對。請輸入驗證器 App 現在顯示的驗證碼，或一組還沒用過的復原碼。",
+    "actionFailed": "儲存失敗，請再試一次。",
+    "signedOutElsewhere": "已儲存。你在其他裝置上的登入已經登出，需要重新登入。",
+    "setup": {
+      "start": "設定兩步驟驗證",
+      "startFailed": "無法開始設定，請再試一次。",
+      "enableFailed": "無法開啟兩步驟驗證，請再試一次。",
+      "scanTitle": "用驗證器 App 掃描這個 QR code",
+      "qrAlt": "把這個 Wiki 加進驗證器 App 的 QR code",
+      "apps": "支援時間型驗證碼的 App 都可以，例如 Google Authenticator、Microsoft Authenticator 或 1Password。",
+      "manual": "掃不到嗎？在 App 裡新增帳號，手動輸入這組金鑰：",
+      "copyKey": "複製金鑰",
+      "copied": "已複製",
+      "codeTitle": "輸入 App 顯示的 6 位數驗證碼",
+      "codeLabel": "App 上的驗證碼",
+      "enable": "開啟",
+      "saveTitle": "保存復原碼",
+      "saveHint": "開啟後會拿到一組一次性的復原碼，手機不在身邊時可以用它登入。"
+    },
+    "slip": {
+      "title": "復原碼",
+      "stamp": "限用一次",
+      "intro": "手機遺失時，每組復原碼可以讓你登入一次。請存放在安全、而且不在手機裡的地方。這些復原碼只會顯示這一次。",
+      "copy": "複製復原碼",
+      "copied": "已複製",
+      "download": "下載成文字檔",
+      "saved": "我已經把復原碼存放在安全的地方",
+      "done": "完成",
+      "fileHeading": "{{site}} 的復原碼（帳號 {{username}}）",
+      "fileFooter": "每組復原碼只能用一次。拿不到驗證器 App 的驗證碼時使用。"
+    },
+    "regen": {
+      "open": "產生新的復原碼",
+      "intro": "現有的復原碼會全部失效。請輸入驗證碼確認。",
+      "submit": "換成新的復原碼"
+    },
+    "disable": {
+      "open": "關閉",
+      "intro": "之後登入只需要密碼。請輸入驗證碼確認。",
+      "submit": "關閉兩步驟驗證",
+      "done": "兩步驟驗證已關閉，你在其他裝置上的登入已經登出。"
+    },
+    "enroll": {
+      "title": "設定兩步驟驗證",
+      "intro": "管理員規定要使用兩步驟驗證。設定完成後才能繼續使用 {{site}}。",
+      "logout": "登出"
+    }
   }
 }

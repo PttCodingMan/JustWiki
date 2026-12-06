@@ -7,7 +7,7 @@ import bcrypt
 
 from app.config import settings
 from app.database import get_db, write_transaction
-from app.services import site_settings
+from app.services import mfa, site_settings
 
 ALGORITHM = "HS256"
 TOKEN_EXPIRE_HOURS = 24
@@ -23,6 +23,14 @@ API_TOKEN_DISPLAY_PREFIX_LEN = 12  # "jwk_" + 8 chars shown in the UI
 # the request carries no valid credentials. The users table starts at 1
 # (AUTOINCREMENT), so 0 cannot collide with any real account.
 ANONYMOUS_USER_ID = 0
+
+# Session JWT 的 `login` claim：密碼（含 LDAP）登入的 session 受強制 MFA 管制，
+# SSO 登入交給 IdP 自己的 MFA。舊版發出、沒有這個 claim 的 session 視為密碼登入。
+LOGIN_PASSWORD = "password"
+LOGIN_SSO = "sso"
+
+# 被強制綁定 MFA、但還沒綁定的 session 只能呼叫這些路徑（/me 與登出不經過 get_current_user）。
+_MFA_ENROLLMENT_PATH = "/api/auth/mfa"
 
 
 def anonymous_user() -> dict:
@@ -85,6 +93,7 @@ def create_token(
     role: str,
     max_age: int | None = None,
     session_gen: int = 0,
+    login_method: str = LOGIN_PASSWORD,
 ) -> str:
     """Issue a session JWT. `max_age` (seconds) defaults to TOKEN_EXPIRE_HOURS;
     login routes go through `set_session_cookie`, which passes the
@@ -102,13 +111,14 @@ def create_token(
         "username": username,
         "role": role,
         "gen": session_gen,
+        "login": login_method,
         "iat": int(now.timestamp()),
         "exp": expire,
     }
     return jwt.encode(payload, settings.SECRET_KEY.get_secret_value(), algorithm=ALGORITHM)
 
 
-async def set_session_cookie(response: Response, user: dict) -> None:
+async def set_session_cookie(response: Response, user: dict, login_method: str) -> None:
     """Issue a fresh session JWT for `user` and set it as the `token` cookie.
 
     The JWT exp and the cookie max_age both follow the admin-configured
@@ -118,7 +128,12 @@ async def set_session_cookie(response: Response, user: dict) -> None:
     db = await get_db()
     rows = await db.execute_fetchall("SELECT session_gen FROM users WHERE id = ?", (user["id"],))
     token = create_token(
-        user["id"], user["username"], user["role"], max_age=max_age, session_gen=rows[0]["session_gen"]
+        user["id"],
+        user["username"],
+        user["role"],
+        max_age=max_age,
+        session_gen=rows[0]["session_gen"],
+        login_method=login_method,
     )
     response.set_cookie(
         key="token",
@@ -268,6 +283,7 @@ async def resolve_request_credentials(request: Request) -> dict | None:
         user_id = int(payload["sub"])
         username = payload["username"]
         session_gen = int(payload.get("gen", 0))
+        login_method = payload.get("login", LOGIN_PASSWORD)
     except (jwt.PyJWTError, KeyError, ValueError, TypeError):
         return None
 
@@ -288,7 +304,16 @@ async def resolve_request_credentials(request: Request) -> dict | None:
     # the token belongs to this account.
     if user["username"] != username:
         return None
+    user["login_method"] = login_method
+    user["mfa_enrollment_required"] = login_method != LOGIN_SSO and await mfa.enrollment_required(
+        db, user
+    )
     return user
+
+
+def _is_mfa_enrollment_path(request: Request) -> bool:
+    path = request.url.path.rstrip("/")
+    return path == _MFA_ENROLLMENT_PATH or path.startswith(_MFA_ENROLLMENT_PATH + "/")
 
 
 _SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
@@ -297,6 +322,11 @@ _SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 async def get_current_user(request: Request):
     user = await resolve_request_credentials(request)
     if user is not None:
+        if user.get("mfa_enrollment_required") and not _is_mfa_enrollment_path(request):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="MFA enrollment required",
+            )
         if user.get("token_scope") == "read" and request.method not in _SAFE_METHODS:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
@@ -320,7 +350,11 @@ async def get_optional_user(request: Request) -> dict | None:
     instead of raising on missing/invalid credentials. Use for endpoints
     that serve both authenticated and anonymous traffic (e.g. media
     files referenced by public pages)."""
-    return await resolve_request_credentials(request)
+    user = await resolve_request_credentials(request)
+    # 還沒完成強制綁定的 session 只當訪客看待。
+    if user is not None and user.get("mfa_enrollment_required"):
+        return None
+    return user
 
 
 async def require_real_user(user=Depends(get_current_user)):

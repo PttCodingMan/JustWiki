@@ -15,7 +15,7 @@ from urllib.parse import urlencode
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
-from app.auth import set_session_cookie
+from app.auth import LOGIN_SSO, set_session_cookie
 from app.config import settings
 from app.services.oidc import (
     OAuthAccessError,
@@ -90,5 +90,5 @@ async def oauth_callback(provider: str, request: Request):
 
     redirect_to = _safe_redirect(request.session.pop("oauth_redirect", "/"))
     response = RedirectResponse(redirect_to, status_code=303)
-    await set_session_cookie(response, user)
+    await set_session_cookie(response, user, LOGIN_SSO)
     return response

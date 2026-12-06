@@ -446,6 +446,24 @@ kbd {
 .btn-primary:active:not(:disabled) { transform: translateY(1px) scale(0.98); }
 .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
 
+/* 危險動作（關閉兩步驟驗證）：和 .btn-primary 同尺寸，換成紅色 */
+.btn-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 2.25rem;
+  padding: 0 0.95rem;
+  border-radius: 8px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #fff;
+  background: #c0362c;
+  transition: background-color 0.18s, transform 0.18s var(--ease-out-expo);
+}
+.btn-danger:hover:not(:disabled) { background: #a32b22; }
+.btn-danger:active:not(:disabled) { transform: translateY(1px) scale(0.98); }
+.btn-danger:disabled { opacity: 0.5; cursor: not-allowed; }
+
 /* Secondary action — same footprint as .btn-primary, so the page's own
    primary action (Edit, Save) stays the only filled button on screen. */
 .btn-quiet {
@@ -562,6 +580,142 @@ kbd {
   color: var(--color-text-secondary);
 }
 .login-note-compact .login-subtitle { font-size: 1.125rem; margin-top: 0.75rem; }
+/* ── Two-step verification ──
+   驗證碼輸入框用等寬數字和字距，讓 6 位數一眼看得出有沒有打完。復原碼印在
+   橫線便條上、蓋「只能用一次」的章：這張便條是整個流程唯一刻意顯眼的地方。 */
+.mfa-code-input {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+  font-size: 15px;
+}
+.mfa-code-input-app {
+  font-size: 1.375rem;
+  letter-spacing: 0.3em;
+}
+.mfa-code-input::placeholder { letter-spacing: inherit; }
+
+.mfa-steps { display: grid; gap: 1.75rem; }
+.mfa-step {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1.75rem minmax(0, 1fr);
+  gap: 0.85rem;
+}
+.mfa-step:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  left: 0.55rem;
+  top: 2.25rem;
+  bottom: -1.25rem;
+  border-left: 1.5px dashed var(--color-border);
+}
+.mfa-step-number {
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  line-height: 1;
+  color: var(--color-text-secondary);
+}
+.mfa-qr {
+  flex: none;
+  width: 168px;
+  height: 168px;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: var(--shadow-sm), 0 0 0 1px var(--color-border);
+  overflow: hidden;
+}
+.mfa-qr img { display: block; width: 100%; height: 100%; }
+.mfa-key {
+  font-size: 0.9375rem;
+  letter-spacing: 0.04em;
+  color: var(--color-text);
+  background: var(--color-surface-hover);
+  padding: 0.15rem 0.45rem;
+  border-radius: 4px;
+  overflow-wrap: anywhere;
+}
+
+.mfa-state-on {
+  display: inline-flex;
+  padding: 0 0.45rem;
+  border: 1.5px solid var(--marker-ink);
+  border-radius: 3px;
+  color: var(--marker-ink);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  line-height: 1.5;
+  transform: rotate(-3deg);
+}
+.mfa-state-off {
+  display: inline-flex;
+  padding: 0 0.45rem;
+  border: 1.5px dashed color-mix(in oklab, var(--color-text-secondary) 55%, transparent);
+  border-radius: 3px;
+  color: var(--color-text-secondary);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 1.5;
+}
+.mfa-confirm {
+  padding-top: 1rem;
+  border-top: 1px solid var(--color-hairline);
+}
+
+.mfa-slip {
+  --slip-line: 2.25rem;
+  position: relative;
+  margin-top: 1.5rem;
+  padding: 2.1rem 1.75rem 1.5rem;
+  background: var(--color-bg);
+  box-shadow: var(--shadow-md);
+  transform: rotate(-0.5deg);
+  animation: note-settle 0.6s var(--ease-out-expo) backwards;
+}
+.mfa-slip-tape {
+  top: -0.8rem;
+  left: 1.5rem;
+  width: 5.5rem;
+  height: 1.6rem;
+}
+.mfa-slip h3 { padding-right: 6.5rem; }
+.mfa-slip-stamp {
+  position: absolute;
+  top: 1.4rem;
+  right: 1.4rem;
+  padding: 0.15rem 0.55rem;
+  border: 1.5px solid var(--stamp);
+  border-radius: 4px;
+  color: var(--stamp);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  transform: rotate(6deg);
+  opacity: 0.9;
+  animation: stamp-land 0.35s var(--ease-out-expo) 0.45s backwards;
+}
+.mfa-slip-codes {
+  margin-top: 1.1rem;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 2.25rem;
+  font-size: 1.0625rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.08em;
+  line-height: var(--slip-line);
+  color: var(--color-text);
+  background-image: linear-gradient(to bottom, transparent calc(var(--slip-line) - 1px), color-mix(in oklab, var(--color-primary) 22%, transparent) calc(var(--slip-line) - 1px));
+  background-size: 100% var(--slip-line);
+}
+@media (max-width: 30rem) {
+  .mfa-slip { padding: 3.25rem 1.25rem 1.25rem; }
+  .mfa-slip h3 { padding-right: 0; }
+  .mfa-slip-stamp { top: 1rem; right: 1rem; }
+  .mfa-slip-codes { grid-template-columns: minmax(0, 1fr); }
+}
+
 @keyframes note-settle {
   from { opacity: 0; transform: translateY(16px) rotate(-4deg); }
 }

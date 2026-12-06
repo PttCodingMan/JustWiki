@@ -40,7 +40,7 @@ from app.services.sync_targets import sync_targets_loop
 from app.services.email_digest import digest_loop
 from app.services.page_review import review_reminder_loop
 from app.services import comment_events
-from app.routers import auth_router, oauth_router, drafts, pages, media, templates, search, tags, activity, bookmarks, versions, diagrams, users, comments, backup, export, imports, trash, notifications, watch, public, dashboard, acl, groups, tokens, reviews, thanks, digest, sync_targets, settings as settings_router
+from app.routers import auth_router, oauth_router, mfa as mfa_router, drafts, pages, media, templates, search, tags, activity, bookmarks, versions, diagrams, users, comments, backup, export, imports, trash, notifications, watch, public, dashboard, acl, groups, tokens, reviews, thanks, digest, sync_targets, settings as settings_router
 
 logger = logging.getLogger("justwiki")
 
@@ -81,7 +81,7 @@ def origin_allowed(origin: str | None, config: Settings) -> bool:
 
 _ALLOWED_ORIGINS = allowed_origins(settings)
 _SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
-_CSRF_EXEMPT_PATHS = {"/api/auth/login", "/api/auth/logout"}
+_CSRF_EXEMPT_PATHS = {"/api/auth/login", "/api/auth/login/mfa", "/api/auth/logout"}
 
 _INSECURE_SECRETS = {"change-me-to-random-string", "secret", ""}
 _WEAK_ADMIN_PASSWORDS = {"admin", "password", "123456", ""}
@@ -530,6 +530,7 @@ app.add_middleware(
 
 app.include_router(auth_router.router)
 app.include_router(oauth_router.router)
+app.include_router(mfa_router.router)
 app.include_router(pages.router)
 app.include_router(media.router)
 app.include_router(templates.router)

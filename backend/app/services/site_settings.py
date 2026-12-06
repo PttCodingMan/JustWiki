@@ -36,6 +36,12 @@ BOOL_SETTINGS: dict[str, bool] = {
     "session_auto_renew": False,
 }
 
+# Choice knobs: key -> (default, allowed values).
+CHOICE_SETTINGS: dict[str, tuple[str, tuple[str, ...]]] = {
+    # 哪些角色用密碼登入時一定要綁定 TOTP：不強制、只有管理員、所有人。
+    "mfa_enforcement": ("off", ("off", "admins", "all")),
+}
+
 
 def parse_int(key: str, raw: Optional[str]) -> int:
     default, lo, hi = INT_SETTINGS[key]
@@ -44,6 +50,11 @@ def parse_int(key: str, raw: Optional[str]) -> int:
     except ValueError:
         return default
     return min(max(value, lo), hi)
+
+
+def parse_choice(key: str, raw: Optional[str]) -> str:
+    default, allowed = CHOICE_SETTINGS[key]
+    return raw if raw in allowed else default
 
 
 def parse_bool(key: str, raw: Optional[str]) -> bool:
@@ -61,6 +72,8 @@ async def read_all() -> dict:
         result[key] = parse_int(key, overrides.get(key))
     for key in BOOL_SETTINGS:
         result[key] = parse_bool(key, overrides.get(key))
+    for key in CHOICE_SETTINGS:
+        result[key] = parse_choice(key, overrides.get(key))
     return result
 
 
@@ -78,6 +91,10 @@ async def get_int(key: str) -> int:
 
 async def get_bool(key: str) -> bool:
     return parse_bool(key, await _read_one(key))
+
+
+async def get_choice(key: str) -> str:
+    return parse_choice(key, await _read_one(key))
 
 
 async def get_session_max_age() -> int:

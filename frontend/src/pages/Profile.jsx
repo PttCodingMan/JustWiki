@@ -8,6 +8,7 @@ import { errDetail } from '../lib/ui'
 import useSettings from '../store/useSettings'
 import ConfirmDialog from '../components/ConfirmDialog'
 import PasswordInput from '../components/PasswordInput'
+import MfaCard from '../components/mfa/MfaCard'
 
 export default function Profile() {
   const { t } = useTranslation()
@@ -239,6 +240,8 @@ export default function Profile() {
           </div>
         </form>
       </div>
+
+      <MfaCard username={profile.username} />
     </div>
   )
 }

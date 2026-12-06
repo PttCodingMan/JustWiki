@@ -119,7 +119,7 @@ Everything is configured in `.env`; run `docker compose up -d` after a change to
 
 | Variable | Meaning | Default |
 | -------- | ------- | ------- |
-| `SECRET_KEY` | Session signing key — **must be changed** | `change-me-...` |
+| `SECRET_KEY` | Session signing key, also used to encrypt two-step verification keys — **must be changed**. Changing it later stops existing authenticator codes from working; people then sign in with a recovery code or ask an admin to reset it | `change-me-...` |
 | `ADMIN_USER` / `ADMIN_PASS` | The first admin account; `ADMIN_PASS` **must be changed** | `admin` / `admin` |
 | `PUBLIC_BASE_URL_DOCKER` | Public URL (Compose) | `http://localhost:3000` |
 | `ALLOWED_ORIGINS` | Origins allowed to send writes, comma-separated | localhost only |
