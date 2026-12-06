@@ -30,6 +30,8 @@ export default function useDraftAutosave({ slug, enabled, dirty, title, content,
   const retryRef = useRef(null)
   const mountedRef = useRef(false)
   const flushRef = useRef(null)
+  // Title the server rejected as invalid (422); not resent until it changes.
+  const rejectedTitleRef = useRef(null)
 
   const report = useCallback((state) => {
     if (mountedRef.current) setSyncState(state)
@@ -54,7 +56,14 @@ export default function useDraftAutosave({ slug, enabled, dirty, title, content,
         savedSlugsRef.current.add(pending.slug)
         if (!pendingRef.current) report('saved')
       },
-      () => {
+      (err) => {
+        if (err?.response?.status === 422) {
+          // Validation failure won't fix itself: stop retrying until the title changes.
+          rejectedTitleRef.current = pending.data.title
+          if (pendingRef.current?.data.title === pending.data.title) pendingRef.current = null
+          report('failed')
+          return
+        }
         // 期間又有新的編輯就以新的為準，否則留著這份等重試
         if (!pendingRef.current) pendingRef.current = pending
         report('failed')
@@ -79,6 +88,10 @@ export default function useDraftAutosave({ slug, enabled, dirty, title, content,
       pendingRef.current = null
       clearTimeout(retryRef.current)
       if (savedSlugsRef.current.delete(slug)) enqueue(() => clearDraft(slug)).catch(() => {})
+      return
+    }
+    if (rejectedTitleRef.current === title) {
+      pendingRef.current = null
       return
     }
     pendingRef.current = { slug, data: { title, content, baseVersion: baseVersionRef.current } }

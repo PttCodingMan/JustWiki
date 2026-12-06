@@ -117,7 +117,10 @@ export default function NewPage() {
       navigate(`/page/${page.slug}`)
     } catch (err) {
       console.error('Create failed:', err)
-      setError(err?.response?.data?.detail || err.message || t('newPage.createFailed'))
+      // A 422 carries `detail` as a list of objects; rendering that as a
+      // React child would throw and unmount the page with the unsaved text.
+      const detail = err?.response?.data?.detail
+      setError(typeof detail === 'string' ? detail : err.message || t('newPage.createFailed'))
       setSaving(false)
     }
   }, [title, content, saving, selectedTemplate, parentId, parentMissing, createPage, fetchTree, navigate, t])

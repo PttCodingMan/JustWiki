@@ -22,6 +22,15 @@ class Settings(BaseSettings):
     MEDIA_DIR: str = "./data/media"
 
     COOKIE_SECURE: bool = False  # Set to True in production with HTTPS
+    # Serve the interactive API docs (/docs, /redoc) and the schema
+    # (/openapi.json). On by default; turn off to keep an exposed
+    # instance from publishing its API map to anyone who asks.
+    EXPOSE_API_DOCS: bool = True
+    # Add includeSubDomains to the HSTS header (sent only when cookies are
+    # secure). Off by default: on a wiki at an apex or parent domain it
+    # makes browsers refuse plain HTTP on every subdomain for a year, and
+    # turning it off again doesn't undo that for past visitors.
+    HSTS_INCLUDE_SUBDOMAINS: bool = False
     # Set by the Docker image. A container is assumed to be reachable from
     # other hosts, so insecure defaults (SECRET_KEY, ADMIN_PASS) are fatal
     # there even when PUBLIC_BASE_URL still says localhost.

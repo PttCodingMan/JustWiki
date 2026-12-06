@@ -67,6 +67,29 @@ describe('useDraftAutosave', () => {
     expect(result.current.syncState).toBe('saved')
   })
 
+  it('stops retrying a 422 until the title changes', async () => {
+    saveDraft.mockRejectedValue({ response: { status: 422 } })
+    const { rerender, result } = setup()
+    rerender({ ...base, dirty: true, title: 'x'.repeat(501) })
+    act(() => { vi.advanceTimersByTime(AUTOSAVE_DELAY) })
+    await settle()
+    expect(result.current.syncState).toBe('failed')
+    act(() => { vi.advanceTimersByTime(RETRY_DELAY * 3) })
+    await settle()
+    expect(saveDraft).toHaveBeenCalledTimes(1)
+    // Content edits under the same rejected title don't resend either.
+    rerender({ ...base, dirty: true, title: 'x'.repeat(501), content: 'more' })
+    act(() => { vi.advanceTimersByTime(AUTOSAVE_DELAY) })
+    await settle()
+    expect(saveDraft).toHaveBeenCalledTimes(1)
+    saveDraft.mockResolvedValue(undefined)
+    rerender({ ...base, dirty: true, title: 'short', content: 'more' })
+    act(() => { vi.advanceTimersByTime(AUTOSAVE_DELAY) })
+    await settle()
+    expect(saveDraft).toHaveBeenCalledTimes(2)
+    expect(result.current.syncState).toBe('saved')
+  })
+
   it('deletes the saved draft once the edits are undone', async () => {
     const { rerender } = setup()
     rerender({ ...base, dirty: true, content: 'edited' })

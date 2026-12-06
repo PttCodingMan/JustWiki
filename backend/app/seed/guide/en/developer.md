@@ -66,7 +66,7 @@ JustWiki/
 
 ## REST API
 
-Everything the UI does goes through the same REST API. Interactive API docs are served by your own instance at `https://your-host/docs`.
+Everything the UI does goes through the same REST API. Interactive API docs are served by your own instance at `https://your-host/docs`, unless the admin has set `EXPOSE_API_DOCS=false`.
 
 ### API tokens
 

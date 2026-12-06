@@ -66,7 +66,7 @@ JustWiki/
 
 ## REST API
 
-所有功能都有對應的 REST API，介面用的也是同一組。互動式 API 文件在你自己的站上：`https://你的網址/docs`。
+所有功能都有對應的 REST API，介面用的也是同一組。互動式 API 文件在你自己的站上：`https://你的網址/docs`（管理者設定 `EXPOSE_API_DOCS=false` 時不提供）。
 
 ### API 金鑰
 
