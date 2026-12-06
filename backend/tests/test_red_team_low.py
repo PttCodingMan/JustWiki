@@ -213,3 +213,80 @@ async def test_diagram_delete_on_a_readable_page_is_still_admin_only(admin_clien
 @pytest.mark.asyncio
 async def test_diagram_delete_of_a_missing_diagram_is_404_for_everyone(auth_client):
     assert (await auth_client.delete("/api/diagrams/99999999")).status_code == 404
+
+
+# ── Replying to a comment without write access ───────────────────────────
+
+async def _user_client(db, username: str, role: str):
+    from httpx import AsyncClient, ASGITransport
+
+    from app.auth import create_token, hash_password
+    from app.main import app
+
+    rows = await db.execute_fetchall("SELECT id FROM users WHERE username = ?", (username,))
+    if rows:
+        uid = rows[0]["id"]
+    else:
+        cur = await db.execute(
+            "INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)",
+            (username, hash_password("pw"), role),
+        )
+        await db.commit()
+        uid = cur.lastrowid
+    client = AsyncClient(
+        transport=ASGITransport(app=app),
+        base_url="http://test",
+        headers={"Authorization": f"Bearer {create_token(uid, username, role)}"},
+    )
+    return uid, client
+
+
+async def _thread(admin_client, title: str) -> tuple[dict, int]:
+    page = (await admin_client.post("/api/pages", json={"title": title})).json()
+    c = await admin_client.post(f"/api/pages/{page['slug']}/comments", json={"content": "root"})
+    assert c.status_code == 201, c.text
+    return page, c.json()["id"]
+
+
+@pytest.mark.asyncio
+async def test_viewer_reply_is_403(db, admin_client):
+    page, root = await _thread(admin_client, "Viewer reply")
+    _, viewer = await _user_client(db, "rt_viewer", "viewer")
+    async with viewer:
+        res = await viewer.post(
+            f"/api/pages/{page['slug']}/comments", json={"content": "hi", "parent_id": root}
+        )
+    assert res.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_read_only_acl_reply_is_403(db, admin_client, admin_user):
+    page, root = await _thread(admin_client, "Read-only reply")
+    uid, reader = await _user_client(db, "rt_reader", "editor")
+    rows = {"rows": [
+        {"principal_type": "user", "principal_id": admin_user["user"]["id"], "permission": "manage"},
+        {"principal_type": "user", "principal_id": uid, "permission": "read"},
+    ]}
+    assert (await admin_client.put(f"/api/pages/{page['slug']}/acl", json=rows)).status_code == 200
+    async with reader:
+        assert (await reader.get(f"/api/pages/{page['slug']}/comments")).status_code == 200
+        res = await reader.post(
+            f"/api/pages/{page['slug']}/comments", json={"content": "hi", "parent_id": root}
+        )
+    assert res.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_reply_on_a_page_the_caller_cannot_read_is_404(db, admin_client, admin_user):
+    # No access at all: 404, so the page's existence stays hidden.
+    page, root = await _thread(admin_client, "Hidden reply")
+    _, outsider = await _user_client(db, "rt_outsider", "editor")
+    rows = {"rows": [
+        {"principal_type": "user", "principal_id": admin_user["user"]["id"], "permission": "manage"},
+    ]}
+    assert (await admin_client.put(f"/api/pages/{page['slug']}/acl", json=rows)).status_code == 200
+    async with outsider:
+        res = await outsider.post(
+            f"/api/pages/{page['slug']}/comments", json={"content": "hi", "parent_id": root}
+        )
+    assert res.status_code == 404
