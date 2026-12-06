@@ -467,3 +467,14 @@ async def test_edit_page_with_stale_version_is_rejected(auth_client):
     assert "modified by someone else" in _error_text(result)
     got = (await auth_client.get(f"/api/pages/{page['slug']}")).json()
     assert got["content_md"] == "alpha gamma"
+
+
+@pytest.mark.asyncio
+async def test_create_page_rejects_an_oversized_title(auth_client):
+    from app.schemas import MAX_TITLE_LENGTH
+
+    token = await _api_token(auth_client)
+    async with _mcp_client(token) as mc:
+        result = await _call_tool(mc, "create_page", {"title": "a" * (MAX_TITLE_LENGTH + 1)})
+
+    assert result.get("isError") is True, result

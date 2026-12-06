@@ -2,7 +2,10 @@ from pydantic import BaseModel, Field
 from typing import Annotated
 
 
-PageTitle = Annotated[str, Field(pattern=r"\S")]
+# Matches the cap the Markdown import applies (services/md_import.py), so
+# every way a page gets a title agrees on how long it may be.
+MAX_TITLE_LENGTH = 500
+PageTitle = Annotated[str, Field(pattern=r"\S", max_length=MAX_TITLE_LENGTH)]
 
 
 # ── Auth ──
