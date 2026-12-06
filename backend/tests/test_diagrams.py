@@ -215,15 +215,18 @@ async def test_diagrams_delete_blocked_when_referenced(admin_client):
 
 
 @pytest.mark.asyncio
-async def test_diagrams_delete_forbidden_for_non_admin(auth_client, admin_client):
+async def test_diagrams_delete_hides_an_orphan_from_non_admin(auth_client, admin_client):
     d = await admin_client.post("/api/diagrams", json={
         "name": "Admin only",
         "xml_data": "<x/>",
     })
     diagram_id = d.json()["id"]
 
+    # An orphan diagram is admin-only, so to anyone else it doesn't exist:
+    # DELETE answers 404 like GET does.
+    assert (await auth_client.get(f"/api/diagrams/{diagram_id}")).status_code == 404
     response = await auth_client.delete(f"/api/diagrams/{diagram_id}")
-    assert response.status_code == 403
+    assert response.status_code == 404
 
     # Cleanup so the diagram doesn't pollute other tests.
     await admin_client.delete(f"/api/diagrams/{diagram_id}")

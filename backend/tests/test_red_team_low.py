@@ -175,3 +175,41 @@ def test_api_docs_setting_reads_the_environment(monkeypatch):
     }
     monkeypatch.setenv("EXPOSE_API_DOCS", "true")
     assert api_docs_urls(Settings(_env_file=None)) == {}
+
+
+# ── Diagram DELETE doesn't reveal diagrams the caller can't see ──────────
+
+async def _diagram_on_page(client, page_title: str) -> tuple[dict, int]:
+    page = (await client.post("/api/pages", json={"title": page_title})).json()
+    d = await client.post(
+        "/api/diagrams", json={"name": "d", "xml_data": "<x/>", "page_id": page["id"]}
+    )
+    assert d.status_code == 201, d.text
+    return page, d.json()["id"]
+
+
+@pytest.mark.asyncio
+async def test_diagram_delete_on_a_hidden_page_is_404(admin_client, auth_client, admin_user):
+    page, diagram_id = await _diagram_on_page(admin_client, "Private diagrams")
+    rows = {"rows": [
+        {"principal_type": "user", "principal_id": admin_user["user"]["id"], "permission": "manage"},
+    ]}
+    assert (await admin_client.put(f"/api/pages/{page['slug']}/acl", json=rows)).status_code == 200
+
+    assert (await auth_client.get(f"/api/diagrams/{diagram_id}")).status_code == 404
+    assert (await auth_client.delete(f"/api/diagrams/{diagram_id}")).status_code == 404
+    assert (await admin_client.get(f"/api/diagrams/{diagram_id}")).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_diagram_delete_on_a_readable_page_is_still_admin_only(admin_client, auth_client):
+    _, diagram_id = await _diagram_on_page(auth_client, "Open diagrams")
+
+    assert (await auth_client.get(f"/api/diagrams/{diagram_id}")).status_code == 200
+    assert (await auth_client.delete(f"/api/diagrams/{diagram_id}")).status_code == 403
+    assert (await admin_client.delete(f"/api/diagrams/{diagram_id}")).status_code == 204
+
+
+@pytest.mark.asyncio
+async def test_diagram_delete_of_a_missing_diagram_is_404_for_everyone(auth_client):
+    assert (await auth_client.delete("/api/diagrams/99999999")).status_code == 404
