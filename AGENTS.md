@@ -235,6 +235,12 @@ need write permission on the parent.
 Templates: pass `"template_id": <int>` instead of `content_md` to seed from a
 template.
 
+Public sharing: `"is_public": true` creates the page already readable at
+`/api/public/pages/{slug}`. Like toggling it later with `PUT`, this needs
+`manage` on the new page: any editor has it outside a restricted space (the
+creator owns the page), but inside one only an explicit `manage` grant does,
+otherwise the create is refused with 403.
+
 ### 2. Edit a page (optimistic locking)
 
 `content_md` / `title` edits **require** `base_version` equal to the current

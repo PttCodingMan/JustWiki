@@ -8,6 +8,12 @@ JustWiki follows [Semantic Versioning](https://semver.org/). See "Versioning" in
 
 - Inviting a user by email now gives the admin a one-time link to pass on, valid for 72 hours, on which the invitee sets a password. Invited accounts could only sign in through SSO before, so on a site without SSO they were stuck. **Setup link** in Admin → Users makes a new one for an invited account nobody has signed in to yet, and cancels the earlier ones. Links aren't offered while LDAP is enabled.
 - Deleting a user now also ends their sessions and API tokens, so restoring the account doesn't bring them back.
+- `POST /api/pages` accepts `is_public`, so a page can be created already shared publicly. It needs the same `manage` permission as turning sharing on later.
+
+### Fixed
+
+- Importing a Markdown file over the 10 MB per-page limit, or an archive whose only Markdown files are over it, now says the files are too large instead of reporting that the upload has no Markdown.
+- Saving a profile that re-sends the current digest setting no longer fails when the server has no SMTP or the user has no email, so other profile fields can still be edited. Turning digests on without them now says which one is missing.
 
 ## 1.2.0
 

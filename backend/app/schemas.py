@@ -27,6 +27,8 @@ class PageCreate(BaseModel):
     parent_id: int | None = None
     sort_order: int = 0
     template_id: int | None = None
+    # Same rule as PUT: publishing needs manage on the new page.
+    is_public: bool = False
 
 
 class PageUpdate(BaseModel):
