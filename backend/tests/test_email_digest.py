@@ -257,7 +257,28 @@ async def test_digest_needs_smtp(db, monkeypatch):
     async with _client_for(uid, "dg-nosmtp") as c:
         res = await c.put("/api/auth/profile", json={"digest_frequency": "daily", "digest_language": "en"})
     assert res.status_code == 400
-    assert "no SMTP settings" in res.json()["detail"]
+    assert "SMTP_HOST" in res.json()["detail"]
+
+
+async def test_digest_error_names_the_missing_sender(db, smtp, monkeypatch):
+    # SMTP_HOST is set but there is no sender address: the message must not
+    # send the admin looking at SMTP_HOST alone.
+    monkeypatch.setattr(settings, "SMTP_FROM", "")
+    monkeypatch.setattr(settings, "SMTP_USER", "")
+    uid = await _make_user(db, "dg-nosender", email="dg-nosender@example.test")
+    async with _client_for(uid, "dg-nosender") as c:
+        res = await c.put("/api/auth/profile", json={"digest_frequency": "daily"})
+    assert res.status_code == 400
+    assert "SMTP_FROM" in res.json()["detail"]
+
+
+async def test_resending_only_the_current_frequency_is_idempotent(db, smtp):
+    uid = await _subscribe(db, "dg-idem")
+    async with _client_for(uid, "dg-idem") as c:
+        current = (await c.get("/api/auth/profile")).json()["digest_frequency"]
+        res = await c.put("/api/auth/profile", json={"digest_frequency": current})
+    assert res.status_code == 200
+    assert res.json()["digest_frequency"] == current
 
 
 async def test_resent_digest_frequency_does_not_block_other_fields(db, smtp, monkeypatch):
