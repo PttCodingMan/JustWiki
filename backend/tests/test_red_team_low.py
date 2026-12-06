@@ -119,25 +119,6 @@ async def test_responses_are_same_origin_resources(client):
     assert res.headers["cross-origin-resource-policy"] == "same-origin"
 
 
-@pytest.mark.asyncio
-async def test_hsts_covers_subdomains_behind_tls(client, monkeypatch):
-    from app.config import settings
-
-    monkeypatch.setattr(settings, "COOKIE_SECURE", True)
-    res = await client.get("/api/health")
-    assert res.headers["strict-transport-security"] == "max-age=31536000; includeSubDomains"
-
-
-@pytest.mark.asyncio
-async def test_no_hsts_over_plain_http(client, monkeypatch):
-    from app.config import settings
-
-    monkeypatch.setattr(settings, "COOKIE_SECURE", False)
-    monkeypatch.setattr(settings, "PUBLIC_BASE_URL", "http://localhost:8000")
-    res = await client.get("/api/health")
-    assert "strict-transport-security" not in res.headers
-
-
 # ── API docs can be switched off ──────────────────────────────────────────
 
 @pytest.mark.asyncio

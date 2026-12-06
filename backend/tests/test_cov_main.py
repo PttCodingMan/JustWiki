@@ -467,9 +467,9 @@ async def test_hsts_only_when_cookies_secure(client, monkeypatch):
 
     monkeypatch.setattr(settings, "COOKIE_SECURE", True)
     res = await client.get("/api/health")
-    assert res.headers["strict-transport-security"] == "max-age=31536000"
+    assert res.headers["strict-transport-security"] == "max-age=31536000; includeSubDomains"
 
     monkeypatch.setattr(settings, "COOKIE_SECURE", False)
     monkeypatch.setattr(settings, "PUBLIC_BASE_URL", "https://wiki.example.com")
     res = await client.get("/api/health")
-    assert res.headers["strict-transport-security"] == "max-age=31536000"
+    assert res.headers["strict-transport-security"] == "max-age=31536000; includeSubDomains"
