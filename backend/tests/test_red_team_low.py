@@ -64,3 +64,48 @@ async def test_token_create_accepts_known_scopes(auth_client):
         res = await auth_client.post("/api/auth/tokens", json={"name": scope, "scope": scope})
         assert res.status_code == 201
         assert res.json()["scope"] == scope
+
+
+# ── The home page setting must name a live page ───────────────────────────
+
+@pytest.mark.asyncio
+async def test_home_page_slug_rejects_a_missing_page(admin_client):
+    res = await admin_client.put("/api/settings", json={"home_page_slug": "noSuchPg"})
+    assert res.status_code == 422
+    assert (await admin_client.get("/api/settings")).json()["home_page_slug"] != "noSuchPg"
+
+
+@pytest.mark.asyncio
+async def test_home_page_slug_rejects_a_trashed_page(admin_client):
+    slug = (await admin_client.post("/api/pages", json={"title": "Gone"})).json()["slug"]
+    await admin_client.delete(f"/api/pages/{slug}")
+    res = await admin_client.put("/api/settings", json={"home_page_slug": slug})
+    assert res.status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_home_page_slug_accepts_a_live_page_and_can_be_cleared(admin_client):
+    slug = (await admin_client.post("/api/pages", json={"title": "Home"})).json()["slug"]
+    res = await admin_client.put("/api/settings", json={"home_page_slug": f" {slug} "})
+    assert res.status_code == 200
+    assert res.json()["home_page_slug"] == slug
+
+    res = await admin_client.put("/api/settings", json={"home_page_slug": ""})
+    assert res.status_code == 200
+    assert res.json()["home_page_slug"] == ""
+
+
+@pytest.mark.asyncio
+async def test_saving_settings_keeps_a_home_page_deleted_since(admin_client):
+    # The admin form sends every field; a home page trashed after it was
+    # chosen must not stop the other settings from saving.
+    slug = (await admin_client.post("/api/pages", json={"title": "Old home"})).json()["slug"]
+    await admin_client.put("/api/settings", json={"home_page_slug": slug})
+    await admin_client.delete(f"/api/pages/{slug}")
+
+    res = await admin_client.put(
+        "/api/settings", json={"site_name": "Still saves", "home_page_slug": slug}
+    )
+    assert res.status_code == 200
+    assert res.json()["site_name"] == "Still saves"
+    await admin_client.put("/api/settings", json={"home_page_slug": "", "site_name": ""})
