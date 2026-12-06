@@ -127,6 +127,7 @@ Everything is configured in `.env`; run `docker compose up -d` after a change to
 | `CSP_EXTRA_SCRIPT_SRC` | Extra script sources, space-separated `https://` hosts, for a script your proxy injects into pages; Cloudflare Web Analytics needs `https://static.cloudflareinsights.com` | none |
 | `EXPOSE_API_DOCS` | Serve the API docs (`/docs`, `/redoc`) and `/openapi.json`; set to `false` on an exposed site that doesn't need them | `true` |
 | `COOKIE_SECURE` | Force secure cookies (automatic with an https public URL) | `false` |
+| `HSTS_INCLUDE_SUBDOMAINS` | Over HTTPS, extend HSTS to every subdomain (browsers then refuse plain HTTP on them for a year); turn on only if all subdomains serve valid HTTPS | `false` |
 | `ANONYMOUS_READ` | Let signed-out visitors read the whole wiki | `false` |
 | `OIDC_ENABLED` / `LDAP_ENABLED` | Turn on SSO / LDAP sign-in (requires HTTPS) | `false` |
 | `CHECK_UPDATES` | Let the dashboard check ghcr.io for new versions | `false` |

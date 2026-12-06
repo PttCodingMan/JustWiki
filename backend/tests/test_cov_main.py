@@ -467,9 +467,23 @@ async def test_hsts_only_when_cookies_secure(client, monkeypatch):
 
     monkeypatch.setattr(settings, "COOKIE_SECURE", True)
     res = await client.get("/api/health")
-    assert res.headers["strict-transport-security"] == "max-age=31536000; includeSubDomains"
+    assert res.headers["strict-transport-security"] == "max-age=31536000"
 
     monkeypatch.setattr(settings, "COOKIE_SECURE", False)
     monkeypatch.setattr(settings, "PUBLIC_BASE_URL", "https://wiki.example.com")
     res = await client.get("/api/health")
+    assert res.headers["strict-transport-security"] == "max-age=31536000"
+
+
+@pytest.mark.asyncio
+async def test_hsts_include_subdomains_is_opt_in(client, monkeypatch):
+    monkeypatch.setattr(settings, "COOKIE_SECURE", True)
+    monkeypatch.setattr(settings, "HSTS_INCLUDE_SUBDOMAINS", True)
+    res = await client.get("/api/health")
     assert res.headers["strict-transport-security"] == "max-age=31536000; includeSubDomains"
+
+    # Never sent over plain HTTP, whatever the setting.
+    monkeypatch.setattr(settings, "COOKIE_SECURE", False)
+    monkeypatch.setattr(settings, "PUBLIC_BASE_URL", "http://localhost:8000")
+    res = await client.get("/api/health")
+    assert "strict-transport-security" not in res.headers

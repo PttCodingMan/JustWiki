@@ -512,7 +512,10 @@ async def security_headers(request: Request, call_next):
         if not request.url.path.startswith(_CSP_EXEMPT_PREFIXES):
             h.setdefault("Content-Security-Policy", _CSP)
     if settings.cookie_secure:
-        h.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+        hsts = "max-age=31536000"
+        if settings.HSTS_INCLUDE_SUBDOMAINS:
+            hsts += "; includeSubDomains"
+        h.setdefault("Strict-Transport-Security", hsts)
     return response
 
 
