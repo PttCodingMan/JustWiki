@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom'
 
 vi.mock('../api/client', () => ({
@@ -58,7 +58,10 @@ describe('SetupPassword page', () => {
     fill('s3cret-pass')
     expect(await screen.findByText('Your password is set. Sign in as fay.')).toBeInTheDocument()
     expect(api.post).toHaveBeenCalledWith('/auth/setup-password', { token: 'tok123', password: 's3cret-pass' })
-    expect(screen.getByTestId('loc')).toHaveTextContent(/^\/setup-password$/)
+    // MemoryRouter applies navigations inside startTransition, so the
+    // location can commit after the success text (which is a plain state
+    // update) has already rendered. Wait for it rather than assume the order.
+    await waitFor(() => expect(screen.getByTestId('loc')).toHaveTextContent(/^\/setup-password$/))
     expect(screen.getByRole('link', { name: 'Go to sign in' })).toHaveAttribute('href', '/login')
   })
 
