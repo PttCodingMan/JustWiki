@@ -136,3 +136,42 @@ async def test_no_hsts_over_plain_http(client, monkeypatch):
     monkeypatch.setattr(settings, "PUBLIC_BASE_URL", "http://localhost:8000")
     res = await client.get("/api/health")
     assert "strict-transport-security" not in res.headers
+
+
+# ── API docs can be switched off ──────────────────────────────────────────
+
+@pytest.mark.asyncio
+async def test_api_docs_are_served_by_default(client):
+    from app.config import settings
+
+    assert settings.EXPOSE_API_DOCS is True
+    assert (await client.get("/openapi.json")).status_code == 200
+    assert (await client.get("/docs")).status_code == 200
+    assert (await client.get("/redoc")).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_api_docs_off_serves_none_of_them():
+    from fastapi import FastAPI
+    from httpx import AsyncClient, ASGITransport
+
+    from app.config import Settings
+    from app.main import api_docs_urls
+
+    cfg = Settings(_env_file=None, EXPOSE_API_DOCS=False)
+    probe = FastAPI(**api_docs_urls(cfg))
+    async with AsyncClient(transport=ASGITransport(app=probe), base_url="http://test") as c:
+        for path in ("/openapi.json", "/docs", "/redoc", "/docs/oauth2-redirect"):
+            assert (await c.get(path)).status_code == 404, path
+
+
+def test_api_docs_setting_reads_the_environment(monkeypatch):
+    from app.config import Settings
+    from app.main import api_docs_urls
+
+    monkeypatch.setenv("EXPOSE_API_DOCS", "false")
+    assert api_docs_urls(Settings(_env_file=None)) == {
+        "docs_url": None, "redoc_url": None, "openapi_url": None,
+    }
+    monkeypatch.setenv("EXPOSE_API_DOCS", "true")
+    assert api_docs_urls(Settings(_env_file=None)) == {}

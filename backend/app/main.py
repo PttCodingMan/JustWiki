@@ -342,11 +342,19 @@ async def lifespan(app: FastAPI):
 # 各自在路由上調高。
 MAX_REQUEST_BODY = 20 * 1024 * 1024
 
+def api_docs_urls(cfg: Settings) -> dict:
+    """FastAPI's docs/schema URLs, or None for each when EXPOSE_API_DOCS is off."""
+    if cfg.EXPOSE_API_DOCS:
+        return {}
+    return {"docs_url": None, "redoc_url": None, "openapi_url": None}
+
+
 app = FastAPI(
     title="JustWiki",
     version=__version__,
     lifespan=lifespan,
     max_body_size=MAX_REQUEST_BODY,
+    **api_docs_urls(settings),
 )
 
 
