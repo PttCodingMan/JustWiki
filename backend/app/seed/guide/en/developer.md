@@ -106,7 +106,7 @@ curl -X PUT https://wiki.example.com/api/pages/aB3xK9pQ \
 If someone changed the page in the meantime you get a **409**:
 
 ```json
-{ "error": "base_version_stale", "your_version": 7, "current_version": 8 }
+{ "detail": { "error": "conflict", "your_version": 7, "current_version": 8 } }
 ```
 
 Re-read the latest content, merge, and send again. Omitting `base_version` returns `base_version_required`.

@@ -106,7 +106,7 @@ curl -X PUT https://wiki.example.com/api/pages/aB3xK9pQ \
 그 사이에 누군가 페이지를 바꿨다면 **409**를 받습니다.
 
 ```json
-{ "error": "base_version_stale", "your_version": 7, "current_version": 8 }
+{ "detail": { "error": "conflict", "your_version": 7, "current_version": 8 } }
 ```
 
 최신 내용을 다시 읽어 합친 뒤 다시 보내세요. `base_version`을 빠뜨리면 `base_version_required`가 반환됩니다.

@@ -27,9 +27,10 @@ class Settings(BaseSettings):
     # there even when PUBLIC_BASE_URL still says localhost.
     RUNNING_IN_DOCKER: bool = False
 
-    # Comma-separated list of origins allowed for CSRF/CORS on top of the
-    # always-included localhost dev origins. Set this to your public URL(s)
-    # in production, e.g. "https://wiki.example.com".
+    # Comma-separated list of origins allowed for CSRF/CORS. The localhost
+    # dev origins are added only while PUBLIC_BASE_URL is itself localhost.
+    # Set this to your public URL(s) in production, e.g.
+    # "https://wiki.example.com".
     ALLOWED_ORIGINS: str = ""
 
     # Space-separated https:// sources added to the CSP script-src, for a

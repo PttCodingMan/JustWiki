@@ -106,7 +106,7 @@ curl -X PUT https://wiki.example.com/api/pages/aB3xK9pQ \
 如果這段期間頁面已被別人改過，會回 **409**：
 
 ```json
-{ "error": "base_version_stale", "your_version": 7, "current_version": 8 }
+{ "detail": { "error": "conflict", "your_version": 7, "current_version": 8 } }
 ```
 
 這時請重新讀取最新內容、合併後再送出。沒帶 `base_version` 會回 `base_version_required`。
