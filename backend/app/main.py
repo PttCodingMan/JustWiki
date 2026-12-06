@@ -494,12 +494,17 @@ async def security_headers(request: Request, call_next):
     h.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     h.setdefault("Permissions-Policy", _PERMISSIONS_POLICY)
     h.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+    # The SPA is served from this origin and calls `/api` relatively, so
+    # nothing of ours is loaded cross-origin; other sites (sibling
+    # subdomains included, which SameSite=Lax cookies don't stop) can't pull
+    # a response into their page as an <img>/<script>.
+    h.setdefault("Cross-Origin-Resource-Policy", "same-origin")
     if response.headers.get("content-type", "").startswith("text/html"):
         h.setdefault("X-Frame-Options", "DENY")
         if not request.url.path.startswith(_CSP_EXEMPT_PREFIXES):
             h.setdefault("Content-Security-Policy", _CSP)
     if settings.cookie_secure:
-        h.setdefault("Strict-Transport-Security", "max-age=31536000")
+        h.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
     return response
 
 
