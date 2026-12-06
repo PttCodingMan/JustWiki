@@ -242,6 +242,26 @@ describe('PageEdit saving', () => {
     expect(saveBtn()).not.toBeDisabled()
     errSpy.mockRestore()
   })
+  it('shows a title-length message for a 422 on the title', async () => {
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    h.pagesStore.updatePage.mockRejectedValue({
+      message: 'Request failed with status code 422',
+      response: { status: 422, data: { detail: [{ loc: ['body', 'title'], msg: 'too long' }] } },
+    })
+    await ready()
+    fireEvent.click(saveBtn())
+    expect(await screen.findByText(/title is too long/i)).toBeInTheDocument()
+    expect(screen.queryByText(/status code 422/)).toBeNull()
+    errSpy.mockRestore()
+  })
+
+  it('warns and blocks saving when the title exceeds 500 characters', async () => {
+    await ready()
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'x'.repeat(501) } })
+    expect(await screen.findByText(/title is too long/i)).toBeInTheDocument()
+    expect(saveBtn()).toBeDisabled()
+    expect(h.pagesStore.updatePage).not.toHaveBeenCalled()
+  })
 })
 
 describe('PageEdit edit conflicts', () => {

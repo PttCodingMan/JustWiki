@@ -716,6 +716,7 @@
   "pageEdit": {
     "titlePlaceholder": "ページタイトル",
     "titleLabel": "タイトル",
+    "titleTooLong": "タイトルが長すぎます（最大 {{max}} 文字）。短くしてから保存してください。",
     "toolbar": "編集ツールバー",
     "status": {
       "unsaved": "未保存の変更があります",

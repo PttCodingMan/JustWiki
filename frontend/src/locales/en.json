@@ -725,6 +725,7 @@
   "pageEdit": {
     "titlePlaceholder": "Page title",
     "titleLabel": "Title",
+    "titleTooLong": "The title is too long (max {{max}} characters). Shorten it to save.",
     "toolbar": "Editing",
     "status": {
       "unsaved": "Unsaved changes",

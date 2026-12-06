@@ -716,6 +716,7 @@
   "pageEdit": {
     "titlePlaceholder": "頁面標題",
     "titleLabel": "標題",
+    "titleTooLong": "標題太長（上限 {{max}} 字元），請縮短後再儲存。",
     "toolbar": "編輯工具列",
     "status": {
       "unsaved": "有尚未儲存的變更",

@@ -716,6 +716,7 @@
   "pageEdit": {
     "titlePlaceholder": "페이지 제목",
     "titleLabel": "제목",
+    "titleTooLong": "제목이 너무 깁니다(최대 {{max}}자). 줄인 뒤 저장하세요.",
     "toolbar": "편집 도구 모음",
     "status": {
       "unsaved": "저장하지 않은 변경 사항이 있습니다",
