@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import math
 import time
 from fastapi import APIRouter, HTTPException, Response, Depends, Request
 from app.schemas import LoginRequest, UserResponse
@@ -51,9 +52,11 @@ def _check_rate_limit(ip: str):
     pruned = [t for t in attempts if now - t < _RATE_LIMIT_WINDOW]
     if len(pruned) >= _RATE_LIMIT_MAX:
         _login_attempts[ip] = pruned
+        retry_after = math.ceil(_RATE_LIMIT_WINDOW - (now - pruned[0]))
         raise HTTPException(
             status_code=429,
             detail="Too many login attempts. Please wait before trying again.",
+            headers={"Retry-After": str(max(retry_after, 1))},
         )
     pruned.append(now)
     _login_attempts[ip] = pruned
