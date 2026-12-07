@@ -759,6 +759,7 @@
     },
     "diagramsLabel": "Diagrams in this page (click to edit)",
     "diagramLoading": "Loading diagram #{{id}}...",
+    "diagramNoPreview": "Diagram #{{id}} has no preview yet. Click to open it in Draw.io and save.",
     "diagramOverlay": "Click to edit in Draw.io",
     "preview": "Preview",
     "showPreview": "Show preview",
@@ -782,6 +783,7 @@
     }
   },
   "pageView": {
+    "diagramNoPreview": "Diagram #{{id}} has no preview yet. Open it from the page editor and save it to create one.",
     "edit": "Edit",
     "editTitle": "Edit (Ctrl+E)",
     "moreActions": "More actions",

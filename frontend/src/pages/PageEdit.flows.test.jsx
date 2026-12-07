@@ -500,6 +500,17 @@ describe('PageEdit preview', () => {
     expect(screen.queryByTestId('md-preview')).toBeNull()
   })
 
+  it('offers to open a diagram that has no preview yet', async () => {
+    h.pagesStore.getPage.mockResolvedValue({ ...basePage, content_md: '::drawio[7]' })
+    api.get.mockResolvedValue({ data: { id: 7, xml_data: '<x7/>', svg_cache: null } })
+    await ready()
+
+    const placeholder = await screen.findByText('Diagram #7 has no preview yet. Click to open it in Draw.io and save.')
+    fireEvent.click(placeholder)
+
+    expect(screen.getByTestId('drawio')).toHaveAttribute('data-xml', '<x7/>')
+  })
+
   it('previews each referenced diagram once and edits an existing one', async () => {
     h.pagesStore.getPage.mockResolvedValue({
       ...basePage,

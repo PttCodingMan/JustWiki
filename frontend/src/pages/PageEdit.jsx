@@ -409,7 +409,7 @@ export default function PageEdit() {
                       />
                     ) : (
                       <div className="diagram-edit-preview-placeholder">
-                        {t('pageEdit.diagramLoading', { id })}
+                        {diagrams[id] ? t('pageEdit.diagramNoPreview', { id }) : t('pageEdit.diagramLoading', { id })}
                       </div>
                     )}
                     <div className="diagram-edit-preview-overlay">

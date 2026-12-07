@@ -750,6 +750,7 @@
     },
     "diagramsLabel": "このページの図（クリックで編集）",
     "diagramLoading": "図 #{{id}} を読み込み中…",
+    "diagramNoPreview": "図 #{{id}} にはまだプレビューがありません。クリックして Draw.io で開き、保存してください。",
     "diagramOverlay": "クリックして Draw.io で編集",
     "preview": "プレビュー",
     "showPreview": "プレビューを表示",
@@ -773,6 +774,7 @@
     }
   },
   "pageView": {
+    "diagramNoPreview": "図 #{{id}} にはまだプレビューがありません。ページエディターで開いて保存すると作成されます。",
     "edit": "編集",
     "editTitle": "編集 (Ctrl+E)",
     "moreActions": "その他の操作",

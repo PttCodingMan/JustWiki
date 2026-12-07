@@ -226,7 +226,7 @@ describe('MarkdownViewer interactions', () => {
     it('does nothing when a diagram without a preview is clicked', async () => {
       api.get.mockResolvedValue({ data: { svg_cache: null } })
       const { container } = renderViewer({ content: '::drawio[6]' })
-      await waitFor(() => expect(container).toHaveTextContent('Draw.io diagram #6 (no SVG preview)'))
+      await waitFor(() => expect(container).toHaveTextContent('Diagram #6 has no preview yet. Open it from the page editor and save it to create one.'))
       fireEvent.click(container.querySelector('[data-diagram-id="6"]'))
       expect(document.querySelector('.drawio-lightbox-overlay')).toBeNull()
     })

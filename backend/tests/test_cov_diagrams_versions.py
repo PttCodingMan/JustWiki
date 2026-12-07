@@ -180,7 +180,7 @@ async def test_svg_endpoint(world, admin_client):
 
     res = await world["editor"].get(f"/api/diagrams/{without}/svg")
     assert res.status_code == 404
-    assert res.json()["detail"] == "No SVG cache available"
+    assert res.json()["detail"] == "This diagram has no SVG preview yet. Open it in the page editor and save it to create one."
     assert (await world["editor"].get(f"/api/diagrams/{secret_svg}/svg")).status_code == 404
     assert (await admin_client.get("/api/diagrams/99999999/svg")).status_code == 404
 

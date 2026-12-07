@@ -248,7 +248,10 @@ async def get_diagram_svg(diagram_id: int, user=Depends(get_current_user)):
     await _require_diagram_access(db, user, row)
     svg = row["svg_cache"]
     if not svg:
-        raise HTTPException(status_code=404, detail="No SVG cache available")
+        raise HTTPException(
+            status_code=404,
+            detail="This diagram has no SVG preview yet. Open it in the page editor and save it to create one.",
+        )
     from fastapi.responses import Response
     return Response(
         content=svg,
