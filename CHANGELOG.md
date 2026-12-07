@@ -2,10 +2,14 @@
 
 JustWiki follows [Semantic Versioning](https://semver.org/). See "Versioning" in the README for what 1.x promises not to break.
 
-## Unreleased
+## 1.3.0
+
+Upgrading from 1.2 needs only the new image. The one database migration runs on startup, after the usual pre-upgrade backup.
 
 ### Upgrading
 
+- Everyone has to sign in once more after the upgrade. Browser sessions now carry a session id so that logout can end them, and sessions from earlier versions don't have one. API tokens keep working.
+- The migration re-reads the links on every page, so Markdown links to other pages show up in backlinks and the graph right away.
 - Page titles are capped at 500 characters. A page that already has a longer title has to have it shortened on its next edit before it can be saved.
 - `POST /api/auth/tokens` answers 422 when the request has a field it doesn't know, such as `scopes` for `scope`, instead of ignoring it and creating a write token.
 - Setting the home page in the admin settings to a slug with no live page is refused with 422. Clearing it still works, and saving the other settings is not blocked by a home page that was deleted later.
@@ -14,6 +18,8 @@ JustWiki follows [Semantic Versioning](https://semver.org/). See "Versioning" in
 
 ### Added
 
+- Two-step verification for users who sign in with a password, local or LDAP. They turn it on in their profile by scanning a QR code with an authenticator app, and get ten one-time recovery codes. Sign-in then asks for a 6-digit code or a recovery code after the password. Admins see who has it in Admin → Users, can reset it for someone who lost their phone and their codes, and can require it for admins or for everyone; a required user who hasn't set it up is sent to the setup screen after signing in. SSO sign-in doesn't ask for a code. The secrets are encrypted with a key derived from `SECRET_KEY`, so changing `SECRET_KEY` makes existing authenticator codes stop working, and people then need a recovery code or an admin reset.
+- Backlinks and the graph count Markdown links to wiki pages, such as `[text](/page/slug)` or a full URL on this site, as well as `[[wikilinks]]`. Images and links inside code are skipped.
 - Inviting a user by email now gives the admin a one-time link to pass on, valid for 72 hours, on which the invitee sets a password. Invited accounts could only sign in through SSO before, so on a site without SSO they were stuck. **Setup link** in Admin → Users makes a new one for an invited account nobody has signed in to yet, and cancels the earlier ones. Links aren't offered while LDAP is enabled.
 - Deleting a user now also ends their sessions and API tokens, so restoring the account doesn't bring them back.
 - `POST /api/pages` accepts `is_public`, so a page can be created already shared publicly. It needs the same `manage` permission as turning sharing on later.
@@ -25,6 +31,9 @@ JustWiki follows [Semantic Versioning](https://semver.org/). See "Versioning" in
 - Importing a Markdown file over the 10 MB per-page limit, or an archive whose only Markdown files are over it, now says the files are too large instead of reporting that the upload has no Markdown.
 - Saving a profile that re-sends the current digest setting no longer fails when the server has no SMTP or the user has no email, so other profile fields can still be edited. Turning digests on without them now says which one is missing.
 - @mentions of usernames with a dot, such as the `john.doe` an invite or SSO sign-in derives from an email address, now notify that user. Before, the dot ended the name, so `@john.doe` notified `john` or nobody. The @ suggestions now stay open while you type the dot. A dot followed directly by letters is part of the name, so `@alice.md` mentions `alice.md`. Deactivated users no longer get mention or watch notifications, and they no longer show up in the @ suggestions.
+- Logging out now ends the session on the server. Before, it only cleared the cookie, and a copied token kept working until it expired. Other devices stay signed in.
+- A diagram saved through the API without `svg_cache` has no preview. The page, the editor and `GET /api/diagrams/{id}/svg` now say to open it from the page editor and save it to make one, instead of showing an untranslated placeholder, loading forever or answering "No SVG cache available".
+- The built-in guide says that purging from the trash and managing templates are admin-only, even with `manage` permission on a page. Only new installs pick this up, since the guide is seeded on first launch.
 
 ## 1.2.0
 
