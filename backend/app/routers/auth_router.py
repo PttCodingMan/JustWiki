@@ -14,6 +14,7 @@ from app.auth import (
     hash_password,
     verify_password_async,
     check_password_policy,
+    end_session,
     hash_password_async,
     is_cookie_session,
     require_real_user,
@@ -236,7 +237,10 @@ async def login_mfa(body: MfaCodeRequest, request: Request, response: Response):
 
 
 @router.post("/logout")
-async def logout(response: Response):
+async def logout(request: Request, response: Response):
+    user = await resolve_request_credentials(request)
+    if user is not None and user.get("session_id"):
+        await end_session(user["session_id"])
     response.delete_cookie("token")
     return {"ok": True}
 
