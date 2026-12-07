@@ -71,6 +71,18 @@ def _inline_text(token) -> str:
     return "".join(parts)
 
 
+def link_targets(text: str) -> list[str]:
+    """Targets of every rendered link in ``text``: inline, reference, autolinks
+    and linkified URLs. Images, wikilinks and links inside code are not links."""
+    return [
+        child.attrs["href"]
+        for token in _parser.parse(text or "")
+        if token.type == "inline"
+        for child in token.children or []
+        if child.type == "link_open"
+    ]
+
+
 # 清單項目（心智圖頁面整頁都是）各自是一個詞組，只用空白接起來會讀成一長串字
 _LIST_ITEM_SEPARATOR = " · "
 
