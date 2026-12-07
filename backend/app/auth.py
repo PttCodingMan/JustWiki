@@ -1,5 +1,7 @@
 import asyncio
 import hashlib
+import secrets
+import time
 from datetime import datetime, timedelta, timezone
 from fastapi import Depends, HTTPException, status, Request, Response
 import jwt
@@ -94,6 +96,7 @@ def create_token(
     max_age: int | None = None,
     session_gen: int = 0,
     login_method: str = LOGIN_PASSWORD,
+    session_id: str | None = None,
 ) -> str:
     """Issue a session JWT. `max_age` (seconds) defaults to TOKEN_EXPIRE_HOURS;
     login routes go through `set_session_cookie`, which passes the
@@ -101,7 +104,9 @@ def create_token(
 
     The `gen` claim is the user's session generation at minting time;
     `revoke_sessions` bumps it, which invalidates every token issued before a
-    password change / reset / suspension."""
+    password change / reset / suspension. The `sid` claim names the browser
+    session: a new one when `session_id` is None, the same one when a session
+    is renewed, so `end_session` can revoke every token it was issued."""
     if max_age is None:
         max_age = TOKEN_EXPIRE_HOURS * 3600
     now = datetime.now(timezone.utc)
@@ -112,6 +117,7 @@ def create_token(
         "role": role,
         "gen": session_gen,
         "login": login_method,
+        "sid": session_id or secrets.token_urlsafe(16),
         "iat": int(now.timestamp()),
         "exp": expire,
     }
@@ -122,7 +128,9 @@ async def set_session_cookie(response: Response, user: dict, login_method: str) 
     """Issue a fresh session JWT for `user` and set it as the `token` cookie.
 
     The JWT exp and the cookie max_age both follow the admin-configured
-    session length so they always expire together.
+    session length so they always expire together. A `user` resolved from a
+    session JWT carries its `session_id`, so renewing that session keeps it;
+    a `user` loaded at sign-in has none and starts a new session.
     """
     max_age = await site_settings.get_session_max_age()
     db = await get_db()
@@ -134,6 +142,7 @@ async def set_session_cookie(response: Response, user: dict, login_method: str) 
         max_age=max_age,
         session_gen=rows[0]["session_gen"],
         login_method=login_method,
+        session_id=user.get("session_id"),
     )
     response.set_cookie(
         key="token",
@@ -184,6 +193,22 @@ async def revoke_sessions(db, user_id: int) -> None:
         "UPDATE api_tokens SET revoked_at = CURRENT_TIMESTAMP WHERE user_id = ? AND revoked_at IS NULL",
         (user_id,),
     )
+
+
+async def end_session(session_id: str) -> None:
+    """Revoke every JWT issued to the session `session_id` (sign-out)."""
+    now = int(time.time())
+    # 管理員之後可能縮短 session 長度，但已發出的 JWT 保留原本的 exp，所以用設定的上限，
+    # 確保這列比這個 session 發過的任何 JWT 都晚過期
+    _, _, longest_days = site_settings.INT_SETTINGS["session_days"]
+    expires_at = now + longest_days * 86400
+    db = await get_db()
+    async with write_transaction(db):
+        await db.execute("DELETE FROM revoked_sessions WHERE expires_at < ?", (now,))
+        await db.execute(
+            "INSERT OR REPLACE INTO revoked_sessions (session_id, expires_at) VALUES (?, ?)",
+            (session_id, expires_at),
+        )
 
 
 async def check_password_policy(password: str) -> None:
@@ -284,14 +309,16 @@ async def resolve_request_credentials(request: Request) -> dict | None:
         username = payload["username"]
         session_gen = int(payload.get("gen", 0))
         login_method = payload.get("login", LOGIN_PASSWORD)
+        session_id = str(payload["sid"])
     except (jwt.PyJWTError, KeyError, ValueError, TypeError):
         return None
 
     db = await get_db()
     row = await db.execute_fetchall(
-        "SELECT id, username, role, display_name, email, session_gen FROM users "
-        "WHERE id = ? AND deleted_at IS NULL AND is_active = 1",
-        (user_id,),
+        "SELECT id, username, role, display_name, email, session_gen, "
+        "EXISTS (SELECT 1 FROM revoked_sessions WHERE session_id = ?) AS signed_out "
+        "FROM users WHERE id = ? AND deleted_at IS NULL AND is_active = 1",
+        (session_id, user_id),
     )
     if not row:
         return None
@@ -299,12 +326,15 @@ async def resolve_request_credentials(request: Request) -> dict | None:
     # Sessions issued before the last password change / revocation are dead.
     if user.pop("session_gen") != session_gen:
         return None
+    if user.pop("signed_out"):
+        return None
     # A restore rolls the id counter back, so a later account can get the id
     # of one that only existed after the backup: the id alone doesn't prove
     # the token belongs to this account.
     if user["username"] != username:
         return None
     user["login_method"] = login_method
+    user["session_id"] = session_id
     user["mfa_enrollment_required"] = login_method != LOGIN_SSO and await mfa.enrollment_required(
         db, user
     )

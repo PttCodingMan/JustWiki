@@ -65,6 +65,13 @@ CREATE TABLE IF NOT EXISTS api_tokens (
 
 CREATE INDEX IF NOT EXISTS idx_api_tokens_user ON api_tokens(user_id);
 
+-- 已登出的 session（JWT 的 sid claim）。同一個 session 續期後 sid 不變，所以登出也會讓
+-- 之前發給同一個瀏覽器的舊 JWT 失效。expires_at 之後該 session 的 JWT 都已過期，可以刪掉。
+CREATE TABLE IF NOT EXISTS revoked_sessions (
+    session_id  TEXT PRIMARY KEY,
+    expires_at  INTEGER NOT NULL
+);
+
 -- TOTP 兩步驟驗證（services/mfa.py）。secret_enc 是用 SECRET_KEY 衍生金鑰加密的密鑰；
 -- enabled_at 為 NULL 表示還在等使用者輸入第一組驗證碼確認；last_step 是最後用過的
 -- 30 秒區間，同一組驗證碼不能重複使用。
