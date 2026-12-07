@@ -750,6 +750,7 @@
     },
     "diagramsLabel": "이 페이지의 다이어그램 (클릭하여 편집)",
     "diagramLoading": "다이어그램 #{{id}} 불러오는 중…",
+    "diagramNoPreview": "다이어그램 #{{id}}에는 아직 미리보기가 없습니다. 클릭해 Draw.io에서 열고 저장하세요.",
     "diagramOverlay": "Draw.io에서 편집하려면 클릭",
     "preview": "미리보기",
     "showPreview": "미리보기 표시",
@@ -773,6 +774,7 @@
     }
   },
   "pageView": {
+    "diagramNoPreview": "다이어그램 #{{id}}에는 아직 미리보기가 없습니다. 페이지 편집기에서 열어 저장하면 만들어집니다.",
     "edit": "편집",
     "editTitle": "편집 (Ctrl+E)",
     "moreActions": "추가 작업",

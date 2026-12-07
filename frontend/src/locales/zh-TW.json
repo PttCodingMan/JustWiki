@@ -750,6 +750,7 @@
     },
     "diagramsLabel": "本頁中的圖表（點擊以編輯）",
     "diagramLoading": "載入圖表 #{{id}}…",
+    "diagramNoPreview": "圖表 #{{id}} 還沒有預覽圖，點擊在 Draw.io 開啟後存檔。",
     "diagramOverlay": "點擊以在 Draw.io 中編輯",
     "preview": "預覽",
     "showPreview": "顯示預覽",
@@ -773,6 +774,7 @@
     }
   },
   "pageView": {
+    "diagramNoPreview": "圖表 #{{id}} 還沒有預覽圖。在頁面編輯器裡開啟它並存檔，就會產生預覽圖。",
     "edit": "編輯",
     "editTitle": "編輯 (Ctrl+E)",
     "moreActions": "更多操作",
