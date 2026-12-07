@@ -79,7 +79,7 @@ def _start_mfa_challenge(user_id: int) -> str:
     return nonce
 
 
-def _login_response(user: dict) -> dict:
+async def _login_response(db, user: dict) -> dict:
     return {
         "user": {
             "id": user["id"],
@@ -87,6 +87,8 @@ def _login_response(user: dict) -> dict:
             "role": user["role"],
             "display_name": user["display_name"] or "",
             "email": user["email"] or "",
+            # 和 /auth/me 一致，前端才能直接顯示綁定頁，不必先打到其他 API 收 403。
+            "mfa_enrollment_required": await mfa.enrollment_required(db, user),
         },
     }
 
@@ -184,7 +186,7 @@ async def login(body: LoginRequest, request: Request, response: Response):
 
     logger.info("login ok user=%s role=%s", user["username"], user["role"])
     await set_session_cookie(response, user, LOGIN_PASSWORD)
-    return _login_response(user)
+    return await _login_response(db, user)
 
 
 class MfaCodeRequest(BaseModel):
@@ -230,7 +232,7 @@ async def login_mfa(body: MfaCodeRequest, request: Request, response: Response):
     response.delete_cookie(MFA_CHALLENGE_COOKIE, path=_MFA_CHALLENGE_COOKIE_PATH)
     logger.info("login ok (MFA) user=%s role=%s", user["username"], user["role"])
     await set_session_cookie(response, user, LOGIN_PASSWORD)
-    return _login_response(user)
+    return await _login_response(db, user)
 
 
 @router.post("/logout")

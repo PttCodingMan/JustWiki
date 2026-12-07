@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import api from '../api/client'
 import useSettings from './useSettings'
-import { setGuestMode } from '../lib/authState'
+import { setGuestMode, setMfaEnrollmentHandler } from '../lib/authState'
 
 // Synthetic user used when ANONYMOUS_READ is on and the visitor has no
 // session. Carries `anonymous: true` so UI components can switch off
@@ -75,5 +75,9 @@ const useAuth = create((set) => ({
     }
   },
 }))
+
+setMfaEnrollmentHandler(() =>
+  useAuth.setState((s) => (s.user ? { user: { ...s.user, mfa_enrollment_required: true } } : {})),
+)
 
 export default useAuth
