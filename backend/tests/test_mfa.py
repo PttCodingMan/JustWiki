@@ -7,6 +7,7 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 
 from app.auth import create_token, hash_password
+from app.config import settings
 from app.main import app
 from app.services import mfa
 
@@ -104,6 +105,30 @@ async def test_setup_returns_secret_and_otpauth_uri(db, clock):
     body = res.json()
     assert body["otpauth_uri"].startswith("otpauth://totp/")
     assert body["secret"] in body["otpauth_uri"]
+
+
+async def test_setup_uri_names_the_site_and_the_account_at_its_host(db, clock, monkeypatch):
+    monkeypatch.setattr(settings, "PUBLIC_BASE_URL", "http://localhost:8000")
+    user = await make_user(db)
+    async with browser() as client:
+        await password_login(client, user)
+        res = await client.post("/api/auth/mfa/setup")
+    otp = pyotp.parse_uri(res.json()["otpauth_uri"])
+    assert otp.name == f"{user['username']}@localhost"
+    assert otp.issuer == "JustWiki"
+
+
+def test_otpauth_account_takes_the_lowercased_host_without_scheme_port_or_path(monkeypatch):
+    monkeypatch.setattr(settings, "PUBLIC_BASE_URL", "https://Wiki.Example.com:8443/base")
+    otp = pyotp.parse_uri(mfa.provisioning_uri(pyotp.random_base32(), "alice", "JustWiki"))
+    assert otp.name == "alice@wiki.example.com"
+
+
+def test_otpauth_keeps_spaces_and_cjk_in_site_name_and_username(monkeypatch):
+    monkeypatch.setattr(settings, "PUBLIC_BASE_URL", "https://wiki.example.com")
+    otp = pyotp.parse_uri(mfa.provisioning_uri(pyotp.random_base32(), "王 小明", "團隊 Wiki"))
+    assert otp.name == "王 小明@wiki.example.com"
+    assert otp.issuer == "團隊 Wiki"
 
 
 async def test_wrong_code_does_not_enable_mfa(db, clock):

@@ -9,6 +9,7 @@ import hmac
 import logging
 import secrets
 import time
+from urllib.parse import urlsplit
 
 import pyotp
 from cryptography.fernet import Fernet, InvalidToken
@@ -58,7 +59,10 @@ def new_secret() -> str:
 
 
 def provisioning_uri(secret: str, username: str, issuer: str) -> str:
-    return pyotp.TOTP(secret).provisioning_uri(name=username, issuer_name=issuer)
+    # 帳號帶上網域，同一個人在多個站（例如正式站與 beta）綁定時驗證器裡才分得出來；
+    # 不帶 port，因為標籤用 `:` 分隔 issuer 和帳號。
+    host = urlsplit(settings.PUBLIC_BASE_URL).hostname
+    return pyotp.TOTP(secret).provisioning_uri(name=f"{username}@{host}", issuer_name=issuer)
 
 
 def _matching_step(secret: str, code: str) -> int | None:
