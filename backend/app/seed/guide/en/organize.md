@@ -28,7 +28,7 @@ Pick a template when creating a page to keep team docs consistent. Four ship by 
 | Troubleshooting | Symptoms, cause, resolution steps |
 | ADR | Architecture Decision Record |
 
-Admins can add, edit and delete templates in **Admin → Templates**; the whole team shares the same set.
+Only admins can add, edit and delete templates, in **Admin → Templates**. The whole team shares the same set, so manage permission on a page doesn't grant this.
 
 ## Deleting and the Trash
 
@@ -37,6 +37,6 @@ Deleted pages aren't gone right away — they move to **Trash** (in the sidebar)
 - Deleting a page with subpages moves its whole tree to the trash; the confirmation tells you how many subpages go with it
 - The tree is one item in the trash: restoring puts every page back where it was, and purging removes them all
 - The original author or an admin can restore a page; its search index and backlinks are rebuilt automatically
-- Only admins can delete permanently
+- Only admins can delete permanently, even if you have manage permission on the page
 
 To drop this guide in a language you don't need, delete that language's guide home page and the whole tree goes to the trash with it. To keep it somewhere else, drag the home page under another page.

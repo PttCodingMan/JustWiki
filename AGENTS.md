@@ -205,7 +205,8 @@ the whole tree, and its subpages can't be restored or purged alone (409).
 
 ### Templates — `/api/templates`
 
-`GET`, `POST`, `PUT /{id}`, `DELETE /{id}`. You can pass `template_id` on
+`GET` (any signed-in user), `POST`, `PUT /{id}`, `DELETE /{id}` (admin-only; page
+permissions such as `manage` don't grant them). You can pass `template_id` on
 page creation and the template's `content_md` will seed the new page.
 
 ### Users — `/api/users` (mostly admin)
