@@ -386,13 +386,13 @@ export default function MarkdownViewer({
           el.innerHTML = `<div class="drawio-svg">${safeSvg}</div>`
           el.classList.add('drawio-clickable')
         } else {
-          el.innerHTML = `<div class="drawio-placeholder">Draw.io diagram #${id} (no SVG preview)</div>`
+          el.innerHTML = `<div class="drawio-placeholder">${escapeHtml(t('pageView.diagramNoPreview', { id }))}</div>`
         }
       } catch {
         el.innerHTML = `<div class="drawio-placeholder drawio-error">Diagram #${id} not found</div>`
       }
     })
-  }, [publicMode, diagrams])
+  }, [publicMode, diagrams, t])
 
   // Load transclusions (disabled in publicMode: we never fetch private page
   // content anonymously; show a placeholder instead — see Q2 in to-do.md)

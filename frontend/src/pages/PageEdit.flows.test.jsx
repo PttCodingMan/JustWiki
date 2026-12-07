@@ -242,6 +242,26 @@ describe('PageEdit saving', () => {
     expect(saveBtn()).not.toBeDisabled()
     errSpy.mockRestore()
   })
+  it('shows a title-length message for a 422 on the title', async () => {
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    h.pagesStore.updatePage.mockRejectedValue({
+      message: 'Request failed with status code 422',
+      response: { status: 422, data: { detail: [{ loc: ['body', 'title'], msg: 'too long' }] } },
+    })
+    await ready()
+    fireEvent.click(saveBtn())
+    expect(await screen.findByText(/title is too long/i)).toBeInTheDocument()
+    expect(screen.queryByText(/status code 422/)).toBeNull()
+    errSpy.mockRestore()
+  })
+
+  it('warns and blocks saving when the title exceeds 500 characters', async () => {
+    await ready()
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'x'.repeat(501) } })
+    expect(await screen.findByText(/title is too long/i)).toBeInTheDocument()
+    expect(saveBtn()).toBeDisabled()
+    expect(h.pagesStore.updatePage).not.toHaveBeenCalled()
+  })
 })
 
 describe('PageEdit edit conflicts', () => {
@@ -274,8 +294,12 @@ describe('PageEdit edit conflicts', () => {
     await toConflict()
     h.pagesStore.getPage.mockResolvedValue({ ...basePage, title: 'Newer', content_md: 'server body', version: 5 })
     const mountsBefore = h.editorMounts
-    fireEvent.click(screen.getByText('Discard mine & load latest'))
-    await waitFor(() => expect(screen.queryByText('⚠ Edit conflict')).toBeNull())
+    // 重新掛載的計數在新編輯器的 effect 裡才加一；在 act 外點擊時 waitFor 可能在
+    // effect 跑之前就回來，CI 負載高時會讀到舊的次數。
+    await act(async () => {
+      fireEvent.click(screen.getByText('Discard mine & load latest'))
+    })
+    expect(screen.queryByText('⚠ Edit conflict')).toBeNull()
     expect(confirmMock).toHaveBeenCalledWith('Discard your changes and load the latest version?')
     expect(screen.getByDisplayValue('Newer')).toBeInTheDocument()
     expect(screen.getByTestId('editor')).toHaveAttribute('data-default', 'server body')
@@ -474,6 +498,17 @@ describe('PageEdit preview', () => {
     expect(screen.getByTestId('md-preview')).toHaveTextContent('changed body')
     fireEvent.click(screen.getByRole('button', { name: 'Hide preview' }))
     expect(screen.queryByTestId('md-preview')).toBeNull()
+  })
+
+  it('offers to open a diagram that has no preview yet', async () => {
+    h.pagesStore.getPage.mockResolvedValue({ ...basePage, content_md: '::drawio[7]' })
+    api.get.mockResolvedValue({ data: { id: 7, xml_data: '<x7/>', svg_cache: null } })
+    await ready()
+
+    const placeholder = await screen.findByText('Diagram #7 has no preview yet. Click to open it in Draw.io and save.')
+    fireEvent.click(placeholder)
+
+    expect(screen.getByTestId('drawio')).toHaveAttribute('data-xml', '<x7/>')
   })
 
   it('previews each referenced diagram once and edits an existing one', async () => {

@@ -114,6 +114,19 @@ async def check_new_parent(
         )
 
 
+async def _would_manage_new_page(db, user: dict, parent_id: int | None) -> bool:
+    """Whether ``user`` will hold manage on a page they create under
+    ``parent_id`` — decided before the row exists, the way
+    `resolve_page_permission` will see it afterwards: outside any restricted
+    space the creator owns the page; inside one only an explicit manage
+    grant on the anchor counts, which is what the parent resolves to."""
+    if user.get("role") == "admin":
+        return True
+    if await find_acl_anchor(db, parent_id) is None:
+        return user.get("role") != "viewer"
+    return has_permission(await resolve_page_permission(db, user, parent_id), "manage")
+
+
 async def create_page(db, user: dict, body: PageCreate) -> dict:
     """Create a page as ``user``; enforces the viewer cap and parent ACL."""
     if user.get("role") == "viewer":
@@ -144,6 +157,12 @@ async def create_page(db, user: dict, body: PageCreate) -> dict:
                 detail="You do not have permission to create pages under this parent",
             )
 
+    if body.is_public and not await _would_manage_new_page(db, user, body.parent_id):
+        raise HTTPException(
+            status_code=403,
+            detail="Only someone with manage permission here can create a public page",
+        )
+
     async with write_transaction(db):
         page_id = None
         slug = None
@@ -151,9 +170,11 @@ async def create_page(db, user: dict, body: PageCreate) -> dict:
             candidate = new_page_slug()
             try:
                 cursor = await db.execute(
-                    """INSERT INTO pages (slug, title, content_md, parent_id, sort_order, version, created_by)
-                       VALUES (?, ?, ?, ?, ?, 1, ?)""",
-                    (candidate, body.title, content, body.parent_id, body.sort_order, user["id"]),
+                    """INSERT INTO pages
+                           (slug, title, content_md, parent_id, sort_order, version, created_by, is_public)
+                       VALUES (?, ?, ?, ?, ?, 1, ?, ?)""",
+                    (candidate, body.title, content, body.parent_id, body.sort_order, user["id"],
+                     1 if body.is_public else 0),
                 )
                 slug = candidate
                 page_id = cursor.lastrowid
@@ -171,6 +192,8 @@ async def create_page(db, user: dict, body: PageCreate) -> dict:
         await parse_and_update_media_refs(db, page_id, content, author=user)
         # Log activity
         await log_activity(db, user["id"], "created", "page", page_id, {"title": body.title, "slug": slug})
+        if body.is_public:
+            await log_activity(db, user["id"], "made_public", "page", page_id, {"title": body.title, "slug": slug})
     invalidate_readable_cache()
 
     rows = await db.execute_fetchall("SELECT * FROM pages WHERE id = ?", (page_id,))

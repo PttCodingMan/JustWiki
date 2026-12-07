@@ -17,7 +17,7 @@ Links point at the page's slug (its URL code), so renaming or moving a page neve
 
 ## Backlinks
 
-Every save parses the page's wikilinks and records who links to whom. The **Linked from** section at the bottom of each page lists every page that links to it — scroll down to see which guide pages link here.
+Every save parses the page's wikilinks and its Markdown links to other wiki pages (such as `[text](/page/slug)`), and records who links to whom. The **Linked from** section at the bottom of each page lists every page that links to it — scroll down to see which guide pages link here.
 
 Backlinks also feed the [[browse|graph view]].
 

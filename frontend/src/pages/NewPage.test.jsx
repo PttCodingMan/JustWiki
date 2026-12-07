@@ -198,6 +198,25 @@ describe('NewPage creating a page', () => {
     expect(screen.getByRole('button', { name: 'Create' })).toBeEnabled()
   })
 
+  it('survives a validation error whose detail is a list', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    pagesStore.createPage.mockRejectedValueOnce({
+      message: 'Request failed with status code 422',
+      response: { status: 422, data: { detail: [{ loc: ['body', 'title'], msg: 'too long', type: 'string_too_long' }] } },
+    })
+    const title = await startBlank()
+    fireEvent.change(title, { target: { value: 'Dup' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }))
+    expect(await screen.findByText('Request failed with status code 422')).toBeInTheDocument()
+    expect(title).toHaveValue('Dup')
+    expect(screen.getByRole('button', { name: 'Create' })).toBeEnabled()
+  })
+
+  it('limits the title to the length the server accepts', async () => {
+    const title = await startBlank()
+    expect(title).toHaveAttribute('maxLength', '500')
+  })
+
   it('falls back to a generic error message', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     pagesStore.createPage.mockRejectedValueOnce({})

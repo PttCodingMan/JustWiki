@@ -205,7 +205,8 @@ the whole tree, and its subpages can't be restored or purged alone (409).
 
 ### Templates — `/api/templates`
 
-`GET`, `POST`, `PUT /{id}`, `DELETE /{id}`. You can pass `template_id` on
+`GET` (any signed-in user), `POST`, `PUT /{id}`, `DELETE /{id}` (admin-only; page
+permissions such as `manage` don't grant them). You can pass `template_id` on
 page creation and the template's `content_md` will seed the new page.
 
 ### Users — `/api/users` (mostly admin)
@@ -234,6 +235,12 @@ need write permission on the parent.
 
 Templates: pass `"template_id": <int>` instead of `content_md` to seed from a
 template.
+
+Public sharing: `"is_public": true` creates the page already readable at
+`/api/public/pages/{slug}`. Like toggling it later with `PUT`, this needs
+`manage` on the new page: any editor has it outside a restricted space (the
+creator owns the page), but inside one only an explicit `manage` grant does,
+otherwise the create is refused with 403.
 
 ### 2. Edit a page (optimistic locking)
 

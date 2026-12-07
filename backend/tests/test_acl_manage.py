@@ -177,6 +177,44 @@ async def test_is_public_needs_manage(db):
         assert (await c.put("/api/pages/mg-pub-page", json={"is_public": True})).status_code == 200
 
 
+@pytest.mark.asyncio
+async def test_create_public_page_follows_the_update_rule(db, client):
+    """`is_public` on create needs the manage the creator would get on the page."""
+    lead = await _user(db, "mg_cpub_lead")
+    member = await _user(db, "mg_cpub_member")
+    space = await _page(db, "mg-cpub-space")
+    await _acl(db, space, lead["id"], "manage")
+    await _acl(db, space, member["id"], "write")
+
+    # Unrestricted: the creator owns the new page, so it may start public.
+    async with _client(member) as c:
+        res = await c.post("/api/pages", json={"title": "Open public", "is_public": True})
+        assert res.status_code == 201
+        assert res.json()["is_public"] in (1, True)
+        open_slug = res.json()["slug"]
+        # Plain write inside a restricted space can create, but not publish.
+        res = await c.post(
+            "/api/pages", json={"title": "Space public", "parent_id": space, "is_public": True}
+        )
+        assert res.status_code == 403
+        res = await c.post("/api/pages", json={"title": "Space private", "parent_id": space})
+        assert res.status_code == 201
+        assert res.json()["is_public"] in (0, False)
+    async with _client(lead) as c:
+        res = await c.post(
+            "/api/pages", json={"title": "Lead public", "parent_id": space, "is_public": True}
+        )
+        assert res.status_code == 201
+        assert res.json()["is_public"] in (1, True)
+
+    assert (await client.get(f"/api/public/pages/{open_slug}")).status_code == 200
+    rows = await db.execute_fetchall(
+        "SELECT action FROM activity_log WHERE target_id = (SELECT id FROM pages WHERE slug = ?)",
+        (open_slug,),
+    )
+    assert {r["action"] for r in rows} >= {"created", "made_public"}
+
+
 # ── Moves that change the inherited ACL ────────────────────────────────────
 
 

@@ -72,7 +72,8 @@ export default function MentionAutocomplete({
     if (caret == null) return null
     const before = text.slice(0, caret)
     let i = before.length - 1
-    while (i >= 0 && /[A-Za-z0-9_-]/.test(before[i])) i--
+    // `.` is a name char too, so `@john.doe` keeps the menu open.
+    while (i >= 0 && /[A-Za-z0-9_.-]/.test(before[i])) i--
     if (i < 0 || before[i] !== '@') return null
     // Name must start with alphanum (parity with the renderer regex).
     const firstNameChar = before[i + 1]

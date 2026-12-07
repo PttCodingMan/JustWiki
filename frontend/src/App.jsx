@@ -28,6 +28,8 @@ import Reviews from './pages/Reviews'
 import PublicPageView from './pages/PublicPageView'
 import PageOrPublicView from './pages/PageOrPublicView'
 import Unsubscribe from './pages/Unsubscribe'
+import SetupPassword from './pages/SetupPassword'
+import MfaEnrollment from './pages/MfaEnrollment'
 import { IS_DEMO } from './lib/demoApi'
 
 // Routes a guest (ANONYMOUS_READ visitor without a real session) is not
@@ -71,6 +73,9 @@ function AuthGate() {
   }
 
   if (user) {
+    if (user.mfa_enrollment_required) {
+      return <MfaEnrollment />
+    }
     if (user.anonymous && GUEST_BLOCKED_ROUTES.some((re) => re.test(location.pathname))) {
       const back = location.pathname + location.search
       return <Navigate to={`/login?redirect=${encodeURIComponent(back)}`} replace />
@@ -140,6 +145,7 @@ export default function App() {
       {/* Legacy alias — existing copied links still work. */}
       <Route path="/public/page/:slug" element={<PublicPageView />} />
       <Route path="/unsubscribe" element={<Unsubscribe />} />
+      <Route path="/setup-password" element={<SetupPassword />} />
 
       <Route element={<AuthGate />}>
         <Route path="/" element={<Home />} />

@@ -2,11 +2,15 @@ import DrawioModal from '../DrawioModal'
 import MediaPickerModal from './MediaPickerModal'
 import MindmapBlockModal from '../MindmapBlockModal'
 
+// The server rejects longer titles (MAX_TITLE_LENGTH in backend/app/schemas.py).
+export const MAX_TITLE_LENGTH = 500
+
 /** Page title field; Tab (without Shift) moves focus into the editor. */
 export function TitleInput({ editorRef, className, ...props }) {
   return (
     <input
       type="text"
+      maxLength={MAX_TITLE_LENGTH}
       onKeyDown={(e) => {
         if (e.key === 'Tab' && !e.shiftKey) {
           e.preventDefault()

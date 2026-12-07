@@ -10,3 +10,13 @@ export const setGuestMode = (v) => {
 }
 
 export const isGuestMode = () => _isGuest
+
+// 同一個理由：攔截器收到「需要先綁定 MFA」的 403 時，透過這裡通知 useAuth
+// 把目前使用者標成待綁定，App 就直接切到綁定頁。
+let _onMfaEnrollmentRequired = () => {}
+
+export const setMfaEnrollmentHandler = (fn) => {
+  _onMfaEnrollmentRequired = fn
+}
+
+export const notifyMfaEnrollmentRequired = () => _onMfaEnrollmentRequired()

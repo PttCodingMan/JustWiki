@@ -1,4 +1,4 @@
-"""Admin → Invite (SSO) endpoint.
+"""Admin → Users → Invite by email endpoint.
 
 Validates shell-user creation for invitation-only mode: the row exists with
 a disabled password hash ('!') and the configured role/email, and the

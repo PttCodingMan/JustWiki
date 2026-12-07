@@ -1,16 +1,20 @@
 import asyncio
 import logging
 import math
+import secrets
 import time
+from dataclasses import dataclass
 from fastapi import APIRouter, HTTPException, Response, Depends, Request
 from app.schemas import LoginRequest, UserResponse
 from datetime import datetime, timezone
 from typing import Literal, Optional
 from pydantic import BaseModel, Field
 from app.auth import (
+    LOGIN_PASSWORD,
     hash_password,
     verify_password_async,
     check_password_policy,
+    end_session,
     hash_password_async,
     is_cookie_session,
     require_real_user,
@@ -20,7 +24,7 @@ from app.auth import (
 )
 from app.config import settings
 from app.database import get_db, write_transaction
-from app.services import mailer, site_settings
+from app.services import mailer, mfa, password_setup, site_settings
 from app.services.email_digest import newest_notification_id
 from app.services.accounts import DISABLED_PASSWORD_HASH, DISPLAY_NAME_MAX_LEN, is_valid_email
 from app.services.client_ip import client_ip
@@ -43,6 +47,51 @@ _MAX_IPS = 10_000
 # password_hash='!') keeps the wall-time of failed logins indistinguishable
 # from successful ones, so an attacker can't enumerate usernames by timing.
 _DUMMY_PASSWORD_HASH = hash_password("dummy-constant-time-guard")
+
+
+# 密碼通過、還在等第二步的登入。只放在記憶體：重啟後使用者重新輸入密碼即可，
+# 和 page_presence 一樣依賴單一 worker。cookie 只帶隨機 nonce，不是登入憑證。
+MFA_CHALLENGE_TTL = 300  # seconds
+MFA_MAX_FAILURES = 5
+MFA_CHALLENGE_COOKIE = "mfa_pending"
+_MFA_CHALLENGE_COOKIE_PATH = "/api/auth/login"
+_MFA_CHALLENGE_EXPIRED = "MFA challenge expired"
+
+
+@dataclass
+class _MfaChallenge:
+    user_id: int
+    expires_at: float
+    failures: int = 0
+
+
+_mfa_challenges: dict[str, _MfaChallenge] = {}
+
+
+def _start_mfa_challenge(user_id: int) -> str:
+    now = mfa.now()
+    for nonce in [n for n, c in _mfa_challenges.items() if c.expires_at <= now]:
+        del _mfa_challenges[nonce]
+    if len(_mfa_challenges) >= _MAX_IPS:
+        for stale in list(_mfa_challenges)[: len(_mfa_challenges) - _MAX_IPS + 1]:
+            del _mfa_challenges[stale]
+    nonce = secrets.token_urlsafe(32)
+    _mfa_challenges[nonce] = _MfaChallenge(user_id=user_id, expires_at=now + MFA_CHALLENGE_TTL)
+    return nonce
+
+
+async def _login_response(db, user: dict) -> dict:
+    return {
+        "user": {
+            "id": user["id"],
+            "username": user["username"],
+            "role": user["role"],
+            "display_name": user["display_name"] or "",
+            "email": user["email"] or "",
+            # 和 /auth/me 一致，前端才能直接顯示綁定頁，不必先打到其他 API 收 403。
+            "mfa_enrollment_required": await mfa.enrollment_required(db, user),
+        },
+    }
 
 
 def _check_rate_limit(ip: str):
@@ -123,21 +172,75 @@ async def login(body: LoginRequest, request: Request, response: Response):
         await asyncio.sleep(0.5)
         raise HTTPException(status_code=401, detail="Invalid credentials")
 
+    if await mfa.is_enabled(db, user["id"]):
+        logger.info("password ok, awaiting MFA user=%s", user["username"])
+        response.set_cookie(
+            key=MFA_CHALLENGE_COOKIE,
+            value=_start_mfa_challenge(user["id"]),
+            httponly=True,
+            secure=settings.cookie_secure,
+            samesite="strict",
+            max_age=MFA_CHALLENGE_TTL,
+            path=_MFA_CHALLENGE_COOKIE_PATH,
+        )
+        return {"mfa_required": True}
+
     logger.info("login ok user=%s role=%s", user["username"], user["role"])
-    await set_session_cookie(response, user)
-    return {
-        "user": {
-            "id": user["id"],
-            "username": user["username"],
-            "role": user["role"],
-            "display_name": user["display_name"] or "",
-            "email": user["email"] or "",
-        },
-    }
+    await set_session_cookie(response, user, LOGIN_PASSWORD)
+    return await _login_response(db, user)
+
+
+class MfaCodeRequest(BaseModel):
+    code: str = Field(max_length=64)
+
+
+@router.post("/login/mfa")
+async def login_mfa(body: MfaCodeRequest, request: Request, response: Response):
+    """登入第二步：輸入驗證器的 6 位數驗證碼或一組復原碼。"""
+    _check_rate_limit(client_ip(request))
+
+    nonce = request.cookies.get(MFA_CHALLENGE_COOKIE) or ""
+    challenge = _mfa_challenges.get(nonce)
+    if challenge is None or challenge.expires_at <= mfa.now():
+        _mfa_challenges.pop(nonce, None)
+        raise HTTPException(status_code=401, detail=_MFA_CHALLENGE_EXPIRED)
+
+    db = await get_db()
+    rows = await db.execute_fetchall(
+        "SELECT id, username, role, display_name, email FROM users "
+        "WHERE id = ? AND deleted_at IS NULL AND is_active = 1",
+        (challenge.user_id,),
+    )
+    if not rows:
+        _mfa_challenges.pop(nonce, None)
+        raise HTTPException(status_code=401, detail=_MFA_CHALLENGE_EXPIRED)
+    user = dict(rows[0])
+
+    async with write_transaction(db):
+        passed = await mfa.verify_second_factor(db, user["id"], body.code)
+    if not passed:
+        challenge.failures += 1
+        logger.warning(
+            "MFA code rejected user=%s ip=%s failures=%d",
+            user["username"], client_ip(request), challenge.failures,
+        )
+        if challenge.failures >= MFA_MAX_FAILURES:
+            _mfa_challenges.pop(nonce, None)
+            raise HTTPException(status_code=401, detail=_MFA_CHALLENGE_EXPIRED)
+        raise HTTPException(status_code=401, detail="Invalid code")
+
+    _mfa_challenges.pop(nonce, None)
+    response.delete_cookie(MFA_CHALLENGE_COOKIE, path=_MFA_CHALLENGE_COOKIE_PATH)
+    logger.info("login ok (MFA) user=%s role=%s", user["username"], user["role"])
+    await set_session_cookie(response, user, LOGIN_PASSWORD)
+    return await _login_response(db, user)
 
 
 @router.post("/logout")
-async def logout(response: Response):
+async def logout(request: Request, response: Response):
+    user = await resolve_request_credentials(request)
+    if user is not None and user.get("session_id"):
+        await end_session(user["session_id"])
     response.delete_cookie("token")
     return {"ok": True}
 
@@ -156,7 +259,7 @@ async def me(request: Request, response: Response):
     # `session_days` without opening the wiki. Bearer / API-token callers are
     # left alone — they don't use the cookie.
     if is_cookie_session(request) and await site_settings.get_bool("session_auto_renew"):
-        await set_session_cookie(response, user)
+        await set_session_cookie(response, user, user["login_method"])
     return user
 
 
@@ -234,11 +337,25 @@ async def update_profile(body: ProfileUpdateRequest, user=Depends(require_real_u
         updates.append("digest_language = ?")
         values.append(body.digest_language)
     frequency = body.digest_frequency
+    # Only a change of frequency is checked: a client that re-sends the whole
+    # profile with the current value must still be able to edit other fields
+    # (e.g. after SMTP was removed from the server).
+    unchanged = frequency is not None and frequency == current["digest_frequency"]
+    if unchanged:
+        frequency = None
     if frequency not in (None, "off"):
         if not mailer.email_enabled():
-            raise HTTPException(status_code=400, detail="Email is not configured on this server")
+            raise HTTPException(
+                status_code=400,
+                detail="Email digests are unavailable: SMTP is not fully configured on this "
+                       "server (it needs SMTP_HOST and a sender, SMTP_FROM or SMTP_USER). "
+                       "Ask an admin to set it up.",
+            )
         if not email_after:
-            raise HTTPException(status_code=400, detail="Add an email address before turning on digests")
+            raise HTTPException(
+                status_code=400,
+                detail="Email digests need an email address: add one to your profile first.",
+            )
     if not email_after and frequency is None and current["digest_frequency"] != "off":
         # Nowhere to send it, so a digest left on would only look active.
         frequency = "off"
@@ -253,14 +370,17 @@ async def update_profile(body: ProfileUpdateRequest, user=Depends(require_real_u
             updates.append("digest_sent_at = ?")
             values.append(datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"))
 
-    if not updates:
+    if not updates and not unchanged:
         raise HTTPException(status_code=400, detail="No fields to update")
 
-    values.append(user["id"])
-    async with write_transaction(db):
-        await db.execute(
-            f"UPDATE users SET {', '.join(updates)} WHERE id = ?", values
-        )
+    # Re-sending only the current frequency is a no-op, but still a 200:
+    # PUT stays idempotent.
+    if updates:
+        values.append(user["id"])
+        async with write_transaction(db):
+            await db.execute(
+                f"UPDATE users SET {', '.join(updates)} WHERE id = ?", values
+            )
 
     rows = await db.execute_fetchall(
         f"SELECT {_PROFILE_COLUMNS} FROM users WHERE id = ?",
@@ -309,5 +429,34 @@ async def change_password(
         await revoke_sessions(db, user["id"])
     # ...but keep the browser that just changed the password signed in.
     if is_cookie_session(request):
-        await set_session_cookie(response, user)
+        await set_session_cookie(response, user, user["login_method"])
     return {"ok": True}
+
+
+class SetupPasswordRequest(BaseModel):
+    token: str = Field(max_length=4096)
+    password: str
+
+
+@router.post("/setup-password")
+async def setup_password(body: SetupPasswordRequest):
+    """Set the first password of an invited account from an admin-issued
+    one-time link (see services/password_setup.py). Unauthenticated: the
+    token is the credential. Does not sign in; the client sends the invitee
+    to the login page with the returned username."""
+    invalid = HTTPException(
+        status_code=400,
+        detail="This setup link is invalid, has expired or has already been used. "
+               "Ask an admin for a new one.",
+    )
+    db = await get_db()
+    # Check the link before any bcrypt work, so junk tokens are cheap to refuse.
+    claims = await password_setup.check(db, body.token)
+    if claims is None:
+        raise invalid
+    await check_password_policy(body.password)
+    new_hash = await hash_password_async(body.password)
+    if not await password_setup.consume(db, claims, new_hash):
+        raise invalid
+    logger.info("password set from setup link user=%s", claims[1])
+    return {"ok": True, "username": claims[1]}

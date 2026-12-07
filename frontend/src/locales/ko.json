@@ -212,7 +212,14 @@
       "saving": "저장 중…",
       "save": "저장",
       "saveSuccess": "설정이 저장되었습니다.",
-      "saveFailed": "설정 저장에 실패했습니다"
+      "saveFailed": "설정 저장에 실패했습니다",
+      "mfaEnforcement": "2단계 인증 필수",
+      "mfaEnforcementOption": {
+        "off": "필수 아님 (각자 결정)",
+        "admins": "관리자",
+        "all": "모든 사용자"
+      },
+      "mfaEnforcementHint": "비밀번호와 LDAP 로그인에 적용됩니다. 대상자 중 아직 설정하지 않은 사람은 로그인 직후 설정하라는 안내를 받습니다. SSO는 ID 공급자의 자체 확인을 따릅니다."
     },
     "import": {
       "title": "Markdown에서 가져오기",
@@ -450,14 +457,22 @@
       "title": "사용자",
       "tabActive": "활성",
       "tabDeleted": "삭제됨",
-      "inviteSso": "초대 (SSO)",
-      "inviteSsoTitle": "이메일로 SSO 사용자를 사전 생성합니다 — OIDC로 로그인합니다.",
+      "inviteSso": "이메일로 초대",
+      "inviteSsoTitle": "이메일로 사용자를 미리 만듭니다. SSO로 로그인하거나 일회용 링크로 비밀번호를 설정합니다.",
       "addUser": "+ 사용자 추가",
-      "inviteIntro": "이메일로 초대합니다. 사용자는 SSO(Google / GitHub / 회사 SSO)로 로그인하고, 이메일로 이 계정에 매칭됩니다.",
+      "inviteIntro": "이메일로 초대합니다. 사용자는 SSO로 로그인할 수 있습니다(이메일로 이 계정에 매칭). 이메일은 발송되지 않습니다. 대신 전달할 일회용 링크가 표시되며, 이 링크로 비밀번호를 설정할 수도 있습니다.",
       "emailPlaceholder": "이메일",
       "displayNamePlaceholder": "표시 이름 (선택)",
       "inviteBtn": "초대",
       "inviteFailed": "사용자 초대에 실패했습니다",
+      "setupLink": "설정 링크",
+      "setupLinkTitle": "이 사용자가 비밀번호를 설정할 수 있는 일회용 링크 만들기",
+      "setupLinkFor": "{{username}}의 일회용 설정 링크",
+      "setupLinkHint": "본인에게만 따로 보내세요. 링크를 여는 사람은 누구나 비밀번호를 설정할 수 있습니다. 한 번만 쓸 수 있고 {{expires}}에 만료되며, 새 링크를 만들거나 사용자가 SSO로 로그인하면 더 이상 쓸 수 없습니다.",
+      "setupLinkCopy": "복사",
+      "setupLinkCopied": "복사했습니다!",
+      "setupLinkClose": "닫기",
+      "setupLinkFailed": "설정 링크를 만들지 못했습니다",
       "usernamePlaceholder": "사용자명",
       "passwordPlaceholder": "비밀번호",
       "create": "생성",
@@ -470,7 +485,8 @@
         "actions": "작업",
         "originalUsername": "원래 사용자명",
         "displayName": "표시 이름",
-        "deleted": "삭제 시각"
+        "deleted": "삭제 시각",
+        "mfa": "2단계 인증"
       },
       "status": {
         "active": "활성",
@@ -498,7 +514,14 @@
         "editor": "Editor",
         "viewer": "Viewer",
         "admin": "Admin"
-      }
+      },
+      "mfa": {
+        "on": "켜짐",
+        "off": "꺼짐"
+      },
+      "resetMfa": "2단계 인증 초기화",
+      "confirmResetMfa": "{{username}}의 2단계 인증을 초기화할까요? 인증 앱과 복구 코드를 사용할 수 없게 되고 모든 기기에서 로그아웃됩니다. 다음 로그인은 비밀번호만 있으면 됩니다.",
+      "resetMfaFailed": "2단계 인증을 초기화하지 못했습니다."
     },
     "groups": {
       "title": "그룹",
@@ -708,6 +731,7 @@
   "pageEdit": {
     "titlePlaceholder": "페이지 제목",
     "titleLabel": "제목",
+    "titleTooLong": "제목이 너무 깁니다(최대 {{max}}자). 줄인 뒤 저장하세요.",
     "toolbar": "편집 도구 모음",
     "status": {
       "unsaved": "저장하지 않은 변경 사항이 있습니다",
@@ -726,6 +750,7 @@
     },
     "diagramsLabel": "이 페이지의 다이어그램 (클릭하여 편집)",
     "diagramLoading": "다이어그램 #{{id}} 불러오는 중…",
+    "diagramNoPreview": "다이어그램 #{{id}}에는 아직 미리보기가 없습니다. 클릭해 Draw.io에서 열고 저장하세요.",
     "diagramOverlay": "Draw.io에서 편집하려면 클릭",
     "preview": "미리보기",
     "showPreview": "미리보기 표시",
@@ -749,6 +774,7 @@
     }
   },
   "pageView": {
+    "diagramNoPreview": "다이어그램 #{{id}}에는 아직 미리보기가 없습니다. 페이지 편집기에서 열어 저장하면 만들어집니다.",
     "edit": "편집",
     "editTitle": "편집 (Ctrl+E)",
     "moreActions": "추가 작업",
@@ -1070,6 +1096,20 @@
       "email_link_blocked": "이 이메일의 계정이 있지만 자동으로 연결할 수 없습니다. 관리자에게 이메일 확인을 요청하세요.",
       "username_collision": "사용자명을 생성할 수 없습니다. 관리자에게 초대를 요청하세요.",
       "default": "로그인에 실패했습니다."
+    },
+    "mfa": {
+      "title": "2단계 인증",
+      "introApp": "인증 앱을 열고 이 위키에 표시된 6자리 코드를 입력하세요.",
+      "introRecovery": "2단계 인증을 설정할 때 저장한 복구 코드 중 하나를 입력하세요. 각 코드는 한 번만 사용할 수 있습니다.",
+      "appLabel": "인증 코드",
+      "recoveryLabel": "복구 코드",
+      "verify": "확인",
+      "useRecovery": "복구 코드 사용",
+      "useApp": "인증 앱 사용",
+      "startOver": "다른 계정으로 로그인",
+      "invalidApp": "코드가 맞지 않습니다. 코드는 30초마다 바뀌므로 지금 표시된 코드를 입력하세요.",
+      "invalidRecovery": "코드가 맞지 않습니다. 잘못 입력했거나 이미 사용한 코드일 수 있습니다.",
+      "expired": "로그인 시간이 초과되었거나 잘못된 코드를 너무 많이 입력했습니다. 비밀번호를 다시 입력하세요."
     }
   },
   "appFooter": {
@@ -1128,6 +1168,18 @@
     "emptyMine": "담당 중인 페이지가 없습니다.",
     "failedLoad": "불러오지 못했습니다."
   },
+  "setupPassword": {
+    "title": "비밀번호 설정",
+    "intro": "계정의 비밀번호를 정하세요.",
+    "password": "새 비밀번호",
+    "confirm": "비밀번호 확인",
+    "mismatch": "비밀번호가 일치하지 않습니다.",
+    "submit": "비밀번호 설정",
+    "done": "비밀번호가 설정되었습니다. {{username}}(으)로 로그인하세요.",
+    "signIn": "로그인하러 가기",
+    "invalid": "이 설정 링크는 유효하지 않습니다. 관리자에게 새 링크를 요청하세요.",
+    "failed": "비밀번호를 설정하지 못했습니다"
+  },
   "unsubscribe": {
     "title": "이메일 요약",
     "confirmText": "이메일 요약 발송을 중지할까요?",
@@ -1152,5 +1204,66 @@
     "since": "({{time}}부터)",
     "conflictHint": "둘 다 계속 편집할 수 있습니다. 나중에 저장하는 사람이 충돌을 해결하게 됩니다.",
     "isEditing_other": "{{names}} 님이 편집 중"
+  },
+  "mfa": {
+    "title": "2단계 인증",
+    "stateOn": "켜짐",
+    "stateOff": "꺼짐",
+    "introOff": "비밀번호로 로그인할 때 휴대폰 인증 앱에 표시되는 6자리 코드도 입력합니다. 비밀번호가 유출되어도 그것만으로는 계정에 들어갈 수 없습니다.",
+    "introOn": "비밀번호로 로그인할 때 인증 앱의 코드도 입력합니다.",
+    "remaining_other": "복구 코드 {{count}}개 남음",
+    "lowCodes": "다 쓰기 전에 새 코드를 만드세요.",
+    "requiredNote": "관리자가 이 계정에 2단계 인증을 필수로 설정해서 끌 수 없습니다.",
+    "failedLoad": "2단계 인증 설정을 불러오지 못했습니다.",
+    "cancel": "취소",
+    "confirmLabel": "인증 코드 또는 복구 코드",
+    "invalidApp": "코드가 맞지 않습니다. 코드는 30초마다 바뀌므로 지금 표시된 코드를 입력하세요.",
+    "invalidEither": "코드가 맞지 않습니다. 인증 앱에 표시된 코드나 사용하지 않은 복구 코드를 입력하세요.",
+    "actionFailed": "변경 사항을 저장하지 못했습니다. 다시 시도하세요.",
+    "signedOutElsewhere": "저장했습니다. 다른 기기는 로그아웃되어 다시 로그인해야 합니다.",
+    "setup": {
+      "start": "2단계 인증 설정",
+      "startFailed": "설정을 시작하지 못했습니다. 다시 시도하세요.",
+      "enableFailed": "2단계 인증을 켜지 못했습니다. 다시 시도하세요.",
+      "scanTitle": "인증 앱으로 이 QR 코드를 스캔하세요",
+      "qrAlt": "이 위키를 인증 앱에 추가하는 QR 코드",
+      "apps": "Google Authenticator, Microsoft Authenticator, 1Password처럼 시간 기반 코드를 지원하는 앱이면 됩니다.",
+      "manual": "스캔이 안 되나요? 앱에서 계정을 추가하고 이 키를 입력하세요:",
+      "copyKey": "키 복사",
+      "copied": "복사됨",
+      "codeTitle": "앱에 표시된 6자리 코드를 입력하세요",
+      "codeLabel": "앱의 코드",
+      "enable": "켜기",
+      "saveTitle": "복구 코드 저장",
+      "saveHint": "켜고 나면 휴대폰 없이 로그인할 때 쓰는 일회용 코드를 받습니다."
+    },
+    "slip": {
+      "title": "복구 코드",
+      "stamp": "1회용",
+      "intro": "휴대폰을 잃어버렸을 때 각 코드로 한 번 로그인할 수 있습니다. 휴대폰과 다른 안전한 곳에 보관하세요. 다시 표시되지 않습니다.",
+      "copy": "코드 복사",
+      "copied": "복사됨",
+      "download": "텍스트 파일로 다운로드",
+      "saved": "코드를 안전한 곳에 저장했습니다",
+      "done": "완료",
+      "fileHeading": "{{site}} 복구 코드 ({{username}})",
+      "fileFooter": "각 코드는 한 번만 사용할 수 있습니다. 인증 앱의 코드를 받을 수 없을 때 사용하세요."
+    },
+    "regen": {
+      "open": "새 복구 코드 만들기",
+      "intro": "지금 복구 코드는 모두 사용할 수 없게 됩니다. 확인을 위해 코드를 입력하세요.",
+      "submit": "복구 코드 새로 만들기"
+    },
+    "disable": {
+      "open": "끄기",
+      "intro": "로그인할 때 비밀번호만 입력하게 됩니다. 확인을 위해 코드를 입력하세요.",
+      "submit": "2단계 인증 끄기",
+      "done": "2단계 인증을 껐습니다. 다른 기기는 로그아웃되었습니다."
+    },
+    "enroll": {
+      "title": "2단계 인증 설정",
+      "intro": "관리자가 2단계 인증을 필수로 설정했습니다. 설정해야 {{site}}을(를) 계속 사용할 수 있습니다.",
+      "logout": "로그아웃"
+    }
   }
 }

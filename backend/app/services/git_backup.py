@@ -62,8 +62,11 @@ Full backup of a JustWiki site, pushed by JustWiki's git backup.
 - `media/`: uploaded files.
 - `pages/`: a readable Markdown copy of each page. Not used for restoring.
 
-This repository contains password hashes, API token hashes and SSO secrets.
-Keep it private.
+This repository contains password hashes, API token hashes, SSO secrets and
+two-step verification keys (encrypted with SECRET_KEY). Keep it private.
+Restored onto a server with a different SECRET_KEY, authenticator codes stop
+working: sign in with a recovery code, or have an admin reset two-step
+verification.
 
 ## Restore
 

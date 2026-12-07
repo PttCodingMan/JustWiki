@@ -32,8 +32,9 @@ async function attempt(fn, fallback) {
 
 const SITE_KEYS = [
   'site_name', 'login_title', 'login_subtitle', 'home_page_slug', 'footer_text',
-  'session_days', 'session_auto_renew', 'max_upload_mb', 'password_min_length',
+  'session_days', 'session_auto_renew', 'max_upload_mb', 'password_min_length', 'mfa_enforcement',
 ]
+const MFA_ENFORCEMENT_LEVELS = ['off', 'admins', 'all']
 
 function SiteSettingsSection() {
   const { t } = useTranslation()
@@ -120,6 +121,22 @@ function SiteSettingsSection() {
           <Field label={t('admin.site.passwordMinLength')} hint={t('admin.site.passwordMinLengthHint')}>
             {number('password_min_length', 8, 128)}
           </Field>
+          <div>
+            <label htmlFor="site-mfa-enforcement" className="block text-sm font-medium text-text mb-1">
+              {t('admin.site.mfaEnforcement')}
+            </label>
+            <select
+              id="site-mfa-enforcement"
+              value={form.mfa_enforcement}
+              onChange={(e) => setForm((prev) => ({ ...prev, mfa_enforcement: e.target.value }))}
+              className={INPUT}
+            >
+              {MFA_ENFORCEMENT_LEVELS.map((level) => (
+                <option key={level} value={level}>{t(`admin.site.mfaEnforcementOption.${level}`)}</option>
+              ))}
+            </select>
+            <p className="text-xs text-text-secondary mt-1">{t('admin.site.mfaEnforcementHint')}</p>
+          </div>
         </div>
         <div className="flex items-center gap-3">
           <button type="submit" disabled={saving} className={BTN}>
@@ -1632,6 +1649,45 @@ function WebhooksSection() {
   )
 }
 
+// The one-time setup link for an invited user, with a copy button. The
+// server returns a site-relative path; the admin needs the full URL.
+function SetupLinkNotice({ link, onClose }) {
+  const { t } = useTranslation()
+  const [copied, setCopied] = useState(false)
+  const url = `${window.location.origin}${link.setup_path}`
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(url)
+      setCopied(true)
+    } catch {
+      // Clipboard blocked (e.g. plain http): the field is selectable.
+    }
+  }
+  return (
+    <div className={SUB_FORM} role="status">
+      <p className="text-sm text-text font-medium">{t('admin.users.setupLinkFor', { username: link.username })}</p>
+      <p className="text-xs text-text-secondary mt-1 mb-2">
+        {t('admin.users.setupLinkHint', { expires: new Date(link.setup_expires_at).toLocaleString() })}
+      </p>
+      <div className="flex flex-col sm:flex-row gap-2">
+        <input
+          readOnly
+          value={url}
+          aria-label={t('admin.users.setupLinkFor', { username: link.username })}
+          onFocus={(e) => e.target.select()}
+          className={`flex-1 min-w-0 font-mono text-xs ${INPUT}`}
+        />
+        <div className="flex gap-2">
+          <button type="button" onClick={copy} className={BTN_SM}>
+            {copied ? t('admin.users.setupLinkCopied') : t('admin.users.setupLinkCopy')}
+          </button>
+          <button type="button" onClick={onClose} className={BTN_SM_ALT}>{t('admin.users.setupLinkClose')}</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 const EMPTY_USER = { username: '', password: '', role: 'editor' }
 const EMPTY_INVITE = { email: '', display_name: '', role: 'editor' }
 
@@ -1648,20 +1704,32 @@ function UsersSection() {
   const [error, setError] = useState('')
   const [busyId, setBusyId] = useState(null)
 
-  const submit = (url, body, reset, fallback) => async (e) => {
+  // { username, setup_path, setup_expires_at } of the last one-time setup
+  // link issued, shown until dismissed so the admin can copy it.
+  const [setupLink, setSetupLink] = useState(null)
+
+  const submit = (url, body, reset, fallback, onDone) => async (e) => {
     e.preventDefault()
     setError('')
     try {
-      await api.post(url, body)
+      const res = await api.post(url, body)
       reset()
       setShowForm(null)
+      onDone?.(res.data)
       loadUsers()
     } catch (err) {
       setError(errDetail(err, fallback))
     }
   }
   const handleCreate = submit('/users', form, () => setForm(EMPTY_USER), t('admin.users.createFailed'))
-  const handleInvite = submit('/users/invite', inviteForm, () => setInviteForm(EMPTY_INVITE), t('admin.users.inviteFailed'))
+  const handleInvite = submit(
+    '/users/invite', inviteForm, () => setInviteForm(EMPTY_INVITE), t('admin.users.inviteFailed'),
+    (data) => data.setup_path && setSetupLink(data),
+  )
+  const handleSetupLink = (u) => attempt(async () => {
+    const res = await api.post(`/users/${u.id}/setup-link`)
+    setSetupLink({ username: u.username, ...res.data })
+  }, t('admin.users.setupLinkFailed'))
 
   const update = (u, body, fallback) => attempt(async () => {
     await api.put(`/users/${u.id}`, body)
@@ -1677,6 +1745,14 @@ function UsersSection() {
       // so switching tabs later shows the fresh row without a flash.
       loadDeleted()
     }, t('admin.users.deleteFailed'))
+  }
+
+  const handleResetMfa = (u) => {
+    if (!confirm(t('admin.users.confirmResetMfa', { username: u.username }))) return
+    return attempt(async () => {
+      await api.delete(`/users/${u.id}/mfa`)
+      loadUsers()
+    }, t('admin.users.resetMfaFailed'))
   }
 
   const handleToggleActive = (u) => {
@@ -1796,8 +1872,12 @@ function UsersSection() {
         </select>
       </>, t('admin.users.create'))}
 
+      {tab === 'active' && setupLink && (
+        <SetupLinkNotice link={setupLink} onClose={() => setSetupLink(null)} />
+      )}
+
       {tab === 'active' && (
-        <DataTable cols={['username', 'role', 'status', 'created', 'actions'].map((c) => t(`admin.users.col.${c}`))}>
+        <DataTable cols={['username', 'role', 'status', 'mfa', 'created', 'actions'].map((c) => t(`admin.users.col.${c}`))}>
           {users.map((u) => {
             const inactive = u.is_active === 0 || u.is_active === false
             return (
@@ -1817,12 +1897,25 @@ function UsersSection() {
                 <td className={TD}>
                   <Badge ok={!inactive}>{inactive ? t('admin.users.status.suspended') : t('admin.users.status.active')}</Badge>
                 </td>
+                <td className={TD}>
+                  {isTrue(u.mfa_enabled)
+                    ? <span className="mfa-state-on">{t('admin.users.mfa.on')}</span>
+                    : <span className="text-sm text-text-secondary">{t('admin.users.mfa.off')}</span>}
+                </td>
                 <td className={`${TD} text-text-secondary`}>{fmtDate(u.created_at)}</td>
                 <td className={`${TD} text-right whitespace-nowrap`}>
                   {u.email && !u.email_trusted && (
                     <button onClick={() => handleConfirmEmail(u)} title={u.email} className={LINK_BTN}>
                       {t('admin.users.confirmEmail')}
                     </button>
+                  )}
+                  {!inactive && isTrue(u.can_setup_link) && (
+                    <button onClick={() => handleSetupLink(u)} title={t('admin.users.setupLinkTitle')} className={LINK_BTN}>
+                      {t('admin.users.setupLink')}
+                    </button>
+                  )}
+                  {isTrue(u.mfa_enabled) && (
+                    <button onClick={() => handleResetMfa(u)} className={LINK_BTN}>{t('admin.users.resetMfa')}</button>
                   )}
                   <button onClick={() => handleToggleActive(u)} className={LINK_BTN}>
                     {inactive ? t('admin.users.activate') : t('admin.users.deactivate')}

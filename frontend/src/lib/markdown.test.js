@@ -290,6 +290,13 @@ describe('renderMarkdown', () => {
 })
 
 describe('mentions', () => {
+  it('renders a dotted @user and leaves a trailing dot outside the link', () => {
+    const html = renderMarkdown('ask @john.doe.')
+    expect(html).toContain(
+      '<a href="/u/john.doe" class="mention mention-user" data-user="john.doe">@john.doe</a>.'
+    )
+  })
+
   it('renders @user as a link to /u/<name>', () => {
     const html = renderMarkdown('hi @alice')
     expect(html).toContain(
@@ -371,6 +378,12 @@ describe('mentions', () => {
 })
 
 describe('renderMentionsOnly', () => {
+  it('links a dotted @user in comments without the trailing dot', () => {
+    expect(renderMentionsOnly('ask @john.doe.')).toBe(
+      'ask <a href="/u/john.doe" class="mention mention-user" data-user="john.doe">@john.doe</a>.'
+    )
+  })
+
   it('returns empty for empty input', () => {
     expect(renderMentionsOnly('')).toBe('')
     expect(renderMentionsOnly(null)).toBe('')

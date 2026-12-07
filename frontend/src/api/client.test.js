@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterAll } from 'vitest'
 import api from './client'
+import useAuth from '../store/useAuth'
 
 describe('API Client', () => {
   const originalLocation = window.location
@@ -111,4 +112,31 @@ describe('API Client', () => {
 
     expect(window.location.href).toBe('/page/some-slug')
   })
+
+  it('switches a signed-in user to the setup screen without reloading when the server requires two-step verification', async () => {
+    window.location.reload = vi.fn()
+    useAuth.setState({ user: { id: 1, username: 'ed', role: 'editor' } })
+    const interceptor = api.interceptors.response.handlers[0].rejected
+    const err = { response: { status: 403, data: { detail: 'MFA enrollment required' } } }
+    await expect(interceptor(err)).rejects.toBe(err)
+    expect(useAuth.getState().user.mfa_enrollment_required).toBe(true)
+    expect(window.location.reload).not.toHaveBeenCalled()
+  })
+
+  it('leaves a signed-out visitor alone on the two-step 403', async () => {
+    useAuth.setState({ user: null })
+    const interceptor = api.interceptors.response.handlers[0].rejected
+    const err = { response: { status: 403, data: { detail: 'MFA enrollment required' } } }
+    await expect(interceptor(err)).rejects.toBe(err)
+    expect(useAuth.getState().user).toBeNull()
+  })
+
+  it('leaves other 403 responses to the caller', async () => {
+    window.location.reload = vi.fn()
+    const interceptor = api.interceptors.response.handlers[0].rejected
+    const err = { response: { status: 403, data: { detail: 'Admin required' } } }
+    await expect(interceptor(err)).rejects.toBe(err)
+    expect(window.location.reload).not.toHaveBeenCalled()
+  })
 })
+

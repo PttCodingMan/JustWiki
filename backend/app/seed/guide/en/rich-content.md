@@ -87,7 +87,7 @@ $$
 
 ## Draw.io diagrams
 
-For free-form drawings — system architecture, network topology, UI flows — type `/drawio` in the editor to open the built-in Draw.io editor. Once saved, the page contains a `::drawio[id]` directive that renders as the diagram. Click the diagram later to reopen it in the editor; there are no image files to manage.
+For free-form drawings — system architecture, network topology, UI flows — type `/drawio` in the editor to open the built-in Draw.io editor. Once saved, the page contains a `::drawio[id]` directive that renders as the diagram. Click the diagram later to reopen it in the editor; there are no image files to manage. The preview is an SVG that the Draw.io editor creates when you save. A diagram created through the API with only `xml_data` has no preview until someone opens it from the page editor and saves it, so send `svg_cache` too when you can.
 
 Every diagram is listed under **Admin → Library → Diagrams**, along with the pages that use it.
 

@@ -212,6 +212,7 @@ describe('Site settings', () => {
       session_auto_renew: false,
       max_upload_mb: 20,
       password_min_length: 10,
+      mfa_enforcement: 'off',
     })
   })
 
@@ -242,6 +243,7 @@ describe('Site settings', () => {
     fireEvent.change(card.getByDisplayValue('20'), { target: { value: '50' } })
     fireEvent.change(card.getByDisplayValue('10'), { target: { value: '12' } })
     fireEvent.click(card.getByRole('checkbox', { name: 'Keep active users signed in' }))
+    fireEvent.change(card.getByRole('combobox', { name: 'Require two-step verification' }), { target: { value: 'admins' } })
     fireEvent.click(card.getByRole('button', { name: 'Save' }))
 
     expect(await card.findByText('Settings saved.')).toBeInTheDocument()
@@ -255,6 +257,7 @@ describe('Site settings', () => {
       session_auto_renew: true,
       max_upload_mb: 50,
       password_min_length: 12,
+      mfa_enforcement: 'admins',
     })
     expect(useSettings.getState().site_name).toBe('Ops Wiki')
   })

@@ -8,7 +8,7 @@ Storage and defaults live in services/site_settings.py; missing keys fall
 through to the defaults so the API always returns the full set and the
 frontend can index by key without null-checks.
 """
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -43,6 +43,7 @@ class SettingsResponse(BaseModel):
     max_upload_mb: int
     password_min_length: int
     digest_hour: int
+    mfa_enforcement: str
     # Server-side toggle, surfaced read-only so the frontend can decide
     # whether an unauthenticated visitor should be rendered as a guest
     # (Layout + read-only UI) or bounced to /login. Driven by the
@@ -67,6 +68,7 @@ class SettingsUpdate(BaseModel):
     max_upload_mb: Optional[int] = _int_field("max_upload_mb")
     password_min_length: Optional[int] = _int_field("password_min_length")
     digest_hour: Optional[int] = _int_field("digest_hour")
+    mfa_enforcement: Optional[Literal["off", "admins", "all"]] = None
 
 
 async def _response() -> dict:
@@ -78,6 +80,23 @@ async def _response() -> dict:
     }
 
 
+async def _check_home_page(db, raw: str | None) -> None:
+    """422 unless the new home page slug names a live page.
+
+    Empty clears the setting, and the stored value is let through unchanged:
+    the admin form sends every field on each save, and a home page deleted
+    since then must not block saving the others.
+    """
+    slug = (raw or "").strip()
+    if not slug or slug == (await read_all())["home_page_slug"]:
+        return
+    rows = await db.execute_fetchall(
+        "SELECT 1 FROM pages WHERE slug = ? AND deleted_at IS NULL", (slug,)
+    )
+    if not rows:
+        raise HTTPException(status_code=422, detail="home_page_slug: no page has this slug")
+
+
 @router.get("", response_model=SettingsResponse)
 async def get_settings():
     return await _response()
@@ -87,6 +106,7 @@ async def get_settings():
 async def update_settings(body: SettingsUpdate, _=Depends(require_admin)):
     db = await get_db()
     payload = body.model_dump(exclude_none=True)
+    await _check_home_page(db, payload.get("home_page_slug"))
     async with write_transaction(db):
         for key, raw in payload.items():
             if key in BOOL_SETTINGS:

@@ -124,4 +124,25 @@ describe('useAuth Store', () => {
     expect(result.current.isAuthenticated).toBe(true)
     expect(isGuestMode()).toBe(false)
   })
+
+  it('stays signed out while a password login waits for the second step', async () => {
+    const { result } = renderHook(() => useAuth())
+    client.post.mockResolvedValueOnce({ data: { mfa_required: true } })
+    let data
+    await act(async () => {
+      data = await result.current.login('real', 'pw')
+    })
+    expect(data).toEqual({ mfa_required: true })
+    expect(result.current.isAuthenticated).toBe(false)
+    expect(result.current.user).toBeNull()
+
+    client.post.mockResolvedValueOnce({ data: { user: { id: 1, username: 'real', role: 'editor' } } })
+    await act(async () => {
+      await result.current.loginMfa('123456')
+    })
+    expect(client.post).toHaveBeenLastCalledWith('/auth/login/mfa', { code: '123456' })
+    expect(result.current.user).toEqual({ id: 1, username: 'real', role: 'editor' })
+    expect(result.current.isAuthenticated).toBe(true)
+  })
 })
+

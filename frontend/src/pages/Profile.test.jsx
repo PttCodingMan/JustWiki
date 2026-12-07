@@ -126,10 +126,10 @@ describe('DigestCard', () => {
   })
 
   it('shows the server reason when saving fails', async () => {
-    api.put.mockRejectedValue({ response: { data: { detail: 'Email is not configured on this server' } } })
+    api.put.mockRejectedValue({ response: { data: { detail: 'Email digests are unavailable: SMTP is not fully configured on this server.' } } })
     render(<DigestCard profile={subscribed} onSaved={vi.fn()} />)
     fireEvent.click(screen.getByLabelText('profile.digest.daily'))
-    expect(await screen.findByText('Email is not configured on this server')).toBeInTheDocument()
+    expect(await screen.findByText('Email digests are unavailable: SMTP is not fully configured on this server.')).toBeInTheDocument()
   })
 
   it('cannot be turned on without an email address', () => {

@@ -7,6 +7,7 @@ import api from '../api/client'
 import AppFooter from '../components/AppFooter'
 import { isAppPath } from '../lib/appRoutes'
 import PasswordInput from '../components/PasswordInput'
+import LoginNote from '../components/LoginNote'
 
 // Only same-origin paths are allowed as a post-login destination. Refuse
 // protocol-relative ("//evil.com") or absolute URLs so a crafted link can't
@@ -15,25 +16,6 @@ function safeRedirect(raw) {
   if (!raw || typeof raw !== 'string') return '/'
   if (!raw.startsWith('/') || raw.startsWith('//')) return '/'
   return raw
-}
-
-function todayStamp() {
-  const d = new Date()
-  const pad = (n) => String(n).padStart(2, '0')
-  return { iso: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, label: `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())}` }
-}
-
-// The site title on a notebook card, taped down and stamped with today's date.
-function LoginNote({ title, subtitle, compact = false }) {
-  const stamp = todayStamp()
-  return (
-    <div className={`login-note${compact ? ' login-note-compact' : ''}`}>
-      <span className="login-tape" aria-hidden="true" />
-      <time className="login-stamp" dateTime={stamp.iso} aria-hidden="true">{stamp.label}</time>
-      <h1 className="login-title">{title}</h1>
-      {subtitle && <p className="login-subtitle">{subtitle}</p>}
-    </div>
-  )
 }
 
 const SSO_ERROR_CODES = new Set([
@@ -50,6 +32,95 @@ const SSO_ERROR_CODES = new Set([
   'username_collision',
   'email_link_blocked',
 ])
+
+const MFA_CHALLENGE_EXPIRED = 'MFA challenge expired'
+
+// 密碼通過後的第二步：驗證器的 6 位數驗證碼，或改用一組復原碼。
+function MfaStep({ inputClass, onVerify, onStartOver }) {
+  const { t } = useTranslation()
+  const [kind, setKind] = useState('app')
+  const [code, setCode] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const isApp = kind === 'app'
+
+  const handleSubmit = async (e) => {
+    e.preventDefault()
+    setError('')
+    setBusy(true)
+    try {
+      await onVerify(code)
+    } catch (err) {
+      if (err?.response?.data?.detail === MFA_CHALLENGE_EXPIRED) {
+        onStartOver(t('login.mfa.expired'))
+        return
+      }
+      setCode('')
+      setError(t(isApp ? 'login.mfa.invalidApp' : 'login.mfa.invalidRecovery'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const switchKind = () => {
+    setKind(isApp ? 'recovery' : 'app')
+    setCode('')
+    setError('')
+  }
+
+  return (
+    <div className="animate-pop">
+      <h2 className="font-display text-[2rem] leading-tight text-text mb-2">{t('login.mfa.title')}</h2>
+      <p className="text-[15px] leading-relaxed text-text-secondary mb-7 text-pretty">
+        {t(isApp ? 'login.mfa.introApp' : 'login.mfa.introRecovery')}
+      </p>
+      <form onSubmit={handleSubmit} className="space-y-5">
+        {error && <LoginAlert>{error}</LoginAlert>}
+        <div>
+          <label htmlFor="login-mfa-code" className="block text-[13px] font-medium text-text-secondary mb-1.5">
+            {t(isApp ? 'login.mfa.appLabel' : 'login.mfa.recoveryLabel')}
+          </label>
+          <input
+            key={kind}
+            id="login-mfa-code"
+            type="text"
+            autoComplete="one-time-code"
+            inputMode={isApp ? 'numeric' : 'text'}
+            autoCapitalize="characters"
+            spellCheck={false}
+            maxLength={isApp ? 7 : 24}
+            placeholder={isApp ? '000 000' : 'XXXX-XXXX-XXXX-XXXX'}
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            className={`${inputClass} mfa-code-input ${isApp ? 'mfa-code-input-app' : ''}`}
+            autoFocus
+            required
+          />
+        </div>
+        <button type="submit" disabled={busy} className="btn-primary w-full !h-11 !text-[15px] mt-2">
+          {t('login.mfa.verify')}
+        </button>
+      </form>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 text-sm">
+        <button type="button" onClick={switchKind} className="inline-flex items-center min-h-11 text-primary hover:underline underline-offset-4">
+          {t(isApp ? 'login.mfa.useRecovery' : 'login.mfa.useApp')}
+        </button>
+        <button type="button" onClick={() => onStartOver('')} className="inline-flex items-center min-h-11 text-text-secondary hover:text-text hover:underline underline-offset-4">
+          {t('login.mfa.startOver')}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function LoginAlert({ children }) {
+  return (
+    <div role="alert" className="flex items-start gap-2.5 bg-red-500/8 text-red-700 dark:text-red-300 ring-1 ring-inset ring-red-500/20 px-3.5 py-3 rounded-xl text-sm animate-pop">
+      <svg className="w-4 h-4 mt-0.5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 8v4M12 16h.01" /></svg>
+      {children}
+    </div>
+  )
+}
 
 export default function Login() {
   const { t } = useTranslation()
@@ -72,7 +143,8 @@ export default function Login() {
     return code ? ssoError(code, searchParams.get('detail')) : ''
   })
   const [providers, setProviders] = useState([])
-  const { login } = useAuth()
+  const [mfaPending, setMfaPending] = useState(false)
+  const { login, loginMfa } = useAuth()
   const loginTitle = useSettings((s) => s.login_title)
   const loginSubtitle = useSettings((s) => s.login_subtitle)
   const navigate = useNavigate()
@@ -85,19 +157,40 @@ export default function Login() {
     return () => { cancelled = true }
   }, [])
 
+  const goToTarget = () => {
+    const target = safeRedirect(searchParams.get('redirect'))
+    // A path the SPA doesn't route (an old wiki URL) is answered by the
+    // server, which only redirects it for a signed-in reader.
+    if (isAppPath(target)) navigate(target)
+    else window.location.assign(target)
+  }
+
   const handleSubmit = async (e) => {
     e.preventDefault()
     setError('')
+    let result
     try {
-      await login(username, password)
-      const target = safeRedirect(searchParams.get('redirect'))
-      // A path the SPA doesn't route (an old wiki URL) is answered by the
-      // server, which only redirects it for a signed-in reader.
-      if (isAppPath(target)) navigate(target)
-      else window.location.assign(target)
+      result = await login(username, password)
     } catch {
       setError(t('common.invalidCredentials'))
+      return
     }
+    if (result?.mfa_required) {
+      setPassword('')
+      setMfaPending(true)
+      return
+    }
+    goToTarget()
+  }
+
+  const verifyMfa = async (code) => {
+    await loginMfa(code)
+    goToTarget()
+  }
+
+  const startOver = (message) => {
+    setMfaPending(false)
+    setError(message)
   }
 
   const ssoHref = (providerId) => {
@@ -123,17 +216,16 @@ export default function Login() {
             <LoginNote title={loginTitle} subtitle={loginSubtitle} compact />
           </div>
 
+          {mfaPending ? (
+            <MfaStep inputClass={inputClass} onVerify={verifyMfa} onStartOver={startOver} />
+          ) : (
+          <>
           <h2 className="hidden lg:block font-display text-[2rem] leading-none text-text mb-8">
             {t('common.logIn')}
           </h2>
 
           <form onSubmit={handleSubmit} className="space-y-5">
-            {error && (
-              <div role="alert" className="flex items-start gap-2.5 bg-red-500/8 text-red-700 dark:text-red-300 ring-1 ring-inset ring-red-500/20 px-3.5 py-3 rounded-xl text-sm animate-pop">
-                <svg className="w-4 h-4 mt-0.5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 8v4M12 16h.01" /></svg>
-                {error}
-              </div>
-            )}
+            {error && <LoginAlert>{error}</LoginAlert>}
             <div>
               <label htmlFor="login-username" className="block text-[13px] font-medium text-text-secondary mb-1.5">{t('common.username')}</label>
               <input
@@ -180,6 +272,8 @@ export default function Login() {
                 ))}
               </div>
             </>
+          )}
+          </>
           )}
         </div>
         <AppFooter className="lg:absolute lg:bottom-6 lg:inset-x-0 mt-16 lg:mt-0" />

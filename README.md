@@ -115,13 +115,15 @@ server {
 
 | 變數 | 說明 | 預設值 |
 | ---- | ---- | ------ |
-| `SECRET_KEY` | Session 簽章金鑰，**必須更換** | `change-me-...` |
+| `SECRET_KEY` | Session 簽章金鑰，也用來加密兩步驟驗證金鑰，**必須更換**；之後再換掉的話，已綁定的驗證器都會失效，要用復原碼登入或請管理員重設 | `change-me-...` |
 | `ADMIN_USER` / `ADMIN_PASS` | 第一個管理員帳號；`ADMIN_PASS` **必須更換** | `admin` / `admin` |
 | `PUBLIC_BASE_URL_DOCKER` | 對外網址（Compose） | `http://localhost:3000` |
 | `ALLOWED_ORIGINS` | 允許送出寫入請求的來源，逗號分隔 | 只有 localhost |
 | `TRUST_PROXY` | 前面有 reverse proxy 時設 `true` | `false` |
 | `CSP_EXTRA_SCRIPT_SRC` | 額外允許載入的腳本來源，空白分隔，只接受 `https://` 主機；用在代理伺服器會注入腳本的情況，例如 Cloudflare Web Analytics 要設 `https://static.cloudflareinsights.com` | 不加 |
+| `EXPOSE_API_DOCS` | 公開 API 文件（`/docs`、`/redoc`）與 `/openapi.json`；對外的站台不需要時可設 `false` | `true` |
 | `COOKIE_SECURE` | 強制安全 cookie（對外網址為 https 時自動開啟） | `false` |
+| `HSTS_INCLUDE_SUBDOMAINS` | HTTPS 時 HSTS 一併套用到所有子網域（一年內瀏覽器對子網域只走 HTTPS），確定子網域都有有效 HTTPS 才開 | `false` |
 | `ANONYMOUS_READ` | 未登入也能閱讀整個 wiki | `false` |
 | `OIDC_ENABLED` / `LDAP_ENABLED` | 啟用 SSO / LDAP 登入（需要 HTTPS） | `false` |
 | `CHECK_UPDATES` | 儀表板向 ghcr.io 檢查新版本 | `false` |

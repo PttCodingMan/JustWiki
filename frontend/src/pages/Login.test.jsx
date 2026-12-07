@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 
-const authStore = { login: vi.fn() }
+const authStore = { login: vi.fn(), loginMfa: vi.fn() }
 vi.mock('../store/useAuth', () => ({ default: () => authStore }))
 vi.mock('../api/client', () => ({
   default: { get: vi.fn() },
@@ -36,6 +36,7 @@ function submit(username = 'alice', password = 'secret') {
 
 beforeEach(() => {
   authStore.login.mockReset()
+  authStore.loginMfa.mockReset()
   api.get.mockReset()
   api.get.mockResolvedValue({ data: [] })
   useSettings.setState({ login_title: 'Team Wiki', login_subtitle: 'Write it down' })
@@ -136,5 +137,61 @@ describe('Login', () => {
     expect(screen.getByRole('alert')).toBeInTheDocument()
     submit()
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+  })
+
+  describe('two-step verification', () => {
+    const rejected = (detail) => ({ response: { status: 401, data: { detail } } })
+
+    async function reachCodeStep(url = '/login') {
+      authStore.login.mockResolvedValue({ mfa_required: true })
+      renderLogin(url)
+      submit()
+      return screen.findByLabelText('Authenticator code')
+    }
+
+    it('asks for the authenticator code after the password and then signs in', async () => {
+      const field = await reachCodeStep('/login?redirect=%2Ftrash')
+      expect(screen.queryByTestId('where')).not.toBeInTheDocument()
+      expect(field).toHaveAttribute('autocomplete', 'one-time-code')
+      authStore.loginMfa.mockResolvedValue({})
+      fireEvent.change(field, { target: { value: '123 456' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Verify' }))
+      await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/trash'))
+      expect(authStore.loginMfa).toHaveBeenCalledWith('123 456')
+    })
+
+    it('keeps the code step open after a wrong code', async () => {
+      const field = await reachCodeStep()
+      authStore.loginMfa.mockRejectedValue(rejected('Invalid code'))
+      fireEvent.change(field, { target: { value: '000000' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Verify' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent("That code didn't work")
+      expect(screen.getByLabelText('Authenticator code')).toHaveValue('')
+    })
+
+    it('goes back to the password step when the sign-in has expired', async () => {
+      const field = await reachCodeStep()
+      authStore.loginMfa.mockRejectedValue(rejected('MFA challenge expired'))
+      fireEvent.change(field, { target: { value: '000000' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Verify' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent('Enter your password again')
+      expect(screen.getByLabelText('Password')).toBeInTheDocument()
+    })
+
+    it('accepts a recovery code instead', async () => {
+      await reachCodeStep()
+      fireEvent.click(screen.getByRole('button', { name: 'Use a recovery code' }))
+      const field = screen.getByLabelText('Recovery code')
+      authStore.loginMfa.mockResolvedValue({})
+      fireEvent.change(field, { target: { value: 'ABCD-EFGH-JKLM-NPQR' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Verify' }))
+      await waitFor(() => expect(authStore.loginMfa).toHaveBeenCalledWith('ABCD-EFGH-JKLM-NPQR'))
+    })
+
+    it('lets the user start over with the password', async () => {
+      await reachCodeStep()
+      fireEvent.click(screen.getByRole('button', { name: 'Use a different account' }))
+      expect(screen.getByLabelText('Username')).toBeInTheDocument()
+    })
   })
 })

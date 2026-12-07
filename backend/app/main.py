@@ -40,7 +40,7 @@ from app.services.sync_targets import sync_targets_loop
 from app.services.email_digest import digest_loop
 from app.services.page_review import review_reminder_loop
 from app.services import comment_events
-from app.routers import auth_router, oauth_router, drafts, pages, media, templates, search, tags, activity, bookmarks, versions, diagrams, users, comments, backup, export, imports, trash, notifications, watch, public, dashboard, acl, groups, tokens, reviews, thanks, digest, sync_targets, settings as settings_router
+from app.routers import auth_router, oauth_router, mfa as mfa_router, drafts, pages, media, templates, search, tags, activity, bookmarks, versions, diagrams, users, comments, backup, export, imports, trash, notifications, watch, public, dashboard, acl, groups, tokens, reviews, thanks, digest, sync_targets, settings as settings_router
 
 logger = logging.getLogger("justwiki")
 
@@ -81,7 +81,7 @@ def origin_allowed(origin: str | None, config: Settings) -> bool:
 
 _ALLOWED_ORIGINS = allowed_origins(settings)
 _SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
-_CSRF_EXEMPT_PATHS = {"/api/auth/login", "/api/auth/logout"}
+_CSRF_EXEMPT_PATHS = {"/api/auth/login", "/api/auth/login/mfa", "/api/auth/logout"}
 
 _INSECURE_SECRETS = {"change-me-to-random-string", "secret", ""}
 _WEAK_ADMIN_PASSWORDS = {"admin", "password", "123456", ""}
@@ -342,11 +342,27 @@ async def lifespan(app: FastAPI):
 # 各自在路由上調高。
 MAX_REQUEST_BODY = 20 * 1024 * 1024
 
+def api_docs_urls(cfg: Settings) -> dict:
+    """FastAPI's docs/schema URLs, or None for each when EXPOSE_API_DOCS is off."""
+    if cfg.EXPOSE_API_DOCS:
+        return {}
+    return {"docs_url": None, "redoc_url": None, "openapi_url": None}
+
+
+def csp_exempt_prefixes(cfg: Settings) -> tuple[str, ...]:
+    """Paths whose HTML skips the SPA's CSP: Swagger UI / ReDoc pull their
+    bundle from a CDN with an inline bootstrap script, which the policy would
+    blank out. With the docs off those paths fall through to the SPA shell,
+    which must keep its CSP."""
+    return ("/docs", "/redoc") if cfg.EXPOSE_API_DOCS else ()
+
+
 app = FastAPI(
     title="JustWiki",
     version=__version__,
     lifespan=lifespan,
     max_body_size=MAX_REQUEST_BODY,
+    **api_docs_urls(settings),
 )
 
 
@@ -471,9 +487,7 @@ def build_csp(config: Settings) -> str:
 
 
 _CSP = build_csp(settings)
-# Swagger UI / ReDoc pull their bundle from a CDN with an inline bootstrap
-# script, so the SPA policy would blank them out.
-_CSP_EXEMPT_PREFIXES = ("/docs", "/redoc")
+_CSP_EXEMPT_PREFIXES = csp_exempt_prefixes(settings)
 _PERMISSIONS_POLICY = ", ".join(
     f"{feature}=()"
     for feature in (
@@ -494,12 +508,20 @@ async def security_headers(request: Request, call_next):
     h.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     h.setdefault("Permissions-Policy", _PERMISSIONS_POLICY)
     h.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+    # The SPA is served from this origin and calls `/api` relatively, so
+    # nothing of ours is loaded cross-origin; other sites (sibling
+    # subdomains included, which SameSite=Lax cookies don't stop) can't pull
+    # a response into their page as an <img>/<script>.
+    h.setdefault("Cross-Origin-Resource-Policy", "same-origin")
     if response.headers.get("content-type", "").startswith("text/html"):
         h.setdefault("X-Frame-Options", "DENY")
         if not request.url.path.startswith(_CSP_EXEMPT_PREFIXES):
             h.setdefault("Content-Security-Policy", _CSP)
     if settings.cookie_secure:
-        h.setdefault("Strict-Transport-Security", "max-age=31536000")
+        hsts = "max-age=31536000"
+        if settings.HSTS_INCLUDE_SUBDOMAINS:
+            hsts += "; includeSubDomains"
+        h.setdefault("Strict-Transport-Security", hsts)
     return response
 
 
@@ -530,6 +552,7 @@ app.add_middleware(
 
 app.include_router(auth_router.router)
 app.include_router(oauth_router.router)
+app.include_router(mfa_router.router)
 app.include_router(pages.router)
 app.include_router(media.router)
 app.include_router(templates.router)

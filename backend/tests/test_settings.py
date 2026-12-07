@@ -40,19 +40,20 @@ async def test_put_settings_requires_auth(client):
 
 @pytest.mark.asyncio
 async def test_put_settings_persists_overrides(admin_client, client):
+    home = (await admin_client.post("/api/pages", json={"title": "Home"})).json()["slug"]
     res = await admin_client.put(
         "/api/settings",
         json={
             "site_name": "TeamWiki",
             "login_subtitle": "Internal docs",
-            "home_page_slug": "welcome",
+            "home_page_slug": home,
         },
     )
     assert res.status_code == 200
     data = res.json()
     assert data["site_name"] == "TeamWiki"
     assert data["login_subtitle"] == "Internal docs"
-    assert data["home_page_slug"] == "welcome"
+    assert data["home_page_slug"] == home
     # Untouched keys still report defaults
     assert data["footer_text"] == DEFAULT_SETTINGS["footer_text"]
 

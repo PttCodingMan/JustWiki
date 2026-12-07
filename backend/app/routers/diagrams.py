@@ -7,7 +7,7 @@ from app.schemas import (
     DiagramUpdate,
     DiagramResponse,
 )
-from app.auth import get_current_user, require_admin
+from app.auth import get_current_user
 from app.database import fetch_one_or_404, get_db, write_transaction
 from app.services.acl import list_readable_page_ids, require_readable
 from app.services.diagram_ref import extract_diagram_ids
@@ -211,12 +211,18 @@ async def update_diagram(
 
 
 @router.delete("/{diagram_id}", status_code=204)
-async def delete_diagram(diagram_id: int, user=Depends(require_admin)):
-    """Delete a diagram. Refuses if any page (live or trashed) still references it."""
+async def delete_diagram(diagram_id: int, user=Depends(get_current_user)):
+    """Delete a diagram (admin only). Refuses if any page (live or trashed)
+    still references it."""
     db = await get_db()
-    await fetch_one_or_404(
-        db, "SELECT id FROM diagrams WHERE id = ?", (diagram_id,), "Diagram not found"
+    row = await fetch_one_or_404(
+        db, "SELECT id, page_id FROM diagrams WHERE id = ?", (diagram_id,), "Diagram not found"
     )
+    if user.get("role") != "admin":
+        # 404 for a diagram the caller can't read, as GET answers, so the
+        # status doesn't reveal that it exists.
+        await _require_diagram_access(db, user, row)
+        raise HTTPException(status_code=403, detail="Admin required")
 
     page_rows = await db.execute_fetchall(
         "SELECT content_md FROM pages WHERE content_md LIKE '%::drawio%'"
@@ -242,7 +248,10 @@ async def get_diagram_svg(diagram_id: int, user=Depends(get_current_user)):
     await _require_diagram_access(db, user, row)
     svg = row["svg_cache"]
     if not svg:
-        raise HTTPException(status_code=404, detail="No SVG cache available")
+        raise HTTPException(
+            status_code=404,
+            detail="This diagram has no SVG preview yet. Open it in the page editor and save it to create one.",
+        )
     from fastapi.responses import Response
     return Response(
         content=svg,

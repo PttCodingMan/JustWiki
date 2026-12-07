@@ -98,9 +98,9 @@ afterEach(() => {
 
 describe('Users', () => {
   const users = [
-    { id: 1, username: 'alice', role: 'editor', is_active: 1, email: 'alice@x.test', email_trusted: 0, created_at: '2026-01-02T00:00:00Z' },
+    { id: 1, username: 'alice', role: 'editor', is_active: 1, email: 'alice@x.test', email_trusted: 0, has_password: 1, can_setup_link: 0, created_at: '2026-01-02T00:00:00Z' },
     { id: 2, username: 'bob smith', role: 'viewer', is_active: 0, created_at: null },
-    { id: 3, username: 'carol', role: 'admin', is_active: true, email: 'carol@x.test', email_trusted: 1, created_at: '2026-02-03T00:00:00Z' },
+    { id: 3, username: 'carol', role: 'admin', is_active: true, email: 'carol@x.test', email_trusted: 1, has_password: 0, can_setup_link: 1, created_at: '2026-02-03T00:00:00Z' },
   ]
   const deleted = [
     { id: 9, original_username: 'dave', display_name: 'Dave D', role: 'editor', deleted_at: '2026-03-04T05:06:07Z' },
@@ -133,6 +133,29 @@ describe('Users', () => {
 
     // A trusted email needs no confirmation.
     expect(row('carol').queryByRole('button', { name: 'Confirm email' })).not.toBeInTheDocument()
+  })
+
+  it('shows who has two-step verification and lets an admin reset it', async () => {
+    getRoutes['/users'] = { users: users.map((u) => ({ ...u, mfa_enabled: u.id === 3 ? 1 : 0 })) }
+    await renderAdmin()
+    expect(card().getByRole('columnheader', { name: 'Two-step' })).toBeInTheDocument()
+    expect(row('carol').getByText('On')).toBeInTheDocument()
+    expect(row('alice').getByText('Off')).toBeInTheDocument()
+    expect(row('alice').queryByRole('button', { name: 'Reset two-step' })).not.toBeInTheDocument()
+
+    const loads = getCalls('/users').length
+    fireEvent.click(row('carol').getByRole('button', { name: 'Reset two-step' }))
+    expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('carol'))
+    await waitFor(() => expect(api.delete).toHaveBeenCalledWith('/users/3/mfa'))
+    await waitFor(() => expect(getCalls('/users').length).toBe(loads + 1))
+  })
+
+  it('does not reset two-step verification when the admin cancels', async () => {
+    getRoutes['/users'] = { users: users.map((u) => ({ ...u, mfa_enabled: 1 })) }
+    window.confirm.mockReturnValue(false)
+    await renderAdmin()
+    fireEvent.click(row('carol').getByRole('button', { name: 'Reset two-step' }))
+    expect(api.delete).not.toHaveBeenCalled()
   })
 
   it('tolerates a users response without a list', async () => {
@@ -277,9 +300,9 @@ describe('Users', () => {
     fireEvent.click(card().getByRole('button', { name: '+ Add User' }))
     expect(card().getByPlaceholderText('Username')).toBeInTheDocument()
 
-    fireEvent.click(card().getByRole('button', { name: 'Invite (SSO)' }))
+    fireEvent.click(card().getByRole('button', { name: 'Invite by email' }))
     expect(card().queryByPlaceholderText('Username')).not.toBeInTheDocument()
-    expect(card().getByText(/Invite by email/)).toBeInTheDocument()
+    expect(card().getByText(/No email is sent/)).toBeInTheDocument()
 
     fireEvent.change(card().getByPlaceholderText('Email'), { target: { value: 'fay@x.test' } })
     fireEvent.change(card().getByPlaceholderText('Display name (optional)'), { target: { value: 'Fay' } })
@@ -294,9 +317,39 @@ describe('Users', () => {
     expect(getCalls('/users')).toHaveLength(2)
 
     // Opening the add form closes the invite form.
-    fireEvent.click(card().getByRole('button', { name: 'Invite (SSO)' }))
+    fireEvent.click(card().getByRole('button', { name: 'Invite by email' }))
     fireEvent.click(card().getByRole('button', { name: '+ Add User' }))
     expect(card().queryByPlaceholderText('Email')).not.toBeInTheDocument()
+  })
+
+  it('shows the one-time setup link an invite returns', async () => {
+    api.post.mockResolvedValue({
+      data: { id: 7, username: 'fay', setup_path: '/setup-password#token=tok', setup_expires_at: '2026-12-09T00:00:00Z' },
+    })
+    await renderAdmin()
+    fireEvent.click(card().getByRole('button', { name: 'Invite by email' }))
+    fireEvent.change(card().getByPlaceholderText('Email'), { target: { value: 'fay@x.test' } })
+    fireEvent.click(card().getByRole('button', { name: 'Invite' }))
+
+    expect(await card().findByText('One-time setup link for fay')).toBeInTheDocument()
+    const field = card().getByRole('textbox', { name: 'One-time setup link for fay' })
+    expect(field).toHaveValue(`${window.location.origin}/setup-password#token=tok`)
+    fireEvent.click(card().getByRole('button', { name: 'Close' }))
+    expect(card().queryByText('One-time setup link for fay')).not.toBeInTheDocument()
+  })
+
+  it('issues a new setup link only for active users without a password', async () => {
+    api.post.mockResolvedValue({
+      data: { setup_path: '/setup-password#token=again', setup_expires_at: '2026-12-09T00:00:00Z' },
+    })
+    await renderAdmin()
+    expect(row('alice').queryByRole('button', { name: 'Setup link' })).not.toBeInTheDocument()
+    expect(row('bob smith').queryByRole('button', { name: 'Setup link' })).not.toBeInTheDocument()
+    fireEvent.click(row('carol').getByRole('button', { name: 'Setup link' }))
+
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith('/users/3/setup-link'))
+    expect(await card().findByRole('textbox', { name: 'One-time setup link for carol' }))
+      .toHaveValue(`${window.location.origin}/setup-password#token=again`)
   })
 
   it.each([
@@ -305,7 +358,7 @@ describe('Users', () => {
   ])('shows invite failures inline (%#)', async (err, message) => {
     api.post.mockRejectedValue(err)
     await renderAdmin()
-    fireEvent.click(card().getByRole('button', { name: 'Invite (SSO)' }))
+    fireEvent.click(card().getByRole('button', { name: 'Invite by email' }))
     fireEvent.change(card().getByPlaceholderText('Email'), { target: { value: 'g@x.test' } })
     fireEvent.click(card().getByRole('button', { name: 'Invite' }))
     expect(await card().findByText(message)).toBeInTheDocument()
@@ -318,7 +371,7 @@ describe('Users', () => {
     expect(await card().findByText('dave')).toBeInTheDocument()
     expect(card().getByRole('button', { name: 'Deleted (2)' })).toBeInTheDocument()
     expect(card().queryByRole('button', { name: '+ Add User' })).not.toBeInTheDocument()
-    expect(card().queryByRole('button', { name: 'Invite (SSO)' })).not.toBeInTheDocument()
+    expect(card().queryByRole('button', { name: 'Invite by email' })).not.toBeInTheDocument()
     expect(card().queryByRole('link', { name: 'alice' })).not.toBeInTheDocument()
 
     const dave = within(card().getByText('dave').closest('tr'))

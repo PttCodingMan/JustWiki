@@ -1,6 +1,8 @@
 import re
+from urllib.parse import unquote
 
-from app.services.markdown_text import MAX_WIKILINK_BODY
+from app.config import settings
+from app.services.markdown_text import MAX_WIKILINK_BODY, link_targets
 
 # Same body rule as the renderer (markdown_text.WIKILINK_BODY_RE): no brackets
 # or line breaks, bounded length, so each attempt stops at the next `[`.
@@ -11,6 +13,9 @@ WIKILINK_RE = re.compile(r'(?<!!)\[\[' + _BODY)
 
 # Match ![[slug]] or ![[slug|heading]] (transclusion)
 TRANSCLUSION_RE = re.compile(r'!\[\[' + _BODY)
+
+# 前端頁面路由是 /page/:slug，後面可能接 /edit、/versions、?query 或 #heading
+_PAGE_PATH_RE = re.compile(r'/page/([^/?#]+)')
 
 
 def extract_wikilink_slugs(content_md: str) -> set[str]:
@@ -25,9 +30,26 @@ def extract_wikilink_slugs(content_md: str) -> set[str]:
     return slugs
 
 
+def _page_slug_of(href: str) -> str | None:
+    site = settings.PUBLIC_BASE_URL.rstrip("/")
+    if href.startswith(site + "/page/"):
+        href = href[len(site):]
+    match = _PAGE_PATH_RE.match(href)
+    return unquote(match.group(1)) if match else None
+
+
+def extract_page_link_slugs(content_md: str) -> set[str]:
+    """Slugs of wiki pages that Markdown links in ``content_md`` open, either
+    as a site-relative ``/page/<slug>`` or as an absolute URL on this site."""
+    slugs = {_page_slug_of(href) for href in link_targets(content_md)}
+    slugs.discard(None)
+    return slugs
+
+
 async def parse_and_update_backlinks(db, source_page_id: int, content_md: str):
-    """Parse wikilinks from content and update the backlinks table."""
-    slugs = extract_wikilink_slugs(content_md)
+    """Parse wikilinks and Markdown page links from content and update the
+    backlinks table."""
+    slugs = extract_wikilink_slugs(content_md) | extract_page_link_slugs(content_md)
 
     # Remove old backlinks from this source
     await db.execute("DELETE FROM backlinks WHERE source_page_id = ?", (source_page_id,))

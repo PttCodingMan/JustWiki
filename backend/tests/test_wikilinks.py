@@ -1,5 +1,6 @@
 import pytest
-from app.services.wikilink import extract_wikilink_slugs
+from app.config import settings
+from app.services.wikilink import extract_page_link_slugs, extract_wikilink_slugs
 
 def test_extract_wikilink_slugs():
     content = "Check out [[page-1]] and [[page-2|Page Two]]. Also ![[trans-1]] and ![[trans-2|Heading]]."
@@ -56,3 +57,36 @@ async def test_get_backlinks_endpoint(auth_client):
     response = await auth_client.get(f"/api/pages/{target_slug}/backlinks")
     assert response.status_code == 200
     assert any(b["slug"] == source_slug for b in response.json())
+
+
+def test_markdown_links_to_wiki_pages_are_extracted(monkeypatch):
+    monkeypatch.setattr(settings, "PUBLIC_BASE_URL", "https://wiki.example.com/")
+    content = (
+        "See [plain](/page/aaa), [heading](/page/bbb#setup), [edit](/page/ccc/edit), "
+        "[absolute](https://wiki.example.com/page/ddd?x=1) and <https://wiki.example.com/page/eee>."
+    )
+    assert extract_page_link_slugs(content) == {"aaa", "bbb", "ccc", "ddd", "eee"}
+
+
+def test_links_that_do_not_open_a_wiki_page_are_ignored(monkeypatch):
+    monkeypatch.setattr(settings, "PUBLIC_BASE_URL", "https://wiki.example.com")
+    content = (
+        "[other site](https://other.example.com/page/aaa) "
+        "[lookalike](https://wiki.example.com.evil.test/page/bbb) "
+        "![image](/page/ccc) `[code](/page/ddd)` [search](/search?q=x)\n\n"
+        "```\n[fenced](/page/eee)\n```\n"
+    )
+    assert extract_page_link_slugs(content) == set()
+
+
+@pytest.mark.asyncio
+async def test_markdown_link_shows_in_target_backlinks(auth_client):
+    target = await auth_client.post("/api/pages", json={"title": "Target"})
+    target_slug = target.json()["slug"]
+    source = await auth_client.post(
+        "/api/pages", json={"title": "Source", "content_md": f"[the target](/page/{target_slug})"}
+    )
+
+    response = await auth_client.get(f"/api/pages/{target_slug}/backlinks")
+
+    assert [b["slug"] for b in response.json()] == [source.json()["slug"]]

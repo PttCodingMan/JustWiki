@@ -13,9 +13,11 @@ from app.auth import (
     revoke_sessions,
 )
 from app.database import fetch_one_or_404, get_db, write_transaction
+from app.services import mfa
 from app.services.accounts import (
     DISABLED_PASSWORD_HASH, DISPLAY_NAME_MAX_LEN, derive_username, is_valid_email, pick_unique_username,
 )
+from app.services import password_setup
 from app.services.acl import build_id_clause, list_readable_page_ids, load_page_access, resolve_page_permission
 
 router = APIRouter(prefix="/api/users", tags=["users"])
@@ -82,7 +84,7 @@ async def mentionable_targets(
     candidate_rows = await db.execute_fetchall(
         """SELECT id, username, display_name, role
            FROM users
-           WHERE deleted_at IS NULL
+           WHERE deleted_at IS NULL AND is_active = 1
              AND (username LIKE ? OR display_name LIKE ?)
            ORDER BY username
            LIMIT ?""",
@@ -211,9 +213,15 @@ async def user_profile(username: str, user=Depends(require_real_user)):
 async def search_users(
     q: str = Query("", description="Substring match on username or display_name"),
     limit: int = Query(20, ge=1, le=100),
+    active_only: bool = Query(False, description="Leave out deactivated users"),
     user=Depends(require_real_user),
 ):
     """Username lookup for the AclManager picker.
+
+    ``active_only`` is for the editor's @mention fallback on a page that
+    doesn't exist yet: deactivated users are never notified, so they
+    shouldn't be suggested. The ACL, group and review-owner pickers keep
+    listing suspended accounts, which an admin may still need to manage.
 
     Returns a minimal shape (id, username, display_name) to keep the
     response small. Available to any authenticated user since the
@@ -229,9 +237,10 @@ async def search_users(
         """SELECT id, username, display_name, role
            FROM users
            WHERE deleted_at IS NULL AND (username LIKE ? OR display_name LIKE ?)
+             AND (? = 0 OR is_active = 1)
            ORDER BY username
            LIMIT ?""",
-        (pattern, pattern, limit),
+        (pattern, pattern, 1 if active_only else 0, limit),
     )
     return [dict(r) for r in rows]
 
@@ -250,10 +259,17 @@ async def list_users(
     total = count_rows[0]["cnt"]
     rows = await db.execute_fetchall(
         f"""SELECT id, username, original_username, role, email, email_trusted,
-                   is_active, deleted_at, created_at
+                   is_active, deleted_at, created_at,
+                   password_hash != ? AS has_password,
+                   (? AND password_hash = ? AND NOT EXISTS (
+                       SELECT 1 FROM auth_identities a WHERE a.user_id = users.id
+                   )) AS can_setup_link,
+                   EXISTS (SELECT 1 FROM user_mfa m
+                           WHERE m.user_id = users.id AND m.enabled_at IS NOT NULL) AS mfa_enabled
             FROM users {where}
             ORDER BY id LIMIT ? OFFSET ?""",
-        (per_page, offset),
+        (DISABLED_PASSWORD_HASH, 1 if password_setup.enabled() else 0, DISABLED_PASSWORD_HASH,
+         per_page, offset),
     )
     return {
         "users": [dict(r) for r in rows],
@@ -309,12 +325,16 @@ async def create_user(body: UserCreate, user=Depends(require_admin)):
 
 @router.post("/invite", status_code=201)
 async def invite_user(body: UserInvite, user=Depends(require_admin)):
-    """Pre-provision a user account for SSO-only login.
+    """Pre-provision a user account by email.
 
     The row is created with a disabled password hash ('!') — the invitee can
     then sign in via OIDC and will be matched to this shell by email. Safe
     under invitation-only mode (OIDC_ALLOW_SIGNUP=false) where only pre-
     provisioned users can reach the app.
+
+    Nothing is emailed, and a site may have no SSO at all, so the response
+    also carries a one-time setup link (``setup_path``, relative to the site)
+    the admin can hand over; the invitee picks a password on it instead.
     """
     email = (body.email or "").strip().lower()
     if not is_valid_email(email):
@@ -362,7 +382,32 @@ async def invite_user(body: UserInvite, user=Depends(require_admin)):
            FROM users WHERE id = ?""",
         (cursor.lastrowid,),
     )
-    return dict(row[0])
+    return {**dict(row[0]), **(await password_setup.issue(db, cursor.lastrowid) or {})}
+
+
+@router.post("/{user_id}/setup-link")
+async def new_setup_link(user_id: int, user=Depends(require_admin)):
+    """Issue a fresh one-time setup link for an invited account nobody has
+    claimed yet, e.g. after the first one expired or went to the wrong
+    person. Every earlier link for the account stops working."""
+    db = await get_db()
+    await fetch_one_or_404(
+        db, "SELECT id FROM users WHERE id = ? AND deleted_at IS NULL",
+        (user_id,), "User not found"
+    )
+    if not password_setup.enabled():
+        raise HTTPException(
+            status_code=400,
+            detail="Setup links are off while LDAP is enabled: the person signs in with LDAP",
+        )
+    link = await password_setup.issue(db, user_id)
+    if link is None:
+        raise HTTPException(
+            status_code=400,
+            detail="Setup links are only for active accounts that have no password "
+                   "and have not signed in through SSO or LDAP yet",
+        )
+    return link
 
 
 @router.put("/{user_id}")
@@ -451,6 +496,19 @@ async def update_user(user_id: int, body: UserUpdate, user=Depends(require_admin
     return dict(row[0])
 
 
+@router.delete("/{user_id}/mfa", status_code=204)
+async def reset_user_mfa(user_id: int, user=Depends(require_admin)):
+    """使用者遺失驗證器又沒有復原碼時，由管理員清掉綁定；下次只用密碼登入。"""
+    db = await get_db()
+    await fetch_one_or_404(
+        db, "SELECT id FROM users WHERE id = ? AND deleted_at IS NULL",
+        (user_id,), "User not found"
+    )
+    async with write_transaction(db):
+        await mfa.remove(db, user_id)
+        await revoke_sessions(db, user_id)
+
+
 @router.delete("/{user_id}", status_code=204)
 async def delete_user(user_id: int, user=Depends(require_admin)):
     if user_id == user["id"]:
@@ -482,6 +540,9 @@ async def delete_user(user_id: int, user=Depends(require_admin)):
         await db.execute(
             "DELETE FROM auth_identities WHERE user_id = ?", (user_id,),
         )
+        # End the account's sessions, API tokens and setup links; a restore
+        # must not bring them back.
+        await revoke_sessions(db, user_id)
 
 
 @router.post("/{user_id}/restore")

@@ -119,13 +119,15 @@ Everything is configured in `.env`; run `docker compose up -d` after a change to
 
 | Variable | Meaning | Default |
 | -------- | ------- | ------- |
-| `SECRET_KEY` | Session signing key — **must be changed** | `change-me-...` |
+| `SECRET_KEY` | Session signing key, also used to encrypt two-step verification keys — **must be changed**. Changing it later stops existing authenticator codes from working; people then sign in with a recovery code or ask an admin to reset it | `change-me-...` |
 | `ADMIN_USER` / `ADMIN_PASS` | The first admin account; `ADMIN_PASS` **must be changed** | `admin` / `admin` |
 | `PUBLIC_BASE_URL_DOCKER` | Public URL (Compose) | `http://localhost:3000` |
 | `ALLOWED_ORIGINS` | Origins allowed to send writes, comma-separated | localhost only |
 | `TRUST_PROXY` | Set to `true` behind a reverse proxy | `false` |
 | `CSP_EXTRA_SCRIPT_SRC` | Extra script sources, space-separated `https://` hosts, for a script your proxy injects into pages; Cloudflare Web Analytics needs `https://static.cloudflareinsights.com` | none |
+| `EXPOSE_API_DOCS` | Serve the API docs (`/docs`, `/redoc`) and `/openapi.json`; set to `false` on an exposed site that doesn't need them | `true` |
 | `COOKIE_SECURE` | Force secure cookies (automatic with an https public URL) | `false` |
+| `HSTS_INCLUDE_SUBDOMAINS` | Over HTTPS, extend HSTS to every subdomain (browsers then refuse plain HTTP on them for a year); turn on only if all subdomains serve valid HTTPS | `false` |
 | `ANONYMOUS_READ` | Let signed-out visitors read the whole wiki | `false` |
 | `OIDC_ENABLED` / `LDAP_ENABLED` | Turn on SSO / LDAP sign-in (requires HTTPS) | `false` |
 | `CHECK_UPDATES` | Let the dashboard check ghcr.io for new versions | `false` |
