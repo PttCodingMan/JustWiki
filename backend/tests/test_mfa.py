@@ -461,6 +461,33 @@ async def test_unenrolled_user_under_enforcement_can_only_enroll(db, clock, set_
         assert (await client.get("/api/pages")).status_code == 200
 
 
+async def test_password_login_says_enrollment_is_pending_under_enforcement(db, set_enforcement):
+    await set_enforcement("all")
+    user = await make_user(db)
+    async with browser() as client:
+        res = await password_login(client, user)
+    assert res.status_code == 200
+    assert res.json()["user"]["mfa_enrollment_required"] is True
+
+
+async def test_password_login_says_no_enrollment_is_pending_without_enforcement(db, set_enforcement):
+    await set_enforcement("off")
+    user = await make_user(db)
+    async with browser() as client:
+        res = await password_login(client, user)
+    assert res.json()["user"]["mfa_enrollment_required"] is False
+
+
+async def test_mfa_login_says_no_enrollment_is_pending(db, clock, set_enforcement):
+    user, secret, _ = await mfa_user(db, clock)
+    await set_enforcement("all")
+    async with browser() as client:
+        await password_login(client, user)
+        res = await client.post("/api/auth/login/mfa", json={"code": code_at(secret, clock["t"])})
+    assert res.status_code == 200
+    assert res.json()["user"]["mfa_enrollment_required"] is False
+
+
 async def test_admins_only_enforcement_leaves_editors_alone(db, clock, set_enforcement):
     await set_enforcement("admins")
     editor = await make_user(db, "editor")
