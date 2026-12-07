@@ -294,8 +294,12 @@ describe('PageEdit edit conflicts', () => {
     await toConflict()
     h.pagesStore.getPage.mockResolvedValue({ ...basePage, title: 'Newer', content_md: 'server body', version: 5 })
     const mountsBefore = h.editorMounts
-    fireEvent.click(screen.getByText('Discard mine & load latest'))
-    await waitFor(() => expect(screen.queryByText('⚠ Edit conflict')).toBeNull())
+    // 重新掛載的計數在新編輯器的 effect 裡才加一；在 act 外點擊時 waitFor 可能在
+    // effect 跑之前就回來，CI 負載高時會讀到舊的次數。
+    await act(async () => {
+      fireEvent.click(screen.getByText('Discard mine & load latest'))
+    })
+    expect(screen.queryByText('⚠ Edit conflict')).toBeNull()
     expect(confirmMock).toHaveBeenCalledWith('Discard your changes and load the latest version?')
     expect(screen.getByDisplayValue('Newer')).toBeInTheDocument()
     expect(screen.getByTestId('editor')).toHaveAttribute('data-default', 'server body')
