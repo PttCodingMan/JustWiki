@@ -22,9 +22,9 @@ from starlette.types import Receive, Scope, Send
 from app import __version__
 from app.auth import API_TOKEN_PREFIX, resolve_request_credentials
 from app.database import get_db, request_db_context
-from app.schemas import PageCreate, PageTitle, PageUpdate
+from app.schemas import PageCreate, PageMoveRequest, PageTitle, PageUpdate
 from app.services.acl import load_page_access
-from app.services import page_queries, page_writes
+from app.services import page_lint, page_queries, page_tags, page_writes
 from app.services.search import search_readable_pages, snippet_text
 
 MCP_PATH = "/mcp"
@@ -40,7 +40,9 @@ mcp = MCPServer(
         "search_pages to find pages, read_page for full content, and "
         "list_child_pages / get_backlinks to navigate. To change a page, read it "
         "first and pass its version as base_version to update_page or edit_page; "
-        "if someone else saved in between, read it again and reapply the change."
+        "if someone else saved in between, read it again and reapply the change. "
+        "find_orphan_pages and find_broken_links check link health; set_page_tags, "
+        "move_page and the version tools cover tags, the page tree and history."
     ),
 )
 
@@ -69,6 +71,42 @@ class PageContent(PageRef):
     version: int
     updated_at: str | None
     author_name: str | None
+    tags: list[str]
+
+
+class BrokenLink(BaseModel):
+    source_slug: str
+    source_title: str
+    target_slug: str
+
+
+class BrokenLinks(BaseModel):
+    links: list[BrokenLink]
+
+
+class PageTags(BaseModel):
+    slug: str
+    tags: list[str]
+
+
+class PageVersion(BaseModel):
+    version: int
+    title: str
+    replaced_at: str | None
+    replaced_by: str | None
+
+
+class PageVersions(BaseModel):
+    versions: list[PageVersion]
+    total: int
+    current_version: int
+
+
+class PageVersionContent(BaseModel):
+    slug: str
+    version: int
+    title: str
+    content_md: str
 
 
 class SavedPage(PageRef):
@@ -146,6 +184,7 @@ async def read_page(slug: str, ctx: Context) -> PageContent:
     async with _tool_scope(ctx) as (db, user):
         access = await load_page_access(db, user, slug, "read")
         page = await page_queries.fetch_page_detail(db, access.page["id"])
+        tags = await page_tags.list_page_tags(db, access.page["id"])
     return PageContent(
         slug=page["slug"],
         title=page["title"],
@@ -153,6 +192,7 @@ async def read_page(slug: str, ctx: Context) -> PageContent:
         version=page["version"],
         updated_at=page["updated_at"],
         author_name=page["author_name"],
+        tags=[t["name"] for t in tags],
     )
 
 
@@ -256,6 +296,104 @@ async def edit_page(
             ),
         )
     return _saved(page)
+
+
+async def _readable_page_id(db, user: dict, slug: str | None) -> int | None:
+    if slug is None:
+        return None
+    return (await load_page_access(db, user, slug, "read")).page["id"]
+
+
+@mcp.tool(annotations=_READ_ONLY)
+async def find_orphan_pages(ctx: Context, under: str | None = None) -> PageList:
+    """Pages that no other page links to, among the pages below the page
+    `under` (not counting `under` itself); omit `under` to check the whole
+    wiki."""
+    async with _tool_scope(ctx) as (db, user):
+        rows = await page_lint.find_orphan_pages(db, user, await _readable_page_id(db, user, under))
+    return _page_refs(rows)
+
+
+@mcp.tool(annotations=_READ_ONLY)
+async def find_broken_links(ctx: Context, under: str | None = None) -> BrokenLinks:
+    """Wikilinks and /page/<slug> links whose target page does not exist or
+    is in the trash, in the pages below the page `under` (not counting `under`
+    itself); omit `under` to check the whole wiki."""
+    async with _tool_scope(ctx) as (db, user):
+        links = await page_lint.find_broken_links(db, user, await _readable_page_id(db, user, under))
+    return BrokenLinks(links=[BrokenLink(**link) for link in links])
+
+
+@mcp.tool()
+async def set_page_tags(slug: str, tags: list[str], ctx: Context) -> PageTags:
+    """Replace all of a page's tags with `tags`; an empty list removes them
+    all. Returns the page's tags afterwards."""
+    async with _tool_scope(ctx) as (db, user):
+        _require_write_scope(user)
+        access = await load_page_access(db, user, slug, "write")
+        names = await page_tags.set_page_tags(db, access.page["id"], tags)
+    return PageTags(slug=slug, tags=names)
+
+
+@mcp.tool()
+async def move_page(
+    slug: str,
+    parent_slug: str | None,
+    ctx: Context,
+    sort_order: int | None = None,
+) -> PageRef:
+    """Move a page, with its subpages, under the page `parent_slug`; null
+    moves it to the top level. `sort_order` sets its position among its
+    siblings (lower comes first)."""
+    async with _tool_scope(ctx) as (db, user):
+        _require_write_scope(user)
+        access = await load_page_access(db, user, slug, "write")
+        fields = {"parent_id": await _readable_page_id(db, user, parent_slug)}
+        if sort_order is not None:
+            fields["sort_order"] = sort_order
+        await page_writes.move_page(db, access, PageMoveRequest(**fields))
+    return PageRef(slug=access.page["slug"], title=access.page["title"])
+
+
+@mcp.tool(annotations=_READ_ONLY)
+async def list_page_versions(
+    slug: str,
+    ctx: Context,
+    page: Annotated[int, Field(ge=1)] = 1,
+    per_page: Annotated[int, Field(ge=1, le=100)] = 20,
+) -> PageVersions:
+    """Earlier versions of a page, newest first. Each is the page as it was
+    before an edit replaced it; `replaced_by` and `replaced_at` say who made
+    that edit and when. The current content is read_page's, at
+    `current_version`."""
+    async with _tool_scope(ctx) as (db, user):
+        page_id = (await load_page_access(db, user, slug, "read")).page["id"]
+        listing = await page_queries.list_page_versions(db, page_id, page, per_page)
+    return PageVersions(
+        versions=[
+            PageVersion(
+                version=v["version_num"],
+                title=v["title"],
+                replaced_at=v["edited_at"],
+                replaced_by=v["display_name"] or v["username"],
+            )
+            for v in listing["versions"]
+        ],
+        total=listing["total"],
+        current_version=listing["page_version"],
+    )
+
+
+@mcp.tool(annotations=_READ_ONLY)
+async def read_page_version(slug: str, version: int, ctx: Context) -> PageVersionContent:
+    """Title and Markdown of an earlier version from list_page_versions. To
+    restore it, pass its content to update_page."""
+    async with _tool_scope(ctx) as (db, user):
+        page_id = (await load_page_access(db, user, slug, "read")).page["id"]
+        saved = await page_queries.fetch_page_version(db, page_id, version)
+    return PageVersionContent(
+        slug=slug, version=version, title=saved["title"], content_md=saved["content_md"]
+    )
 
 
 async def _unauthorized(scope: Scope, receive: Receive, send: Send) -> None:

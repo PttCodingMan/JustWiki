@@ -132,6 +132,8 @@ async def test_tools_list_offers_read_tools(auth_client):
     assert {
         "search_pages", "read_page", "list_child_pages", "get_backlinks",
         "create_page", "update_page", "edit_page",
+        "find_orphan_pages", "find_broken_links", "set_page_tags", "move_page",
+        "list_page_versions", "read_page_version",
     } <= names
 
 
@@ -478,3 +480,363 @@ async def test_create_page_rejects_an_oversized_title(auth_client):
         result = await _call_tool(mc, "create_page", {"title": "a" * (MAX_TITLE_LENGTH + 1)})
 
     assert result.get("isError") is True, result
+
+
+async def _user_id(db, username: str) -> int:
+    return (await db.execute_fetchall(
+        "SELECT id FROM users WHERE username = ?", (username,)))[0]["id"]
+
+
+async def _hidden_page(db, owner_name: str, title: str, content_md: str = "", parent_id=None) -> dict:
+    async with await _other_user_client(db, owner_name) as owner:
+        page = await _create_page(owner, title, content_md, parent_id=parent_id)
+    await _restrict_to(db, page["id"], await _user_id(db, owner_name))
+    return page
+
+
+def _error_detail(result: dict) -> str:
+    """The error message without the SDK's "Error executing tool <name>: " prefix."""
+    return _error_text(result).rsplit(": ", 1)[-1]
+
+
+def _slugs(result: dict) -> set[str]:
+    assert not result.get("isError"), result
+    return {p["slug"] for p in result["structuredContent"]["pages"]}
+
+
+@pytest.mark.asyncio
+async def test_find_orphan_pages_lists_pages_under_a_root_that_nothing_links_to(auth_client):
+    root = await _create_page(auth_client, "Root")
+    linked = await _create_page(auth_client, "Linked", parent_id=root["id"])
+    lonely = await _create_page(auth_client, "Lonely", parent_id=root["id"])
+    linker = await _create_page(
+        auth_client, "Linker", f"see [[{linked['slug']}|it]]", parent_id=root["id"]
+    )
+    token = await _api_token(auth_client, scope="read")
+    async with _mcp_client(token) as mc:
+        result = await _call_tool(mc, "find_orphan_pages", {"under": root["slug"]})
+
+    assert _slugs(result) == {lonely["slug"], linker["slug"]}
+
+
+@pytest.mark.asyncio
+async def test_find_orphan_pages_without_root_covers_the_whole_wiki(auth_client):
+    root = await _create_page(auth_client, "Root")
+    nested = await _create_page(auth_client, "Nested", parent_id=root["id"])
+    token = await _api_token(auth_client, scope="read")
+    async with _mcp_client(token) as mc:
+        result = await _call_tool(mc, "find_orphan_pages", {})
+
+    assert {root["slug"], nested["slug"]} <= _slugs(result)
+
+
+@pytest.mark.asyncio
+async def test_find_orphan_pages_ignores_links_from_trashed_or_unreadable_pages(auth_client, db):
+    root = await _create_page(auth_client, "Root")
+    by_trashed = await _create_page(auth_client, "Linked from trash", parent_id=root["id"])
+    by_hidden = await _create_page(auth_client, "Linked from hidden", parent_id=root["id"])
+    trashed = await _create_page(auth_client, "Trashed", f"[[{by_trashed['slug']}]]")
+    assert (await auth_client.delete(f"/api/pages/{trashed['slug']}")).status_code == 200
+    await _hidden_page(db, "mcp_orphan_owner", "Hidden", f"[[{by_hidden['slug']}]]")
+
+    token = await _api_token(auth_client, scope="read")
+    async with _mcp_client(token) as mc:
+        result = await _call_tool(mc, "find_orphan_pages", {"under": root["slug"]})
+
+    assert _slugs(result) == {by_trashed["slug"], by_hidden["slug"]}
+
+
+@pytest.mark.asyncio
+async def test_find_orphan_pages_leaves_out_pages_the_caller_cannot_read(auth_client, db):
+    root = await _create_page(auth_client, "Root")
+    hidden = await _hidden_page(db, "mcp_orphan_hider", "Hidden child", parent_id=root["id"])
+    token = await _api_token(auth_client, scope="read")
+    async with _mcp_client(token) as mc:
+        under_root = await _call_tool(mc, "find_orphan_pages", {"under": root["slug"]})
+        whole_wiki = await _call_tool(mc, "find_orphan_pages", {})
+
+    assert _slugs(under_root) == set()
+    assert hidden["slug"] not in _slugs(whole_wiki)
+
+
+@pytest.mark.asyncio
+async def test_lint_tools_report_a_missing_or_unreadable_root_like_read_page(auth_client, db):
+    hidden = await _hidden_page(db, "mcp_lint_root_owner", "Private root")
+    token = await _api_token(auth_client, scope="read")
+    async with _mcp_client(token) as mc:
+        read = await _call_tool(mc, "read_page", {"slug": hidden["slug"]})
+        for tool in ("find_orphan_pages", "find_broken_links"):
+            missing = await _call_tool(mc, tool, {"under": "doesNotExist"})
+            denied = await _call_tool(mc, tool, {"under": hidden["slug"]})
+            assert _error_detail(missing) == _error_detail(denied) == _error_detail(read)
+
+
+def _broken(result: dict) -> set[tuple[str, str]]:
+    assert not result.get("isError"), result
+    return {(link["source_slug"], link["target_slug"]) for link in result["structuredContent"]["links"]}
+
+
+@pytest.mark.asyncio
+async def test_find_broken_links_reports_links_to_pages_that_do_not_exist(auth_client):
+    root = await _create_page(auth_client, "Root")
+    target = await _create_page(auth_client, "Target", parent_id=root["id"])
+    source = await _create_page(
+        auth_client, "Source",
+        f"[[{target['slug']}]] [[noSuchA|gone]] ![[noSuchB]] [ok](/page/{target['slug']}) "
+        "[bad](/page/noSuchC)\n\n`[[inCode]]`\n\n```\n[[inFence]]\n```\n",
+        parent_id=root["id"],
+    )
+    token = await _api_token(auth_client, scope="read")
+    async with _mcp_client(token) as mc:
+        result = await _call_tool(mc, "find_broken_links", {"under": root["slug"]})
+
+    assert _broken(result) == {
+        (source["slug"], "noSuchA"), (source["slug"], "noSuchB"), (source["slug"], "noSuchC"),
+    }
+    assert {link["source_title"] for link in result["structuredContent"]["links"]} == {"Source"}
+
+
+@pytest.mark.asyncio
+async def test_find_broken_links_treats_trashed_and_unreadable_targets_as_missing(auth_client, db):
+    root = await _create_page(auth_client, "Root")
+    trashed = await _create_page(auth_client, "Trashed")
+    assert (await auth_client.delete(f"/api/pages/{trashed['slug']}")).status_code == 200
+    hidden = await _hidden_page(db, "mcp_broken_owner", "Hidden")
+    source = await _create_page(
+        auth_client, "Source", f"[[{trashed['slug']}]] [[{hidden['slug']}]]", parent_id=root["id"]
+    )
+    token = await _api_token(auth_client, scope="read")
+    async with _mcp_client(token) as mc:
+        result = await _call_tool(mc, "find_broken_links", {"under": root["slug"]})
+
+    assert _broken(result) == {(source["slug"], trashed["slug"]), (source["slug"], hidden["slug"])}
+
+
+@pytest.mark.asyncio
+async def test_find_broken_links_skips_pages_the_caller_cannot_read(auth_client, db):
+    hidden = await _hidden_page(db, "mcp_broken_source_owner", "Hidden source", "[[noSuchPage]]")
+    token = await _api_token(auth_client, scope="read")
+    async with _mcp_client(token) as mc:
+        result = await _call_tool(mc, "find_broken_links", {})
+
+    assert hidden["slug"] not in {source for source, _ in _broken(result)}
+
+
+async def _tags_of(client: AsyncClient, slug: str) -> list[str]:
+    return [t["name"] for t in (await client.get(f"/api/pages/{slug}/tags")).json()]
+
+
+@pytest.mark.asyncio
+async def test_read_page_includes_the_page_tags(auth_client):
+    page = await _create_page(auth_client, "Tagged")
+    for name in ("ops", "infra"):
+        assert (await auth_client.post(f"/api/pages/{page['slug']}/tags", json={"name": name})).status_code == 200
+    token = await _api_token(auth_client, scope="read")
+    async with _mcp_client(token) as mc:
+        result = await _call_tool(mc, "read_page", {"slug": page["slug"]})
+
+    assert result["structuredContent"]["tags"] == ["infra", "ops"]
+
+
+@pytest.mark.asyncio
+async def test_set_page_tags_replaces_the_whole_tag_set(auth_client):
+    page = await _create_page(auth_client, "Tagged")
+    for name in ("stale-tag-x", "kept"):
+        await auth_client.post(f"/api/pages/{page['slug']}/tags", json={"name": name})
+    token = await _api_token(auth_client)
+    async with _mcp_client(token) as mc:
+        result = await _call_tool(
+            mc, "set_page_tags", {"slug": page["slug"], "tags": ["kept", " added ", "added"]}
+        )
+
+    assert not result.get("isError"), result
+    assert result["structuredContent"]["tags"] == ["added", "kept"]
+    assert await _tags_of(auth_client, page["slug"]) == ["added", "kept"]
+    all_tags = {t["name"] for t in (await auth_client.get("/api/tags")).json()}
+    assert "stale-tag-x" not in all_tags
+
+
+@pytest.mark.asyncio
+async def test_set_page_tags_with_an_empty_list_removes_every_tag(auth_client):
+    page = await _create_page(auth_client, "Tagged")
+    await auth_client.post(f"/api/pages/{page['slug']}/tags", json={"name": "ops"})
+    token = await _api_token(auth_client)
+    async with _mcp_client(token) as mc:
+        await _call_tool(mc, "set_page_tags", {"slug": page["slug"], "tags": []})
+
+    assert await _tags_of(auth_client, page["slug"]) == []
+
+
+@pytest.mark.asyncio
+async def test_set_page_tags_rejects_a_blank_name_and_keeps_the_old_tags(auth_client):
+    page = await _create_page(auth_client, "Tagged")
+    await auth_client.post(f"/api/pages/{page['slug']}/tags", json={"name": "ops"})
+    token = await _api_token(auth_client)
+    async with _mcp_client(token) as mc:
+        result = await _call_tool(mc, "set_page_tags", {"slug": page["slug"], "tags": ["new", "  "]})
+
+    assert "Tag name required" in _error_text(result)
+    assert await _tags_of(auth_client, page["slug"]) == ["ops"]
+
+
+async def _read_only_grant(db, page: dict, owner_name: str) -> None:
+    await _restrict_to(db, page["id"], await _user_id(db, owner_name))
+    await db.execute(
+        "INSERT INTO page_acl (page_id, principal_type, principal_id, permission) VALUES (?, 'user', ?, 'read')",
+        (page["id"], await _user_id(db, "testuser")),
+    )
+    await db.commit()
+    from app.services.acl import invalidate_readable_cache
+    invalidate_readable_cache()
+
+
+@pytest.mark.asyncio
+async def test_structure_tools_need_write_access_to_the_page(auth_client, db):
+    async with await _other_user_client(db, "mcp_structure_owner") as owner:
+        page = await _create_page(owner, "Read only for me")
+        assert (await owner.post(f"/api/pages/{page['slug']}/tags", json={"name": "ops"})).status_code == 200
+    await _read_only_grant(db, page, "mcp_structure_owner")
+
+    token = await _api_token(auth_client)
+    async with _mcp_client(token) as mc:
+        tagged = await _call_tool(mc, "set_page_tags", {"slug": page["slug"], "tags": []})
+        moved = await _call_tool(mc, "move_page", {"slug": page["slug"], "parent_slug": None, "sort_order": 9})
+
+    assert "write permission" in _error_text(tagged)
+    assert "write permission" in _error_text(moved)
+    async with await _other_user_client(db, "mcp_structure_owner") as owner:
+        assert await _tags_of(owner, page["slug"]) == ["ops"]
+        assert (await owner.get(f"/api/pages/{page['slug']}")).json()["sort_order"] != 9
+
+
+@pytest.mark.asyncio
+async def test_read_scoped_token_cannot_use_structure_tools(auth_client):
+    page = await _create_page(auth_client, "Mine")
+    await auth_client.post(f"/api/pages/{page['slug']}/tags", json={"name": "ops"})
+    token = await _api_token(auth_client, scope="read")
+    async with _mcp_client(token) as mc:
+        tagged = await _call_tool(mc, "set_page_tags", {"slug": page["slug"], "tags": []})
+        moved = await _call_tool(mc, "move_page", {"slug": page["slug"], "parent_slug": None, "sort_order": 9})
+
+    assert "read-only" in _error_text(tagged)
+    assert "read-only" in _error_text(moved)
+    assert await _tags_of(auth_client, page["slug"]) == ["ops"]
+    assert (await auth_client.get(f"/api/pages/{page['slug']}")).json()["sort_order"] != 9
+
+
+@pytest.mark.asyncio
+async def test_move_page_puts_a_page_under_another_parent(auth_client):
+    old_parent = await _create_page(auth_client, "Old parent")
+    new_parent = await _create_page(auth_client, "New parent")
+    page = await _create_page(auth_client, "Mover", parent_id=old_parent["id"])
+    token = await _api_token(auth_client)
+    async with _mcp_client(token) as mc:
+        result = await _call_tool(
+            mc, "move_page", {"slug": page["slug"], "parent_slug": new_parent["slug"], "sort_order": 3}
+        )
+
+    assert not result.get("isError"), result
+    got = (await auth_client.get(f"/api/pages/{page['slug']}")).json()
+    assert got["parent_id"] == new_parent["id"]
+    assert got["sort_order"] == 3
+
+
+@pytest.mark.asyncio
+async def test_move_page_with_null_parent_moves_to_the_top_level(auth_client):
+    parent = await _create_page(auth_client, "Parent")
+    page = await _create_page(auth_client, "Mover", parent_id=parent["id"])
+    token = await _api_token(auth_client)
+    async with _mcp_client(token) as mc:
+        await _call_tool(mc, "move_page", {"slug": page["slug"], "parent_slug": None})
+
+    got = (await auth_client.get(f"/api/pages/{page['slug']}")).json()
+    assert got["parent_id"] is None
+
+
+@pytest.mark.asyncio
+async def test_move_page_refuses_a_parent_inside_its_own_subtree(auth_client):
+    page = await _create_page(auth_client, "Mover")
+    child = await _create_page(auth_client, "Child", parent_id=page["id"])
+    token = await _api_token(auth_client)
+    async with _mcp_client(token) as mc:
+        result = await _call_tool(mc, "move_page", {"slug": page["slug"], "parent_slug": child["slug"]})
+
+    assert "cycle" in _error_text(result)
+    assert (await auth_client.get(f"/api/pages/{page['slug']}")).json()["parent_id"] is None
+
+
+@pytest.mark.asyncio
+async def test_move_page_under_a_parent_without_write_access_fails(auth_client, db):
+    async with await _other_user_client(db, "mcp_move_owner") as owner:
+        parent = await _create_page(owner, "Owner space")
+    await _read_only_grant(db, parent, "mcp_move_owner")
+    page = await _create_page(auth_client, "Mover")
+    token = await _api_token(auth_client)
+    async with _mcp_client(token) as mc:
+        result = await _call_tool(mc, "move_page", {"slug": page["slug"], "parent_slug": parent["slug"]})
+
+    assert "permission to move pages under this parent" in _error_text(result)
+    assert (await auth_client.get(f"/api/pages/{page['slug']}")).json()["parent_id"] is None
+
+
+async def _page_with_history(client: AsyncClient) -> dict:
+    page = await _create_page(client, "First title", "one")
+    for version, (title, body) in enumerate((("Second title", "two"), ("Third title", "three")), start=1):
+        r = await client.put(
+            f"/api/pages/{page['slug']}",
+            json={"title": title, "content_md": body, "base_version": version},
+        )
+        assert r.status_code == 200, r.text
+    return page
+
+
+@pytest.mark.asyncio
+async def test_list_page_versions_lists_earlier_versions_newest_first(auth_client):
+    page = await _page_with_history(auth_client)
+    token = await _api_token(auth_client, scope="read")
+    async with _mcp_client(token) as mc:
+        result = await _call_tool(mc, "list_page_versions", {"slug": page["slug"]})
+
+    assert not result.get("isError"), result
+    body = result["structuredContent"]
+    assert body["current_version"] == 3
+    assert body["total"] == 2
+    assert [(v["version"], v["title"]) for v in body["versions"]] == [(2, "Second title"), (1, "First title")]
+    assert {v["replaced_by"] for v in body["versions"]} == {"testuser"}
+    assert all(v["replaced_at"] for v in body["versions"])
+
+
+@pytest.mark.asyncio
+async def test_list_page_versions_pages_through_history(auth_client):
+    page = await _page_with_history(auth_client)
+    token = await _api_token(auth_client, scope="read")
+    async with _mcp_client(token) as mc:
+        result = await _call_tool(mc, "list_page_versions", {"slug": page["slug"], "page": 2, "per_page": 1})
+
+    assert [v["version"] for v in result["structuredContent"]["versions"]] == [1]
+
+
+@pytest.mark.asyncio
+async def test_read_page_version_returns_that_version_content(auth_client):
+    page = await _page_with_history(auth_client)
+    token = await _api_token(auth_client, scope="read")
+    async with _mcp_client(token) as mc:
+        result = await _call_tool(mc, "read_page_version", {"slug": page["slug"], "version": 1})
+        missing = await _call_tool(mc, "read_page_version", {"slug": page["slug"], "version": 3})
+
+    assert result["structuredContent"] == {
+        "slug": page["slug"], "version": 1, "title": "First title", "content_md": "one",
+    }
+    assert "Version not found" in _error_text(missing)
+
+
+@pytest.mark.asyncio
+async def test_version_tools_report_an_unreadable_page_like_read_page(auth_client, db):
+    hidden = await _hidden_page(db, "mcp_versions_owner", "Private", "x")
+    token = await _api_token(auth_client, scope="read")
+    async with _mcp_client(token) as mc:
+        read = await _call_tool(mc, "read_page", {"slug": hidden["slug"]})
+        listed = await _call_tool(mc, "list_page_versions", {"slug": hidden["slug"]})
+        version = await _call_tool(mc, "read_page_version", {"slug": hidden["slug"], "version": 1})
+
+    assert _error_detail(listed) == _error_detail(version) == _error_detail(read)

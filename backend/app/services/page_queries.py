@@ -3,6 +3,7 @@
 Shared by the REST routers and the MCP tools so both apply the same ACL
 filtering.
 """
+from app.database import fetch_one_or_404
 from app.services.acl import build_id_clause, list_readable_page_ids
 
 
@@ -55,3 +56,49 @@ async def list_backlinks(db, user: dict, page_id: int) -> list[dict]:
         [page_id] + id_params,
     )
     return [dict(r) for r in rows]
+
+
+async def list_page_versions(db, page_id: int, page: int, per_page: int) -> dict:
+    """One page of ``page_id``'s saved earlier versions, newest first.
+
+    A saved version is the page as it was before an edit replaced it:
+    ``edited_by`` and ``edited_at`` say who replaced it and when.
+    """
+    offset = (page - 1) * per_page
+    count_row = await db.execute_fetchall(
+        "SELECT COUNT(*) as cnt FROM page_versions WHERE page_id = ?", (page_id,)
+    )
+    total = count_row[0]["cnt"]
+
+    versions = await db.execute_fetchall(
+        """SELECT v.id, v.version_num, v.title, v.edited_by, v.edited_at, u.username, u.display_name
+           FROM page_versions v
+           LEFT JOIN users u ON u.id = v.edited_by
+           WHERE v.page_id = ?
+           ORDER BY v.version_num DESC
+           LIMIT ? OFFSET ?""",
+        (page_id, per_page, offset),
+    )
+    # Carry the page's current version number so the revert UI can pass
+    # base_version back without an extra round-trip.
+    page_version_row = await db.execute_fetchall(
+        "SELECT version FROM pages WHERE id = ?", (page_id,)
+    )
+    return {
+        "versions": [dict(v) for v in versions],
+        "page_version": page_version_row[0]["version"] if page_version_row else None,
+        "total": total,
+        "page": page,
+        "per_page": per_page,
+    }
+
+
+async def fetch_page_version(db, page_id: int, num: int) -> dict:
+    return dict(await fetch_one_or_404(
+        db,
+        """SELECT v.*, u.username, u.display_name FROM page_versions v
+           LEFT JOIN users u ON u.id = v.edited_by
+           WHERE v.page_id = ? AND v.version_num = ?""",
+        (page_id, num),
+        "Version not found",
+    ))

@@ -4,6 +4,7 @@ from fastapi import APIRouter, HTTPException, Depends, Query
 from pydantic import BaseModel
 from app.database import fetch_one_or_404, get_db, write_transaction
 from app.services.acl import PageAccess, page_dep
+from app.services.page_queries import fetch_page_version, list_page_versions
 from app.services.search import rebuild_search_index
 from app.services.wikilink import parse_and_update_backlinks
 from app.services.media_ref import parse_and_update_media_refs
@@ -47,51 +48,12 @@ async def list_versions(
     per_page: int = Query(20, ge=1, le=100),
     ctx: PageAccess = Depends(page_dep("read")),
 ):
-    db = await get_db()
-    page_id = ctx.page["id"]
-
-    offset = (page - 1) * per_page
-    count_row = await db.execute_fetchall(
-        "SELECT COUNT(*) as cnt FROM page_versions WHERE page_id = ?", (page_id,)
-    )
-    total = count_row[0]["cnt"]
-
-    versions = await db.execute_fetchall(
-        """SELECT v.id, v.version_num, v.title, v.edited_by, v.edited_at, u.username, u.display_name
-           FROM page_versions v
-           LEFT JOIN users u ON u.id = v.edited_by
-           WHERE v.page_id = ?
-           ORDER BY v.version_num DESC
-           LIMIT ? OFFSET ?""",
-        (page_id, per_page, offset),
-    )
-    # Carry the page's current version number so the revert UI can pass
-    # base_version back without an extra round-trip.
-    page_version_row = await db.execute_fetchall(
-        "SELECT version FROM pages WHERE id = ?", (page_id,)
-    )
-    return {
-        "versions": [dict(v) for v in versions],
-        "page_version": page_version_row[0]["version"] if page_version_row else None,
-        "total": total,
-        "page": page,
-        "per_page": per_page,
-    }
+    return await list_page_versions(await get_db(), ctx.page["id"], page, per_page)
 
 
 @router.get("/{slug}/versions/{num}")
 async def get_version(slug: str, num: int, ctx: PageAccess = Depends(page_dep("read"))):
-    db = await get_db()
-    page_id = ctx.page["id"]
-
-    return dict(await fetch_one_or_404(
-        db,
-        """SELECT v.*, u.username, u.display_name FROM page_versions v
-           LEFT JOIN users u ON u.id = v.edited_by
-           WHERE v.page_id = ? AND v.version_num = ?""",
-        (page_id, num),
-        "Version not found",
-    ))
+    return await fetch_page_version(await get_db(), ctx.page["id"], num)
 
 
 # difflib's matching is quadratic in the worst case, so versions bigger than

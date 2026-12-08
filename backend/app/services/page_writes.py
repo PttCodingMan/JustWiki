@@ -9,7 +9,7 @@ from fastapi import HTTPException
 from app.database import write_transaction
 from app.routers.activity import log_activity
 from app.routers.versions import save_version
-from app.schemas import PageCreate, PageUpdate
+from app.schemas import PageCreate, PageMoveRequest, PageUpdate
 from app.services.acl import (
     MAX_PAGE_ANCESTORS,
     PageAccess,
@@ -341,3 +341,33 @@ async def update_page(db, ctx: PageAccess, body: PageUpdate) -> dict:
         )
 
     return updated
+
+
+async def move_page(db, ctx: PageAccess, body: PageMoveRequest) -> None:
+    """Re-parent and/or re-order the page in ``ctx`` (from a write check).
+
+    Only the fields set on ``body`` change; ``parent_id`` set to None moves
+    the page to the top level.
+    """
+    user = ctx.user
+    page_id = ctx.page["id"]
+
+    updates = []
+    params = []
+    if "parent_id" in body.model_fields_set:
+        if body.parent_id != ctx.page["parent_id"]:
+            await check_new_parent(db, user, page_id, ctx.permission, body.parent_id)
+        updates.append("parent_id = ?")
+        params.append(body.parent_id)
+    if "sort_order" in body.model_fields_set:
+        updates.append("sort_order = ?")
+        params.append(body.sort_order)
+
+    if not updates:
+        raise HTTPException(status_code=400, detail="No fields to update")
+
+    params.append(page_id)
+    async with write_transaction(db):
+        await db.execute(f"UPDATE pages SET {', '.join(updates)} WHERE id = ?", params)
+    if "parent_id" in body.model_fields_set:
+        invalidate_readable_cache()  # parent change alters inherited ACL

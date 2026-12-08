@@ -71,6 +71,18 @@ def _inline_text(token) -> str:
     return "".join(parts)
 
 
+def wikilink_targets(text: str) -> list[str]:
+    """Slugs of every rendered ``[[slug]]`` and ``![[slug]]`` in ``text``.
+    Wikilinks inside code are not links."""
+    return [
+        child.meta["slug"]
+        for token in _parser.parse(text or "")
+        if token.type == "inline"
+        for child in token.children or []
+        if child.type == "wikilink" and child.meta["slug"]
+    ]
+
+
 def link_targets(text: str) -> list[str]:
     """Targets of every rendered link in ``text``: inline, reference, autolinks
     and linkified URLs. Images, wikilinks and links inside code are not links."""
