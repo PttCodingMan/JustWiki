@@ -7,6 +7,9 @@ import api from '../../api/client'
 import { highlightCodeElement } from '../../lib/codeHighlight'
 import { ensureMermaid } from '../../lib/mermaidBootstrap'
 
+// jsdom 沒有 ResizeObserver；傾斜的圖片載入後要靠它重新量外框
+globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} }
+
 vi.mock('../../api/client', () => ({
   default: { get: vi.fn() },
 }))
