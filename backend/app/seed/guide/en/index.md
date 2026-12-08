@@ -1,7 +1,5 @@
 # Left for You to Read
 
-## A Page for the Next Person
-
 On her third day at work, the senior engineer who "knew everything" had already moved to another team.
 
 No one remembered why the deploy script had to run twice, and no one could say where the old server's password was kept. Everyone just said, "Try the wiki. I think he wrote something up."
@@ -45,6 +43,8 @@ She stared at that line for a long time, so long that the screen went dark.
 She didn't reply. She just started checking the page history a little more often after that.
 
 ---
+
+This page, too, was left for you to read.
 
 **Some encounters begin with a single page.**\
 **Just write down what you know.**
