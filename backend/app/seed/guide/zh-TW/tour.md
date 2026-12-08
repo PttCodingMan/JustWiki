@@ -1,4 +1,4 @@
-# 寫法一覽
+# JustWiki 導覽
 
 ![JustWiki](/api/media/logo.png)
 

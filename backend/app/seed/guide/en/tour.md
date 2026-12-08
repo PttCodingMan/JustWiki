@@ -1,4 +1,4 @@
-# Every Format at a Glance
+# JustWiki Guide
 
 ![JustWiki](/api/media/logo.png)
 

@@ -1,4 +1,4 @@
-# 서식 한눈에 보기
+# JustWiki 가이드
 
 ![JustWiki](/api/media/logo.png)
 

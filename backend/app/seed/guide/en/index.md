@@ -55,7 +55,7 @@ She didn't reply. She just started checking the page history a little more often
 
 **Getting started**
 
-- [[tour|Every Format at a Glance]]: one page that uses every kind of formatting once
+- [[tour|JustWiki Guide]]: one page that uses every kind of formatting once
 - [[install|Installation]]: Docker Compose, docker run, upgrades and backups
 
 **Writing**

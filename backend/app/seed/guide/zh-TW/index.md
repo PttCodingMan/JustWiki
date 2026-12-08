@@ -55,7 +55,7 @@
 
 **開始**
 
-- [[tour|寫法一覽]]：每一種寫法各用一次的示範頁
+- [[tour|JustWiki 導覽]]：每一種寫法各用一次的示範頁
 - [[install|安裝與部署]]：Docker Compose、docker run、升級與備份
 
 **寫作**

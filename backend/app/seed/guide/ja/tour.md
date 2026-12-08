@@ -1,4 +1,4 @@
-# 書き方ひととおり
+# JustWiki ガイド
 
 ![JustWiki](/api/media/logo.png)
 
