@@ -680,6 +680,18 @@
     "deleteCol": "Delete column",
     "deleteTable": "Delete table"
   },
+  "imageTooltip": {
+    "toolbar": "Image layout",
+    "inline": "In line with text",
+    "wrapLeft": "Left, text wraps right",
+    "center": "Center",
+    "wrapRight": "Right, text wraps left",
+    "widthAuto": "Original",
+    "width": "Width",
+    "rotate": "Rotate 90° clockwise",
+    "tilt": "Tilt angle",
+    "tiltReset": "Straighten"
+  },
   "mediaPicker": {
     "title": "Insert from Library",
     "close": "Close",

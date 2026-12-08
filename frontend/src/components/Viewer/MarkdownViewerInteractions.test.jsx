@@ -7,6 +7,9 @@ import api from '../../api/client'
 import { highlightCodeElement } from '../../lib/codeHighlight'
 import { ensureMermaid } from '../../lib/mermaidBootstrap'
 
+// jsdom 沒有 ResizeObserver；傾斜的圖片載入後要靠它重新量外框
+globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} }
+
 vi.mock('../../api/client', () => ({
   default: { get: vi.fn() },
 }))
@@ -181,6 +184,58 @@ describe('MarkdownViewer interactions', () => {
       const { container } = renderViewer({ content: '![](/media/x.png)' })
       fireEvent.click(container.querySelector('.markdown-viewer img'))
       expect(screen.getByRole('dialog', { name: 'Image preview' })).toBeInTheDocument()
+    })
+
+    it('keeps the layout frame through sanitizing and fits quarter-turned images once loaded', () => {
+      const { container } = renderViewer({ content: '![Cat](/media/cat.png){.wrap-right width=40% rotate=270 tilt=2} text' })
+      const frame = container.querySelector('.markdown-viewer .jw-img')
+      expect(frame).toHaveClass('jw-img--wrap-right', 'jw-img--r270')
+      expect(frame.style.getPropertyValue('--jw-img-width')).toBe('40%')
+      expect(frame.style.getPropertyValue('--jw-img-tilt')).toBe('2deg')
+
+      const img = frame.querySelector('img')
+      Object.defineProperty(img, 'naturalWidth', { value: 600 })
+      Object.defineProperty(img, 'naturalHeight', { value: 300 })
+      fireEvent.load(img)
+      expect(frame).toHaveClass('is-fitted')
+      expect(frame.style.getPropertyValue('--jw-img-ratio')).toBe('2')
+    })
+
+    it('gives a steeply tilted image room and an outline for text to follow, and keeps it fitted on resize', () => {
+      const observed = []
+      const instances = []
+      vi.stubGlobal('ResizeObserver', class {
+        constructor(cb) { this.cb = cb; instances.push(this) }
+        observe(el) { observed.push(el) }
+        unobserve() {}
+        disconnect() {}
+      })
+      try {
+        const { container } = renderViewer({ content: '![Cat](/media/cat.png){.wrap-left width=40% tilt=30} text' })
+        const frame = container.querySelector('.markdown-viewer .jw-img')
+        Object.defineProperty(frame, 'offsetWidth', { value: 200, configurable: true })
+        Object.defineProperty(frame, 'offsetHeight', { value: 100, configurable: true })
+        Object.defineProperty(frame.parentElement, 'clientWidth', { value: 700 })
+        fireEvent.load(frame.querySelector('img'))
+        expect(frame.style.getPropertyValue('--jw-img-dx')).toBe('11.6px')
+        expect(frame.style.getPropertyValue('--jw-img-shape')).toMatch(/^polygon\(/)
+        expect(observed).toContain(frame)
+
+        Object.defineProperty(frame, 'offsetWidth', { value: 100, configurable: true })
+        Object.defineProperty(frame, 'offsetHeight', { value: 50, configurable: true })
+        act(() => instances[0].cb([{ target: frame }]))
+        expect(frame.style.getPropertyValue('--jw-img-dx')).toBe('5.8px')
+      } finally {
+        vi.unstubAllGlobals()
+      }
+    })
+
+    it('shows a turned image upright-as-turned in the lightbox, without the tilt', () => {
+      const { container } = renderViewer({ content: '![Cat](/media/cat.png){rotate=90 tilt=-4}' })
+      fireEvent.click(container.querySelector('.markdown-viewer img'))
+      const big = screen.getByRole('dialog', { name: 'Cat' }).querySelector('img')
+      expect(big).toHaveClass('image-lightbox-image', 'is-r90')
+      expect(big.getAttribute('style')).toBeNull()
     })
 
     it('does not open the lightbox for linked images', () => {

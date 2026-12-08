@@ -671,6 +671,18 @@
     "deleteCol": "この列を削除",
     "deleteTable": "テーブルを削除"
   },
+  "imageTooltip": {
+    "toolbar": "画像のレイアウト",
+    "inline": "文字と同じ行",
+    "wrapLeft": "左寄せ、文字を右に回り込み",
+    "center": "中央",
+    "wrapRight": "右寄せ、文字を左に回り込み",
+    "widthAuto": "元の幅",
+    "width": "幅",
+    "rotate": "時計回りに 90° 回転",
+    "tilt": "傾きの角度",
+    "tiltReset": "まっすぐに戻す"
+  },
   "mediaPicker": {
     "title": "ライブラリから挿入",
     "close": "閉じる",

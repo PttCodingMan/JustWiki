@@ -671,6 +671,18 @@
     "deleteCol": "刪除此欄",
     "deleteTable": "刪除整個表格"
   },
+  "imageTooltip": {
+    "toolbar": "圖片排版",
+    "inline": "跟著文字",
+    "wrapLeft": "靠左，文字繞右",
+    "center": "置中",
+    "wrapRight": "靠右，文字繞左",
+    "widthAuto": "原寬",
+    "width": "寬度",
+    "rotate": "順時針轉 90°",
+    "tilt": "傾斜角度",
+    "tiltReset": "擺正"
+  },
   "mediaPicker": {
     "title": "從媒體庫插入",
     "close": "關閉",

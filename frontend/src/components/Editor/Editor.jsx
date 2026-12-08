@@ -17,6 +17,8 @@ import { mention } from './mention'
 import { math, mathBlockSchema } from './math'
 import { calloutDecorations } from './callout'
 import { tableTooltip } from './tableTooltip'
+import { imageLayout } from './imageLayout'
+import { imageTooltip } from './imageTooltip'
 import { tablePasteExpand } from './tablePasteExpand'
 import { isStrayPostCompositionEnter, NO_COMPOSITION } from './imeGuard'
 import { createChangeEmitter } from './changeEmitter'
@@ -529,6 +531,7 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
   const wikilinkEmptyRef = useRef('')
   const mentionEmptyRef = useRef('')
   const tableTooltipLabelsRef = useRef(null)
+  const imageTooltipLabelsRef = useRef(null)
   const pageSlugRef = useRef(pageSlug)
   useEffect(() => { pageSlugRef.current = pageSlug }, [pageSlug])
   useEffect(() => {
@@ -543,6 +546,18 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
       deleteRow: t('tableTooltip.deleteRow'),
       deleteCol: t('tableTooltip.deleteCol'),
       deleteTable: t('tableTooltip.deleteTable'),
+    }
+    imageTooltipLabelsRef.current = {
+      toolbar: t('imageTooltip.toolbar'),
+      inline: t('imageTooltip.inline'),
+      wrapLeft: t('imageTooltip.wrapLeft'),
+      center: t('imageTooltip.center'),
+      wrapRight: t('imageTooltip.wrapRight'),
+      widthAuto: t('imageTooltip.widthAuto'),
+      width: t('imageTooltip.width'),
+      rotate: t('imageTooltip.rotate'),
+      tilt: t('imageTooltip.tilt'),
+      tiltReset: t('imageTooltip.tiltReset'),
     }
   }, [t])
 
@@ -870,6 +885,7 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
         .use(tablePasteExpand)
         .use(commonmark)
         .use(codeBlockWithMeta)
+        .use(imageLayout)
         .use(mindmapNodeViews.view)
         .use(mindmapTrailingParagraph)
         .use(mindmapKeys)
@@ -888,6 +904,7 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
         .use(tabOutPlugin)
         .use(compositionGuardPlugin)
         .use(tableTooltip(tableTooltipLabelsRef.current))
+        .use(imageTooltip(imageTooltipLabelsRef.current))
         .create()
 
       // StrictMode: if cleanup ran while we were awaiting, destroy immediately

@@ -13,6 +13,7 @@ import useTheme from '../../store/useTheme'
 import api from '../../api/client'
 import MindmapView from '../MindmapView'
 import { anchorFromRange, clearAnchors, placeAnchors } from '../../lib/inlineAnchors'
+import { createTiltWatcher, fitRotatedImage, fitTiltedFrame, isTilted } from '../../lib/imageLayout'
 
 // Single DOMPurify config shared between the top-level sanitize and the
 // transclusion sanitize. Previously the transclusion path used the default
@@ -164,6 +165,27 @@ export default function MarkdownViewer({
     setMindmaps(claimMindmapBlocks(root))
   }, [html])
 
+  // load 不會冒泡，所以在捕獲階段聽；嵌入頁面晚點才插進來的圖片也一起處理
+  useEffect(() => {
+    const root = containerRef.current
+    if (!root) return
+    const tilts = createTiltWatcher()
+    const onLoad = (e) => {
+      if (e.target.tagName !== 'IMG') return
+      fitRotatedImage(e.target)
+      const frame = e.target.closest('.jw-img')
+      if (frame && isTilted(frame)) {
+        fitTiltedFrame(frame)
+        tilts.watch(frame)
+      }
+    }
+    root.addEventListener('load', onLoad, true)
+    return () => {
+      root.removeEventListener('load', onLoad, true)
+      tilts.disconnect()
+    }
+  }, [])
+
   useEffect(() => {
     if (!lightboxSvg && !lightboxImg) return
     const onKey = (e) => {
@@ -295,7 +317,8 @@ export default function MarkdownViewer({
       ) {
         const src = e.target.getAttribute('src')
         if (src) {
-          setLightboxImg({ src, alt: e.target.getAttribute('alt') || '' })
+          const turned = e.target.closest('.jw-img')?.className.match(/\bjw-img--r(90|180|270)\b/)
+          setLightboxImg({ src, alt: e.target.getAttribute('alt') || '', rotate: turned ? turned[1] : null })
           return
         }
       }
@@ -592,7 +615,7 @@ export default function MarkdownViewer({
           <img
             src={lightboxImg.src}
             alt={lightboxImg.alt}
-            className="image-lightbox-image"
+            className={`image-lightbox-image${lightboxImg.rotate ? ` is-r${lightboxImg.rotate}` : ''}`}
             onClick={(e) => e.stopPropagation()}
           />
         </div>
