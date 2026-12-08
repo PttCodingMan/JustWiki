@@ -5,10 +5,15 @@ demo (scripts/build_static_demo.py), so both show the same content. Each tree
 is self-contained, so a team can move it or delete it as a whole.
 """
 import json
+import logging
+import shutil
 from pathlib import Path
 from typing import Callable
 
+logger = logging.getLogger(__name__)
+
 GUIDE_DIR = Path(__file__).parent / "seed" / "guide"
+GUIDE_MEDIA_DIR = GUIDE_DIR / "media"
 
 # Must match the UI languages in frontend/src/locales (tests/test_guide.py).
 # The roots are siblings in this order.
@@ -19,6 +24,7 @@ GUIDE_LANGUAGES = ("en", "zh-TW", "ja", "ko")
 # and link to each other as [[name]] or [[name|text]].
 GUIDE_PAGES = [
     ("index", None),
+    ("tour", "index"),
     ("install", "index"),
     ("quick-start", "index"),
     ("shortcuts", "quick-start"),
@@ -50,16 +56,49 @@ def read_guide_page(lang: str, name: str) -> tuple[str, str]:
     return first[2:].strip(), rest.strip() + "\n"
 
 
+async def insert_guide_media(db, admin_id) -> None:
+    """Copy the photos the guide shows into the media dir and add them to the media library.
+
+    Like the logo this is best effort: a photo that cannot be copied is left
+    out, so a read-only media volume does not stop the first launch.
+    """
+    from app.config import settings
+
+    media_dir = Path(settings.MEDIA_DIR).resolve()
+    for src in sorted(GUIDE_MEDIA_DIR.glob("*.jpg")):
+        dst = media_dir / src.name
+        try:
+            media_dir.mkdir(parents=True, exist_ok=True)
+            if not dst.exists():
+                shutil.copy2(src, dst)
+        except OSError:
+            logger.warning("Seeding guide photo %s failed", src.name, exc_info=True)
+            continue
+        # 回收桶清空後會重新種導覽，那時照片的 media 列可能還在
+        registered = await db.execute_fetchall(
+            "SELECT 1 FROM media WHERE filename = ?", (src.name,)
+        )
+        if registered:
+            continue
+        await db.execute(
+            """INSERT INTO media (filename, original_name, filepath, mime_type, size_bytes, uploaded_by)
+               VALUES (?, ?, ?, 'image/jpeg', ?, ?)""",
+            (src.name, src.name, str(dst), dst.stat().st_size, admin_id),
+        )
+
+
 async def insert_guide(db, admin_id, slug_for: Callable[[str, str], str], sort_order: int = 0) -> None:
     """Insert every language's guide tree as root pages from `sort_order` on.
 
     `slug_for(lang, name)` gives each page its slug. Each root is recorded as
     its language's guide home. Does not commit.
     """
+    from app.services.media_ref import parse_and_update_media_refs
     from app.services.page_slug import rewrite_page_slugs
     from app.services.search import rebuild_search_index
     from app.services.wikilink import parse_and_update_backlinks
 
+    await insert_guide_media(db, admin_id)
     homes: dict[str, str] = {}
     seeded = []
     for lang_index, lang in enumerate(GUIDE_LANGUAGES):
@@ -92,6 +131,7 @@ async def insert_guide(db, admin_id, slug_for: Callable[[str, str], str], sort_o
     # Second pass so links to pages inserted later still resolve.
     for page_id, content in seeded:
         await parse_and_update_backlinks(db, page_id, content)
+        await parse_and_update_media_refs(db, page_id, content)
 
     await db.execute(
         "INSERT OR REPLACE INTO site_settings (key, value) VALUES (?, ?)",

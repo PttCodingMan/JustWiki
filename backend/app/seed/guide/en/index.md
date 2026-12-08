@@ -1,182 +1,61 @@
-# JustWiki Guide
+# Left for You to Read
 
-![JustWiki](/api/media/logo.png)
+On her third day at work, the senior engineer who "knew everything" had already moved to another team.
 
-JustWiki is a **lightweight, self-hosted** wiki for teams. All of its data is *one SQLite file* plus a media folder, so a 1 vCPU / 512 MB machine or a Raspberry Pi runs it comfortably.
+No one remembered why the deploy script had to run twice, and no one could say where the old server's password was kept. Everyone just said, "Try the wiki. I think he wrote something up."
 
-Deployment checklist: ~~PostgreSQL~~ ~~Redis~~ ~~MinIO~~. One Docker container is enough.
+![Slanted light falls on the wall; the laptop on the desk is still on](/api/media/guide-story-old-page.jpg){.wrap-right width=44% tilt=3}
 
-This page uses every kind of formatting JustWiki supports, once each, and every section links to a page that covers it in detail. To see this page's Markdown, open **⋯ More actions** and choose **Copy Markdown**.
+She found a very old page. It rambled, and it kept every pitfall he had stepped in: which step would fail, what the screen looked like when it did, who to call first at three in the morning.
 
-## Why JustWiki
+At the very bottom there was one more line:
 
-| Compared with | What JustWiki does differently |
-|---------------|--------------------------------|
-| Outline | No PostgreSQL, Redis or MinIO, and no 4 CPU / 8 GB machine |
-| Wiki.js | No PostgreSQL: one container and about a sixth of the memory. Chinese and Japanese keywords inside unspaced sentences, and Korean words with particles attached, are found; Wiki.js v3's default search misses them |
-| BookStack | Pages nest as deep as you like instead of stopping at Book → Chapter → Page |
-| Notion, Obsidian | Self-hosted, your data stays on your machine, with full multi-user collaboration |
+> If you're reading this, I'm probably not here anymore.\
+> Don't worry. Whatever you're running into, I've run into too.
 
-## Text, lists and quotes
+![A steaming cup of coffee by the window](/api/media/guide-story-coffee.jpg){.wrap-left width=38% tilt=-4}
 
-Type `/` in the editor to insert headings, lists, tables and diagrams. What you see while typing is the final layout, and underneath it is still plain Markdown.
+She had never met him, yet that week she read every page he had written.
 
-Your first page takes three steps:
+She learned that he wrote late at night, that he ended every section with "Don't worry," and that on the page about the coffee machine in the break room he had slipped in a line: *For a hot americano, press twice. Once isn't strong enough.*
 
-1. Press `Ctrl+N` for a new page, optionally from a template such as Meeting Notes or ADR
-2. Type, or press `/` for the insert menu
-3. Press **Save**, and the page appears in the page tree on the left
+After that, she pressed twice every morning.
 
-A pre-launch checklist:
+---
 
-- [x] Replace `SECRET_KEY` and the admin password
-- [x] Put an HTTPS reverse proxy in front
-- [ ] Add the public URL to `ALLOWED_ORIGINS`
+![An office tower with its lights still on late at night](/api/media/guide-story-launch-night.jpg){.wrap-right width=36% tilt=-3}
 
-> Docs get read when they live in the wiki, link to each other and show up in search.
+The night the system went live, she went back to that page, added what she had learned at the bottom, and left a line of her own:
 
-Formatting and the rest of the editor: [[editor|The Editor]]
+> I've run into it too. Now I'm leaving it for the next person.
 
-## Links and embeds
+The next morning, the page had a new entry in its history.
 
-Two square brackets link to another page, like [[quick-start|Quick Start]]; the page you link to lists you under "Linked from" at its bottom. Ordinary URLs work too, such as [JustWiki on GitHub](https://github.com/PttCodingMan/JustWiki).
+He had fixed one of her typos, and under her line he had added:
 
-Put an exclamation mark before a link to embed the whole page. The table below is embedded from [[shortcuts|Keyboard Shortcuts]] and changes when that page does:
+![A cup of coffee on a windowsill in the morning mist](/api/media/guide-story-morning.jpg){.wrap-left width=42% tilt=4}
 
-![[shortcuts|Keyboard Shortcuts]]
+> Thank you for catching it.\
+> Next coffee's on me. The press-twice kind.
 
-Links, backlinks and @mentions: [[links|Links & Embeds]]
+She stared at that line for a long time, so long that the screen went dark.
 
-## Callouts
+She didn't reply. She just started checking the page history a little more often after that.
 
-:::info
-Everything is Markdown, and you can export it as Markdown, HTML or PDF whenever you like.
-:::
+---
 
-:::tip
-Links point at a page's short code, so renaming or moving a page never breaks them.
-:::
+This page, too, was left for you to read.
 
-:::warning
-Only you can see your draft. Until you save, everyone else still sees the old version.
-:::
+Often, what pulls you through when you're stuck is a few lines someone wrote here long ago.\
+What you write today will catch someone else, on a day you'll never see.
 
-:::danger
-Purging cannot be undone. Deleted pages go to the trash first, so you can clear them out once you are sure.
-:::
-
-## Code
-
-Add a language name after the three backticks for syntax highlighting:
-
-```bash
-docker run -d --name justwiki -p 3000:8000 -v ./data:/app/data \
-  -e SECRET_KEY="<random string>" -e ADMIN_PASS="<strong password>" \
-  ghcr.io/pttcodingman/justwiki:latest
-```
-
-## Math
-
-The reading time at the top of a page is estimated like this, where $w$ is the number of English words and $c$ the number of CJK characters. The result is in minutes, never less than one.
-
-$$
-t = \max\left(1,\ \operatorname{round}\left(\frac{w}{230} + \frac{c}{450}\right)\right)
-$$
-
-## Diagrams
-
-What happens when you save a page:
-
-```mermaid
-graph LR
-    A[Save the page] --> B[Add a version to its history]
-    A --> C[Update the search index]
-    A --> D[Parse the page's links]
-    D --> E[Backlinks and graph view]
-    A --> F[Notify watchers]
-```
-
-Callouts, code, math, Mermaid and Draw.io: [[rich-content|Rich Content]]; diagram types and layouts: [[mermaid|Mermaid Diagrams]]
-
-## Mindmaps
-
-Write a Markdown outline in a `mindmap` block and it is drawn as a mindmap:
-
-```mindmap both
-# A good doc
-## Clear
-### One topic per page
-### Titles that say the point
-## Connected
-### Link to related pages
-### Embed shared sections
-## Findable
-### Add tags
-### Put it in the right branch
-## Current
-### Schedule a periodic review
-### Trash it when it goes stale
-```
-
-## Timelines
-
-Change the layout name and the same kind of outline becomes a timeline:
-
-```mindmap timeline
-# Your first week
-## Day 1: Deploy
-### docker compose up -d
-## Day 2: Move in
-### Import Obsidian and HackMD notes
-## Day 3: Accounts
-### Sign in with Google
-### Set up group permissions
-## Day 4: Organize
-### Build the page tree and templates
-## Day 5: Connect AI
-### Let Claude read and write the wiki over MCP
-```
-
-## Fishbones
-
-Sort out the causes of a problem:
-
-```mindmap fishbone
-# Can't find that page
-## Title
-### Too vague
-### Only an acronym
-## Structure
-### In the wrong branch
-### Nothing links to it
-## Access
-### No read permission
-## Freshness
-### Long out of date
-```
-
-## Org charts
-
-The page tree nests as deep as you like. A common layout is broad areas at the top with topics underneath:
-
-```mindmap org
-# Team wiki
-## Product
-### Specs
-### Decision records
-## Engineering
-### Architecture
-### Runbooks
-## Operations
-### Support FAQ
-```
-
-All nine layouts and the full syntax: [[mindmap|Mindmaps]]; the page tree, tags and templates: [[organize|Organizing Pages]]
+**JustWiki**
 
 ## Where to next
 
 **Getting started**
 
+- [[tour|JustWiki Guide]]: one page that uses every kind of formatting once
 - [[install|Installation]]: Docker Compose, docker run, upgrades and backups
 
 **Writing**
