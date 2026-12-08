@@ -689,8 +689,7 @@
     "widthAuto": "Original",
     "width": "Width",
     "rotate": "Rotate 90° clockwise",
-    "tiltLeft": "Tilt left 1°",
-    "tiltRight": "Tilt right 1°",
+    "tilt": "Tilt angle",
     "tiltReset": "Straighten"
   },
   "mediaPicker": {

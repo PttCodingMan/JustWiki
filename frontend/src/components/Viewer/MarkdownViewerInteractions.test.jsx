@@ -198,6 +198,35 @@ describe('MarkdownViewer interactions', () => {
       expect(frame.style.getPropertyValue('--jw-img-ratio')).toBe('2')
     })
 
+    it('gives a steeply tilted image room and an outline for text to follow, and keeps it fitted on resize', () => {
+      const observed = []
+      const instances = []
+      vi.stubGlobal('ResizeObserver', class {
+        constructor(cb) { this.cb = cb; instances.push(this) }
+        observe(el) { observed.push(el) }
+        unobserve() {}
+        disconnect() {}
+      })
+      try {
+        const { container } = renderViewer({ content: '![Cat](/media/cat.png){.wrap-left width=40% tilt=30} text' })
+        const frame = container.querySelector('.markdown-viewer .jw-img')
+        Object.defineProperty(frame, 'offsetWidth', { value: 200, configurable: true })
+        Object.defineProperty(frame, 'offsetHeight', { value: 100, configurable: true })
+        Object.defineProperty(frame.parentElement, 'clientWidth', { value: 700 })
+        fireEvent.load(frame.querySelector('img'))
+        expect(frame.style.getPropertyValue('--jw-img-dx')).toBe('11.6px')
+        expect(frame.style.getPropertyValue('--jw-img-shape')).toMatch(/^polygon\(/)
+        expect(observed).toContain(frame)
+
+        Object.defineProperty(frame, 'offsetWidth', { value: 100, configurable: true })
+        Object.defineProperty(frame, 'offsetHeight', { value: 50, configurable: true })
+        act(() => instances[0].cb([{ target: frame }]))
+        expect(frame.style.getPropertyValue('--jw-img-dx')).toBe('5.8px')
+      } finally {
+        vi.unstubAllGlobals()
+      }
+    })
+
     it('shows a turned image upright-as-turned in the lightbox, without the tilt', () => {
       const { container } = renderViewer({ content: '![Cat](/media/cat.png){rotate=90 tilt=-4}' })
       fireEvent.click(container.querySelector('.markdown-viewer img'))

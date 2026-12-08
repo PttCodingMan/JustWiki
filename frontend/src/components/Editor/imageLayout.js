@@ -12,6 +12,8 @@ import {
   layoutFromElement,
   normalizeLayout,
   fitRotatedImage,
+  fitTiltedFrame,
+  createTiltWatcher,
 } from '../../lib/imageLayout'
 
 const LAYOUT_KEYS = Object.keys(EMPTY_LAYOUT)
@@ -134,6 +136,7 @@ const imageLayoutView = $view(imageWithLayout.node, () => (initialNode) => {
   box.appendChild(img)
   dom.appendChild(box)
   img.addEventListener('load', () => fitRotatedImage(img))
+  const tilts = createTiltWatcher()
 
   const render = () => {
     const layout = layoutOf(node)
@@ -146,6 +149,10 @@ const imageLayoutView = $view(imageWithLayout.node, () => (initialNode) => {
     if (title) img.setAttribute('title', title)
     else img.removeAttribute('title')
     if (img.complete) fitRotatedImage(img)
+    // 上面整組重寫了 style，傾斜的外框量過的尺寸也一起被清掉，要重量
+    fitTiltedFrame(dom)
+    if (layout.tilt) tilts.watch(dom)
+    else tilts.unwatch(dom)
   }
   render()
 
@@ -166,6 +173,9 @@ const imageLayoutView = $view(imageWithLayout.node, () => (initialNode) => {
       dom.classList.remove('ProseMirror-selectednode')
     },
     ignoreMutation: () => true,
+    destroy() {
+      tilts.disconnect()
+    },
   }
 })
 

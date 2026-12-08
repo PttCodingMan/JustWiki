@@ -680,8 +680,7 @@
     "widthAuto": "元の幅",
     "width": "幅",
     "rotate": "時計回りに 90° 回転",
-    "tiltLeft": "左に 1° 傾ける",
-    "tiltRight": "右に 1° 傾ける",
+    "tilt": "傾きの角度",
     "tiltReset": "まっすぐに戻す"
   },
   "mediaPicker": {

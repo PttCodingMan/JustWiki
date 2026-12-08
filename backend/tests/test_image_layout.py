@@ -14,7 +14,7 @@ def test_split_layout_suffix_reads_whitelisted_attributes():
 
 
 def test_split_layout_suffix_drops_values_outside_the_whitelist():
-    layout, rest = split_layout_suffix("{.wrap-right width=5% rotate=45 tilt=9 color=red}")
+    layout, rest = split_layout_suffix("{.wrap-right width=5% rotate=45 tilt=46 color=red}")
     assert layout == {"wrap": "right", "width": 0, "rotate": 0, "tilt": 0}
     assert rest == ""
 
@@ -48,6 +48,7 @@ async def test_export_wraps_laid_out_images_like_the_viewer(auth_client):
     assert "{.wrap-right" not in body
     # 匯出檔沒有前端程式，轉 90° 的外框要靠匯出檔自己帶的小段腳本量尺寸
     assert "--jw-img-ratio" in body
+    assert "--jw-img-shape" in body
     assert ".jw-img--wrap-right" in body
 
 
@@ -55,3 +56,9 @@ async def test_export_wraps_laid_out_images_like_the_viewer(auth_client):
 async def test_export_leaves_plain_images_unchanged(auth_client):
     body = await _export(auth_client, "![Cat](/x.png) {see note}")
     assert '<p><img src="/x.png" alt="Cat" /> {see note}</p>' in body
+
+
+def test_split_layout_suffix_accepts_tilts_up_to_45_degrees():
+    assert split_layout_suffix("{tilt=30}")[0]["tilt"] == 30
+    assert split_layout_suffix("{tilt=-45}")[0]["tilt"] == -45
+    assert split_layout_suffix("{tilt=45.5}")[0]["tilt"] == 0

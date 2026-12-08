@@ -7,7 +7,7 @@ export const WRAPS = ['left', 'center', 'right']
 export const WIDTHS = [25, 50, 75, 100]
 export const ROTATIONS = [0, 90, 180, 270]
 export const MIN_WIDTH = 10
-export const MAX_TILT = 6
+export const MAX_TILT = 45
 
 const WRAP_CLASS = { left: 'wrap-left', right: 'wrap-right', center: 'center' }
 const CLASS_WRAP = Object.fromEntries(Object.entries(WRAP_CLASS).map(([wrap, cls]) => [cls, wrap]))
@@ -32,7 +32,7 @@ function applyItem(layout, item) {
     const n = /^\d{1,3}$/.test(value) ? Number(value) : NaN
     if (ROTATIONS.includes(n)) layout.rotate = n
   } else if (key === 'tilt') {
-    const n = /^[+-]?\d$/.test(value) ? Number(value) : NaN
+    const n = /^[+-]?\d{1,2}$/.test(value) ? Number(value) : NaN
     if (Math.abs(n) <= MAX_TILT) layout.tilt = n
   }
 }
@@ -112,4 +112,91 @@ export function fitRotatedImage(img) {
   wrapper.style.setProperty('--jw-img-ratio', String(img.naturalWidth / img.naturalHeight))
   wrapper.style.setProperty('--jw-img-h', `${img.naturalHeight}px`)
   wrapper.classList.add('is-fitted')
+}
+
+const round1 = (n) => Math.round(n * 10) / 10
+
+/**
+ * 外框（寬 w、高 h）繞中心轉 deg 度後的排版資料：比原框多出的上下左右邊距 dx、dy，
+ * 欄寬 maxWidth 放不下外接框時的縮放比例，以及轉完四個角相對於原框左上角的座標（給文字繞排的輪廓）。
+ */
+export function tiltedFrameGeometry(w, h, deg, maxWidth = Infinity) {
+  const rad = (deg * Math.PI) / 180
+  const cos = Math.cos(rad)
+  const sin = Math.sin(rad)
+  const boxW = w * Math.abs(cos) + h * Math.abs(sin)
+  const boxH = w * Math.abs(sin) + h * Math.abs(cos)
+  const scale = boxW > maxWidth ? maxWidth / boxW : 1
+  const corners = [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]]
+  return {
+    scale,
+    dx: (boxW * scale - w) / 2,
+    dy: (boxH * scale - h) / 2,
+    points: corners.map(([x, y]) => [w / 2 + scale * (x * cos - y * sin), h / 2 + scale * (x * sin + y * cos)]),
+  }
+}
+
+const TILT_PROPS = ['--jw-img-dx', '--jw-img-dy', '--jw-img-scale', '--jw-img-shape']
+
+export function isTilted(frame) {
+  return Boolean(parseFloat(frame.style.getPropertyValue('--jw-img-tilt')))
+}
+
+// 傾斜只是視覺上的旋轉，排版還是原本的矩形；大角度時要量出實際尺寸，把外接框與斜邊輪廓交給 CSS
+export function fitTiltedFrame(frame) {
+  const deg = parseFloat(frame.style.getPropertyValue('--jw-img-tilt'))
+  if (!deg) {
+    for (const prop of TILT_PROPS) frame.style.removeProperty(prop)
+    return
+  }
+  const w = frame.offsetWidth
+  const h = frame.offsetHeight
+  if (!w || !h) return
+  const g = tiltedFrameGeometry(w, h, deg, frame.parentElement?.clientWidth || Infinity)
+  frame.style.setProperty('--jw-img-dx', `${round1(g.dx)}px`)
+  frame.style.setProperty('--jw-img-dy', `${round1(g.dy)}px`)
+  frame.style.setProperty('--jw-img-scale', String(Math.round(g.scale * 1000) / 1000))
+  const points = g.points.map(([x, y]) => `${round1(x)}px ${round1(y)}px`).join(', ')
+  frame.style.setProperty('--jw-img-shape', `polygon(${points})`)
+}
+
+/**
+ * 盯著傾斜外框與它所在的段落：圖片載入、欄寬改變時外框尺寸會變，要重新量。
+ * 只在真的有傾斜圖片時才建立 ResizeObserver。
+ */
+export function createTiltWatcher() {
+  let observer = null
+  const columns = new WeakSet()
+  // 編輯器的 nodeView 建立時還沒掛進文件，段落要等第一次量到外框時才知道
+  const watchColumn = (frame) => {
+    const column = frame.parentElement
+    if (column && !columns.has(column)) {
+      columns.add(column)
+      observer.observe(column)
+    }
+  }
+  const refit = (entries) => {
+    for (const { target } of entries) {
+      if (target.classList.contains('jw-img')) {
+        fitTiltedFrame(target)
+        watchColumn(target)
+      } else {
+        for (const frame of target.querySelectorAll(':scope > .jw-img')) if (isTilted(frame)) fitTiltedFrame(frame)
+      }
+    }
+  }
+  return {
+    watch(frame) {
+      observer ??= new ResizeObserver(refit)
+      observer.observe(frame)
+      watchColumn(frame)
+    },
+    unwatch(frame) {
+      observer?.unobserve(frame)
+    },
+    disconnect() {
+      observer?.disconnect()
+      observer = null
+    },
+  }
 }

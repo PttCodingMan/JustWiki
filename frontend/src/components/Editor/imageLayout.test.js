@@ -1,8 +1,11 @@
 // 圖片排版屬性在編輯器裡的 markdown 讀寫、複製貼上與畫面呈現，跑在真的 headless Milkdown 上
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { DOMParser as PMDOMParser, DOMSerializer } from '@milkdown/kit/prose/model'
-import { imageLayout } from './imageLayout'
+import { imageLayout, setImageLayout } from './imageLayout'
 import { makeEditor, findNodes } from './__tests__/milkdownTestUtils'
+
+// jsdom 沒有 ResizeObserver；傾斜的外框在瀏覽器裡要靠它重新量尺寸
+globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} }
 
 const LAYOUT_MD = 'Before ![Cat](/api/media/cat.png){.wrap-left width=40% rotate=90 tilt=-3} after'
 
@@ -52,5 +55,26 @@ describe('image layout in the editor', () => {
     const pasted = PMDOMParser.fromSchema(env.schema).parse(dom)
     expect(findNodes(pasted, 'image')[0].node.attrs).toEqual(image.attrs)
     await env.destroy()
+  })
+
+  it('keeps a tilted frame fitted while it is tilted and lets go once it is straight', async () => {
+    const observed = new Set()
+    vi.stubGlobal('ResizeObserver', class {
+      observe(el) { observed.add(el) }
+      unobserve(el) { observed.delete(el) }
+      disconnect() { observed.clear() }
+    })
+    try {
+      const env = await makeEditor('![Cat](/a.png){.wrap-left width=40% tilt=30}', [imageLayout])
+      const frame = env.root.querySelector('.jw-img')
+      expect(observed.has(frame)).toBe(true)
+      frame.style.setProperty('--jw-img-dx', '11.6px')
+      setImageLayout(env.view, findNodes(env.view.state.doc, 'image')[0].pos, { tilt: 0 })
+      expect(observed.has(frame)).toBe(false)
+      expect(frame.style.getPropertyValue('--jw-img-dx')).toBe('')
+      await env.destroy()
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })

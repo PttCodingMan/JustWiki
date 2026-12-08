@@ -15,8 +15,7 @@ const ICONS = {
   center: svg('<path d="M3 4h14"/><rect x="6.5" y="7" width="7" height="6" rx=".5"/><path d="M3 16h14"/>'),
   right: svg('<rect x="10" y="4" width="7" height="7" rx=".5"/><path d="M3 5h4M3 8h4M3 11h4M3 15h14"/>'),
   rotate: svg('<path d="M15.5 9.5a5.5 5.5 0 1 1-1.8-4.1"/><path d="M14.2 2.8v3h-3"/>'),
-  tiltLeft: svg('<path d="M3 17h14" opacity=".55"/><rect x="6" y="3.5" width="8" height="10" rx=".5" transform="rotate(-14 10 13.5)"/>'),
-  tiltRight: svg('<path d="M3 17h14" opacity=".55"/><rect x="6" y="3.5" width="8" height="10" rx=".5" transform="rotate(14 10 13.5)"/>'),
+  tilt: svg('<path d="M3 17h14" opacity=".55"/><rect x="6" y="3.5" width="8" height="10" rx=".5" transform="rotate(14 10 13.5)"/>'),
 }
 
 const formatTilt = (tilt) => `${tilt < 0 ? '−' : ''}${Math.abs(tilt)}°`
@@ -34,8 +33,10 @@ class ImageTooltip {
     this.el.setAttribute('role', 'toolbar')
     this.el.setAttribute('aria-label', labels.toolbar)
     this.el.style.display = 'none'
-    // 按鈕的 mousedown 會把焦點與選取從圖片上拿走
-    this.el.addEventListener('mousedown', (e) => e.preventDefault())
+    // 按鈕的 mousedown 會把焦點與選取從圖片上拿走；拉桿例外，不然拖不動
+    this.el.addEventListener('mousedown', (e) => {
+      if (e.target !== this.tiltSlider) e.preventDefault()
+    })
 
     const group = () => {
       const g = document.createElement('div')
@@ -94,9 +95,20 @@ class ImageTooltip {
       html: ICONS.rotate,
       run: (layout) => ({ rotate: ROTATIONS[(ROTATIONS.indexOf(layout.rotate) + 1) % ROTATIONS.length] }),
     })
-    this.tiltLeft = add(turns, { label: labels.tiltLeft, html: ICONS.tiltLeft, run: (l) => ({ tilt: l.tilt - 1 }) })
+    const tiltIcon = document.createElement('span')
+    tiltIcon.className = 'image-tooltip-icon'
+    tiltIcon.innerHTML = ICONS.tilt
+    turns.appendChild(tiltIcon)
+    this.tiltSlider = document.createElement('input')
+    Object.assign(this.tiltSlider, { type: 'range', min: String(-MAX_TILT), max: String(MAX_TILT), step: '1', className: 'image-tooltip-slider' })
+    this.tiltSlider.title = labels.tilt
+    this.tiltSlider.setAttribute('aria-label', labels.tilt)
+    this.tiltSlider.addEventListener('input', () => {
+      const tilt = Number(this.tiltSlider.value)
+      this.apply(() => ({ tilt }))
+    })
+    turns.appendChild(this.tiltSlider)
     this.tiltValue = add(turns, { label: labels.tiltReset, text: '', className: 'image-tooltip-tilt', run: () => ({ tilt: 0 }) })
-    this.tiltRight = add(turns, { label: labels.tiltRight, html: ICONS.tiltRight, run: (l) => ({ tilt: l.tilt + 1 }) })
 
     document.body.appendChild(this.el)
     this.onScrollOrResize = () => {
@@ -132,10 +144,10 @@ class ImageTooltip {
       btn.setAttribute('aria-pressed', String(layout.width === width))
       btn.disabled = wrapped && width === 0
     }
+    this.tiltSlider.value = String(layout.tilt)
+    this.tiltSlider.setAttribute('aria-valuetext', formatTilt(layout.tilt))
     this.tiltValue.textContent = formatTilt(layout.tilt)
     this.tiltValue.disabled = layout.tilt === 0
-    this.tiltLeft.disabled = layout.tilt <= -MAX_TILT
-    this.tiltRight.disabled = layout.tilt >= MAX_TILT
   }
 
   reposition() {

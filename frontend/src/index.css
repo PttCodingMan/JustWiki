@@ -1244,8 +1244,26 @@ code, samp, pre,
   outline-offset: 1px;
 }
 .image-tooltip-tilt { min-width: 2.75rem; }
+.image-tooltip-icon {
+  display: inline-flex;
+  padding-left: 4px;
+  color: var(--color-text-secondary);
+}
+.image-tooltip-slider {
+  width: 112px;
+  height: 30px;
+  margin: 0 4px;
+  accent-color: var(--color-primary);
+  cursor: pointer;
+}
+.image-tooltip-slider:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
 @media (pointer: coarse) {
   .image-tooltip-btn { min-width: 44px; height: 44px; }
+  .image-tooltip-slider { height: 44px; flex: 1; min-width: 120px; }
 }
 @media (max-width: 639px) {
   /* 一排放不下時，每組各占一排，分隔線改成橫的 */
@@ -1657,12 +1675,14 @@ mark {
   box-sizing: border-box;
   width: var(--jw-img-width, fit-content);
   max-width: 100%;
-  margin: 1.25rem 0;
+  /* --jw-img-dx/dy/scale/shape 由 lib/imageLayout.js 量出：傾斜後的外接框與斜邊輪廓 */
+  margin: calc(1.25rem + var(--jw-img-dy, 0px)) 0 calc(1.25rem + var(--jw-img-dy, 0px)) var(--jw-img-dx, 0px);
   padding: 0.5rem;
   background: var(--color-surface);
   border-radius: 2px;
   box-shadow: var(--shadow-md);
   rotate: var(--jw-img-tilt, 0deg);
+  scale: var(--jw-img-scale, 1);
 }
 :is(.markdown-viewer, .milkdown .editor) .jw-img-box {
   display: block;
@@ -1682,12 +1702,17 @@ mark {
 :is(.markdown-viewer, .milkdown .editor) .jw-img--wrap-left {
   float: left;
   width: var(--jw-img-width, 50%);
-  margin: 0.3rem 1.75rem 1rem 0;
+  margin: calc(0.3rem + var(--jw-img-dy, 0px)) calc(1.75rem + var(--jw-img-dx, 0px)) calc(1rem + var(--jw-img-dy, 0px)) var(--jw-img-dx, 0px);
 }
 :is(.markdown-viewer, .milkdown .editor) .jw-img--wrap-right {
   float: right;
   width: var(--jw-img-width, 50%);
-  margin: 0.3rem 0 1rem 1.75rem;
+  margin: calc(0.3rem + var(--jw-img-dy, 0px)) var(--jw-img-dx, 0px) calc(1rem + var(--jw-img-dy, 0px)) calc(1.75rem + var(--jw-img-dx, 0px));
+}
+/* 斜放的相片讓文字沿著斜邊走，不是繞著外接矩形 */
+:is(.markdown-viewer, .milkdown .editor) :is(.jw-img--wrap-left, .jw-img--wrap-right) {
+  shape-outside: var(--jw-img-shape) border-box;
+  shape-margin: 1.5rem;
 }
 :is(.markdown-viewer, .milkdown .editor) .jw-img--r180 img { rotate: 180deg; }
 :is(.markdown-viewer, .milkdown .editor) .jw-img--r90:not(.is-fitted) img { rotate: 90deg; }
@@ -1726,12 +1751,17 @@ mark {
   clear: both;
 }
 @media (max-width: 639px) {
+  :is(.markdown-viewer, .milkdown .editor) .jw-img {
+    rotate: none;
+    scale: none;
+    margin-block: 1.25rem;
+    shape-outside: none;
+  }
+  :is(.markdown-viewer, .milkdown .editor) .jw-img:not(.jw-img--center) { margin-inline: 0; }
   :is(.markdown-viewer, .milkdown .editor) .jw-img:is(.jw-img--wrap-left, .jw-img--wrap-right) {
     float: none;
     width: 100%;
-    margin: 1.25rem 0;
   }
-  :is(.markdown-viewer, .milkdown .editor) .jw-img { rotate: none; }
 }
 .markdown-viewer a {
   color: var(--color-primary);

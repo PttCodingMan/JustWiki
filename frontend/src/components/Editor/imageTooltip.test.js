@@ -4,6 +4,9 @@ import { imageLayout } from './imageLayout'
 import { imageTooltip } from './imageTooltip'
 import { makeEditor, findNodes } from './__tests__/milkdownTestUtils'
 
+// jsdom 沒有 ResizeObserver；傾斜的外框在瀏覽器裡要靠它重新量尺寸
+globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} }
+
 const LABELS = {
   toolbar: 'Image layout',
   inline: 'In line',
@@ -13,8 +16,7 @@ const LABELS = {
   widthAuto: 'Original width',
   width: 'Width',
   rotate: 'Rotate 90° clockwise',
-  tiltLeft: 'Tilt left',
-  tiltRight: 'Tilt right',
+  tilt: 'Tilt',
   tiltReset: 'Straighten',
 }
 
@@ -90,18 +92,36 @@ describe('image tooltip', () => {
     expect(markdown()).toBe('Text ![Cat](/a.png) more')
   })
 
-  it('tilts one degree per step within six degrees and straightens again', async () => {
+  it('tilts with a slider up to 45 degrees either way and straightens again', async () => {
     await editorWithImage('![Cat](/a.png){tilt=5}')
     selectImage()
-    button('Tilt right').click()
-    expect(markdown()).toBe('![Cat](/a.png){tilt=6}')
-    expect(button('Tilt right').disabled).toBe(true)
-    expect(tooltip().querySelector('.image-tooltip-tilt').textContent).toBe('6°')
+    const slider = tooltip().querySelector('input[type="range"][aria-label="Tilt"]')
+    expect(slider.min).toBe('-45')
+    expect(slider.max).toBe('45')
+    expect(slider.value).toBe('5')
+    slider.value = '30'
+    slider.dispatchEvent(new Event('input', { bubbles: true }))
+    expect(markdown()).toBe('![Cat](/a.png){tilt=30}')
+    expect(tooltip().querySelector('.image-tooltip-tilt').textContent).toBe('30°')
+    slider.value = '-12'
+    slider.dispatchEvent(new Event('input', { bubbles: true }))
+    expect(tooltip().querySelector('.image-tooltip-tilt').textContent).toBe('\u221212°')
     button('Straighten').click()
     expect(markdown()).toBe('![Cat](/a.png)')
-    button('Tilt left').click()
-    expect(markdown()).toBe('![Cat](/a.png){tilt=-1}')
-    expect(tooltip().querySelector('.image-tooltip-tilt').textContent).toBe('−1°')
+    expect(slider.value).toBe('0')
+    expect(button('Straighten').disabled).toBe(true)
+  })
+
+  it('lets the slider take the pointer while other controls keep the editor selection', async () => {
+    await editorWithImage()
+    selectImage()
+    const press = (el) => {
+      const event = new MouseEvent('mousedown', { bubbles: true, cancelable: true })
+      el.dispatchEvent(event)
+      return event.defaultPrevented
+    }
+    expect(press(tooltip().querySelector('input[type="range"]'))).toBe(false)
+    expect(press(button('Wrap left'))).toBe(true)
   })
 
   it('keeps the image selected after a change so edits can continue', async () => {

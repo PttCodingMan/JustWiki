@@ -680,8 +680,7 @@
     "widthAuto": "원래 너비",
     "width": "너비",
     "rotate": "시계 방향으로 90° 회전",
-    "tiltLeft": "왼쪽으로 1° 기울이기",
-    "tiltRight": "오른쪽으로 1° 기울이기",
+    "tilt": "기울기 각도",
     "tiltReset": "똑바로 펴기"
   },
   "mediaPicker": {

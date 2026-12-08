@@ -13,7 +13,7 @@ import useTheme from '../../store/useTheme'
 import api from '../../api/client'
 import MindmapView from '../MindmapView'
 import { anchorFromRange, clearAnchors, placeAnchors } from '../../lib/inlineAnchors'
-import { fitRotatedImage } from '../../lib/imageLayout'
+import { createTiltWatcher, fitRotatedImage, fitTiltedFrame, isTilted } from '../../lib/imageLayout'
 
 // Single DOMPurify config shared between the top-level sanitize and the
 // transclusion sanitize. Previously the transclusion path used the default
@@ -169,11 +169,21 @@ export default function MarkdownViewer({
   useEffect(() => {
     const root = containerRef.current
     if (!root) return
+    const tilts = createTiltWatcher()
     const onLoad = (e) => {
-      if (e.target.tagName === 'IMG') fitRotatedImage(e.target)
+      if (e.target.tagName !== 'IMG') return
+      fitRotatedImage(e.target)
+      const frame = e.target.closest('.jw-img')
+      if (frame && isTilted(frame)) {
+        fitTiltedFrame(frame)
+        tilts.watch(frame)
+      }
     }
     root.addEventListener('load', onLoad, true)
-    return () => root.removeEventListener('load', onLoad, true)
+    return () => {
+      root.removeEventListener('load', onLoad, true)
+      tilts.disconnect()
+    }
   }, [])
 
   useEffect(() => {

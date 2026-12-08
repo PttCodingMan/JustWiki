@@ -110,12 +110,13 @@ HTML_TEMPLATE = """<!DOCTYPE html>
   .callout-tip {{ border-color: #a7f3d0; background: #f0fdf8; }}
   .callout-danger {{ border-color: #fecaca; background: #fff5f5; }}
   .meta {{ color: #94a3b8; font-size: 0.85em; margin-bottom: 2em; }}
-  .jw-img {{ display: block; box-sizing: border-box; width: var(--jw-img-width, fit-content); max-width: 100%; margin: 0.75em 0; transform: rotate(var(--jw-img-tilt, 0deg)); }}
+  .jw-img {{ display: block; box-sizing: border-box; width: var(--jw-img-width, fit-content); max-width: 100%; margin: calc(0.75em + var(--jw-img-dy, 0px)) 0 calc(0.75em + var(--jw-img-dy, 0px)) var(--jw-img-dx, 0px); rotate: var(--jw-img-tilt, 0deg); scale: var(--jw-img-scale, 1); }}
   .jw-img-box {{ display: block; position: relative; }}
   .jw-img img {{ display: block; width: 100%; margin: 0; }}
   .jw-img--center {{ margin-inline: auto; }}
-  .jw-img--wrap-left {{ float: left; width: var(--jw-img-width, 50%); margin: 0.35em 1.75em 1em 0; }}
-  .jw-img--wrap-right {{ float: right; width: var(--jw-img-width, 50%); margin: 0.35em 0 1em 1.75em; }}
+  .jw-img--wrap-left {{ float: left; width: var(--jw-img-width, 50%); margin: calc(0.35em + var(--jw-img-dy, 0px)) calc(1.75em + var(--jw-img-dx, 0px)) calc(1em + var(--jw-img-dy, 0px)) var(--jw-img-dx, 0px); }}
+  .jw-img--wrap-right {{ float: right; width: var(--jw-img-width, 50%); margin: calc(0.35em + var(--jw-img-dy, 0px)) var(--jw-img-dx, 0px) calc(1em + var(--jw-img-dy, 0px)) calc(1.75em + var(--jw-img-dx, 0px)); }}
+  .jw-img--wrap-left, .jw-img--wrap-right {{ shape-outside: var(--jw-img-shape) border-box; shape-margin: 1.5em; }}
   .jw-img--r180 img {{ transform: rotate(180deg); }}
   .jw-img--r90:not(.is-fitted) img {{ transform: rotate(90deg); }}
   .jw-img--r270:not(.is-fitted) img {{ transform: rotate(-90deg); }}
@@ -125,8 +126,9 @@ HTML_TEMPLATE = """<!DOCTYPE html>
   .jw-img--r270.is-fitted img {{ transform: translate(-50%, -50%) rotate(-90deg); }}
   h1, h2, h3, h4, h5, h6, hr, pre, table, .callout {{ clear: both; }}
   @media (max-width: 640px) {{
-    .jw-img--wrap-left, .jw-img--wrap-right {{ float: none; width: auto; margin: 0.75em 0; }}
-    .jw-img {{ transform: none; }}
+    .jw-img {{ rotate: none; scale: none; margin: 0.75em 0; shape-outside: none; }}
+    .jw-img--center {{ margin-inline: auto; }}
+    .jw-img--wrap-left, .jw-img--wrap-right {{ float: none; width: 100%; }}
   }}
 </style>
 </head>
@@ -135,17 +137,35 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 <div class="meta">Exported from JustWiki &middot; /{slug}</div>
 {content}
 <script>
-// 轉 90°／270° 的外框要用圖片原始比例排版，CSS 拿不到，載入後量一次（同 frontend/src/lib/imageLayout.js）
-document.querySelectorAll('.jw-img--r90 img, .jw-img--r270 img').forEach(function (img) {{
-  function fit() {{
-    if (!img.naturalWidth) return;
-    var box = img.closest('.jw-img');
-    box.style.setProperty('--jw-img-ratio', String(img.naturalWidth / img.naturalHeight));
-    box.style.setProperty('--jw-img-h', img.naturalHeight + 'px');
-    box.classList.add('is-fitted');
-  }}
+// 轉 90°／270° 與傾斜的外框都要量過尺寸才排得對，CSS 拿不到；算法同 frontend/src/lib/imageLayout.js
+function jwFitTurn(img) {{
+  var box = img.closest('.jw-img--r90, .jw-img--r270');
+  if (!box || !img.naturalWidth) return;
+  box.style.setProperty('--jw-img-ratio', String(img.naturalWidth / img.naturalHeight));
+  box.style.setProperty('--jw-img-h', img.naturalHeight + 'px');
+  box.classList.add('is-fitted');
+}}
+function jwFitTilt(box) {{
+  var deg = parseFloat(box.style.getPropertyValue('--jw-img-tilt'));
+  var w = box.offsetWidth, h = box.offsetHeight;
+  if (!deg || !w || !h) return;
+  var r = deg * Math.PI / 180, c = Math.cos(r), s = Math.sin(r);
+  var bw = w * Math.abs(c) + h * Math.abs(s), bh = w * Math.abs(s) + h * Math.abs(c);
+  var k = Math.min(1, box.parentElement.clientWidth / bw);
+  var pts = [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]].map(function (p) {{
+    return (w / 2 + k * (p[0] * c - p[1] * s)).toFixed(1) + 'px ' + (h / 2 + k * (p[0] * s + p[1] * c)).toFixed(1) + 'px';
+  }});
+  box.style.setProperty('--jw-img-dx', ((bw * k - w) / 2).toFixed(1) + 'px');
+  box.style.setProperty('--jw-img-dy', ((bh * k - h) / 2).toFixed(1) + 'px');
+  box.style.setProperty('--jw-img-scale', k.toFixed(3));
+  box.style.setProperty('--jw-img-shape', 'polygon(' + pts.join(', ') + ')');
+}}
+function jwFitAll() {{ document.querySelectorAll('.jw-img').forEach(jwFitTilt); }}
+document.querySelectorAll('.jw-img img').forEach(function (img) {{
+  function fit() {{ jwFitTurn(img); jwFitTilt(img.closest('.jw-img')); }}
   if (img.complete) fit(); else img.addEventListener('load', fit);
 }});
+window.addEventListener('resize', jwFitAll);
 </script>
 </body>
 </html>"""

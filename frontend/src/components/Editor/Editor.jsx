@@ -556,8 +556,7 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
       widthAuto: t('imageTooltip.widthAuto'),
       width: t('imageTooltip.width'),
       rotate: t('imageTooltip.rotate'),
-      tiltLeft: t('imageTooltip.tiltLeft'),
-      tiltRight: t('imageTooltip.tiltRight'),
+      tilt: t('imageTooltip.tilt'),
       tiltReset: t('imageTooltip.tiltReset'),
     }
   }, [t])

@@ -10,14 +10,14 @@ WRAP_CLASS = {"left": "wrap-left", "right": "wrap-right", "center": "center"}
 _CLASS_WRAP = {cls: wrap for wrap, cls in WRAP_CLASS.items()}
 ROTATIONS = (0, 90, 180, 270)
 MIN_WIDTH = 10
-MAX_TILT = 6
+MAX_TILT = 45
 
 # 只認每一項都長得像屬性的大括號，值只允許英數與 % + - .，引號或分號到不了輸出
 _SUFFIX_RE = re.compile(r"\{([^{}\n]{1,200})\}")
 _ITEM_RE = re.compile(r"(?:\.[a-z][a-z0-9-]*|[a-z]+=[A-Za-z0-9%+.-]+)")
 _WIDTH_RE = re.compile(r"(\d{1,3})%")
 _ROTATE_RE = re.compile(r"\d{1,3}")
-_TILT_RE = re.compile(r"[+-]?\d")
+_TILT_RE = re.compile(r"[+-]?\d{1,2}")
 
 
 def _empty() -> dict:
