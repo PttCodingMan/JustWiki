@@ -124,6 +124,32 @@ describe('image tooltip', () => {
     expect(press(button('Wrap left'))).toBe(true)
   })
 
+  it('stays put while its own controls reshape the image, and follows it on resize or a new selection', async () => {
+    await editorWithImage('![A](/a.png){.center width=50%}\n\n![B](/b.png)')
+    const [first, second] = findNodes(env.view.state.doc, 'image')
+    const placeAt = (pos, left) => {
+      env.view.nodeDOM(pos).getBoundingClientRect = () => ({ left, top: 200, right: left + 100, bottom: 300, width: 100, height: 100 })
+    }
+    placeAt(first.pos, 300)
+    placeAt(second.pos, 500)
+    selectImage()
+    expect(tooltip().style.left).toBe('300px')
+
+    // 傾斜讓外接框往左長；工具列若跟著動，拉桿會從游標底下滑走，數值自己往前跑
+    placeAt(first.pos, 220)
+    const slider = tooltip().querySelector('input[type="range"]')
+    slider.value = '20'
+    slider.dispatchEvent(new Event('input', { bubbles: true }))
+    button('Rotate 90° clockwise').click()
+    expect(tooltip().style.left).toBe('300px')
+
+    window.dispatchEvent(new Event('resize'))
+    expect(tooltip().style.left).toBe('220px')
+
+    env.view.dispatch(env.view.state.tr.setSelection(NodeSelection.create(env.view.state.doc, second.pos)))
+    expect(tooltip().style.left).toBe('500px')
+  })
+
   it('keeps the image selected after a change so edits can continue', async () => {
     await editorWithImage()
     selectImage()

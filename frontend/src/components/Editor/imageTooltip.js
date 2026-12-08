@@ -28,6 +28,7 @@ function selectedImage(state) {
 class ImageTooltip {
   constructor(labels) {
     this.view = null
+    this.anchoredAt = null
     this.el = document.createElement('div')
     this.el.className = 'image-tooltip'
     this.el.setAttribute('role', 'toolbar')
@@ -130,11 +131,17 @@ class ImageTooltip {
     const sel = selectedImage(view.state)
     if (!sel) {
       this.el.style.display = 'none'
+      this.anchoredAt = null
       return
     }
     this.sync(layoutOf(sel.node))
     this.el.style.display = ''
-    this.reposition()
+    // 傾斜與旋轉會改變圖片的外接框；工具列若跟著移動，拉桿會從游標底下滑走、數值自己往前跑，
+    // 所以同一張圖只在選到時定位一次，之後只隨捲動與視窗大小重新定位
+    if (this.anchoredAt !== sel.from) {
+      this.anchoredAt = sel.from
+      this.reposition()
+    }
   }
 
   sync(layout) {
