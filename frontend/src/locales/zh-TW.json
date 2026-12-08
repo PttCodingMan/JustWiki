@@ -904,6 +904,10 @@
       "write": "讀寫",
       "read": "唯讀"
     },
+    "root": "限定範圍",
+    "rootAll": "所有頁面",
+    "rootHint": "限定範圍的金鑰只能編輯該頁和它的子頁面，其他頁面只能讀取，也不能使用管理功能。",
+    "rootDeleted": "已刪除的頁面",
     "creating": "建立中…",
     "newToken": "新增金鑰",
     "viewerNotice": "你的帳號為唯讀，無法建立金鑰。",
@@ -915,6 +919,7 @@
       "name": "名稱",
       "prefix": "前綴",
       "scope": "權限",
+      "root": "範圍",
       "lastUsed": "最後使用",
       "expires": "到期",
       "status": "狀態"

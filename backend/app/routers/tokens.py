@@ -2,7 +2,9 @@
 
 Endpoints let the authenticated user list, create, and revoke their own
 tokens. Tokens inherit the owner's role and ACLs; a `read` scope further
-limits a token to safe (GET/HEAD/OPTIONS) requests and read-only MCP tools. Plaintext is shown **once** on creation and never stored; only the
+limits a token to safe (GET/HEAD/OPTIONS) requests and read-only MCP tools.
+設了根頁面（`root_slug`）的 token 只能寫該頁的子樹，也不具 admin 身分
+（`auth.api_token_role`）。Plaintext is shown **once** on creation and never stored; only the
 SHA-256 hash lives in the DB. A revoked token keeps its row so that the
 audit trail (and any `last_used` timestamp) survives.
 
@@ -20,12 +22,19 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.auth import (
     API_TOKEN_DISPLAY_PREFIX_LEN,
     API_TOKEN_PREFIX,
+    api_token_role,
     get_current_user,
     hash_api_token,
     require_real_user,
 )
 from app.database import get_db, write_transaction
 from app.routers.activity import log_activity
+from app.services.acl import has_permission, resolve_page_permission
+
+_TOKEN_COLUMNS = """t.id, t.name, t.prefix, t.created_at, t.last_used, t.expires_at,
+                    t.revoked_at, t.scope, t.root_page_id, p.slug AS root_slug,
+                    p.title AS root_title
+                    FROM api_tokens t LEFT JOIN pages p ON p.id = t.root_page_id"""
 
 # Personal API tokens are tied to a real account — no token issuance for
 # the anonymous guest.
@@ -55,6 +64,7 @@ class TokenCreate(BaseModel):
         description="0 = never expires",
     )
     scope: Literal["read", "write"] = "write"
+    root_slug: Optional[str] = Field(default=None, max_length=64)
 
 
 class TokenResponse(BaseModel):
@@ -66,6 +76,10 @@ class TokenResponse(BaseModel):
     expires_at: Optional[str] = None
     revoked_at: Optional[str] = None
     scope: Literal["read", "write"]
+    # 根頁面被永久刪除後 slug 和標題都查不到，只剩 id 能看出這個 token 曾經限定範圍
+    root_page_id: Optional[int] = None
+    root_slug: Optional[str] = None
+    root_title: Optional[str] = None
 
 
 class TokenCreateResponse(TokenResponse):
@@ -88,10 +102,9 @@ async def list_tokens(user=Depends(get_current_user)):
     """List the caller's own tokens (plaintext is not included)."""
     db = await get_db()
     rows = await db.execute_fetchall(
-        """SELECT id, name, prefix, created_at, last_used, expires_at, revoked_at, scope
-           FROM api_tokens
-           WHERE user_id = ?
-           ORDER BY revoked_at IS NOT NULL, created_at DESC""",
+        f"""SELECT {_TOKEN_COLUMNS}
+            WHERE t.user_id = ?
+            ORDER BY t.revoked_at IS NOT NULL, t.created_at DESC""",
         (user["id"],),
     )
     return [dict(r) for r in rows]
@@ -118,6 +131,11 @@ async def create_token(
             status_code=403, detail="Viewers cannot create API tokens"
         )
 
+    db = await get_db()
+    root_page_id = None
+    if body.root_slug is not None:
+        root_page_id = await _check_root_page(db, user, body.root_slug)
+
     plaintext = _generate_plaintext()
     prefix = plaintext[:API_TOKEN_DISPLAY_PREFIX_LEN]
     expires_at: Optional[str] = None
@@ -128,27 +146,44 @@ async def create_token(
         # written by CURRENT_TIMESTAMP defaults without branching.
         expires_at = exp.strftime("%Y-%m-%d %H:%M:%S")
 
-    db = await get_db()
     async with write_transaction(db):
         cursor = await db.execute(
-            """INSERT INTO api_tokens (user_id, name, token_hash, prefix, expires_at, scope)
-               VALUES (?, ?, ?, ?, ?, ?)""",
-            (user["id"], body.name, hash_api_token(plaintext), prefix, expires_at, body.scope),
+            """INSERT INTO api_tokens (user_id, name, token_hash, prefix, expires_at, scope, root_page_id)
+               VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            (user["id"], body.name, hash_api_token(plaintext), prefix, expires_at, body.scope, root_page_id),
         )
         token_id = cursor.lastrowid
         await log_activity(
             db, user["id"], "created", "api_token", token_id,
-            {"name": body.name, "expires_at": expires_at, "scope": body.scope},
+            {"name": body.name, "expires_at": expires_at, "scope": body.scope, "root_slug": body.root_slug},
         )
 
     rows = await db.execute_fetchall(
-        """SELECT id, name, prefix, created_at, last_used, expires_at, revoked_at, scope
-           FROM api_tokens WHERE id = ?""",
-        (token_id,),
+        f"SELECT {_TOKEN_COLUMNS} WHERE t.id = ?", (token_id,)
     )
     result = dict(rows[0])
     result["token"] = plaintext
     return result
+
+
+async def _check_root_page(db, user: dict, root_slug: str) -> int:
+    """回傳根頁面的 id。權限照 token 實際使用的角色判斷：admin 的 token 會降為 editor。"""
+    rows = await db.execute_fetchall(
+        "SELECT id FROM pages WHERE slug = ? AND deleted_at IS NULL", (root_slug,)
+    )
+    perm = "none"
+    if rows:
+        root_id = rows[0]["id"]
+        token_user = {**user, "role": api_token_role(user["role"], root_id)}
+        perm = await resolve_page_permission(db, token_user, root_id)
+    # 讀不到的頁面和不存在的頁面回一樣的錯誤，才不能用來探測頁面是否存在
+    if perm == "none":
+        raise HTTPException(status_code=400, detail="Root page not found")
+    if not has_permission(perm, "write"):
+        raise HTTPException(
+            status_code=403, detail="You need write permission on the root page"
+        )
+    return root_id
 
 
 @router.delete("/{token_id}", status_code=204)

@@ -12,6 +12,7 @@ import Modal from '../components/Modal'
 import { Card, Tabs, DataTable, Badge, Notice, Field, RoleOptions, PersonName } from '../components/ui'
 import useAsync from '../hooks/useAsync'
 import { formatBytes, relativeTime } from '../lib/format'
+import { flattenTree } from '../lib/pageTree'
 import {
   INPUT, BTN, BTN_SM, BTN_SM_ALT, BTN_GO, BTN_DANGER, LINK_BTN, DEL_BTN, TD, SUB_FORM,
   errDetail, isTrue, fmtDate,
@@ -1404,14 +1405,6 @@ function BackupSection() {
 }
 
 const IMPORT_SOURCES = ['auto', 'markdown', 'obsidian', 'hackmd', 'wikijs', 'notion']
-
-function flattenTree(nodes, depth = 0, out = []) {
-  for (const node of nodes || []) {
-    out.push({ slug: node.slug, title: node.title, depth })
-    flattenTree(node.children, depth + 1, out)
-  }
-  return out
-}
 
 function ImportSection() {
   const { t } = useTranslation()

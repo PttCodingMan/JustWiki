@@ -17,6 +17,7 @@ from app.services.acl import (
     find_acl_anchor,
     has_permission,
     invalidate_readable_cache,
+    require_top_level_allowed,
     resolve_page_permission,
     subtree_height,
 )
@@ -76,7 +77,9 @@ async def check_new_parent(
       the page — plain write must not be able to pull a page out of a
       restricted space or hide someone else's page in a private one.
     """
-    if parent_id is not None:
+    if parent_id is None:
+        require_top_level_allowed(user)
+    else:
         # Reject a nonexistent/soft-deleted destination up front. Without
         # this, resolve_page_permission on an unknown id returns the
         # open-default and the UPDATE then trips the FK as an opaque 500,
@@ -140,7 +143,9 @@ async def create_page(db, user: dict, body: PageCreate) -> dict:
         if tmpl:
             content = tmpl[0]["content_md"]
 
-    if body.parent_id is not None:
+    if body.parent_id is None:
+        require_top_level_allowed(user)
+    else:
         parent_rows = await db.execute_fetchall(
             "SELECT id FROM pages WHERE id = ? AND deleted_at IS NULL",
             (body.parent_id,),

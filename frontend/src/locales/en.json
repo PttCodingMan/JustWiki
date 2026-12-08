@@ -913,6 +913,10 @@
       "write": "Read & write",
       "read": "Read only"
     },
+    "root": "Limited to",
+    "rootAll": "All pages",
+    "rootHint": "A token limited to a page can edit only that page and its subpages. Other pages are read-only, and admin features are off.",
+    "rootDeleted": "Deleted page",
     "creating": "Creating...",
     "newToken": "New Token",
     "viewerNotice": "Your account is read-only, so creating tokens is disabled.",
@@ -924,6 +928,7 @@
       "name": "Name",
       "prefix": "Prefix",
       "scope": "Access",
+      "root": "Limited to",
       "lastUsed": "Last used",
       "expires": "Expires",
       "status": "Status"

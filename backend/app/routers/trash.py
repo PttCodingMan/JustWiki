@@ -13,7 +13,12 @@ from fastapi import APIRouter, Depends, HTTPException
 from app.auth import get_current_user, require_admin
 from app.database import fetch_one_or_404, get_db, write_transaction
 from app.routers.activity import log_activity
-from app.services.acl import has_permission, invalidate_readable_cache, resolve_page_permission
+from app.services.acl import (
+    build_id_clause,
+    has_permission,
+    invalidate_readable_cache,
+    resolve_page_permission,
+)
 from app.services.search import rebuild_search_index
 from app.services.wikilink import parse_and_update_backlinks
 
@@ -166,6 +171,13 @@ async def purge_page(slug: str, user=Depends(require_admin)):
         for tree_id in tree_ids:
             await remove_from_search_index(db, tree_id)
             await db.execute("DELETE FROM pages WHERE id = ?", (tree_id,))
+        # 根頁面沒了，限定在它底下的 token 也不能再用；留著列才查得到稽核紀錄
+        root_clause, root_params = build_id_clause(tree_ids, "root_page_id")
+        await db.execute(
+            "UPDATE api_tokens SET revoked_at = CURRENT_TIMESTAMP "
+            f"WHERE revoked_at IS NULL AND {root_clause}",
+            root_params,
+        )
         await log_activity(
             db, user["id"], "purged", "page", page_id,
             {"title": page_title, "slug": slug},

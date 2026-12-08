@@ -19,6 +19,9 @@ REST API, which accepts the same API token.
   `write` token.
 - Viewer accounts cannot create tokens at all, so they cannot use MCP.
 - Every call runs as the token's owner, with that user's page permissions.
+- A token can be limited to one page and its subpages (**Limited to** when
+  it is created). It then edits only inside that subtree, can't create
+  top-level pages or move pages out, and reads other pages as its owner can.
 
 ```bash
 claude mcp add --transport http justwiki https://wiki.example.com/mcp \
@@ -128,13 +131,14 @@ create placeholder pages just to satisfy it.
 | Message | Meaning |
 |---|---|
 | `Page not found` | Missing, trashed, **or** you lack read permission; indistinguishable by design |
-| `You do not have write permission on this page` | Readable but ACL-restricted |
-| `You do not have permission to create pages under this parent` | Parent is read-only for you |
+| `You do not have write permission on this page` | Readable but ACL-restricted, or outside the token's page subtree |
+| `You do not have permission to create pages under this parent` | Parent is read-only for you, or outside the token's page subtree |
+| `This API token is limited to a page subtree…` | The token can't create top-level pages or move pages to the top level |
 | `This API token is read-only…` | Need a `write`-scope token |
 | `Version not found` | No such earlier version; the current one is not in the list |
 | `Tag name required` | A blank tag in `set_page_tags`; nothing was changed |
 | `Cannot set parent: would create a cycle…` | `move_page` target is the page itself or one of its subpages |
-| `You do not have permission to move pages under this parent` | Target parent is read-only for you |
+| `You do not have permission to move pages under this parent` | Target parent is read-only for you, or outside the token's page subtree |
 | `Moving this page would change who can access it…` | The move crosses into different page permissions; needs manage permission |
 | Pydantic `validation error` | Argument out of range (`limit` 1–50, empty `title`, …) |
 

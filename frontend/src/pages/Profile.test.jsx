@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key) => key, i18n: { resolvedLanguage: 'ja' } }),
@@ -13,6 +14,17 @@ vi.mock('../store/useAuth', () => ({
 
 vi.mock('../store/useSettings', () => ({
   default: (selector) => selector(siteSettings),
+}))
+
+const pagesStore = vi.hoisted(() => ({
+  tree: [
+    { slug: 'agent001', title: 'Agent space', children: [{ slug: 'notes001', title: 'Agent notes', children: [] }] },
+  ],
+  fetchTree: () => Promise.resolve(),
+}))
+
+vi.mock('../store/usePages', () => ({
+  default: (selector) => selector(pagesStore),
 }))
 
 vi.mock('../api/client', () => ({
@@ -77,6 +89,38 @@ describe('ApiTokensCard', () => {
     await waitFor(() =>
       expect(api.post).toHaveBeenCalledWith('/auth/tokens', expect.objectContaining({ scope: 'write' })),
     )
+  })
+
+  it('limits a new token to the chosen page', async () => {
+    render(<ApiTokensCard role="editor" />)
+    await waitFor(() => expect(api.get).toHaveBeenCalled())
+
+    fireEvent.change(screen.getByPlaceholderText('tokens.namePlaceholder'), {
+      target: { value: 'agent' },
+    })
+    fireEvent.change(screen.getByLabelText('tokens.root'), { target: { value: 'notes001' } })
+    fireEvent.click(screen.getByRole('button', { name: 'tokens.newToken' }))
+
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith('/auth/tokens', expect.objectContaining({ root_slug: 'notes001' })),
+    )
+  })
+
+  it('shows the page each token is limited to', async () => {
+    api.get.mockResolvedValue({
+      data: [
+        { ...readToken, id: 2, name: 'scoped', root_page_id: 5, root_slug: 'agent001', root_title: 'Agent space' },
+        { ...readToken, id: 3, name: 'orphaned', root_page_id: 6, root_slug: null, root_title: null, revoked_at: '2026-11-02 00:00:00' },
+        { ...readToken, id: 4, name: 'unlimited', root_page_id: null, root_slug: null, root_title: null },
+      ],
+    })
+    render(<MemoryRouter><ApiTokensCard role="editor" /></MemoryRouter>)
+
+    const table = await screen.findByRole('table')
+    expect(within(table).getByText('tokens.col.root')).toBeTruthy()
+    expect(within(table).getByRole('link', { name: 'Agent space' }).getAttribute('href')).toBe('/page/agent001')
+    expect(within(table).getByText('tokens.rootDeleted')).toBeTruthy()
+    expect(within(table).getByText('tokens.rootAll')).toBeTruthy()
   })
 
   it('shows each token scope in the list', async () => {

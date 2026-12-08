@@ -238,7 +238,7 @@ describe('ApiTokensCard', () => {
     expect(api.post).toHaveBeenCalledWith('/auth/tokens', { name: 'bot', expires_in_days: 0, scope: 'write' })
     // Form resets after creation and the list reloads
     expect(name.value).toBe('')
-    expect(api.get).toHaveBeenCalledTimes(2)
+    expect(api.get.mock.calls.filter(([url]) => url === '/auth/tokens')).toHaveLength(2)
 
     vi.useFakeTimers()
     await act(async () => {
