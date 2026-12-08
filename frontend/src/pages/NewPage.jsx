@@ -166,12 +166,12 @@ export default function NewPage() {
 
   if (showTemplates) {
     return (
-      <div className="max-w-3xl animate-enter">
+      <div className="page-frame animate-enter">
         <h1 className="font-display text-[2.6rem] sm:text-[3.6rem] leading-[1.02] tracking-[-0.025em] text-text mb-8">{t('newPage.title')}</h1>
         {parentHint}
 
         <p className="text-text-secondary mb-6">{t('newPage.intro')}</p>
-        <div className="grid sm:grid-cols-2 gap-3 mb-4">
+        <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3 mb-4">
           <button
             onClick={skipTemplates}
             className="group relative p-5 rounded-2xl border-[1.5px] border-dashed border-border hover:border-primary hover:bg-surface text-left transition-all duration-300 hover:-translate-y-0.5"
@@ -203,53 +203,61 @@ export default function NewPage() {
   }
 
   return (
-    <div className="max-w-[56rem] animate-enter">
-      {parentHint}
-      <div className="flex items-center justify-between gap-4 mb-2">
-        <TitleInput
-          editorRef={editorRef}
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          className="flex-1 mr-4 min-w-0"
-          placeholder={t('newPage.titlePlaceholder')}
-          autoFocus
-        />
-        <div className="flex gap-2">
-          <button
-            onClick={handleCancel}
-            className="btn-quiet"
-          >
-            {t('newPage.cancel')}
-          </button>
-          <button
-            ref={createBtnRef}
-            onClick={handleSave}
-            disabled={saving || !title.trim()}
-            className="btn-primary"
-          >
-            {saving ? t('newPage.creating') : t('newPage.create')}
-          </button>
+    <div className="edit-host animate-enter">
+      <div className="edit-frame page-frame page-frame--rail">
+        <aside className="edit-rail">
+          <div className="edit-toolbar">
+            <p className="edit-status">
+              <span>{selectedTemplate ? t('newPage.templateLabel', { name: selectedTemplate.name }) : t('newPage.blankPage')}</span>
+              <button onClick={() => setShowTemplates(true)} className="text-primary hover:text-primary-hover underline">
+                {selectedTemplate ? t('newPage.change') : t('newPage.useTemplate')}
+              </button>
+            </p>
+            <div className="ml-auto flex items-center gap-2">
+              <button
+                onClick={handleCancel}
+                className="btn-quiet"
+              >
+                {t('newPage.cancel')}
+              </button>
+              <button
+                ref={createBtnRef}
+                onClick={handleSave}
+                disabled={saving || !title.trim()}
+                className="btn-primary"
+              >
+                {saving ? t('newPage.creating') : t('newPage.create')}
+              </button>
+            </div>
+          </div>
+        </aside>
+        <div className="edit-main">
+          {parentHint}
+          <div className="mb-2">
+            <TitleInput
+              editorRef={editorRef}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              className="w-full"
+              placeholder={t('newPage.titlePlaceholder')}
+              autoFocus
+            />
+          </div>
+          {error && <Notice className="mb-3 px-3 py-2">{error}</Notice>}
+          <div className="mt-5 editor-paper bg-surface rounded-2xl shadow-sm border border-hairline min-h-[500px]">
+            <Editor
+              key={editorKey}
+              ref={editorRef}
+              defaultValue={content}
+              onChange={setContent}
+              onDrawioOpen={drawio.onOpen}
+              onMediaPickerOpen={mediaPicker.onOpen}
+              onMindmapOpen={mindmapBlock.onOpen}
+              onMindmapEdit={mindmapBlock.edit}
+              onTabOut={handleEditorTabOut}
+            />
+          </div>
         </div>
-      </div>
-      {error && <Notice className="mb-3 px-3 py-2">{error}</Notice>}
-      <div className="flex items-center gap-2 text-xs text-text-tertiary mb-5">
-        <span>{selectedTemplate ? t('newPage.templateLabel', { name: selectedTemplate.name }) : t('newPage.blankPage')}</span>
-        <button onClick={() => setShowTemplates(true)} className="text-primary hover:text-primary-hover underline">
-          {selectedTemplate ? t('newPage.change') : t('newPage.useTemplate')}
-        </button>
-      </div>
-      <div className="editor-paper bg-surface rounded-2xl shadow-sm border border-hairline min-h-[500px]">
-        <Editor
-          key={editorKey}
-          ref={editorRef}
-          defaultValue={content}
-          onChange={setContent}
-          onDrawioOpen={drawio.onOpen}
-          onMediaPickerOpen={mediaPicker.onOpen}
-          onMindmapOpen={mindmapBlock.onOpen}
-          onMindmapEdit={mindmapBlock.edit}
-          onTabOut={handleEditorTabOut}
-        />
       </div>
 
       <EditorModals drawio={drawio} mediaPicker={mediaPicker} mindmap={mindmapBlock} />

@@ -11,10 +11,12 @@ import { flattenTree } from '../lib/pageTree'
 import ConfirmDialog from '../components/ConfirmDialog'
 import PasswordInput from '../components/PasswordInput'
 import MfaCard from '../components/mfa/MfaCard'
+import SectionRail from '../components/SectionRail'
 
 export default function Profile() {
   const { t } = useTranslation()
   const passwordMinLength = useSettings((s) => s.password_min_length)
+  const emailEnabled = useSettings((s) => s.email_enabled)
   const { checkAuth } = useAuth()
   const [profile, setProfile] = useState(null)
   const [form, setForm] = useState({ display_name: '', email: '', bio: '' })
@@ -94,156 +96,182 @@ export default function Profile() {
     return <div className="text-center text-text-tertiary mt-8">{t('common.loading')}</div>
   }
 
+  const sections = [
+    ['profile-account', t('profile.account.title')],
+    ['profile-edit', t('profile.edit.title')],
+    ...(emailEnabled ? [['profile-digest', t('profile.digest.title')]] : []),
+    ['profile-tokens', t('tokens.title')],
+    ['profile-password', t('profile.password.title')],
+    ['profile-mfa', t('mfa.title')],
+  ].map(([id, title]) => ({ id, title }))
+
   return (
-    <div className="max-w-2xl space-y-6">
-      <h1 className="page-title">{t('profile.title')}</h1>
+    <div className="page-frame page-frame--rail">
+      <div className="min-w-0 space-y-6">
+        <h1 className="page-title">{t('profile.title')}</h1>
 
-      {/* Account Info */}
-      <div className="bg-surface rounded-2xl shadow-sm border border-hairline p-6">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="section-title">{t('profile.account.title')}</h2>
-          <Link
-            to={`/u/${encodeURIComponent(profile.username)}`}
-            className="text-sm text-primary hover:underline"
-          >
-            {t('profile.account.viewPublic')}
-          </Link>
-        </div>
-        <div className="grid grid-cols-2 gap-4 text-sm">
-          <div>
-            <span className="text-text-secondary">{t('profile.account.username')}</span>
-            <p className="font-medium text-text">{profile.username}</p>
-          </div>
-          <div>
-            <span className="text-text-secondary">{t('profile.account.role')}</span>
-            <p className="font-medium text-text capitalize">{profile.role}</p>
-          </div>
-          <div>
-            <span className="text-text-secondary">{t('profile.account.created')}</span>
-            <p className="font-medium text-text">
-              {profile.created_at ? new Date(profile.created_at).toLocaleDateString() : '-'}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Edit Profile */}
-      <div className="bg-surface rounded-2xl shadow-sm border border-hairline p-6">
-        <h2 className="section-title mb-4">{t('profile.edit.title')}</h2>
-        <form onSubmit={handleSave} className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-text mb-1">{t('profile.edit.displayName')}</label>
-            <input
-              type="text"
-              value={form.display_name}
-              maxLength={100}
-              onChange={(e) => setForm({ ...form, display_name: e.target.value })}
-              placeholder={t('profile.edit.displayNamePlaceholder')}
-              className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text focus:outline-none focus:border-primary"
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-text mb-1">{t('profile.edit.email')}</label>
-            <input
-              type="email"
-              value={form.email}
-              maxLength={254}
-              onChange={(e) => setForm({ ...form, email: e.target.value })}
-              placeholder={t('profile.edit.emailPlaceholder')}
-              className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text focus:outline-none focus:border-primary"
-            />
-          </div>
-          <div>
-            <div className="flex items-baseline justify-between mb-1">
-              <label className="block text-sm font-medium text-text">{t('profile.edit.bio')}</label>
-              <span
-                className={`text-xs ${
-                  form.bio.length > BIO_MAX_LEN ? 'text-red-600' : 'text-text-secondary'
-                }`}
+        {/* Account Info */}
+        <div id="profile-account" className="scroll-mt-6">
+          <div className="bg-surface rounded-2xl shadow-sm border border-hairline p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="section-title">{t('profile.account.title')}</h2>
+              <Link
+                to={`/u/${encodeURIComponent(profile.username)}`}
+                className="text-sm text-primary hover:underline"
               >
-                {form.bio.length}/{BIO_MAX_LEN}
-              </span>
+                {t('profile.account.viewPublic')}
+              </Link>
             </div>
-            <textarea
-              value={form.bio}
-              onChange={(e) => setForm({ ...form, bio: e.target.value })}
-              placeholder={t('profile.edit.bioPlaceholder')}
-              rows={4}
-              className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text focus:outline-none focus:border-primary resize-y"
-            />
-            <p className="mt-1 text-xs text-text-secondary">{t('profile.edit.bioHint')}</p>
-          </div>
-          {message && (
-            <div className={`p-3 rounded-lg text-sm ${message.type === 'success' ? 'bg-green-500/10 text-green-700 dark:text-green-300 border border-green-500/25' : 'bg-red-500/10 text-red-600 dark:text-red-300 border border-red-500/25'}`}>
-              {message.text}
+            <div className="grid grid-cols-2 gap-4 text-sm">
+              <div>
+                <span className="text-text-secondary">{t('profile.account.username')}</span>
+                <p className="font-medium text-text">{profile.username}</p>
+              </div>
+              <div>
+                <span className="text-text-secondary">{t('profile.account.role')}</span>
+                <p className="font-medium text-text capitalize">{profile.role}</p>
+              </div>
+              <div>
+                <span className="text-text-secondary">{t('profile.account.created')}</span>
+                <p className="font-medium text-text">
+                  {profile.created_at ? new Date(profile.created_at).toLocaleDateString() : '-'}
+                </p>
+              </div>
             </div>
-          )}
-          <div className="flex justify-end">
-            <button
-              type="submit"
-              disabled={saving}
-              className="px-4 py-2 bg-primary text-primary-text rounded-lg text-sm hover:bg-primary-hover disabled:opacity-50"
-            >
-              {saving ? t('profile.edit.saving') : t('profile.edit.save')}
-            </button>
           </div>
-        </form>
+        </div>
+
+        {/* Edit Profile */}
+        <div id="profile-edit" className="scroll-mt-6">
+          <div className="bg-surface rounded-2xl shadow-sm border border-hairline p-6">
+            <h2 className="section-title mb-4">{t('profile.edit.title')}</h2>
+            <form onSubmit={handleSave} className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-text mb-1">{t('profile.edit.displayName')}</label>
+                <input
+                  type="text"
+                  value={form.display_name}
+                  maxLength={100}
+                  onChange={(e) => setForm({ ...form, display_name: e.target.value })}
+                  placeholder={t('profile.edit.displayNamePlaceholder')}
+                  className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text focus:outline-none focus:border-primary"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-text mb-1">{t('profile.edit.email')}</label>
+                <input
+                  type="email"
+                  value={form.email}
+                  maxLength={254}
+                  onChange={(e) => setForm({ ...form, email: e.target.value })}
+                  placeholder={t('profile.edit.emailPlaceholder')}
+                  className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text focus:outline-none focus:border-primary"
+                />
+              </div>
+              <div>
+                <div className="flex items-baseline justify-between mb-1">
+                  <label className="block text-sm font-medium text-text">{t('profile.edit.bio')}</label>
+                  <span
+                    className={`text-xs ${
+                      form.bio.length > BIO_MAX_LEN ? 'text-red-600' : 'text-text-secondary'
+                    }`}
+                  >
+                    {form.bio.length}/{BIO_MAX_LEN}
+                  </span>
+                </div>
+                <textarea
+                  value={form.bio}
+                  onChange={(e) => setForm({ ...form, bio: e.target.value })}
+                  placeholder={t('profile.edit.bioPlaceholder')}
+                  rows={4}
+                  className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text focus:outline-none focus:border-primary resize-y"
+                />
+                <p className="mt-1 text-xs text-text-secondary">{t('profile.edit.bioHint')}</p>
+              </div>
+              {message && (
+                <div className={`p-3 rounded-lg text-sm ${message.type === 'success' ? 'bg-green-500/10 text-green-700 dark:text-green-300 border border-green-500/25' : 'bg-red-500/10 text-red-600 dark:text-red-300 border border-red-500/25'}`}>
+                  {message.text}
+                </div>
+              )}
+              <div className="flex justify-end">
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="px-4 py-2 bg-primary text-primary-text rounded-lg text-sm hover:bg-primary-hover disabled:opacity-50"
+                >
+                  {saving ? t('profile.edit.saving') : t('profile.edit.save')}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        {emailEnabled && (
+          <div id="profile-digest" className="scroll-mt-6">
+            <DigestCard profile={profile} onSaved={setProfile} />
+          </div>
+        )}
+
+        {/* API Tokens */}
+        <div id="profile-tokens" className="scroll-mt-6">
+          <ApiTokensCard role={profile.role} />
+        </div>
+
+        {/* Change Password */}
+        <div id="profile-password" className="scroll-mt-6">
+          <div className="bg-surface rounded-2xl shadow-sm border border-hairline p-6">
+            <h2 className="section-title mb-4">{t('profile.password.title')}</h2>
+            <form onSubmit={handlePasswordChange} className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-text mb-1">{t('profile.password.current')}</label>
+                <PasswordInput
+                  value={pwForm.old_password}
+                  onChange={(e) => setPwForm({ ...pwForm, old_password: e.target.value })}
+                  required
+                  className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text focus:outline-none focus:border-primary"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-text mb-1">{t('profile.password.new')}</label>
+                <PasswordInput
+                  value={pwForm.new_password}
+                  onChange={(e) => setPwForm({ ...pwForm, new_password: e.target.value })}
+                  required
+                  className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text focus:outline-none focus:border-primary"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-text mb-1">{t('profile.password.confirm')}</label>
+                <PasswordInput
+                  value={pwForm.confirm_password}
+                  onChange={(e) => setPwForm({ ...pwForm, confirm_password: e.target.value })}
+                  required
+                  className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text focus:outline-none focus:border-primary"
+                />
+              </div>
+              {pwMessage && (
+                <div className={`p-3 rounded-lg text-sm ${pwMessage.type === 'success' ? 'bg-green-500/10 text-green-700 dark:text-green-300 border border-green-500/25' : 'bg-red-500/10 text-red-600 dark:text-red-300 border border-red-500/25'}`}>
+                  {pwMessage.text}
+                </div>
+              )}
+              <div className="flex justify-end">
+                <button
+                  type="submit"
+                  disabled={pwSaving}
+                  className="px-4 py-2 bg-primary text-primary-text rounded-lg text-sm hover:bg-primary-hover disabled:opacity-50"
+                >
+                  {pwSaving ? t('profile.password.saving') : t('profile.password.change')}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <div id="profile-mfa" className="scroll-mt-6">
+          <MfaCard username={profile.username} />
+        </div>
       </div>
-
-      <DigestCard profile={profile} onSaved={setProfile} />
-
-      {/* API Tokens */}
-      <ApiTokensCard role={profile.role} />
-
-      {/* Change Password */}
-      <div className="bg-surface rounded-2xl shadow-sm border border-hairline p-6">
-        <h2 className="section-title mb-4">{t('profile.password.title')}</h2>
-        <form onSubmit={handlePasswordChange} className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-text mb-1">{t('profile.password.current')}</label>
-            <PasswordInput
-              value={pwForm.old_password}
-              onChange={(e) => setPwForm({ ...pwForm, old_password: e.target.value })}
-              required
-              className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text focus:outline-none focus:border-primary"
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-text mb-1">{t('profile.password.new')}</label>
-            <PasswordInput
-              value={pwForm.new_password}
-              onChange={(e) => setPwForm({ ...pwForm, new_password: e.target.value })}
-              required
-              className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text focus:outline-none focus:border-primary"
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-text mb-1">{t('profile.password.confirm')}</label>
-            <PasswordInput
-              value={pwForm.confirm_password}
-              onChange={(e) => setPwForm({ ...pwForm, confirm_password: e.target.value })}
-              required
-              className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text focus:outline-none focus:border-primary"
-            />
-          </div>
-          {pwMessage && (
-            <div className={`p-3 rounded-lg text-sm ${pwMessage.type === 'success' ? 'bg-green-500/10 text-green-700 dark:text-green-300 border border-green-500/25' : 'bg-red-500/10 text-red-600 dark:text-red-300 border border-red-500/25'}`}>
-              {pwMessage.text}
-            </div>
-          )}
-          <div className="flex justify-end">
-            <button
-              type="submit"
-              disabled={pwSaving}
-              className="px-4 py-2 bg-primary text-primary-text rounded-lg text-sm hover:bg-primary-hover disabled:opacity-50"
-            >
-              {pwSaving ? t('profile.password.saving') : t('profile.password.change')}
-            </button>
-          </div>
-        </form>
-      </div>
-
-      <MfaCard username={profile.username} />
+      <SectionRail sections={sections} />
     </div>
   )
 }

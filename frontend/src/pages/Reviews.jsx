@@ -23,7 +23,7 @@ export default function Reviews() {
     }`
 
   return (
-    <div className="max-w-4xl">
+    <div className="page-frame">
       <h1 className="page-title mb-2">{t('reviews.title')}</h1>
       <p className="text-sm text-text-secondary mb-6">{t('reviews.intro')}</p>
 

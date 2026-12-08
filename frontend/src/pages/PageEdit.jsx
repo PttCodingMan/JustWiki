@@ -247,192 +247,200 @@ export default function PageEdit() {
   // on slug as a second guard.)
   if (!page || page.slug !== slug) {
     return (
-      <div className="max-w-[56rem]" aria-busy="true" aria-label={t('common.loading')}>
-        <div className="skeleton h-12 w-2/3 mb-6 rounded-xl" />
-        <div className="skeleton h-[500px] w-full rounded-2xl" />
+      <div className="page-frame page-frame--rail" aria-busy="true" aria-label={t('common.loading')}>
+        <div>
+          <div className="skeleton h-12 w-2/3 mb-6 rounded-xl" />
+          <div className="skeleton h-[500px] w-full rounded-2xl" />
+        </div>
       </div>
     )
   }
 
   return (
-    <div className={showPreview ? 'edit-split-root' : 'max-w-[56rem]'}>
-      <div role="toolbar" aria-label={t('pageEdit.toolbar')} className="edit-toolbar">
-        <p className="edit-status" aria-live="polite">
-          <span className={`edit-status-dot${dirty ? ' is-dirty' : ''}`} aria-hidden="true" />
-          <span className="edit-status-text">
-            <span>{saving ? t('pageEdit.saving') : dirty ? t('pageEdit.status.unsaved') : t('pageEdit.status.clean')}</span>
-            {!saving && dirty && SYNC_NOTE[syncState] && (
-              <span className={`edit-status-sync${syncState === 'failed' ? ' is-failed' : ''}`}>
-                {t(SYNC_NOTE[syncState])}
+    <div className="edit-host">
+      <div className={`edit-frame ${showPreview ? 'edit-split-root' : 'page-frame page-frame--rail'}`}>
+        <aside className="edit-rail">
+          <div role="toolbar" aria-label={t('pageEdit.toolbar')} className="edit-toolbar">
+            <p className="edit-status" aria-live="polite">
+              <span className={`edit-status-dot${dirty ? ' is-dirty' : ''}`} aria-hidden="true" />
+              <span className="edit-status-text">
+                <span>{saving ? t('pageEdit.saving') : dirty ? t('pageEdit.status.unsaved') : t('pageEdit.status.clean')}</span>
+                {!saving && dirty && SYNC_NOTE[syncState] && (
+                  <span className={`edit-status-sync${syncState === 'failed' ? ' is-failed' : ''}`}>
+                    {t(SYNC_NOTE[syncState])}
+                  </span>
+                )}
               </span>
-            )}
-          </span>
-        </p>
-        <span className="max-md:hidden text-xs text-text-secondary">{t('pageEdit.shortcutHint')}</span>
-        <div className="ml-auto flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setShowPreview(v => !v)}
-            aria-pressed={showPreview}
-            aria-label={showPreview ? t('pageEdit.hidePreview') : t('pageEdit.showPreview')}
-            title={showPreview ? t('pageEdit.hidePreview') : t('pageEdit.showPreview')}
-            className="btn-quiet !px-0 w-9"
-          >
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <rect x="1" y="2" width="6" height="12" rx="1" stroke="currentColor" strokeWidth="1.5" fill="none"/>
-              <rect x="9" y="2" width="6" height="12" rx="1" stroke="currentColor" strokeWidth="1.5" fill={showPreview ? 'currentColor' : 'none'} fillOpacity="0.15"/>
-            </svg>
-          </button>
-          <button type="button" onClick={handleCancel} className="btn-quiet">
-            {t('pageEdit.cancel')}
-          </button>
-          <button
-            ref={saveBtnRef}
-            type="button"
-            onClick={handleSave}
-            disabled={saving || !title.trim() || titleTooLong}
-            className="btn-primary"
-          >
-            {t('pageEdit.save')}
-          </button>
-        </div>
-      </div>
-      <div className="mb-2">
-        <TitleInput
-          editorRef={editorRef}
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          aria-label={t('pageEdit.titleLabel')}
-          className="w-full"
-          placeholder={t('pageEdit.titlePlaceholder')}
-        />
-      </div>
-      {page?.is_public && (
-        <div className="mb-3 px-3 py-2 bg-yellow-500/10 dark:bg-yellow-900/30 border border-yellow-500/35 dark:border-yellow-700 text-yellow-800 dark:text-yellow-200 rounded-lg text-sm flex items-center gap-2">
-          <span role="img" aria-hidden="true">⚠</span>
-          <span>{t('pageEdit.publicWarning')}</span>
-        </div>
-      )}
-      <EditorsNotice editors={otherEditors} />
-      {draftOffer && (
-        <div className="mb-3 px-3 py-3 bg-sky-500/10 text-sky-900 dark:text-sky-200 text-sm rounded-lg border border-sky-500/30">
-          <div className="font-semibold mb-1">{t('pageEdit.draft.title')}</div>
+            </p>
+            <span className="edit-hint max-lg:hidden text-xs text-text-secondary">{t('pageEdit.shortcutHint')}</span>
+            <div className="ml-auto flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowPreview(v => !v)}
+                aria-pressed={showPreview}
+                aria-label={showPreview ? t('pageEdit.hidePreview') : t('pageEdit.showPreview')}
+                title={showPreview ? t('pageEdit.hidePreview') : t('pageEdit.showPreview')}
+                className="btn-quiet !px-0 w-9"
+              >
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <rect x="1" y="2" width="6" height="12" rx="1" stroke="currentColor" strokeWidth="1.5" fill="none"/>
+                  <rect x="9" y="2" width="6" height="12" rx="1" stroke="currentColor" strokeWidth="1.5" fill={showPreview ? 'currentColor' : 'none'} fillOpacity="0.15"/>
+                </svg>
+              </button>
+              <button type="button" onClick={handleCancel} className="btn-quiet">
+                {t('pageEdit.cancel')}
+              </button>
+              <button
+                ref={saveBtnRef}
+                type="button"
+                onClick={handleSave}
+                disabled={saving || !title.trim() || titleTooLong}
+                className="btn-primary"
+              >
+                {t('pageEdit.save')}
+              </button>
+            </div>
+          </div>
+        </aside>
+        <div className="edit-main">
           <div className="mb-2">
-            {t('pageEdit.draft.detail', { time: new Date(draftOffer.savedAt).toLocaleString() })}
-            {draftOffer.baseVersion != null && draftOffer.baseVersion !== page.version && (
-              <> {t('pageEdit.draft.stale', { draftVersion: draftOffer.baseVersion, currentVersion: page.version })}</>
-            )}
-          </div>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={handleRestoreDraft}
-              className="px-3 py-1 bg-sky-600 text-white rounded hover:bg-sky-700"
-            >
-              {t('pageEdit.draft.restore')}
-            </button>
-            <button
-              type="button"
-              onClick={handleDiscardDraft}
-              className="px-3 py-1 bg-surface border border-sky-500/40 rounded hover:bg-surface-hover"
-            >
-              {t('pageEdit.draft.discard')}
-            </button>
-          </div>
-        </div>
-      )}
-      {titleTooLong && <Notice className="mb-3 px-3 py-2">{t('pageEdit.titleTooLong', { max: MAX_TITLE_LENGTH })}</Notice>}
-      {error && <Notice className="mb-3 px-3 py-2">{error}</Notice>}
-      {conflict && (
-        <div className="mb-3 px-3 py-3 bg-amber-500/10 text-amber-900 dark:text-amber-300 text-sm rounded-lg border border-amber-500/35">
-          <div className="font-semibold mb-1">{t('pageEdit.conflict.title')}</div>
-          <div className="mb-2">
-            {t('pageEdit.conflict.detail', {
-              message: conflict.message,
-              currentVersion: conflict.currentVersion,
-              yourVersion: conflict.yourVersion,
-            })}
-          </div>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={handleReloadLatest}
-              className="px-3 py-1 bg-white border border-amber-400 text-amber-900 dark:text-amber-300 rounded hover:bg-amber-100"
-            >
-              {t('pageEdit.conflict.discardMine')}
-            </button>
-            <button
-              type="button"
-              onClick={handleOverwrite}
-              className="px-3 py-1 bg-amber-600 text-white rounded hover:bg-amber-700"
-            >
-              {t('pageEdit.conflict.overwriteMine')}
-            </button>
-          </div>
-        </div>
-      )}
-      <div className={`mt-5 ${showPreview ? 'edit-split-panels' : ''}`}>
-        {/* Editor panel */}
-        <div className={showPreview ? 'edit-split-editor' : ''}>
-          <div className="editor-paper bg-surface rounded-2xl shadow-sm border border-hairline min-h-[500px]">
-            <Editor
-              key={`${slug}:${editorEpoch}`}
-              ref={editorRef}
-              defaultValue={content}
-              onChange={setContent}
-              onDrawioOpen={drawio.onOpen}
-              onMediaPickerOpen={mediaPicker.onOpen}
-              onMindmapOpen={mindmapBlock.onOpen}
-              onMindmapEdit={mindmapBlock.edit}
-              onTabOut={handleEditorTabOut}
-              pageSlug={slug}
+            <TitleInput
+              editorRef={editorRef}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              aria-label={t('pageEdit.titleLabel')}
+              className="w-full"
+              placeholder={t('pageEdit.titlePlaceholder')}
             />
           </div>
-
-          {/* Diagram previews */}
-          {diagramIds.length > 0 && (
-            <div className="mt-4">
-              <div className="text-sm font-medium text-text-secondary mb-2">
-                {t('pageEdit.diagramsLabel')}
+          {page?.is_public && (
+            <div className="mb-3 px-3 py-2 bg-yellow-500/10 dark:bg-yellow-900/30 border border-yellow-500/35 dark:border-yellow-700 text-yellow-800 dark:text-yellow-200 rounded-lg text-sm flex items-center gap-2">
+              <span role="img" aria-hidden="true">⚠</span>
+              <span>{t('pageEdit.publicWarning')}</span>
+            </div>
+          )}
+          <EditorsNotice editors={otherEditors} />
+          {draftOffer && (
+            <div className="mb-3 px-3 py-3 bg-sky-500/10 text-sky-900 dark:text-sky-200 text-sm rounded-lg border border-sky-500/30">
+              <div className="font-semibold mb-1">{t('pageEdit.draft.title')}</div>
+              <div className="mb-2">
+                {t('pageEdit.draft.detail', { time: new Date(draftOffer.savedAt).toLocaleString() })}
+                {draftOffer.baseVersion != null && draftOffer.baseVersion !== page.version && (
+                  <> {t('pageEdit.draft.stale', { draftVersion: draftOffer.baseVersion, currentVersion: page.version })}</>
+                )}
               </div>
-              <div className="space-y-3">
-                {diagramIds.map(id => (
-                  <div
-                    key={id}
-                    className="diagram-edit-preview"
-                    onClick={() => drawio.edit(id)}
-                  >
-                    {diagrams[id]?.svg_cache ? (
-                      <div
-                        className="diagram-edit-preview-svg"
-                        dangerouslySetInnerHTML={{ __html: sanitizeDiagramSvg(diagrams[id].svg_cache) }}
-                      />
-                    ) : (
-                      <div className="diagram-edit-preview-placeholder">
-                        {diagrams[id] ? t('pageEdit.diagramNoPreview', { id }) : t('pageEdit.diagramLoading', { id })}
-                      </div>
-                    )}
-                    <div className="diagram-edit-preview-overlay">
-                      <span>{t('pageEdit.diagramOverlay')}</span>
-                    </div>
-                  </div>
-                ))}
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={handleRestoreDraft}
+                  className="px-3 py-1 bg-sky-600 text-white rounded hover:bg-sky-700"
+                >
+                  {t('pageEdit.draft.restore')}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDiscardDraft}
+                  className="px-3 py-1 bg-surface border border-sky-500/40 rounded hover:bg-surface-hover"
+                >
+                  {t('pageEdit.draft.discard')}
+                </button>
               </div>
             </div>
           )}
-        </div>
-
-        {/* Live preview panel */}
-        {showPreview && (
-          <div className="edit-split-preview">
-            <div className="bg-surface rounded-2xl shadow-sm border border-hairline min-h-[500px] p-6 sm:p-8 overflow-auto">
-              <div className="flex items-center justify-between mb-4 pb-2 border-b border-border">
-                <span className="eyebrow">{t('pageEdit.preview')}</span>
+          {titleTooLong && <Notice className="mb-3 px-3 py-2">{t('pageEdit.titleTooLong', { max: MAX_TITLE_LENGTH })}</Notice>}
+          {error && <Notice className="mb-3 px-3 py-2">{error}</Notice>}
+          {conflict && (
+            <div className="mb-3 px-3 py-3 bg-amber-500/10 text-amber-900 dark:text-amber-300 text-sm rounded-lg border border-amber-500/35">
+              <div className="font-semibold mb-1">{t('pageEdit.conflict.title')}</div>
+              <div className="mb-2">
+                {t('pageEdit.conflict.detail', {
+                  message: conflict.message,
+                  currentVersion: conflict.currentVersion,
+                  yourVersion: conflict.yourVersion,
+                })}
               </div>
-              <MarkdownViewer content={content} />
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={handleReloadLatest}
+                  className="px-3 py-1 bg-white border border-amber-400 text-amber-900 dark:text-amber-300 rounded hover:bg-amber-100"
+                >
+                  {t('pageEdit.conflict.discardMine')}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleOverwrite}
+                  className="px-3 py-1 bg-amber-600 text-white rounded hover:bg-amber-700"
+                >
+                  {t('pageEdit.conflict.overwriteMine')}
+                </button>
+              </div>
             </div>
+          )}
+          <div className={`mt-5 ${showPreview ? 'edit-split-panels' : ''}`}>
+            {/* Editor panel */}
+            <div className={showPreview ? 'edit-split-editor' : ''}>
+              <div className="editor-paper bg-surface rounded-2xl shadow-sm border border-hairline min-h-[500px]">
+                <Editor
+                  key={`${slug}:${editorEpoch}`}
+                  ref={editorRef}
+                  defaultValue={content}
+                  onChange={setContent}
+                  onDrawioOpen={drawio.onOpen}
+                  onMediaPickerOpen={mediaPicker.onOpen}
+                  onMindmapOpen={mindmapBlock.onOpen}
+                  onMindmapEdit={mindmapBlock.edit}
+                  onTabOut={handleEditorTabOut}
+                  pageSlug={slug}
+                />
+              </div>
+
+              {/* Diagram previews */}
+              {diagramIds.length > 0 && (
+                <div className="mt-4">
+                  <div className="text-sm font-medium text-text-secondary mb-2">
+                    {t('pageEdit.diagramsLabel')}
+                  </div>
+                  <div className="space-y-3">
+                    {diagramIds.map(id => (
+                      <div
+                        key={id}
+                        className="diagram-edit-preview"
+                        onClick={() => drawio.edit(id)}
+                      >
+                        {diagrams[id]?.svg_cache ? (
+                          <div
+                            className="diagram-edit-preview-svg"
+                            dangerouslySetInnerHTML={{ __html: sanitizeDiagramSvg(diagrams[id].svg_cache) }}
+                          />
+                        ) : (
+                          <div className="diagram-edit-preview-placeholder">
+                            {diagrams[id] ? t('pageEdit.diagramNoPreview', { id }) : t('pageEdit.diagramLoading', { id })}
+                          </div>
+                        )}
+                        <div className="diagram-edit-preview-overlay">
+                          <span>{t('pageEdit.diagramOverlay')}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Live preview panel */}
+            {showPreview && (
+              <div className="edit-split-preview">
+                <div className="bg-surface rounded-2xl shadow-sm border border-hairline min-h-[500px] p-6 sm:p-8 overflow-auto">
+                  <div className="flex items-center justify-between mb-4 pb-2 border-b border-border">
+                    <span className="eyebrow">{t('pageEdit.preview')}</span>
+                  </div>
+                  <MarkdownViewer content={content} />
+                </div>
+              </div>
+            )}
           </div>
-        )}
+        </div>
       </div>
 
       <EditorModals drawio={drawio} mediaPicker={mediaPicker} mindmap={mindmapBlock} />

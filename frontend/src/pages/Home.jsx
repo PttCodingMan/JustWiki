@@ -37,7 +37,7 @@ export default function Home() {
   const totalPages = Math.ceil(total / PER_PAGE)
 
   return (
-    <div className="max-w-5xl">
+    <div className="page-frame">
       <header className="mb-10 sm:mb-12">
         <h1 className="page-title !text-[clamp(2.75rem,2rem+3vw,4.5rem)]">{t('home.title')}</h1>
         {total > 0 && (

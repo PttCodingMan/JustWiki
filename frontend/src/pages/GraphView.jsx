@@ -161,7 +161,7 @@ export default function GraphView() {
   const hasData = graphData && graphData.nodes.length > 0
 
   return (
-    <div className="max-w-6xl">
+    <div className="page-frame">
       <div className="mb-6">
         <h1 className="page-title">{t('graph.title')}</h1>
         <p className="mt-3 text-sm text-text-secondary tabular-nums">

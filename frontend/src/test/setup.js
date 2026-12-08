@@ -51,6 +51,14 @@ Object.defineProperty(window, 'matchMedia', {
   })),
 })
 
+// jsdom has no IntersectionObserver; the table of contents uses it to mark
+// the section in view, which these tests don't exercise.
+globalThis.IntersectionObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+
 // jsdom has no EventSource. This stand-in records each stream a test opens
 // so it can play server events into it.
 class FakeEventSource {
