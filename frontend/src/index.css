@@ -2347,6 +2347,74 @@ mark {
 .title-field:focus { border-bottom-style: solid; border-bottom-color: var(--color-primary); }
 .title-field:focus-visible { outline: none; }
 
+/* 每個頁面共用閱讀頁的外框：置中、同一條左緣；有右欄的頁面在右欄放頁面工具或目錄 */
+.page-frame {
+  width: 100%;
+  max-width: 90rem;
+  margin-inline: auto;
+}
+@media (min-width: 1024px) {
+  .page-frame--rail {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 14rem;
+    column-gap: 3.5rem;
+  }
+}
+@media (min-width: 1280px) {
+  .page-frame--rail { column-gap: 5rem; }
+}
+
+/* Editing happens in the reading frame: the text column is the reader's
+   column, and Save sits in the rail where Edit was. */
+.edit-host { container-type: inline-size; }
+.edit-rail { display: contents; }
+@media (min-width: 1024px) {
+  .page-frame--rail.edit-frame > .edit-rail {
+    display: block;
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .page-frame--rail.edit-frame > .edit-main {
+    grid-column: 1;
+    grid-row: 1;
+    min-width: 0;
+  }
+  .page-frame--rail .edit-toolbar {
+    top: 2rem;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.875rem;
+    margin: 0;
+    padding: 0;
+    background: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border-bottom: 0;
+  }
+  .page-frame--rail .edit-toolbar > div:last-child {
+    order: -1;
+    margin-left: 0;
+    gap: 0.375rem;
+  }
+  .page-frame--rail .edit-toolbar .btn-primary {
+    order: -1;
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+  .page-frame--rail .edit-hint { text-wrap: balance; }
+}
+/* 紙張往外推出自己的內距，裡面的文字才會和閱讀頁的文字對齊、同寬；
+   左邊能推多少受限於 main 的內距，窄的時候連內距一起縮 */
+@media (min-width: 640px) {
+  .page-frame--rail.edit-frame .editor-paper {
+    --edit-inset: min(2.5rem, max(0px, (100cqw - 90rem) / 2) + 1.25rem - 1px);
+    margin-inline: calc(-1 * var(--edit-inset) - 1px);
+  }
+  .page-frame--rail.edit-frame .editor-paper .milkdown .editor {
+    padding-inline: var(--edit-inset);
+  }
+}
+
 /* Right rail: sticky container for TOC + action dock */
 .page-right-rail {
   position: sticky;

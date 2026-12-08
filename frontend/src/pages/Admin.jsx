@@ -19,6 +19,7 @@ import {
 } from '../lib/ui'
 import PasswordInput from '../components/PasswordInput'
 import ConfirmDialog from '../components/ConfirmDialog'
+import SectionRail from '../components/SectionRail'
 
 const list = (res) => (Array.isArray(res.data) ? res.data : [])
 
@@ -2465,19 +2466,30 @@ export default function Admin() {
     return <div className="text-center text-text-secondary mt-8">{t('admin.adminRequired')}</div>
   }
 
+  const sections = [
+    ['site', SiteSettingsSection],
+    ['email', EmailSection],
+    ['users', UsersSection],
+    ['groups', GroupsSection],
+    ['templates', TemplatesSection],
+    ['library', LibrarySection],
+    ['webhooks', WebhooksSection],
+    ['import', ImportSection],
+    ['backup', BackupSection],
+    ['export', ExportSection],
+  ].map(([key, Section]) => ({ id: `admin-${key}`, title: t(`admin.${key}.title`), Section }))
+
   return (
-    <div className="max-w-4xl space-y-6">
-      <h1 className="page-title">{t('admin.title')}</h1>
-      <SiteSettingsSection />
-      <EmailSection />
-      <UsersSection />
-      <GroupsSection />
-      <TemplatesSection />
-      <LibrarySection />
-      <WebhooksSection />
-      <ImportSection />
-      <BackupSection />
-      <ExportSection />
+    <div className="page-frame page-frame--rail">
+      <div className="min-w-0 space-y-6">
+        <h1 className="page-title">{t('admin.title')}</h1>
+        {sections.map((section) => (
+          <div key={section.id} id={section.id} className="scroll-mt-6">
+            <section.Section />
+          </div>
+        ))}
+      </div>
+      <SectionRail sections={sections} />
     </div>
   )
 }

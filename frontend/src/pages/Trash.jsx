@@ -58,7 +58,7 @@ export default function Trash() {
   }
 
   return (
-    <div className="max-w-4xl">
+    <div className="page-frame">
       <div className="flex items-center justify-between mb-4">
         <h1 className="page-title">{t('trash.title')}</h1>
         <button

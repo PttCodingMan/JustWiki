@@ -162,7 +162,7 @@ export default function PageVersions() {
   if (loading) return <div className="text-text-secondary">{t('common.loading')}</div>
 
   return (
-    <div className="max-w-5xl">
+    <div className="page-frame">
       <div className="flex items-center justify-between mb-6">
         <div className="flex items-center gap-3">
           <button

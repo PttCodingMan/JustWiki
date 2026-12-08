@@ -101,10 +101,10 @@ export default function Activity() {
   const popular = stats?.top_viewed?.slice(0, 5) ?? []
 
   return (
-    <div className="max-w-5xl">
+    <div className="page-frame">
       <h1 className="page-title mb-10">{t('activity.title')}</h1>
 
-      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_15rem] lg:gap-16">
+      <div className="page-frame--rail">
         <div className="min-w-0">
           {loading ? (
             <div className="space-y-4">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton h-10" />)}</div>

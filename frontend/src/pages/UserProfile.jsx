@@ -197,7 +197,7 @@ function UserProfileFor({ username }) {
 
   if (error === 'not_found') {
     return (
-      <div className="max-w-2xl mt-12">
+      <div className="page-frame mt-12">
         <h1 className="page-title mb-2">{t('userProfile.notFound.title')}</h1>
         <p className="text-text-secondary">{t('userProfile.notFound.body', { username })}</p>
       </div>
@@ -206,7 +206,7 @@ function UserProfileFor({ username }) {
 
   if (error || !profile) {
     return (
-      <div className="max-w-2xl mt-12 text-red-600">
+      <div className="page-frame mt-12 text-red-600">
         {t('userProfile.loadFailed')}
       </div>
     )
@@ -220,8 +220,10 @@ function UserProfileFor({ username }) {
       ).toLocaleDateString()
     : '—'
 
+  const showBio = isOwner || Boolean(profile.bio && profile.bio.trim())
+
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="page-frame space-y-6">
       {/* Identity card */}
       <div className="bg-surface rounded-2xl shadow-sm border border-hairline p-6 flex items-center gap-5">
         <div className="w-16 h-16 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xl font-semibold flex-shrink-0">
@@ -241,55 +243,57 @@ function UserProfileFor({ username }) {
         </div>
       </div>
 
-      {/* Bio: visitors see it only if non-empty; owner always sees the card
-          (with a "click to add" prompt when empty) so they can write one. */}
-      {(isOwner || (profile.bio && profile.bio.trim())) && (
-        <BioCard
-          initialBio={profile.bio}
-          isOwner={isOwner}
-          onSaved={(updated) => setProfile((p) => ({ ...p, bio: updated }))}
-        />
-      )}
-
-      {/* Activity timeline */}
-      <div className="bg-surface rounded-2xl shadow-sm border border-hairline p-6">
-        <h2 className="section-title mb-4">{t('userProfile.recentActivity')}</h2>
-        {profile.recent_activity.length === 0 ? (
-          <p className="text-text-secondary text-sm">{t('userProfile.noActivity')}</p>
-        ) : (
-          <ol className="space-y-3">
-            {profile.recent_activity.map((entry) => {
-              const badgeClass = ACTION_BADGE[entry.action] || 'text-text-secondary bg-text/[0.03] border-border'
-              const verbKey = `userProfile.actions.${entry.action}`
-              const verb = t(verbKey, { defaultValue: entry.action })
-              const target =
-                entry.action === 'commented' && entry.comment_id
-                  ? `/page/${entry.page_slug}#comment-${entry.comment_id}`
-                  : `/page/${entry.page_slug}`
-              return (
-                <li key={entry.id} className="flex items-start gap-3">
-                  <span
-                    className={`inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border font-medium shrink-0 ${badgeClass}`}
-                  >
-                    {ACTION_ICON[entry.action]}
-                    {verb}
-                  </span>
-                  <div className="flex-1 min-w-0">
-                    <Link
-                      to={target}
-                      className="text-sm text-text hover:text-primary hover:underline truncate inline-block max-w-full align-bottom"
-                    >
-                      {entry.page_title}
-                    </Link>
-                  </div>
-                  <span className="text-xs text-text-secondary shrink-0 mt-0.5">
-                    {relativeTime(entry.created_at, t)}
-                  </span>
-                </li>
-              )
-            })}
-          </ol>
+      <div className="grid gap-6 items-start lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+        {/* Bio: visitors see it only if non-empty; owner always sees the card
+            (with a "click to add" prompt when empty) so they can write one. */}
+        {showBio && (
+          <BioCard
+            initialBio={profile.bio}
+            isOwner={isOwner}
+            onSaved={(updated) => setProfile((p) => ({ ...p, bio: updated }))}
+          />
         )}
+
+        {/* Activity timeline */}
+        <div className={`bg-surface rounded-2xl shadow-sm border border-hairline p-6${showBio ? '' : ' lg:col-span-2'}`}>
+          <h2 className="section-title mb-4">{t('userProfile.recentActivity')}</h2>
+          {profile.recent_activity.length === 0 ? (
+            <p className="text-text-secondary text-sm">{t('userProfile.noActivity')}</p>
+          ) : (
+            <ol className="space-y-3">
+              {profile.recent_activity.map((entry) => {
+                const badgeClass = ACTION_BADGE[entry.action] || 'text-text-secondary bg-text/[0.03] border-border'
+                const verbKey = `userProfile.actions.${entry.action}`
+                const verb = t(verbKey, { defaultValue: entry.action })
+                const target =
+                  entry.action === 'commented' && entry.comment_id
+                    ? `/page/${entry.page_slug}#comment-${entry.comment_id}`
+                    : `/page/${entry.page_slug}`
+                return (
+                  <li key={entry.id} className="flex items-start gap-3">
+                    <span
+                      className={`inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border font-medium shrink-0 ${badgeClass}`}
+                    >
+                      {ACTION_ICON[entry.action]}
+                      {verb}
+                    </span>
+                    <div className="flex-1 min-w-0">
+                      <Link
+                        to={target}
+                        className="text-sm text-text hover:text-primary hover:underline truncate inline-block max-w-full align-bottom"
+                      >
+                        {entry.page_title}
+                      </Link>
+                    </div>
+                    <span className="text-xs text-text-secondary shrink-0 mt-0.5">
+                      {relativeTime(entry.created_at, t)}
+                    </span>
+                  </li>
+                )
+              })}
+            </ol>
+          )}
+        </div>
       </div>
     </div>
   )

@@ -48,7 +48,7 @@ export default function SearchResults() {
   }
 
   return (
-    <div className="max-w-4xl">
+    <div className="page-frame">
       <h1 className="sr-only">{t('searchResults.heading')}</h1>
       <form role="search" onSubmit={submit} className="search-hero">
         <svg className="search-hero-icon" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24" aria-hidden="true">
@@ -111,7 +111,7 @@ export default function SearchResults() {
                   <span className="font-semibold text-[17px] text-text group-hover:text-primary transition-colors">{r.title}</span>
                 </div>
                 <div
-                  className="text-[15px] leading-relaxed text-text-secondary mt-1.5 line-clamp-2"
+                  className="text-[15px] leading-relaxed text-text-secondary mt-1.5 line-clamp-2 max-w-[80ch]"
                   dangerouslySetInnerHTML={{
                     __html: DOMPurify.sanitize(r.snippet || '', SNIPPET_SANITIZE_CONFIG),
                   }}
