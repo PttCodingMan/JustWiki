@@ -7,6 +7,7 @@ JustWiki follows [Semantic Versioning](https://semver.org/). See "Versioning" in
 ### Added
 
 - New MCP tools for agents that maintain part of the wiki. `find_orphan_pages` lists pages nothing links to and `find_broken_links` lists links to missing or trashed pages, both optionally limited to the pages under one page. `set_page_tags` replaces a page's tags, `move_page` moves a page with its subpages, and `list_page_versions` and `read_page_version` read its history. `read_page` now also returns the page's tags. The MCP guide page explains how to give an AI its own account and how to run an LLM Wiki on JustWiki.
+- An API token can be limited to one page and its subpages with **Limited to** in Profile → API Tokens (`root_slug` in `POST /api/auth/tokens`). It can only edit inside that subtree, through REST and MCP alike: it can't create top-level pages or move pages out, and it reads other pages as its owner can. A limited token never acts as an admin, even when its owner is one. Purging the root page from the trash revokes the token. This keeps an AI agent inside its own part of the wiki without setting permissions on every other top-level page.
 
 ## 1.3.0
 

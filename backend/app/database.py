@@ -60,7 +60,10 @@ CREATE TABLE IF NOT EXISTS api_tokens (
     revoked_at  TIMESTAMP,
     last_used   TIMESTAMP,
     created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    scope       TEXT NOT NULL DEFAULT 'write' CHECK (scope IN ('read', 'write'))
+    scope       TEXT NOT NULL DEFAULT 'write' CHECK (scope IN ('read', 'write')),
+    -- 限定寫入範圍的根頁面（NULL = 不限制）。不設外鍵：ON DELETE SET NULL 會讓
+    -- token 失去限制；永久刪除頁面時由 trash.purge_page 撤銷綁在上面的 token。
+    root_page_id INTEGER
 );
 
 CREATE INDEX IF NOT EXISTS idx_api_tokens_user ON api_tokens(user_id);

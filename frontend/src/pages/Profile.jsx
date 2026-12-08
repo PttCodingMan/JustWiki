@@ -6,6 +6,8 @@ import api from '../api/client'
 import useAsync from '../hooks/useAsync'
 import { errDetail } from '../lib/ui'
 import useSettings from '../store/useSettings'
+import usePages from '../store/usePages'
+import { flattenTree } from '../lib/pageTree'
 import ConfirmDialog from '../components/ConfirmDialog'
 import PasswordInput from '../components/PasswordInput'
 import MfaCard from '../components/mfa/MfaCard'
@@ -324,6 +326,9 @@ export function ApiTokensCard({ role }) {
   const [newName, setNewName] = useState('')
   const [newExpiry, setNewExpiry] = useState(30)
   const [newScope, setNewScope] = useState('write')
+  const [newRoot, setNewRoot] = useState('')
+  const tree = usePages((s) => s.tree)
+  const fetchTree = usePages((s) => s.fetchTree)
   // The one-shot plaintext token we just minted; cleared when the user
   // dismisses the banner. Never stored — refreshing the page forgets it.
   const [justCreated, setJustCreated] = useState(null)
@@ -331,6 +336,10 @@ export function ApiTokensCard({ role }) {
   const [toRevoke, setToRevoke] = useState(null)
 
   const isViewer = role === 'viewer'
+
+  useEffect(() => {
+    if (!isViewer) fetchTree().catch(() => {})
+  }, [isViewer, fetchTree])
 
   const handleCreate = async (e) => {
     e.preventDefault()
@@ -342,11 +351,13 @@ export function ApiTokensCard({ role }) {
         name: newName.trim(),
         expires_in_days: Number(newExpiry),
         scope: newScope,
+        ...(newRoot ? { root_slug: newRoot } : {}),
       })
       setJustCreated(res.data)
       setNewName('')
       setNewExpiry(30)
       setNewScope('write')
+      setNewRoot('')
       await load()
     } catch (e) {
       setErr(e?.response?.data?.detail || t('tokens.failedCreate'))
@@ -455,6 +466,21 @@ export function ApiTokensCard({ role }) {
               <option value="read">{t('tokens.scopeOption.read')}</option>
             </select>
           </div>
+          <div className="w-56">
+            <label htmlFor="token-root" className="block text-sm font-medium text-text mb-1">{t('tokens.root')}</label>
+            <select
+              id="token-root"
+              value={newRoot}
+              onChange={(e) => setNewRoot(e.target.value)}
+              aria-describedby="token-root-hint"
+              className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text focus:outline-none focus:border-primary"
+            >
+              <option value="">{t('tokens.rootAll')}</option>
+              {flattenTree(tree).map((p) => (
+                <option key={p.slug} value={p.slug}>{`${' '.repeat(p.depth)}${p.title}`}</option>
+              ))}
+            </select>
+          </div>
           <button
             type="submit"
             disabled={creating}
@@ -462,6 +488,7 @@ export function ApiTokensCard({ role }) {
           >
             {creating ? t('tokens.creating') : t('tokens.newToken')}
           </button>
+          <p id="token-root-hint" className="basis-full text-xs text-text-secondary">{t('tokens.rootHint')}</p>
         </form>
       )}
       {isViewer && (
@@ -488,6 +515,7 @@ export function ApiTokensCard({ role }) {
                 <th className="py-2 pr-2">{t('tokens.col.name')}</th>
                 <th className="py-2 pr-2">{t('tokens.col.prefix')}</th>
                 <th className="py-2 pr-2">{t('tokens.col.scope')}</th>
+                <th className="py-2 pr-2">{t('tokens.col.root')}</th>
                 <th className="py-2 pr-2">{t('tokens.col.lastUsed')}</th>
                 <th className="py-2 pr-2">{t('tokens.col.expires')}</th>
                 <th className="py-2 pr-2">{t('tokens.col.status')}</th>
@@ -514,6 +542,11 @@ export function ApiTokensCard({ role }) {
                       {tok.prefix || '—'}
                     </td>
                     <td className="py-2 pr-2 text-text-secondary">{t(`tokens.scopeOption.${tok.scope}`)}</td>
+                    <td className="py-2 pr-2 text-text-secondary">
+                      {tok.root_slug ? (
+                        <Link to={`/page/${tok.root_slug}`} className="text-primary hover:underline">{tok.root_title}</Link>
+                      ) : tok.root_page_id != null ? t('tokens.rootDeleted') : t('tokens.rootAll')}
+                    </td>
                     <td className="py-2 pr-2 text-text-secondary">{fmt(tok.last_used)}</td>
                     <td className="py-2 pr-2 text-text-secondary">
                       {tok.expires_at ? fmt(tok.expires_at) : t('tokens.expiresNever')}

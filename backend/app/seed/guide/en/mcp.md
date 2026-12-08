@@ -13,6 +13,8 @@ Create a personal token (starting with `jwk_`) under **Profile → API Tokens**.
 
 When the AI only needs to look things up, use a read-only token. You can set an expiry in days; revoke the token when you no longer need it. Viewer accounts can't create tokens, so they can't use MCP.
 
+Pick a page under **Limited to** and the token can only edit that page and its subpages. It still reads other pages, as far as your permissions allow.
+
 ## 2. Connect your AI tool
 
 With Claude Code:
@@ -79,10 +81,9 @@ The last five need a read & write token.
 When the AI has its own account, page history and recent changes show which edits it made, and deactivating that account also cuts off its tokens.
 
 1. Under Users in the [[admin|Admin Guide]], add an editor account such as `ai-bot`. Its display name can say it is an AI.
-2. Create a group with that account in it, and give the group write access in the [[permissions|page permissions]] of the top page of the tree the AI looks after.
-3. Sign in as that account, create an API token, and give it to the AI tool.
+2. Sign in as that account, create an API token with **Limited to** set to the top page of the tree the AI looks after, and give the token to the AI tool.
 
-Pages with no permissions set are editable by every editor, this account included. To keep it inside its own tree, set permissions on the other top-level pages too.
+The token can then edit only that tree. It can't create top-level pages or move pages out of the tree, and it reads the rest of the wiki the way the account can. If the tree has [[permissions|page permissions]], give the account write access there, directly or through a group. A limited token never has admin rights, even when its account is an admin.
 
 ## Letting an AI keep a knowledge base (LLM Wiki)
 

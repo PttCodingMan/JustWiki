@@ -338,6 +338,27 @@ async def test_create_page_under_a_parent_without_write_access_fails(auth_client
 
 
 @pytest.mark.asyncio
+async def test_token_with_a_root_writes_only_inside_it(auth_client, db):
+    root = await _create_page(auth_client, "Agent wiki")
+    outside = await _create_page(auth_client, "Shared notes", "original")
+    r = await auth_client.post("/api/auth/tokens", json={"name": "mcp-root", "root_slug": root["slug"]})
+    token = r.json()["token"]
+    async with _mcp_client(token) as mc:
+        inside = await _call_tool(mc, "create_page", {"title": "Source summary", "parent_slug": root["slug"]})
+        top = await _call_tool(mc, "create_page", {"title": "Escaped page"})
+        edit = await _call_tool(
+            mc, "update_page", {"slug": outside["slug"], "content_md": "changed", "base_version": 1}
+        )
+        read = await _call_tool(mc, "read_page", {"slug": outside["slug"]})
+
+    assert not inside.get("isError"), inside
+    _error_text(top)
+    _error_text(edit)
+    assert read["structuredContent"]["content_md"] == "original"
+    assert await db.execute_fetchall("SELECT id FROM pages WHERE title = 'Escaped page'") == []
+
+
+@pytest.mark.asyncio
 async def test_update_page_replaces_content_and_bumps_version(auth_client):
     page = await _create_page(auth_client, "Draft", "old body")
     token = await _api_token(auth_client)

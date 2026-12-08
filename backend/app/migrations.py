@@ -720,6 +720,12 @@ async def _m025_markdown_link_backlinks(db: aiosqlite.Connection) -> None:
         await parse_and_update_backlinks(db, page["id"], page["content_md"])
 
 
+async def _m026_api_token_root(db: aiosqlite.Connection) -> None:
+    """Add `root_page_id` to api_tokens; existing tokens stay unrestricted (NULL)."""
+    if not await _column_exists(db, "api_tokens", "root_page_id"):
+        await db.execute("ALTER TABLE api_tokens ADD COLUMN root_page_id INTEGER")
+
+
 MIGRATIONS: list[Migration] = [
     (1, "user_profile_columns", _m001_user_profile_columns),
     (2, "user_soft_delete", _m002_user_soft_delete),
@@ -746,6 +752,7 @@ MIGRATIONS: list[Migration] = [
     (23, "session_generation", _m023_session_generation),
     (24, "sync_targets", _m024_sync_targets),
     (25, "markdown_link_backlinks", _m025_markdown_link_backlinks),
+    (26, "api_token_root", _m026_api_token_root),
 ]
 
 

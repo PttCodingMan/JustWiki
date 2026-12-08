@@ -227,6 +227,14 @@ async def check_password_policy(password: str) -> None:
         )
 
 
+def api_token_role(owner_role: str, root_page_id: int | None) -> str:
+    """token 實際使用的角色。限定子樹的 token 不具 admin 身分：很多檢查遇到 admin
+    直接放行，會繞過子樹限制，所以改用 editor 照 ACL 判斷。"""
+    if root_page_id is not None and owner_role == "admin":
+        return "editor"
+    return owner_role
+
+
 async def _resolve_api_token(token: str) -> dict | None:
     """Look up a personal API token and return the owning user dict, or None.
 
@@ -236,7 +244,7 @@ async def _resolve_api_token(token: str) -> dict | None:
     """
     db = await get_db()
     rows = await db.execute_fetchall(
-        """SELECT t.id, t.expires_at, t.revoked_at, t.scope,
+        """SELECT t.id, t.expires_at, t.revoked_at, t.scope, t.root_page_id,
                   u.id AS user_id, u.username, u.role, u.display_name, u.email,
                   u.deleted_at, u.is_active
            FROM api_tokens t
@@ -273,10 +281,11 @@ async def _resolve_api_token(token: str) -> dict | None:
     return {
         "id": row["user_id"],
         "username": row["username"],
-        "role": row["role"],
+        "role": api_token_role(row["role"], row["root_page_id"]),
         "display_name": row["display_name"],
         "email": row["email"],
         "token_scope": row["scope"],
+        "token_root_page_id": row["root_page_id"],
     }
 
 

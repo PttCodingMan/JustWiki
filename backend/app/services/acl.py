@@ -27,6 +27,8 @@ Resolution model (see /docs or the original plan for the full rationale):
   ACL, toggling `is_public`, and moves that change which ACL it inherits.
   Open-default write only lets editors edit content, not re-scope a page.
 - `viewer` role is capped at `read` even when an ACL row would grant more.
+- 有根頁面的 API token（`token_root_page_id`）在該頁子樹外最多 `read`；
+  讀取仍照上面的 ACL 規則。
 - Media permission = union of its referencing live pages. Orphan media
   (no live references) is accessible to its uploader and admins only.
 """
@@ -167,7 +169,35 @@ async def resolve_page_permission(db, user: dict, page_id: int) -> str:
 
     if best == "none":
         return "none"
-    return _cap_for_role(role, best)
+    best = _cap_for_role(role, best)
+    root_id = user.get("token_root_page_id")
+    if root_id is not None and not await _in_subtree(db, page_id, root_id):
+        return "read"
+    return best
+
+
+async def _in_subtree(db, page_id: int, root_id: int) -> bool:
+    rows = await db.execute_fetchall(
+        f"""WITH RECURSIVE chain(id, parent_id, depth) AS (
+               SELECT id, parent_id, 0 FROM pages WHERE id = ?
+               UNION ALL
+               SELECT p.id, p.parent_id, c.depth + 1
+               FROM pages p JOIN chain c ON p.id = c.parent_id
+               WHERE c.parent_id IS NOT NULL AND c.depth < {_MAX_CHAIN_DEPTH}
+             )
+             SELECT 1 FROM chain WHERE id = ? LIMIT 1""",
+        (page_id, root_id),
+    )
+    return bool(rows)
+
+
+def require_top_level_allowed(user: dict) -> None:
+    """限定子樹的 token 不能把頁面放到頂層：頂層一定在子樹外。"""
+    if user.get("token_root_page_id") is not None:
+        raise HTTPException(
+            status_code=403,
+            detail="This API token is limited to a page subtree and cannot place pages at the top level",
+        )
 
 
 async def count_ancestors(db, page_id: int) -> int:
