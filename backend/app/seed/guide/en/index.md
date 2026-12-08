@@ -1,4 +1,4 @@
-# JustWiki Guide
+# Left for You to Read
 
 ## A Page for the Next Person
 
