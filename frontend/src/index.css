@@ -1737,11 +1737,12 @@ mark {
 }
 :is(.markdown-viewer, .milkdown .editor) .jw-img--r270.is-fitted img { rotate: -90deg; }
 /* Wide blocks and new sections start below a wrapped photo instead of being
-   squeezed beside it; lists become their own block so markers stay clear. */
+   squeezed beside it; lists and quotes become their own block so markers and
+   the quote rule stay clear. */
 :is(.markdown-viewer, .milkdown .editor) :is(h1, h2, hr, pre, .table-wrap, table, .callout, .mermaid-block, .mindmap-block, .drawio-embed, .transclusion) {
   clear: both;
 }
-:is(.markdown-viewer, .milkdown .editor) :is(p, li):has(.jw-img--wrap-left, .jw-img--wrap-right) ~ :is(ul, ol) {
+:is(.markdown-viewer, .milkdown .editor) :is(p, li):has(.jw-img--wrap-left, .jw-img--wrap-right) ~ :is(ul, ol, blockquote) {
   display: flow-root;
 }
 .markdown-viewer::after,
