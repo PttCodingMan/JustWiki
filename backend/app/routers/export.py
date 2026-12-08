@@ -11,6 +11,7 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import StreamingResponse, HTMLResponse
 from markdown_it import MarkdownIt
+from markdown_it.renderer import RendererHTML
 from mdit_py_plugins.container import container_plugin
 from mdit_py_plugins.tasklists import tasklists_plugin
 
@@ -18,6 +19,7 @@ from app.auth import require_admin
 from app.config import settings
 from app.database import get_db
 from app.services.acl import PageAccess, can_read_media, page_dep
+from app.services.image_layout import image_layout_rule, wrap_image_html
 from app.services.markdown_text import wikilink_rule
 from app.services.media_ref import media_ids_named_in
 
@@ -108,12 +110,43 @@ HTML_TEMPLATE = """<!DOCTYPE html>
   .callout-tip {{ border-color: #a7f3d0; background: #f0fdf8; }}
   .callout-danger {{ border-color: #fecaca; background: #fff5f5; }}
   .meta {{ color: #94a3b8; font-size: 0.85em; margin-bottom: 2em; }}
+  .jw-img {{ display: block; box-sizing: border-box; width: var(--jw-img-width, fit-content); max-width: 100%; margin: 0.75em 0; transform: rotate(var(--jw-img-tilt, 0deg)); }}
+  .jw-img-box {{ display: block; position: relative; }}
+  .jw-img img {{ display: block; width: 100%; margin: 0; }}
+  .jw-img--center {{ margin-inline: auto; }}
+  .jw-img--wrap-left {{ float: left; width: var(--jw-img-width, 50%); margin: 0.35em 1.75em 1em 0; }}
+  .jw-img--wrap-right {{ float: right; width: var(--jw-img-width, 50%); margin: 0.35em 0 1em 1.75em; }}
+  .jw-img--r180 img {{ transform: rotate(180deg); }}
+  .jw-img--r90:not(.is-fitted) img {{ transform: rotate(90deg); }}
+  .jw-img--r270:not(.is-fitted) img {{ transform: rotate(-90deg); }}
+  .jw-img.is-fitted {{ width: var(--jw-img-width, var(--jw-img-h)); }}
+  .jw-img.is-fitted .jw-img-box {{ aspect-ratio: 1 / var(--jw-img-ratio); overflow: hidden; }}
+  .jw-img.is-fitted img {{ position: absolute; left: 50%; top: 50%; width: calc(var(--jw-img-ratio) * 100%); max-width: none; transform: translate(-50%, -50%) rotate(90deg); }}
+  .jw-img--r270.is-fitted img {{ transform: translate(-50%, -50%) rotate(-90deg); }}
+  h1, h2, h3, h4, h5, h6, hr, pre, table, .callout {{ clear: both; }}
+  @media (max-width: 640px) {{
+    .jw-img--wrap-left, .jw-img--wrap-right {{ float: none; width: auto; margin: 0.75em 0; }}
+    .jw-img {{ transform: none; }}
+  }}
 </style>
 </head>
 <body>
 <h1>{title}</h1>
 <div class="meta">Exported from JustWiki &middot; /{slug}</div>
 {content}
+<script>
+// 轉 90°／270° 的外框要用圖片原始比例排版，CSS 拿不到，載入後量一次（同 frontend/src/lib/imageLayout.js）
+document.querySelectorAll('.jw-img--r90 img, .jw-img--r270 img').forEach(function (img) {{
+  function fit() {{
+    if (!img.naturalWidth) return;
+    var box = img.closest('.jw-img');
+    box.style.setProperty('--jw-img-ratio', String(img.naturalWidth / img.naturalHeight));
+    box.style.setProperty('--jw-img-h', img.naturalHeight + 'px');
+    box.classList.add('is-fitted');
+  }}
+  if (img.complete) fit(); else img.addEventListener('load', fit);
+}});
+</script>
 </body>
 </html>"""
 
@@ -156,6 +189,11 @@ def _render_callout(self, tokens, idx, options, env) -> str:
     return "</div>\n"
 
 
+def _render_image(self, tokens, idx, options, env) -> str:
+    img = RendererHTML.image(self, tokens, idx, options, env)
+    return wrap_image_html(img, tokens[idx].meta.get("layout"))
+
+
 def _build_markdown() -> MarkdownIt:
     # Same base as the web viewer (lib/markdown.js): CommonMark + GFM tables,
     # strikethrough, task lists, linkify, raw HTML off. markdown-it's link
@@ -169,6 +207,8 @@ def _build_markdown() -> MarkdownIt:
         md.use(container_plugin, name=kind, render=_render_callout)
     md.inline.ruler.before("link", "wikilink", wikilink_rule)
     md.add_render_rule("wikilink", _render_wikilink)
+    md.core.ruler.after("text_join", "image_layout", image_layout_rule)
+    md.add_render_rule("image", _render_image)
     return md
 
 

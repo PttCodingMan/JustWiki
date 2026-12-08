@@ -894,6 +894,11 @@ code, samp, pre,
   max-width: 100%;
   border-radius: 12px;
 }
+.milkdown .editor .jw-img-inline.ProseMirror-selectednode img,
+.milkdown .editor .jw-img.ProseMirror-selectednode {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 3px;
+}
 
 .milkdown .editor hr {
   border: none;
@@ -1184,6 +1189,72 @@ code, samp, pre,
   height: 18px;
   background: var(--color-border);
   margin: 0 4px;
+}
+
+/* Floating toolbar for the selected image (Editor/imageTooltip.js) */
+.image-tooltip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  max-width: calc(100vw - 8px);
+  background: var(--color-surface);
+  border: 1px solid var(--color-hairline);
+  border-radius: 12px;
+  box-shadow: var(--shadow-lg);
+  padding: 4px;
+  position: fixed;
+  z-index: 150;
+}
+.image-tooltip-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 4px;
+}
+.image-tooltip-group + .image-tooltip-group { border-left: 1px solid var(--color-border); }
+.image-tooltip-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-text);
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  cursor: pointer;
+}
+.image-tooltip-btn:hover:not(:disabled) {
+  background: var(--color-surface-hover);
+}
+.image-tooltip-btn[aria-pressed='true'] {
+  background: var(--color-primary-soft);
+  color: var(--color-primary-hover);
+  box-shadow: inset 0 -2px 0 var(--color-primary);
+}
+.image-tooltip-btn:disabled { opacity: 0.35; cursor: default; }
+.image-tooltip-btn:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+.image-tooltip-tilt { min-width: 2.75rem; }
+@media (pointer: coarse) {
+  .image-tooltip-btn { min-width: 44px; height: 44px; }
+}
+@media (max-width: 639px) {
+  /* 一排放不下時，每組各占一排，分隔線改成橫的 */
+  .image-tooltip { flex-direction: column; align-items: stretch; }
+  .image-tooltip-group { padding: 2px 0; }
+  .image-tooltip-group + .image-tooltip-group {
+    border-left: 0;
+    border-top: 1px solid var(--color-border);
+  }
 }
 
 /* Atomic wikilink node inside the editor (Milkdown) */
@@ -1575,6 +1646,93 @@ mark {
   box-shadow: var(--shadow-md);
 }
 .markdown-viewer a img { cursor: pointer; }
+
+/* Image layout: `![alt](src){.wrap-left width=40% rotate=90 tilt=-3}`.
+   The frame moves from the image to its wrapper, so width, tilt and the
+   quarter-turn box all apply to the photo as a whole: a print tucked onto
+   the page, text set around it with a typesetter's gutter. Same classes
+   in the editor, the viewer and backend/app/routers/export.py. */
+:is(.markdown-viewer, .milkdown .editor) .jw-img {
+  display: block;
+  box-sizing: border-box;
+  width: var(--jw-img-width, fit-content);
+  max-width: 100%;
+  margin: 1.25rem 0;
+  padding: 0.5rem;
+  background: var(--color-surface);
+  border-radius: 2px;
+  box-shadow: var(--shadow-md);
+  rotate: var(--jw-img-tilt, 0deg);
+}
+:is(.markdown-viewer, .milkdown .editor) .jw-img-box {
+  display: block;
+  position: relative;
+}
+:is(.markdown-viewer, .milkdown .editor) .jw-img img {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  background: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+:is(.markdown-viewer, .milkdown .editor) .jw-img--center { margin-inline: auto; }
+:is(.markdown-viewer, .milkdown .editor) .jw-img--wrap-left {
+  float: left;
+  width: var(--jw-img-width, 50%);
+  margin: 0.3rem 1.75rem 1rem 0;
+}
+:is(.markdown-viewer, .milkdown .editor) .jw-img--wrap-right {
+  float: right;
+  width: var(--jw-img-width, 50%);
+  margin: 0.3rem 0 1rem 1.75rem;
+}
+:is(.markdown-viewer, .milkdown .editor) .jw-img--r180 img { rotate: 180deg; }
+:is(.markdown-viewer, .milkdown .editor) .jw-img--r90:not(.is-fitted) img { rotate: 90deg; }
+:is(.markdown-viewer, .milkdown .editor) .jw-img--r270:not(.is-fitted) img { rotate: -90deg; }
+/* Quarter turns: the box takes the turned photo's proportions (measured in
+   lib/imageLayout.js), and the image is centred in it and turned. */
+:is(.markdown-viewer, .milkdown .editor) .jw-img.is-fitted {
+  width: var(--jw-img-width, calc(var(--jw-img-h) + 1rem));
+}
+:is(.markdown-viewer, .milkdown .editor) .jw-img.is-fitted .jw-img-box {
+  aspect-ratio: 1 / var(--jw-img-ratio);
+  overflow: hidden;
+}
+:is(.markdown-viewer, .milkdown .editor) .jw-img.is-fitted img {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--jw-img-ratio) * 100%);
+  max-width: none;
+  translate: -50% -50%;
+  rotate: 90deg;
+}
+:is(.markdown-viewer, .milkdown .editor) .jw-img--r270.is-fitted img { rotate: -90deg; }
+/* Wide blocks and new sections start below a wrapped photo instead of being
+   squeezed beside it; lists become their own block so markers stay clear. */
+:is(.markdown-viewer, .milkdown .editor) :is(h1, h2, hr, pre, .table-wrap, table, .callout, .mermaid-block, .mindmap-block, .drawio-embed, .transclusion) {
+  clear: both;
+}
+:is(.markdown-viewer, .milkdown .editor) :is(p, li):has(.jw-img--wrap-left, .jw-img--wrap-right) ~ :is(ul, ol) {
+  display: flow-root;
+}
+.markdown-viewer::after,
+.milkdown .editor::after {
+  content: '';
+  display: block;
+  clear: both;
+}
+@media (max-width: 639px) {
+  :is(.markdown-viewer, .milkdown .editor) .jw-img:is(.jw-img--wrap-left, .jw-img--wrap-right) {
+    float: none;
+    width: 100%;
+    margin: 1.25rem 0;
+  }
+  :is(.markdown-viewer, .milkdown .editor) .jw-img { rotate: none; }
+}
 .markdown-viewer a {
   color: var(--color-primary);
   text-decoration-line: underline;
@@ -1823,6 +1981,13 @@ mark {
   background: white;
   animation: var(--animate-pop);
 }
+.image-lightbox-image.is-r180 { rotate: 180deg; }
+.image-lightbox-image:is(.is-r90, .is-r270) {
+  max-width: 90vh;
+  max-height: 90vw;
+  rotate: 90deg;
+}
+.image-lightbox-image.is-r270 { rotate: -90deg; }
 
 /* Draw.io zoom lightbox */
 .drawio-lightbox-overlay {

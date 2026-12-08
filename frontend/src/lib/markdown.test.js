@@ -509,3 +509,35 @@ describe('renderMarkdown wikilink limits', () => {
     expect(html).toContain('Title')
   })
 })
+
+describe('renderMarkdown image layout', () => {
+  it('wraps an image with layout attributes in a sized, rotated frame', () => {
+    const html = renderMarkdown('![Cat](/api/media/cat.png){.wrap-left width=40% rotate=90 tilt=-3} Text flows here.')
+    expect(html).toContain(
+      '<span class="jw-img jw-img--wrap-left jw-img--r90" style="--jw-img-width:40%;--jw-img-tilt:-3deg">' +
+        '<span class="jw-img-box"><img src="/api/media/cat.png" alt="Cat"></span></span>',
+    )
+    expect(html).toContain('</span></span> Text flows here.')
+    expect(html).not.toContain('{')
+  })
+
+  it('renders an image without attributes exactly as before', () => {
+    expect(renderMarkdown('![Cat](/api/media/cat.png) {see note}')).toBe(
+      '<p><img src="/api/media/cat.png" alt="Cat"> {see note}</p>\n',
+    )
+  })
+
+  it('drops values outside the whitelist instead of writing them into the page', () => {
+    const html = renderMarkdown('![x](/a.png){width=40%;background:url(evil)}')
+    expect(html).not.toContain('jw-img')
+    expect(html).toContain('{width=40%;background:url(evil)}')
+
+    const ignored = renderMarkdown('![x](/a.png){width=400% color=red}')
+    expect(ignored).toBe('<p><img src="/a.png" alt="x"></p>\n')
+  })
+
+  it('keeps the image title', () => {
+    const html = renderMarkdown('![x](/a.png "A title"){.center}')
+    expect(html).toContain('<span class="jw-img jw-img--center"><span class="jw-img-box"><img src="/a.png" alt="x" title="A title"></span></span>')
+  })
+})

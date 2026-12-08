@@ -7,6 +7,8 @@ from markdown_it.rules_inline import StateInline
 from mdit_py_plugins.container import container_plugin
 from mdit_py_plugins.tasklists import tasklists_plugin
 
+from app.services.image_layout import image_layout_rule
+
 # A `[[...]]` body is at most this long and holds no brackets or line breaks.
 # Matching it with a bounded pattern that stops at the next `[` keeps a run of
 # unclosed `[[` linear; searching ahead for `]]` from every opener was
@@ -51,6 +53,7 @@ def _build_parser() -> MarkdownIt:
     for kind in ("info", "warning", "tip", "danger"):
         md.use(container_plugin, name=kind)
     md.inline.ruler.before("link", "wikilink", wikilink_rule)
+    md.core.ruler.after("text_join", "image_layout", image_layout_rule)
     return md
 
 

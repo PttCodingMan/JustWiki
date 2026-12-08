@@ -16,6 +16,7 @@
  *   - Mindmap:          ```mindmap [lr|rl|both|tree|org|brace|timeline|fishbone|radial] code fences
  *   - Draw.io embed:    ::drawio[id]
  *   - GFM task lists:   - [ ] / - [x]
+ *   - Image layout:     ![alt](src){.wrap-left width=40% rotate=90 tilt=-3}
  */
 import MarkdownIt from 'markdown-it'
 import container from 'markdown-it-container'
@@ -23,6 +24,7 @@ import katex from 'katex'
 
 import { CALLOUT_TITLES } from './calloutTitles'
 import { MINDMAP_FENCE_LANG, mindmapLayoutFromMeta } from './mindmapBlock'
+import { splitLayoutSuffix, isEmptyLayout, imageLayoutClass, imageLayoutStyle } from './imageLayout'
 
 const CALLOUT_ICONS = {
   info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>',
@@ -377,6 +379,22 @@ function bareDomainAutolinkRule(state) {
   }
 }
 
+// ── Core rule: image layout suffix
+// Runs after `text_join` so the `{...}` that follows an image is one text token.
+function imageLayoutRule(state) {
+  for (const block of state.tokens) {
+    if (block.type !== 'inline' || !block.children) continue
+    const kids = block.children
+    for (let i = 0; i < kids.length - 1; i++) {
+      if (kids[i].type !== 'image' || kids[i + 1].type !== 'text') continue
+      const split = splitLayoutSuffix(kids[i + 1].content)
+      if (!split) continue
+      kids[i].meta = { ...kids[i].meta, layout: split.layout }
+      kids[i + 1].content = split.rest
+    }
+  }
+}
+
 // ── Factory
 export function createMarkdown() {
   const md = new MarkdownIt({
@@ -488,6 +506,19 @@ export function createMarkdown() {
 
   // Heading ids — after inline so inline.content is populated
   md.core.ruler.after('inline', 'heading_ids', headingIdsRule)
+
+  md.core.ruler.after('text_join', 'image_layout', imageLayoutRule)
+  const defaultImage = md.renderer.rules.image
+  md.renderer.rules.image = (tokens, idx, options, env, self) => {
+    const img = defaultImage(tokens, idx, options, env, self)
+    const layout = tokens[idx].meta?.layout
+    if (!layout || isEmptyLayout(layout)) return img
+    const style = imageLayoutStyle(layout)
+    return (
+      `<span class="${imageLayoutClass(layout)}"${style ? ` style="${style}"` : ''}>` +
+      `<span class="jw-img-box">${img}</span></span>`
+    )
+  }
 
   // Open external links in a new tab (relative/wiki links kept as-is)
   const defaultLinkOpen =

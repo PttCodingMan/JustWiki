@@ -183,6 +183,29 @@ describe('MarkdownViewer interactions', () => {
       expect(screen.getByRole('dialog', { name: 'Image preview' })).toBeInTheDocument()
     })
 
+    it('keeps the layout frame through sanitizing and fits quarter-turned images once loaded', () => {
+      const { container } = renderViewer({ content: '![Cat](/media/cat.png){.wrap-right width=40% rotate=270 tilt=2} text' })
+      const frame = container.querySelector('.markdown-viewer .jw-img')
+      expect(frame).toHaveClass('jw-img--wrap-right', 'jw-img--r270')
+      expect(frame.style.getPropertyValue('--jw-img-width')).toBe('40%')
+      expect(frame.style.getPropertyValue('--jw-img-tilt')).toBe('2deg')
+
+      const img = frame.querySelector('img')
+      Object.defineProperty(img, 'naturalWidth', { value: 600 })
+      Object.defineProperty(img, 'naturalHeight', { value: 300 })
+      fireEvent.load(img)
+      expect(frame).toHaveClass('is-fitted')
+      expect(frame.style.getPropertyValue('--jw-img-ratio')).toBe('2')
+    })
+
+    it('shows a turned image upright-as-turned in the lightbox, without the tilt', () => {
+      const { container } = renderViewer({ content: '![Cat](/media/cat.png){rotate=90 tilt=-4}' })
+      fireEvent.click(container.querySelector('.markdown-viewer img'))
+      const big = screen.getByRole('dialog', { name: 'Cat' }).querySelector('img')
+      expect(big).toHaveClass('image-lightbox-image', 'is-r90')
+      expect(big.getAttribute('style')).toBeNull()
+    })
+
     it('does not open the lightbox for linked images', () => {
       const { container } = renderViewer({ content: '[![pic](/media/p.png)](#anchor)' })
       fireEvent.click(container.querySelector('.markdown-viewer img'))
