@@ -1,13 +1,14 @@
 ---
 name: justwiki
-description: Read, search, create and edit pages in a JustWiki team wiki through its MCP server (/mcp), falling back to its REST API for tags, delete, move, version history/revert and media. Use whenever a task involves looking something up in, or writing to, JustWiki.
+description: Read, search, create, edit, tag and move pages in a JustWiki team wiki through its MCP server (/mcp), read version history, and check for orphan pages and broken links; falls back to its REST API for delete, revert and media. Use whenever a task involves looking something up in, or writing to, JustWiki.
 ---
 
 # JustWiki
 
 JustWiki is a team wiki of Markdown pages arranged in a tree. Its MCP server
-(`<wiki>/mcp`, Streamable HTTP) covers reading and writing page content; a few
-operations exist only in the REST API, which accepts the same API token.
+(`<wiki>/mcp`, Streamable HTTP) covers page content, tags, the page tree,
+version history and link checks; delete, revert and media exist only in the
+REST API, which accepts the same API token.
 
 ## Setup
 
@@ -31,12 +32,18 @@ Use the URL exactly as `/mcp`; `/mcp/` answers with a redirect.
 | Tool | Use |
 |---|---|
 | `search_pages(query, limit=10)` | Full-text search over titles and content; returns `slug`, `title`, plain-text `snippet`, and `total` (all matches, not just the returned page) |
-| `read_page(slug)` | Markdown content plus `version` (needed for edits) |
+| `read_page(slug)` | Markdown content plus `version` (needed for edits) and `tags` |
 | `list_child_pages(slug?)` | Direct children; no slug = top level |
 | `get_backlinks(slug)` | Pages linking to or transcluding this page |
 | `create_page(title, content_md?, parent_slug?)` | New page; returns its `slug` and `version` |
 | `edit_page(slug, base_version, old_text, new_text)` | Replace one exact snippet; preferred for changes |
 | `update_page(slug, base_version, title?, content_md?)` | Rename, or replace the whole content |
+| `set_page_tags(slug, tags)` | Replace all of the page's tags; `[]` removes them all. Returns the resulting tags |
+| `move_page(slug, parent_slug, sort_order?)` | Move the page with its subpages under `parent_slug`; `null` = top level. `parent_slug` is required, so pass the current parent to only re-order |
+| `list_page_versions(slug, page=1, per_page=20)` | Earlier versions, newest first, plus `current_version` |
+| `read_page_version(slug, version)` | Title and Markdown of one earlier version |
+| `find_orphan_pages(under?)` | Pages no readable page links to |
+| `find_broken_links(under?)` | `[[slug]]`, `![[slug]]` and `/page/<slug>` links whose target is missing or trashed |
 
 ## Finding pages
 
@@ -85,6 +92,25 @@ Use the URL exactly as `/mcp`; `/mcp/` answers with a redirect.
 Every write is versioned and notifies watchers, so mistakes are recoverable
 (see revert below), but they are visible to the team.
 
+## History
+
+`list_page_versions` lists only earlier versions; the current one is what
+`read_page` returns. Each entry is the page as it was before an edit
+replaced it, so `replaced_by` / `replaced_at` name that edit, not the
+version's author. To restore one, `read_page_version` it and pass its
+`content_md` (and `title`, if that changed) to `update_page` with the
+current version as `base_version`.
+
+## Checking links
+
+`find_orphan_pages` and `find_broken_links` take an optional `under` slug and
+then cover only the pages below it, not that page itself; without it they
+scan the whole wiki, so pass `under` on a large wiki. Both judge from the
+token owner's view: a link from a page they cannot read does not count, and
+a link to such a page is reported as broken. Links inside code spans and
+fences are ignored. Fix a broken link by editing the source page; do not
+create placeholder pages just to satisfy it.
+
 ## Writing Markdown
 
 - Link pages as `[[slug|display text]]`. A link by title (`[[部署流程]]`)
@@ -105,32 +131,28 @@ Every write is versioned and notifies watchers, so mistakes are recoverable
 | `You do not have write permission on this page` | Readable but ACL-restricted |
 | `You do not have permission to create pages under this parent` | Parent is read-only for you |
 | `This API token is read-only…` | Need a `write`-scope token |
+| `Version not found` | No such earlier version; the current one is not in the list |
+| `Tag name required` | A blank tag in `set_page_tags`; nothing was changed |
+| `Cannot set parent: would create a cycle…` | `move_page` target is the page itself or one of its subpages |
+| `You do not have permission to move pages under this parent` | Target parent is read-only for you |
+| `Moving this page would change who can access it…` | The move crosses into different page permissions; needs manage permission |
 | Pydantic `validation error` | Argument out of range (`limit` 1–50, empty `title`, …) |
 
 ## Beyond MCP: REST with the same token
 
-MCP has no tools for tags, delete, move, version history or media. Do not
-fake these with content edits (e.g. emptying a page instead of deleting it);
-use the REST API with the same token, or tell the user it has to be done in
-the UI.
+MCP has no tools for delete or media. Do not fake these with content edits
+(e.g. emptying a page instead of deleting it); use the REST API with the same
+token, or tell the user it has to be done in the UI. Restoring a version with
+`update_page` (see History) is fine; the REST revert below does the same in
+one call.
 
 ```bash
 AUTH=(-H "Authorization: Bearer $JW_TOKEN")   # JW_URL=https://wiki.example.com
-
-# Tags (POST creates the tag if missing)
-curl -sS "${AUTH[@]}" -X POST "$JW_URL/api/pages/$SLUG/tags" -H 'Content-Type: application/json' -d '{"name":"ops"}'
-curl -sS "${AUTH[@]}" -X DELETE "$JW_URL/api/pages/$SLUG/tags/ops"
 
 # Soft delete (to trash, with all subpages) and restore the tree; only the creator or an admin may delete
 curl -sS "${AUTH[@]}" -X DELETE "$JW_URL/api/pages/$SLUG"
 curl -sS "${AUTH[@]}" -X POST "$JW_URL/api/trash/$SLUG/restore"
 
-# Move (parent_id is the numeric page id from GET /api/pages/{slug}, not a slug; null = top level)
-curl -sS "${AUTH[@]}" -X PATCH "$JW_URL/api/pages/$SLUG/move" -H 'Content-Type: application/json' -d '{"parent_id":12,"sort_order":0}'
-
-# History: list lists earlier versions only (the current one is the page itself)
-curl -sS "${AUTH[@]}" "$JW_URL/api/pages/$SLUG/versions"
-curl -sS "${AUTH[@]}" "$JW_URL/api/pages/$SLUG/versions/1"
 # Revert needs the page's current version as base_version
 curl -sS "${AUTH[@]}" -X POST "$JW_URL/api/pages/$SLUG/revert/1" -H 'Content-Type: application/json' -d '{"base_version":6}'
 

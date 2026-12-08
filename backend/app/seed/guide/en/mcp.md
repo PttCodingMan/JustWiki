@@ -28,7 +28,7 @@ For other clients, set the MCP server URL to `https://wiki.example.com/mcp` and 
 
 ## 3. Install the JustWiki skill (Claude Code)
 
-The repository ships an agent skill that teaches Claude Code how to use the wiki well: linking pages by slug, reading the version before an edit and re-reading on a conflict, and switching to the REST API for what MCP can't do (tags, delete, move, history, media).
+The repository ships an agent skill that teaches Claude Code how to use the wiki well: linking pages by slug, reading the version before an edit and re-reading on a conflict, and switching to the REST API for what MCP can't do (delete, revert, media).
 
 Install it for all your projects:
 
@@ -52,22 +52,49 @@ export JW_TOKEN="jwk_xxxxxxxx"
 | Tool | What it does |
 |------|--------------|
 | `search_pages` | Full-text search; returns pages with a matching snippet |
-| `read_page` | A page's Markdown content and version number |
+| `read_page` | A page's Markdown content, version number and tags |
 | `list_child_pages` | A page's children; without a slug, the top-level pages |
 | `get_backlinks` | Pages that link to a page |
+| `find_orphan_pages` | Pages no other page links to; `under` limits it to one page's subpages |
+| `find_broken_links` | Links to pages that don't exist or are in the trash; `under` limits it to one page's subpages |
+| `list_page_versions` | A page's earlier versions |
+| `read_page_version` | The title and content of one earlier version |
 | `create_page` | Create a page, optionally under a parent |
 | `update_page` | Replace a page's title or its whole content |
 | `edit_page` | Replace one unique piece of text in a page |
+| `set_page_tags` | Replace a page's tags with a new set |
+| `move_page` | Move a page and its subpages under another parent, or to the top level |
 
-The last three need a read & write token.
+The last five need a read & write token.
 
 ## Permissions and versions
 
-- Tools run as the token's owner and only see pages that user can read. A page with [[permissions|page permissions]] that doesn't list you doesn't show up in any tool.
+- Tools run as the token's owner and only see pages that user can read. A page with [[permissions|page permissions]] that doesn't list you doesn't show up in any tool, and `find_orphan_pages` and `find_broken_links` only judge by the pages you can see.
 - `update_page` and `edit_page` take the `base_version` that was read, and are rejected if someone changed the page since. The AI then has to read the page again and redo its change, so it never overwrites someone else's edit.
-- Every change is kept in the page history and notifies watchers as usual, so an AI edit can be reverted like any other.
+- Every change is kept in the page history and notifies watchers as usual, so an AI edit can be reverted like any other. To go back to an earlier version itself, the AI reads it with `read_page_version` and writes it back with `update_page`.
 - Reading a page through MCP does not count as a view.
+
+## A separate account for the AI
+
+When the AI has its own account, page history and recent changes show which edits it made, and deactivating that account also cuts off its tokens.
+
+1. Under Users in the [[admin|Admin Guide]], add an editor account such as `ai-bot`. Its display name can say it is an AI.
+2. Create a group with that account in it, and give the group write access in the [[permissions|page permissions]] of the top page of the tree the AI looks after.
+3. Sign in as that account, create an API token, and give it to the AI tool.
+
+Pages with no permissions set are editable by every editor, this account included. To keep it inside its own tree, set permissions on the other top-level pages too.
+
+## Letting an AI keep a knowledge base (LLM Wiki)
+
+In the LLM Wiki pattern an AI keeps a wiki up to date: it updates the relevant pages when it reads new material, answers questions from the wiki, and checks the links now and then. In JustWiki you can set it up like this:
+
+- **Layout**: one top-level page as the entry point and index. Under it go Sources (raw material, added but never edited), the topic pages the AI writes, and a Log page noting what each pass changed.
+- **Adding material**: save the original with `create_page` under Sources, find the related topic pages with `search_pages` and `read_page`, update them with `edit_page`, then add a line to the Log.
+- **Answering questions**: find pages with `search_pages` and `get_backlinks`; save answers worth keeping as new pages.
+- **Checking**: run `find_orphan_pages` and `find_broken_links` with `under` set to the entry page's slug and add the missing links; regroup with `set_page_tags` and `move_page`.
+
+Put these rules in the AI's instruction file (such as a project's `CLAUDE.md` or `AGENTS.md`) so it keeps the same structure every time.
 
 ## What MCP can't do
 
-Tags, deleting, moving, version history and revert, and media uploads have no MCP tools. Do them in the web UI, or through the REST API with the same token (see the [[developer|Developer Guide]]); the skill above tells Claude how.
+Deleting pages, restoring an earlier version with the history's revert button, and media uploads have no MCP tools. Do them in the web UI, or through the REST API with the same token (see the [[developer|Developer Guide]]); the skill above tells Claude how.

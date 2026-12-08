@@ -2,6 +2,12 @@
 
 JustWiki follows [Semantic Versioning](https://semver.org/). See "Versioning" in the README for what 1.x promises not to break.
 
+## Unreleased
+
+### Added
+
+- New MCP tools for agents that maintain part of the wiki. `find_orphan_pages` lists pages nothing links to and `find_broken_links` lists links to missing or trashed pages, both optionally limited to the pages under one page. `set_page_tags` replaces a page's tags, `move_page` moves a page with its subpages, and `list_page_versions` and `read_page_version` read its history. `read_page` now also returns the page's tags. The MCP guide page explains how to give an AI its own account and how to run an LLM Wiki on JustWiki.
+
 ## 1.3.0
 
 Upgrading from 1.2 needs only the new image. The one database migration runs on startup, after the usual pre-upgrade backup.

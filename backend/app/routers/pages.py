@@ -246,29 +246,7 @@ async def move_page(
     body: PageMoveRequest,
     ctx: PageAccess = Depends(page_dep("write")),
 ):
-    db = await get_db()
-    user = ctx.user
-    page_id = ctx.page["id"]
-
-    updates = []
-    params = []
-    if "parent_id" in body.model_fields_set:
-        if body.parent_id != ctx.page["parent_id"]:
-            await page_writes.check_new_parent(db, user, page_id, ctx.permission, body.parent_id)
-        updates.append("parent_id = ?")
-        params.append(body.parent_id)
-    if "sort_order" in body.model_fields_set:
-        updates.append("sort_order = ?")
-        params.append(body.sort_order)
-
-    if not updates:
-        raise HTTPException(status_code=400, detail="No fields to update")
-
-    params.append(slug)
-    async with write_transaction(db):
-        await db.execute(f"UPDATE pages SET {', '.join(updates)} WHERE slug = ?", params)
-    if "parent_id" in body.model_fields_set:
-        invalidate_readable_cache()  # parent change alters inherited ACL
+    await page_writes.move_page(await get_db(), ctx, body)
     return {"ok": True}
 
 

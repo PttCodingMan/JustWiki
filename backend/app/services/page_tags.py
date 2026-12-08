@@ -1,0 +1,84 @@
+"""Page tags, shared by the tags router and MCP tools.
+
+Raises HTTPException for validation errors so the REST routes can pass them
+straight through. Callers check write permission on the page first.
+"""
+from fastapi import HTTPException
+
+from app.database import write_transaction
+
+
+def clean_tag_name(name: str) -> str:
+    cleaned = name.strip()
+    if not cleaned:
+        raise HTTPException(status_code=400, detail="Tag name required")
+    return cleaned
+
+
+async def list_page_tags(db, page_id: int) -> list[dict]:
+    rows = await db.execute_fetchall(
+        """SELECT t.id, t.name FROM tags t
+           JOIN page_tags pt ON pt.tag_id = t.id
+           WHERE pt.page_id = ?
+           ORDER BY t.name""",
+        (page_id,),
+    )
+    return [dict(r) for r in rows]
+
+
+async def _link_tag(db, page_id: int, name: str) -> int:
+    existing = await db.execute_fetchall("SELECT id FROM tags WHERE name = ?", (name,))
+    if existing:
+        tag_id = existing[0]["id"]
+    else:
+        cursor = await db.execute("INSERT INTO tags (name) VALUES (?)", (name,))
+        tag_id = cursor.lastrowid
+    await db.execute(
+        "INSERT OR IGNORE INTO page_tags (page_id, tag_id) VALUES (?, ?)",
+        (page_id, tag_id),
+    )
+    return tag_id
+
+
+async def _drop_unused_tag(db, tag_id: int) -> None:
+    await db.execute(
+        "DELETE FROM tags WHERE id = ? AND NOT EXISTS (SELECT 1 FROM page_tags WHERE tag_id = ?)",
+        (tag_id, tag_id),
+    )
+
+
+async def add_page_tag(db, page_id: int, name: str) -> dict:
+    name = clean_tag_name(name)
+    async with write_transaction(db):
+        tag_id = await _link_tag(db, page_id, name)
+    return {"id": tag_id, "name": name}
+
+
+async def remove_page_tag(db, page_id: int, name: str) -> None:
+    tag = await db.execute_fetchall("SELECT id FROM tags WHERE name = ?", (name,))
+    if not tag:
+        raise HTTPException(status_code=404, detail="Tag not found")
+    tag_id = tag[0]["id"]
+
+    async with write_transaction(db):
+        await db.execute(
+            "DELETE FROM page_tags WHERE page_id = ? AND tag_id = ?",
+            (page_id, tag_id),
+        )
+        # Clean up orphan tags (tags with no pages) in the same transaction so
+        # a crash between unlink and orphan-cleanup can't leave dangling rows.
+        await _drop_unused_tag(db, tag_id)
+
+
+async def set_page_tags(db, page_id: int, names: list[str]) -> list[str]:
+    """Replace the page's tags with ``names`` and return the resulting tag
+    names in display order."""
+    wanted = {clean_tag_name(n) for n in names}
+    async with write_transaction(db):
+        previous = await list_page_tags(db, page_id)
+        await db.execute("DELETE FROM page_tags WHERE page_id = ?", (page_id,))
+        for name in wanted:
+            await _link_tag(db, page_id, name)
+        for tag in previous:
+            await _drop_unused_tag(db, tag["id"])
+    return [t["name"] for t in await list_page_tags(db, page_id)]
