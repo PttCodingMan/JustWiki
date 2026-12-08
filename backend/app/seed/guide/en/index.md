@@ -46,8 +46,8 @@ She didn't reply. She just started checking the page history a little more often
 
 This page, too, was left for you to read.
 
-**Some encounters begin with a single page.**\
-**Just write down what you know.**
+Often, what pulls you through when you're stuck is a few lines someone wrote here long ago.\
+What you write today will catch someone else, on a day you'll never see.
 
 **JustWiki**
 
