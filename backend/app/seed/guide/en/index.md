@@ -1,52 +1,58 @@
 # Left for You to Read
 
-On her third day at work, the senior engineer who "knew everything" had already moved to another team.
+Hi there.
 
-No one remembered why the deploy script had to run twice, and no one could say where the old server's password was kept. Everyone just said, "Try the wiki. I think he wrote something up."
+I don't know who you are, or how many days into the job you were when you found this page. Maybe it's your third day. Maybe it's three in the morning and the deploy is stuck again. Either way, take a breath first. You're in the right place.
+
+Next month I'm moving to another team. Before I go, I want to leave as much of what's in my head here as I can.
 
 ![Slanted light falls on the wall; the laptop on the desk is still on](/api/media/guide-story-old-page.jpg){.wrap-right width=44% tilt=3}
 
-She found a very old page. It rambled, and it kept every pitfall he had stepped in: which step would fail, what the screen looked like when it did, who to call first at three in the morning.
+Why does the deploy script have to run twice? Because the first run only builds the cache; the second one actually works. I know it's silly. I always meant to fix it and never got to, and I'm sorry. So I wrote it down, and I copied the red error text the first run prints right next to it. When you see that red text, don't panic. It's supposed to happen.
 
-At the very bottom there was one more line:
+The old server's password can't go on this page; that wouldn't be safe. But I wrote down which vault it's in, who can grant you access, and what time they usually answer messages.
 
-> If you're reading this, I'm probably not here anymore.\
-> Don't worry. Whatever you're running into, I've run into too.
+If something really breaks in the middle of the night, I've listed who to call first, who to call next, and who honestly doesn't mind being woken up.
+
+I know this rambles. But when I was new, what scared me most was the feeling that everyone knew something I didn't. So I'd rather write too much, so that when you're facing it alone, you won't feel alone.
 
 ![A steaming cup of coffee by the window](/api/media/guide-story-coffee.jpg){.wrap-left width=38% tilt=-4}
 
-She had never met him, yet that week she read every page he had written.
+I also wrote down a few things that have nothing to do with work:
 
-She learned that he wrote late at night, that he ended every section with "Don't worry," and that on the page about the coffee machine in the break room he had slipped in a line: *For a hot americano, press twice. Once isn't strong enough.*
+- The coffee machine in the break room: for a hot americano, press twice. Once isn't strong enough.
+- The desk by the window gets the afternoon sun. It's lovely in winter.
+- The projector in meeting room B only turns on after a gentle tap on its side.
 
-After that, she pressed twice every morning.
+None of this will ever be on a handover checklist. But it's often the little things that help someone settle into a new place a bit sooner.
 
 ---
 
 ![An office tower with its lights still on late at night](/api/media/guide-story-launch-night.jpg){.wrap-right width=36% tilt=-3}
 
-The night the system went live, she went back to that page, added what she had learned at the bottom, and left a line of her own:
+Someday you'll run into a problem I didn't write about. You will; this system will be around a lot longer than I'll be here.
 
-> I've run into it too. Now I'm leaving it for the next person.
+When that happens, once you've solved it, come back to this page and add a few lines at the bottom. Typos are fine. Messy is fine. Just write it down.
 
-The next morning, the page had a new entry in its history.
-
-He had fixed one of her typos, and under her line he had added:
+I'll keep watching this page. Whatever you change, I'll get a notification, and I'll sneak back to read it and quietly fix a typo or two.
 
 ![A cup of coffee on a windowsill in the morning mist](/api/media/guide-story-morning.jpg){.wrap-left width=42% tilt=4}
 
-> Thank you for catching it.\
-> Next coffee's on me. The press-twice kind.
+And if someday it's your turn to leave, hand this page to the next person.
 
-She stared at that line for a long time, so long that the screen went dark.
+> Don't worry. Whatever you're running into, I've run into too.\
+> And what you run into and write down will catch the next person.
 
-She didn't reply. She just started checking the page history a little more often after that.
+That's all. I hope everything goes well for you.\
+Next coffee's on me. The press-twice kind.
+
+*— The one who sat here before you*
 
 ---
 
-This page, too, was left for you to read.
+Every team has someone like this, and sooner or later, a next someone.
 
-Often, what pulls you through when you're stuck is a few lines someone wrote here long ago.\
+What pulls you through when you're stuck is often a few lines someone wrote here long ago.\
 What you write today will catch someone else, on a day you'll never see.
 
 **JustWiki**
