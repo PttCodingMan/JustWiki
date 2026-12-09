@@ -19,6 +19,7 @@ JustWiki のエディターは WYSIWYG エディターの Milkdown です。入�
 | `/callout-warning` | 警告コールアウト（`:::warning`） |
 | `/callout-tip` | ヒントコールアウト（`:::tip`） |
 | `/callout-danger` | 危険コールアウト（`:::danger`） |
+| `/callout-sticky` | 付箋（`:::sticky`） |
 | `/mermaid` | Mermaid 図 |
 | `/mindmap` | マインドマップブロック |
 | `/math` | KaTeX 数式ブロック |

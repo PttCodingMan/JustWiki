@@ -3,7 +3,8 @@
     "info": "정보",
     "warning": "경고",
     "tip": "팁",
-    "danger": "위험"
+    "danger": "위험",
+    "sticky": "포스트잇"
   },
   "common": {
     "loading": "불러오는 중…",
@@ -675,6 +676,7 @@
       "callout-warning": { "label": "경고 콜아웃", "desc": ":::warning 블록" },
       "callout-tip": { "label": "팁", "desc": ":::tip 블록" },
       "callout-danger": { "label": "위험 콜아웃", "desc": ":::danger 블록" },
+      "callout-sticky": { "label": "포스트잇", "desc": ":::sticky 본문 옆에 붙이는 메모" },
       "mermaid": { "label": "Mermaid 다이어그램", "desc": "mermaid 차트 삽입" },
       "mindmap": { "label": "마인드맵", "desc": "제목이나 목록으로 그리는 마인드맵 삽입" },
       "math": { "label": "수식", "desc": "KaTeX 수식 블록" },

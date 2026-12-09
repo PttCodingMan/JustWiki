@@ -1,8 +1,11 @@
 // The editor keeps callouts as plain `:::type … :::` text so the Markdown
 // round-trips untouched; this plugin only decorates those blocks so they look
 // like the viewer's callouts while editing: the same ink line and tape label,
-// with the `:::type` / `:::` markers tucked away. Moving the cursor onto a
-// marker shows it again, so it can still be edited as text. Clicking the label
+// with the `:::type` / `:::` markers tucked away. Sticky notes (`:::sticky`,
+// optionally `left` or `right`) are handled the same way and drawn as a note
+// in the flow of the text; only the viewer floats them beside it. Moving the
+// cursor onto a marker shows it again, so it can still be edited as text.
+// Clicking the label
 // opens a menu that switches the callout's type or removes the callout while
 // keeping its text.
 import { Plugin, PluginKey } from '@milkdown/kit/prose/state'
@@ -12,9 +15,19 @@ import { CALLOUT_ICONS, CALLOUT_TITLES } from '../../lib/calloutTitles'
 import i18n from '../../i18n'
 
 // 與 lib/markdown.js 註冊的 container 種類一致；其他名稱閱讀模式不會畫成 callout
-export const CALLOUT_TYPES = ['info', 'warning', 'tip', 'danger']
-const OPENING = /^:::(info|warning|tip|danger)\b/
+export const CALLOUT_TYPES = ['info', 'warning', 'tip', 'danger', 'sticky']
+const OPENING = /^:::(info|warning|tip|danger|sticky)\b/
 const CLOSING = ':::'
+// 便利貼的開頭可以帶 left / right，標記連同這個字一起收起來
+const STICKY_SIDE = /^[ \t]+(?:left|right)(?=\s|$)/
+
+/** Length of the opening marker at the start of `line`: `:::type`, plus `left`/`right` for a sticky note. */
+export function openingLength(line, type) {
+  const base = 3 + type.length
+  if (type !== 'sticky') return base
+  const side = line.slice(base).match(STICKY_SIDE)
+  return side ? base + side[0].length : base
+}
 
 /**
  * Given the text of consecutive top-level blocks, return each callout as the
@@ -73,7 +86,9 @@ export function locateCallouts(doc) {
     const first = blocks[start]
     const last = blocks[end]
     const markerFrom = first.pos + 1
-    const markerTo = markerFrom + 3 + type.length
+    // 開頭那一段文字（到第一個換行節點為止），與 textContent 的開頭一一對應
+    const lead = first.node.firstChild?.isText ? first.node.firstChild.text : first.text
+    const markerTo = markerFrom + openingLength(lead, type)
     const afterMarker = first.node.childAfter(markerTo - markerFrom)
     const openHideTo = afterMarker.offset === markerTo - markerFrom && isBreak(afterMarker.node) ? markerTo + 1 : markerTo
     const contentEnd = last.pos + 1 + last.node.content.size
@@ -90,7 +105,7 @@ export function locateCallouts(doc) {
       closeFrom,
       closeHideFrom,
       contentEnd,
-      openerOnly: first.text.trim() === `:::${type}` && end !== start,
+      openerOnly: first.text.trim().length === openingLength(first.text.trim(), type) && end !== start,
       closerOnly: last.text.trim() === CLOSING && end !== start,
     }
   })
@@ -159,7 +174,10 @@ export function switchCalloutType(view, markerFrom, from, to) {
   const end = markerFrom + 3 + from.length
   if (end > state.doc.content.size || state.doc.textBetween(markerFrom, end) !== `:::${from}`) return false
   if (from === to) return true
-  view.dispatch(state.tr.insertText(`:::${to}`, markerFrom, end))
+  // 便利貼換成別的種類時，left / right 一起拿掉
+  const lead = state.doc.resolve(markerFrom).parent.firstChild
+  const replaceTo = markerFrom + openingLength(lead?.isText ? lead.text : '', from)
+  view.dispatch(state.tr.insertText(`:::${to}`, markerFrom, Math.max(end, replaceTo)))
   return true
 }
 

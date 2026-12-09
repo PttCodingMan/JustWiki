@@ -184,6 +184,25 @@ async def test_export_renders_wiki_extensions(auth_client):
 
 
 @pytest.mark.asyncio
+async def test_export_renders_sticky_notes(auth_client):
+    """Sticky notes keep the viewer's markup: the side asked for (right by
+    default) and a different lean for each note on the page."""
+    created = await auth_client.post("/api/pages", json={
+        "title": "Notes",
+        "content_md": ":::sticky\nRun the tests\n:::\n\nText\n\n:::sticky left\nHi\n:::\n\n:::sticky \"><b>x\nOdd\n:::\n",
+    })
+    slug = created.json()["slug"]
+    response = await auth_client.get(f"/api/export/page/{slug}")
+    assert response.status_code == 200
+    body = response.text
+    assert '<div class="sticky-note sticky-note--right sticky-note--tilt-0" role="note">' in body
+    assert '<div class="sticky-note sticky-note--left sticky-note--tilt-1" role="note">' in body
+    assert '<div class="sticky-note sticky-note--right sticky-note--tilt-2" role="note">' in body
+    assert "<b>x" not in body
+    assert ":::" not in body
+
+
+@pytest.mark.asyncio
 async def test_export_does_not_emit_raw_html_or_script_urls(auth_client):
     created = await auth_client.post("/api/pages", json={
         "title": "Hostile",

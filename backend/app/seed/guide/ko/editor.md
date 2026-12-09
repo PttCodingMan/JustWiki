@@ -19,6 +19,7 @@ JustWiki의 편집기는 WYSIWYG 편집기인 Milkdown입니다. 입력한 모�
 | `/callout-warning` | 경고 콜아웃 (`:::warning`) |
 | `/callout-tip` | 팁 콜아웃 (`:::tip`) |
 | `/callout-danger` | 위험 콜아웃 (`:::danger`) |
+| `/callout-sticky` | 포스트잇 (`:::sticky`) |
 | `/mermaid` | Mermaid 다이어그램 |
 | `/mindmap` | 마인드맵 블록 |
 | `/math` | KaTeX 수식 블록 |

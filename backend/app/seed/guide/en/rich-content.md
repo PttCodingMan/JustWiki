@@ -28,6 +28,24 @@ Callout content, with **Markdown** support.
 **Danger** — an action that can lose data or take a service down.
 :::
 
+## Sticky notes
+
+To leave a line beside the text, stick on a note with `:::sticky`. It sits at a slight angle next to the paragraph, on the right by default; write `:::sticky left` to put it on the left. When a page has several, each one leans a little differently.
+
+```
+:::sticky
+Run the tests\
+before you push!
+:::
+```
+
+:::sticky
+Run the tests\
+before you push!
+:::
+
+Sticky notes suit a reminder of a line or two, or a quiet word to the reader like this one. For a longer explanation, a callout above is easier to read. On a phone, the note sits between paragraphs instead.
+
 ## Mermaid diagrams
 
 A code block tagged `mermaid` renders as a diagram: flowchart, sequence, class, state, gantt, pie and more.
