@@ -3759,6 +3759,25 @@ mark {
 /* The reading measure: about 35 characters a line, as in a bunkobon page */
 :is([data-theme="journal"], [data-theme="lamplight"]) .markdown-viewer { max-width: 36em; }
 
+/* 編輯時的文字欄也照閱讀欄寬，圖片的百分比寬度和文繞圖才會和存檔後一樣。
+   36em 以閱讀頁 640px 以上的字級 1.0625rem 換算；紙張比文字欄多出兩側內距和 1px 邊框 */
+:is([data-theme="journal"], [data-theme="lamplight"]) .page-frame--rail.edit-frame > .edit-main {
+  container: edit-column / inline-size;
+  --edit-measure: calc(36 * 1.0625rem);
+}
+@media (min-width: 640px) {
+  :is([data-theme="journal"], [data-theme="lamplight"]) .page-frame--rail.edit-frame .editor-paper {
+    max-width: calc(var(--edit-measure) + 2 * var(--edit-inset) + 2px);
+  }
+}
+/* 閱讀頁在欄寬 48rem 以上替側注留頁邊，文字欄跟著縮；編輯器看不到哪些註會排進頁邊，
+   有腳註定義就照有側注算 */
+@container edit-column (min-width: 48rem) {
+  :is([data-theme="journal"], [data-theme="lamplight"]) .editor-paper:has(dl[data-type="footnote_definition"]) {
+    --edit-measure: min(36 * 1.0625rem, 100cqw - var(--sidenote-gap) - var(--sidenote-width));
+  }
+}
+
 /* Marginalia. lib/sidenotes.js nudges notes down so they never overlap each
    other or a code block or table that reaches into the margin. */
 @container reading (min-width: 48rem) {
