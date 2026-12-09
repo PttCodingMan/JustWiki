@@ -6,6 +6,7 @@ import {
   deleteColumn,
   addRow,
   addColumn,
+  appendRowFromLastCell,
 } from '../tableOps'
 import {
   th,
@@ -318,5 +319,30 @@ describe('deleteColumn on ragged tables', () => {
       ['1'],
       ['3'],
     ])
+  })
+})
+
+describe('appendRowFromLastCell', () => {
+  const doc = () => docNode(tableNode(headerRow(th('A'), th('B')), bodyRow(td('1'), td('2'))))
+
+  it('adds a row below the last cell and moves the cursor into its first cell', () => {
+    const state = stateInCell(doc(), 1, 1)
+    const next = state.apply(appendRowFromLastCell(state))
+    expect(describeTable(findTable(next.doc).node).rows.map((r) => r.cells.map((c) => c.text))).toEqual([
+      ['A', 'B'],
+      ['1', '2'],
+      ['', ''],
+    ])
+    expect(locateTable(next)).toMatchObject({ rowIndex: 2, colIndex: 0 })
+  })
+
+  it('leaves every other cell to the normal next-cell behaviour', () => {
+    expect(appendRowFromLastCell(stateInCell(doc(), 1, 0))).toBeNull()
+    expect(appendRowFromLastCell(stateInCell(doc(), 0, 1))).toBeNull()
+  })
+
+  it('does nothing outside a table', () => {
+    const para = testSchema.nodes.paragraph.create(null, testSchema.text('hello'))
+    expect(appendRowFromLastCell(stateOutsideTable(testSchema.nodes.doc.create(null, [para]), 1))).toBeNull()
   })
 })

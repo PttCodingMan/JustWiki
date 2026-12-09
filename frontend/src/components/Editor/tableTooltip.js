@@ -8,6 +8,9 @@ import {
   addRow,
   addColumn,
 } from './tableOps'
+import { placeToolbar } from './floatingToolbar'
+
+const cellKey = ({ table, rowIndex, colIndex }) => `${table.from}:${rowIndex}:${colIndex}`
 
 class TableTooltip {
   constructor(labels) {
@@ -15,6 +18,7 @@ class TableTooltip {
     this.view = null
     this.location = null
     this.tableDom = null
+    this.dismissedCell = null
 
     this.el = document.createElement('div')
     this.el.className = 'table-tooltip'
@@ -23,6 +27,9 @@ class TableTooltip {
     this.el.style.zIndex = '150'
     // Stop mousedown from clearing the editor selection before the click fires.
     this.el.addEventListener('mousedown', (e) => e.preventDefault())
+    this.el.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && this.dismiss()) e.preventDefault()
+    })
 
     this.actions = [
       { id: 'rowAbove', icon: '↑+', label: labels.addRowAbove, group: 'add' },
@@ -75,9 +82,12 @@ class TableTooltip {
     if (view.composing) return
     const next = locateTable(view.state)
     if (!next) {
+      this.dismissedCell = null
       this.hide()
       return
     }
+    if (this.dismissedCell !== cellKey(next)) this.dismissedCell = null
+    if (this.dismissedCell) return
     this.location = next
     this.tableDom = view.nodeDOM(next.table.from) || null
     if (!this.tableDom || this.tableDom.nodeType !== 1) {
@@ -100,15 +110,16 @@ class TableTooltip {
 
   reposition() {
     if (!this.tableDom) return
-    const rect = this.tableDom.getBoundingClientRect()
-    const tipRect = this.el.getBoundingClientRect()
-    let top = rect.top - tipRect.height - 6
-    if (top < 4) top = rect.bottom + 6
-    let left = rect.left
-    const maxLeft = window.innerWidth - tipRect.width - 4
-    if (left > maxLeft) left = Math.max(4, maxLeft)
-    this.el.style.left = `${left}px`
-    this.el.style.top = `${top}px`
+    placeToolbar(this.el, this.tableDom, this.view.dom, 6)
+  }
+
+  /** Close the toolbar until the cursor moves to another cell, and hand focus back to the editor. */
+  dismiss() {
+    if (!this.location) return false
+    this.dismissedCell = cellKey(this.location)
+    this.hide()
+    this.view.focus()
+    return true
   }
 
   runAction(id) {
@@ -149,6 +160,9 @@ export function tableTooltip(labels) {
     let tooltip = null
     return new Plugin({
       key: tableTooltipKey,
+      props: {
+        handleKeyDown: (_view, event) => event.key === 'Escape' && !!tooltip?.dismiss(),
+      },
       view(editorView) {
         tooltip = new TableTooltip(labels)
         tooltip.attach(editorView)

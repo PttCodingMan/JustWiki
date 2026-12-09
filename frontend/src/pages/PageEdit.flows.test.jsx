@@ -391,7 +391,7 @@ describe('PageEdit cancel and keyboard', () => {
     expect(clearDraft).toHaveBeenCalled()
   })
 
-  it('Tab from the title focuses the editor; editor tab-out focuses Save', async () => {
+  it('Tab from the title focuses the editor; editor tab-out moves on to the toolbar, in reading order', async () => {
     await ready()
     const title = screen.getByDisplayValue('Deploy guide')
     fireEvent.keyDown(title, { key: 'Tab', shiftKey: true })
@@ -400,7 +400,17 @@ describe('PageEdit cancel and keyboard', () => {
     fireEvent.keyDown(title, { key: 'Tab' })
     expect(h.editorApi.focus).toHaveBeenCalled()
     fireEvent.click(screen.getByText('tab-out'))
-    expect(document.activeElement).toBe(saveBtn())
+    const preview = screen.getByRole('button', { name: 'Show preview' })
+    expect(document.activeElement).toBe(preview)
+
+    // The toolbar follows the title and the text in the document, so Tab
+    // walks title → text → Preview → Cancel → Save and then leaves the page.
+    const follows = (a, b) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+    const cancel = screen.getByRole('button', { name: 'Cancel' })
+    expect(follows(title, screen.getByText('tab-out'))).toBe(true)
+    expect(follows(screen.getByText('tab-out'), preview)).toBe(true)
+    expect(follows(preview, cancel)).toBe(true)
+    expect(follows(cancel, saveBtn())).toBe(true)
   })
 })
 

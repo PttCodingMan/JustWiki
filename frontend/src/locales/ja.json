@@ -691,6 +691,16 @@
     "deleteCol": "この列を削除",
     "deleteTable": "テーブルを削除"
   },
+  "codeLanguage": {
+    "label": "コードの言語",
+    "plain": "プレーンテキスト"
+  },
+  "imageUpload": {
+    "uploading": "{{name}} をアップロード中…",
+    "failed": "{{name}} をアップロードできません：{{reason}}",
+    "failedNoReason": "{{name}} をアップロードできません。接続を確認して、もう一度貼り付けてください。",
+    "dismiss": "閉じる"
+  },
   "imageTooltip": {
     "toolbar": "画像のレイアウト",
     "inline": "文字と同じ行",
@@ -701,7 +711,8 @@
     "width": "幅",
     "rotate": "時計回りに 90° 回転",
     "tilt": "傾きの角度",
-    "tiltReset": "まっすぐに戻す"
+    "tiltReset": "まっすぐに戻す",
+    "narrowNote": "回り込みと傾きは広い画面でのみ表示されます"
   },
   "mediaPicker": {
     "title": "ライブラリから挿入",

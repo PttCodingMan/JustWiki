@@ -52,6 +52,9 @@ const ALIASES = {
   zsh: 'bash',
 }
 
+/** Language names the viewer highlights; the editor offers them when naming a code block. */
+export const HIGHLIGHT_LANGUAGES = Object.keys(GRAMMARS)
+
 let highlighterPromise = null
 const loadedGrammars = new Map()
 

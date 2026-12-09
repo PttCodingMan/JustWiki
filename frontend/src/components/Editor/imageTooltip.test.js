@@ -1,8 +1,8 @@
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { NodeSelection, TextSelection } from '@milkdown/kit/prose/state'
 import { imageLayout } from './imageLayout'
 import { imageTooltip } from './imageTooltip'
-import { makeEditor, findNodes } from './__tests__/milkdownTestUtils'
+import { makeEditor, findNodes, giveEditorSize } from './__tests__/milkdownTestUtils'
 
 // jsdom 沒有 ResizeObserver；傾斜的外框在瀏覽器裡要靠它重新量尺寸
 globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} }
@@ -18,6 +18,7 @@ const LABELS = {
   rotate: 'Rotate 90° clockwise',
   tilt: 'Tilt',
   tiltReset: 'Straighten',
+  narrowNote: 'Wrap and tilt show on wider screens',
 }
 
 let env
@@ -127,6 +128,7 @@ describe('image tooltip', () => {
   it('stays put while its own controls reshape the image, and follows it on resize or a new selection', async () => {
     await editorWithImage('![A](/a.png){.center width=50%}\n\n![B](/b.png)')
     const [first, second] = findNodes(env.view.state.doc, 'image')
+    giveEditorSize(env.view)
     const placeAt = (pos, left) => {
       env.view.nodeDOM(pos).getBoundingClientRect = () => ({ left, top: 200, right: left + 100, bottom: 300, width: 100, height: 100 })
     }
@@ -148,6 +150,79 @@ describe('image tooltip', () => {
 
     env.view.dispatch(env.view.state.tr.setSelection(NodeSelection.create(env.view.state.doc, second.pos)))
     expect(tooltip().style.left).toBe('500px')
+  })
+
+  it('stays inside the editor when the image reaches past its edge', async () => {
+    await editorWithImage()
+    giveEditorSize(env.view, { left: 100, width: 600 })
+    const { pos } = findNodes(env.view.state.doc, 'image')[0]
+    env.view.nodeDOM(pos).getBoundingClientRect = () => ({ left: 650, top: 200, right: 900, bottom: 300, width: 250, height: 100 })
+    tooltip().getBoundingClientRect = () => ({ left: 0, top: 0, right: 400, bottom: 40, width: 400, height: 40 })
+    selectImage()
+    expect(tooltip().style.left).toBe('300px')
+    expect(tooltip().style.top).toBe('152px')
+  })
+
+  it('Escape closes the toolbar and puts the cursor after the image', async () => {
+    await editorWithImage()
+    selectImage()
+    const focus = vi.spyOn(env.view, 'focus')
+    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    expect(env.view.someProp('handleKeyDown', (f) => f(env.view, event))).toBe(true)
+    expect(tooltip().style.display).toBe('none')
+    expect(env.view.state.selection).toBeInstanceOf(TextSelection)
+    expect(env.view.state.selection.$from.nodeBefore.type.name).toBe('image')
+    expect(focus).toHaveBeenCalled()
+
+    // From the tilt slider, Escape does the same
+    selectImage()
+    tooltip().querySelector('input[type="range"]').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    expect(tooltip().style.display).toBe('none')
+  })
+
+  it('leaves Escape alone when no image is selected', async () => {
+    await editorWithImage()
+    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    expect(env.view.someProp('handleKeyDown', (f) => f(env.view, event))).toBeFalsy()
+  })
+
+  describe('on a narrow screen, where images are shown full width and upright', () => {
+    const original = window.matchMedia
+    let narrow
+    beforeEach(() => {
+      narrow = { matches: true, listeners: [] }
+      window.matchMedia = () => ({
+        get matches() { return narrow.matches },
+        addEventListener: (_type, fn) => narrow.listeners.push(fn),
+        removeEventListener: () => {},
+      })
+    })
+    afterEach(() => {
+      window.matchMedia = original
+    })
+
+    it('turns off the controls that would change nothing and says why', async () => {
+      await editorWithImage()
+      selectImage()
+      expect(button('Wrap left').disabled).toBe(true)
+      expect(button('Wrap right').disabled).toBe(true)
+      expect(tooltip().querySelector('input[type="range"]').disabled).toBe(true)
+      expect(button('Center').disabled).toBe(false)
+      expect(button('Rotate 90° clockwise').disabled).toBe(false)
+      const note = tooltip().querySelector('.image-tooltip-note')
+      expect(note.hidden).toBe(false)
+      expect(note.textContent).toBe('Wrap and tilt show on wider screens')
+    })
+
+    it('turns them back on when the screen gets wider', async () => {
+      await editorWithImage()
+      selectImage()
+      narrow.matches = false
+      narrow.listeners.forEach((fn) => fn())
+      expect(button('Wrap left').disabled).toBe(false)
+      expect(tooltip().querySelector('input[type="range"]').disabled).toBe(false)
+      expect(tooltip().querySelector('.image-tooltip-note').hidden).toBe(true)
+    })
   })
 
   it('keeps the image selected after a change so edits can continue', async () => {

@@ -8,6 +8,8 @@ export const WIDTHS = [25, 50, 75, 100]
 export const ROTATIONS = [0, 90, 180, 270]
 export const MIN_WIDTH = 10
 export const MAX_TILT = 45
+// 這個寬度以下圖片一律滿版、不傾斜；與 index.css 裡 .jw-img 的 @media 斷點是同一個值，兩邊要一起改
+export const NARROW_SCREEN_QUERY = '(max-width: 639px)'
 
 const WRAP_CLASS = { left: 'wrap-left', right: 'wrap-right', center: 'center' }
 const CLASS_WRAP = Object.fromEntries(Object.entries(WRAP_CLASS).map(([wrap, cls]) => [cls, wrap]))

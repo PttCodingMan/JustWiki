@@ -65,28 +65,6 @@ export function createMindmapNodeViews(host) {
   return { view, posOf: (id) => positions.get(id)?.() }
 }
 
-function trailingParagraphFix(state) {
-  const last = state.doc.lastChild
-  if (!last || !isMindmapBlock(last)) return null
-  return state.tr.insert(state.doc.content.size, state.schema.nodes.paragraph.create())
-}
-
-/**
- * A drawn mindmap has no text cursor inside, so a document that ends with one
- * would leave nowhere to keep writing. Keep an empty paragraph after it; an
- * empty trailing paragraph does not change the saved markdown.
- */
-export const mindmapTrailingParagraph = $prose(() => new Plugin({
-  appendTransaction: (transactions, _old, state) =>
-    transactions.some((tr) => tr.docChanged) ? trailingParagraphFix(state) : null,
-  view(editorView) {
-    const tr = trailingParagraphFix(editorView.state)
-    // 載入時補的段落不算使用者的編輯，不進 undo 紀錄
-    if (tr) editorView.dispatch(tr.setMeta('addToHistory', false))
-    return {}
-  },
-}))
-
 function selectMindmapNextTo(dir) {
   return (state, dispatch) => {
     const { $cursor } = state.selection

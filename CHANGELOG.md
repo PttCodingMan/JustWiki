@@ -10,6 +10,8 @@ JustWiki follows [Semantic Versioning](https://semver.org/). See "Versioning" in
 - Selecting text in the editor shows a small format toolbar: bold, italic, strikethrough, inline code and link. `Ctrl+K` (`⌘K`) in the editor's text opens its link field, with or without a selection, and edits the link under the cursor; everywhere else it still opens search.
 - `/table` in the editor inserts a 3 × 3 table with the cursor in the first cell, inside lists too. Typing a Markdown table line by line never turned into a table, so pasting one was the only way before.
 - Callouts look in the editor the way they do on the page, with the same label in place of the `:::type` and `:::` markers. Moving the cursor onto a marker shows it as text again. Clicking the label switches the callout to info, warning, tip or danger, or removes the callout and keeps its text.
+- Dropping an image file onto the editor uploads it where it lands, as pasting one always did. While it uploads, a note in the text shows which file is on its way and you can keep typing; if the upload fails, the note says why and stays until you close it. Before, a failed paste left no trace on the page. The image's alt text is now the file's name instead of the word "image". A paste that carries text along with a picture of it, as a spreadsheet's does, goes in as text.
+- Code blocks show their language in the editor, in the corner where the page prints it. Click it to type another one, with the languages the page can highlight as suggestions, and press Enter.
 - An API token can be limited to one page and its subpages with **Limited to** in Profile → API Tokens (`root_slug` in `POST /api/auth/tokens`). It can only edit inside that subtree, through REST and MCP alike: it can't create top-level pages or move pages out, and it reads other pages as its owner can. A limited token never acts as an admin, even when its owner is one. Purging the root page from the trash revokes the token. This keeps an AI agent inside its own part of the wiki without setting permissions on every other top-level page.
 
 ### Changed
@@ -17,7 +19,19 @@ JustWiki follows [Semantic Versioning](https://semver.org/). See "Versioning" in
 - Questions that used the browser's own confirm box, such as leaving the editor with unsaved changes or deleting a user, now open JustWiki's dialog, and its buttons say what they do ("Discard and leave" / "Keep editing"). The browser box showed the site address as its title and labelled its buttons in the browser's language, so after pressing the editor's Cancel, its Cancel meant "stay". Closing the tab or reloading still gets the browser's own warning, which only the browser can show.
 - The 6-digit sign-in and setup code is typed into six boxes, sends itself once the sixth digit is in, and marks a wrong code before letting you type again. Autofill, pasting and recovery codes work as before; recovery codes are upper-cased and grouped as you type.
 - Writing at the end of a long page keeps some room under the cursor, so the `[[`, `@` and `/` menus no longer open below the bottom of the screen; those menus also open upward when there's no space below.
+- In the editor, Tab now goes title, text, Preview, Cancel, Save and then on to the rest of the page. It used to jump from the text straight to Save and loop back to the title, so Preview and Cancel could only be reached with Shift+Tab. The three buttons keep that order whether or not the preview is open.
+- The image and table toolbars stay inside the editor's column. They used to slide over the top bar's search box or the side rail when the image was tilted, wrapped to the right or scrolled partly out of view. Escape closes either toolbar and returns to the text.
+- On a phone-width screen, where images always show full width and upright, the image toolbar's wrap and tilt controls are switched off and a line says so. They used to look active and change nothing.
 - The `/` menu matches descriptions and aliases as well as names (`/表格`, `/grid`, `/blockquote`), says so when nothing matches instead of vanishing, and shows the code block's `</>` icon, which was blank.
+
+### Fixed
+
+- The callout items in the editor's `/` menu inserted `:::tip :::` as one line of text, and whatever was typed next landed after the closing marker, so the page showed the raw markers. They now insert a callout with the cursor inside it.
+- `/mermaid` inserted its fence as paragraph text, which was saved with escaped backticks and never drawn. It now inserts a `mermaid` code block.
+- Tab in a table's last cell moved focus out of the editor to the table toolbar, and the next keystrokes were lost. It adds a row and continues there.
+- A page ending in a formula, table, divider or code block had nowhere to click or move to for writing after it; text typed there went into the block above. There is always an empty line to continue on, which doesn't change the saved Markdown.
+- Rotating a selected image by 90° made the page jump by half the change in the image's height.
+- On a narrow screen the editor's Cancel and Save buttons broke onto two lines each when the save status took two lines.
 
 ## 1.3.0
 
