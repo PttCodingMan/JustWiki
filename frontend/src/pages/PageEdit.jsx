@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback, useRef } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import usePages from '../store/usePages'
 import useAuth from '../store/useAuth'
@@ -16,7 +16,7 @@ import { EditorsNotice } from '../components/EditingPresence'
 import { clearDraft, loadDraft } from '../lib/drafts'
 import { migrateLegacyDrafts } from '../lib/legacyDrafts'
 import { stripBrTags } from '../lib/markdown'
-import { readBodyRatio } from '../lib/scrollPosition'
+import { holdScroll, readReadingRatio, scrollToBodyRatio } from '../lib/scrollPosition'
 
 // Mirrors MAX_TITLE_LENGTH in backend/app/schemas.py.
 const MAX_TITLE_LENGTH = 500
@@ -31,6 +31,9 @@ export default function PageEdit() {
   const { t } = useTranslation()
   const { slug } = useParams()
   const navigate = useNavigate()
+  const location = useLocation()
+  // 從檢視頁按編輯進來時，接著停在剛才讀到的段落
+  const [returnTo] = useState(() => location.state?.scrollRatio)
   const getPage = usePages((s) => s.getPage)
   const updatePage = usePages((s) => s.updatePage)
   const fetchTree = usePages((s) => s.fetchTree)
@@ -83,7 +86,7 @@ export default function PageEdit() {
   const handleCancel = useCallback(async () => {
     if (await confirmDiscard(dirty, t('pageEdit.unsavedWarning'))) {
       discardDraft()
-      navigate(`/page/${slug}`)
+      navigate(`/page/${slug}`, { state: { scrollRatio: readReadingRatio() } })
     }
   }, [dirty, t, navigate, slug, discardDraft])
 
@@ -134,6 +137,12 @@ export default function PageEdit() {
     return () => { current = false }
   }, [slug])
 
+  useEffect(() => {
+    if (!pageLoaded || returnTo == null) return
+    const paper = paperRef.current
+    return holdScroll(paper, () => scrollToBodyRatio(paper, returnTo))
+  }, [pageLoaded, returnTo])
+
   const handleSave = useCallback(async () => {
     if (!title.trim() || title.length > MAX_TITLE_LENGTH || saving) return
     setSaving(true)
@@ -159,8 +168,8 @@ export default function PageEdit() {
       setOriginal({ title, content: cleanContent })
       setSaving(false)
       discardDraft()
-      // 檢視頁靠這個 state 提示已儲存，並回到剛才編輯的段落
-      navigate(`/page/${slug}`, { state: { savedScrollRatio: readBodyRatio(paperRef.current) } })
+      // 檢視頁靠 saved 提示已儲存，並回到剛才編輯的段落
+      navigate(`/page/${slug}`, { state: { scrollRatio: readReadingRatio(), saved: true } })
     } catch (err) {
       console.error('Save failed:', err)
       if (err?.response?.status === 409) {
@@ -343,7 +352,7 @@ export default function PageEdit() {
             </div>
           )}
           <div className="mt-5">
-            <div ref={paperRef} className="editor-paper min-h-[500px]">
+            <div ref={paperRef} data-reading-body className="editor-paper min-h-[500px]">
               <Editor
                 key={`${slug}:${editorEpoch}`}
                 ref={editorRef}

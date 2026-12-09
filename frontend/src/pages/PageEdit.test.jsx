@@ -98,14 +98,14 @@ describe('PageEdit blank title', () => {
   })
 })
 
-describe('PageEdit save', () => {
+describe('PageEdit leaving for the page view', () => {
   function ViewingWithState() {
     const { state } = useLocation()
     return <div>viewing {JSON.stringify(state)}</div>
   }
 
-  it('opens the page with the reading position so the viewer can confirm the save', async () => {
-    render(
+  function renderWithView() {
+    return render(
       <MemoryRouter initialEntries={[`/page/${page.slug}/edit`]}>
         <Routes>
           <Route path="/page/:slug/edit" element={<PageEdit />} />
@@ -113,11 +113,25 @@ describe('PageEdit save', () => {
         </Routes>
       </MemoryRouter>,
     )
+  }
+
+  it('saves and opens the page at the reading position so the viewer can confirm the save', async () => {
+    renderWithView()
     fireEvent.change(await screen.findByDisplayValue('Deploy guide'), { target: { value: 'Deploy guide v2' } })
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     })
 
-    expect(await screen.findByText('viewing {"savedScrollRatio":0}')).toBeInTheDocument()
+    expect(await screen.findByText('viewing {"scrollRatio":0,"saved":true}')).toBeInTheDocument()
+  })
+
+  it('cancels back to the reading position without claiming a save', async () => {
+    renderWithView()
+    await screen.findByDisplayValue('Deploy guide')
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    })
+
+    expect(await screen.findByText('viewing {"scrollRatio":0}')).toBeInTheDocument()
   })
 })

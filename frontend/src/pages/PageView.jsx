@@ -24,7 +24,7 @@ import { countDescendants } from '../lib/pageTree'
 import useDismiss from '../hooks/useDismiss'
 import { usePageEditors } from '../hooks/usePresence'
 import { EditorsInline } from '../components/EditingPresence'
-import { holdScroll, scrollToBodyRatio } from '../lib/scrollPosition'
+import { holdScroll, readReadingRatio, scrollToBodyRatio } from '../lib/scrollPosition'
 
 // Walk the sidebar tree to find the chain of ancestors for a slug so the
 // header can render breadcrumbs without an extra request.
@@ -57,6 +57,7 @@ const MENU_ICONS = {
   key: <path d="M12 11c0-1.1.9-2 2-2h.01M12 11c0-1.1-.9-2-2-2H9.99M12 11v3m0 0v.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2h-3.17a2 2 0 01-1.42-.59l-1.17-1.17A2 2 0 0011.83 4H10.17a2 2 0 00-1.41.59L7.59 5.76A2 2 0 016.17 6.35H5a2 2 0 00-2 2v10a2 2 0 002 2z" />,
   review: <><path d="M9 12l2 2 4-4" /><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z" /></>,
   copy: <><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" /></>,
+  duplicate: <><path d="M14 3H6a2 2 0 00-2 2v14a2 2 0 002 2h12a2 2 0 002-2V9z" /><path d="M14 3v6h6M12 12v6M9 15h6" /></>,
   download: <path d="M12 3v12M7 10l5 5 5-5M5 21h14" />,
   export: <path d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />,
   print: <path d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6z" />,
@@ -99,8 +100,10 @@ export default function PageView() {
   const { slug } = useParams()
   const navigate = useNavigate()
   const location = useLocation()
-  // 從編輯頁儲存後進來才有；存成 state 是因為下面會清掉 history state
-  const [savedScrollRatio] = useState(() => location.state?.savedScrollRatio)
+  // 從編輯頁回來時接著停在剛才的段落；saved 表示是存檔回來的。
+  // 存成 state 是因為下面會清掉 history state。
+  const [returnTo] = useState(() => location.state?.scrollRatio)
+  const [justSaved] = useState(() => !!location.state?.saved)
   const bodyRef = useRef(null)
   const getPage = usePages((s) => s.getPage)
   const deletePage = usePages((s) => s.deletePage)
@@ -159,17 +162,17 @@ export default function PageView() {
   }, [toast])
 
   // 檢視頁的排版和編輯器很像，儲存後不提示的話看起來像什麼都沒發生。
-  // 提示後清掉 history state，重新整理或返回這頁時才不會再提示一次。
-  const confirmSave = useEffectEvent(() => {
-    setToast(t('pageView.toast.saved'))
+  // 用完清掉 history state，重新整理或返回這頁時才不會再提示、再跳一次。
+  const settleArrival = useEffectEvent(() => {
+    if (justSaved) setToast(t('pageView.toast.saved'))
     navigate(location.pathname, { replace: true, state: null })
   })
   useEffect(() => {
-    if (loading || savedScrollRatio == null) return
-    confirmSave()
+    if (loading || returnTo == null) return
+    settleArrival()
     const body = bodyRef.current
-    return holdScroll(body, () => scrollToBodyRatio(body, savedScrollRatio))
-  }, [loading, savedScrollRatio])
+    return holdScroll(body, () => scrollToBodyRatio(body, returnTo))
+  }, [loading, returnTo])
 
   useDismiss(menuRef, menuOpen, () => setMenuOpen(false))
 
@@ -306,6 +309,7 @@ export default function PageView() {
   }
 
   const handleCopyPage = async () => {
+    if (copying) return
     setCopying(true)
     try {
       const copy = await createPage({
@@ -404,7 +408,7 @@ export default function PageView() {
     <div className={`page-actions page-actions-${variant}`}>
       {editable && (
       <button
-        onClick={() => navigate(`/page/${slug}/edit`)}
+        onClick={() => navigate(`/page/${slug}/edit`, { state: { scrollRatio: readReadingRatio() } })}
         className="fab-btn fab-btn-primary"
         title={t('pageView.editTitle')}
       >
@@ -466,6 +470,7 @@ export default function PageView() {
             </>}
             {divider}
             {menuItem('copy', t('pageView.copyMarkdown'), handleCopyMarkdown)}
+            {page.is_guide && canCreatePages && menuItem('duplicate', t('pageView.copyToNewPage'), handleCopyPage)}
             {menuItem('download', t('pageView.downloadMarkdown'), handleDownloadMarkdown)}
             {/* Server-rendered export; the static demo has no server. */}
             {!IS_DEMO && menuItem('export', t('pageView.exportHtml'), () => window.open(`/api/export/page/${slug}?format=html`, '_blank'))}
@@ -534,22 +539,6 @@ export default function PageView() {
 
           <ReviewBanner review={page.review} writable={writable} onVerify={handleVerify} />
 
-          {page.is_guide && (
-            <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 rounded-lg text-[13px] bg-primary-soft text-text ring-1 ring-inset ring-primary/15 no-print">
-              <span>{t('pageView.guideNotice')}</span>
-              {canCreatePages && (
-                <button
-                  type="button"
-                  onClick={handleCopyPage}
-                  disabled={copying}
-                  className="ml-auto h-7 px-3 rounded-md text-xs font-medium bg-surface/70 hover:bg-surface border border-current/20 transition-colors disabled:opacity-50"
-                >
-                  {t('pageView.copyToNewPage')}
-                </button>
-              )}
-            </div>
-          )}
-
           {/* Tags */}
           {(pageTags.length > 0 || !isGuest) && (
             <div className="flex flex-wrap items-center gap-1.5 mt-5">
@@ -591,7 +580,7 @@ export default function PageView() {
           )}
         </header>
 
-        <div ref={bodyRef}>
+        <div ref={bodyRef} data-reading-body>
           <PageBody
             page={page}
             onHeadings={handleHeadings}

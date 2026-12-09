@@ -783,7 +783,6 @@
     "downloadMarkdown": ".md 다운로드",
     "exportHtml": "HTML로 내보내기",
     "printOrPdf": "인쇄 / PDF로 저장",
-    "guideNotice": "이 페이지는 내장 가이드입니다. JustWiki와 함께 업데이트되므로 편집할 수 없습니다.",
     "copyToNewPage": "새 페이지로 복사",
     "copyTitle": "{{title}} (사본)",
     "delete": "삭제",

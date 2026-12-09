@@ -783,7 +783,6 @@
     "downloadMarkdown": "下載 .md",
     "exportHtml": "匯出 HTML",
     "printOrPdf": "列印 / 另存為 PDF",
-    "guideNotice": "這一頁是內建導覽，會隨 JustWiki 更新，所以不能編輯。",
     "copyToNewPage": "複製成新頁面",
     "copyTitle": "{{title}}（副本）",
     "delete": "刪除",

@@ -783,7 +783,6 @@
     "downloadMarkdown": ".md をダウンロード",
     "exportHtml": "HTML としてエクスポート",
     "printOrPdf": "印刷 / PDF 保存",
-    "guideNotice": "このページは組み込みガイドの一部です。JustWiki の更新に合わせて書き換わるため、編集できません。",
     "copyToNewPage": "新しいページにコピー",
     "copyTitle": "{{title}}（コピー）",
     "delete": "削除",

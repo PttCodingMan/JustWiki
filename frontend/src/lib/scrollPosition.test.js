@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest'
-import { readBodyRatio, scrollToBodyRatio } from './scrollPosition'
+import { describe, it, expect, vi, afterEach } from 'vitest'
+import { holdScroll, readBodyRatio, scrollToBodyRatio } from './scrollPosition'
 
 // jsdom 不排版，用固定的位置模擬 <main> 捲動容器與其中的正文；
 // bodyTop 是正文在捲動內容裡的位置，正文的 rect 會隨 scrollTop 位移，跟瀏覽器一樣。
@@ -42,5 +42,25 @@ describe('scrollToBodyRatio', () => {
     const { main, body } = layout({ scrollTop: 700, bodyTop: 200, bodyHeight: 400 })
     scrollToBodyRatio(body, 0)
     expect(main.scrollTop).toBe(0)
+  })
+})
+
+describe('holdScroll', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  it('re-aligns when the page entrance animation ends, until the reader scrolls', () => {
+    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
+    const realign = vi.fn()
+    const release = holdScroll(document.createElement('div'), realign)
+
+    window.dispatchEvent(new Event('animationend'))
+    expect(realign).toHaveBeenCalledTimes(2)
+
+    window.dispatchEvent(new Event('wheel'))
+    window.dispatchEvent(new Event('animationend'))
+    expect(realign).toHaveBeenCalledTimes(2)
+    release()
   })
 })

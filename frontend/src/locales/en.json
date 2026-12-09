@@ -792,7 +792,6 @@
     "downloadMarkdown": "Download .md",
     "exportHtml": "Export HTML",
     "printOrPdf": "Print / Save as PDF",
-    "guideNotice": "This page is part of the built-in guide. It updates with JustWiki, so it can't be edited.",
     "copyToNewPage": "Copy to a new page",
     "copyTitle": "{{title}} (copy)",
     "delete": "Delete",
