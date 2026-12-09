@@ -12,6 +12,7 @@ import useTheme from '../../store/useTheme'
 import MindmapView from '../MindmapView'
 import { anchorFromRange, clearAnchors, placeAnchors } from '../../lib/inlineAnchors'
 import { createTiltWatcher, fitRotatedImage, fitTiltedFrame, isTilted } from '../../lib/imageLayout'
+import { holdScroll } from '../../lib/scrollPosition'
 
 // Stable default so non-publicMode callers don't retrigger effects every render.
 const EMPTY_ANNOTATIONS = Object.freeze([])
@@ -39,24 +40,6 @@ function elementForHash(root, hash) {
   }
   const el = document.getElementById(id)
   return el && root.contains(el) ? el : null
-}
-
-const READER_INPUT = ['wheel', 'touchstart', 'keydown', 'pointerdown']
-
-// Diagrams, transclusions and images finish rendering after the jump and push
-// the heading down, and scroll anchoring doesn't undo that inside our <main>
-// scroller, so re-align on every size change until the reader takes over.
-function holdInView(root, target) {
-  const realign = () => target.scrollIntoView({ block: 'start' })
-  const observer = new ResizeObserver(realign)
-  const release = () => {
-    observer.disconnect()
-    READER_INPUT.forEach((type) => window.removeEventListener(type, release, true))
-  }
-  realign()
-  observer.observe(root)
-  READER_INPUT.forEach((type) => window.addEventListener(type, release, { capture: true, passive: true }))
-  return release
 }
 
 function threadIdOf(mark) {
@@ -191,7 +174,7 @@ export default function MarkdownViewer({
   const jumpToHash = useEffectEvent(() => {
     const root = containerRef.current
     const target = elementForHash(root, location.hash)
-    return target ? holdInView(root, target) : undefined
+    return target ? holdScroll(root, () => target.scrollIntoView({ block: 'start' })) : undefined
   })
   useEffect(() => jumpToHash(), [html])
 

@@ -1,7 +1,7 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
-import { MemoryRouter, Routes, Route, useParams } from 'react-router-dom'
+import { MemoryRouter, Routes, Route, useParams, useLocation } from 'react-router-dom'
 
 // Capture the page object that the store hands back so each test can
 // override it (slug, content_md, permissions, etc.) via `currentPage`.
@@ -440,5 +440,43 @@ describe('PageView — built-in guide pages', () => {
     } finally {
       authStore.user = realUser
     }
+  })
+})
+
+describe('PageView — arriving from a save', () => {
+  beforeEach(() => {
+    currentPage = {
+      id: 1, slug: 'hello', title: 'Hello', content_md: 'world', view_count: 0,
+      updated_at: '2026-04-01T00:00:00Z', author_name: 'Alice', version: 4,
+      is_public: false, effective_permission: 'admin',
+    }
+    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  function HistoryState() {
+    const { state } = useLocation()
+    return <output data-testid="history-state">{JSON.stringify(state)}</output>
+  }
+
+  it('confirms the save and forgets it so a reload does not repeat it', async () => {
+    render(
+      <MemoryRouter initialEntries={[{ pathname: '/page/hello', state: { savedScrollRatio: 0.5 } }]}>
+        <Routes>
+          <Route path="/page/:slug" element={<><PageView /><HistoryState /></>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    expect(await screen.findByText('Saved')).toBeInTheDocument()
+    expect(screen.getByTestId('history-state')).toHaveTextContent('null')
+  })
+
+  it('says nothing about saving on an ordinary visit', async () => {
+    renderAt('hello')
+    await screen.findByTestId('md-viewer')
+    expect(screen.queryByText('Saved')).toBeNull()
   })
 })

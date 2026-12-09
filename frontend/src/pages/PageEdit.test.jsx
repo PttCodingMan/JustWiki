@@ -1,7 +1,7 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, within } from '@testing-library/react'
-import { MemoryRouter, Routes, Route } from 'react-router-dom'
+import { render, screen, fireEvent, within, act } from '@testing-library/react'
+import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 
 const page = {
   id: 1,
@@ -95,5 +95,29 @@ describe('PageEdit blank title', () => {
     await renderWithTitle('   ')
     fireEvent.keyDown(window, { key: 's', ctrlKey: true })
     expect(pagesStore.updatePage).not.toHaveBeenCalled()
+  })
+})
+
+describe('PageEdit save', () => {
+  function ViewingWithState() {
+    const { state } = useLocation()
+    return <div>viewing {JSON.stringify(state)}</div>
+  }
+
+  it('opens the page with the reading position so the viewer can confirm the save', async () => {
+    render(
+      <MemoryRouter initialEntries={[`/page/${page.slug}/edit`]}>
+        <Routes>
+          <Route path="/page/:slug/edit" element={<PageEdit />} />
+          <Route path="/page/:slug" element={<ViewingWithState />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    fireEvent.change(await screen.findByDisplayValue('Deploy guide'), { target: { value: 'Deploy guide v2' } })
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+    })
+
+    expect(await screen.findByText('viewing {"savedScrollRatio":0}')).toBeInTheDocument()
   })
 })

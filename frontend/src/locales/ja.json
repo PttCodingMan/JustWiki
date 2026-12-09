@@ -805,7 +805,8 @@
       "nowPrivate": "ページをプライベートに変更しました",
       "nowPublic": "ページを公開に変更しました",
       "visibilityFailed": "公開設定の更新に失敗しました",
-      "copyPageFailed": "ページをコピーできませんでした"
+      "copyPageFailed": "ページをコピーできませんでした",
+      "saved": "保存しました"
     },
     "confirm": {
       "makePublicTitle": "このページを公開しますか？",

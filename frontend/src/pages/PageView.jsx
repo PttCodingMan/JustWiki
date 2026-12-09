@@ -1,5 +1,5 @@
-import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react'
-import { useParams, useNavigate, Link } from 'react-router-dom'
+import React, { useEffect, useEffectEvent, useState, useRef, useCallback, useMemo } from 'react'
+import { useParams, useNavigate, useLocation, Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import usePages from '../store/usePages'
 import useTags from '../store/useTags'
@@ -24,6 +24,7 @@ import { countDescendants } from '../lib/pageTree'
 import useDismiss from '../hooks/useDismiss'
 import { usePageEditors } from '../hooks/usePresence'
 import { EditorsInline } from '../components/EditingPresence'
+import { holdScroll, scrollToBodyRatio } from '../lib/scrollPosition'
 
 // Walk the sidebar tree to find the chain of ancestors for a slug so the
 // header can render breadcrumbs without an extra request.
@@ -97,6 +98,10 @@ export default function PageView() {
   const { t, i18n } = useTranslation()
   const { slug } = useParams()
   const navigate = useNavigate()
+  const location = useLocation()
+  // 從編輯頁儲存後進來才有；存成 state 是因為下面會清掉 history state
+  const [savedScrollRatio] = useState(() => location.state?.savedScrollRatio)
+  const bodyRef = useRef(null)
   const getPage = usePages((s) => s.getPage)
   const deletePage = usePages((s) => s.deletePage)
   const fetchTree = usePages((s) => s.fetchTree)
@@ -152,6 +157,19 @@ export default function PageView() {
     const id = setTimeout(() => setToast(''), 2500)
     return () => clearTimeout(id)
   }, [toast])
+
+  // 檢視頁的排版和編輯器很像，儲存後不提示的話看起來像什麼都沒發生。
+  // 提示後清掉 history state，重新整理或返回這頁時才不會再提示一次。
+  const confirmSave = useEffectEvent(() => {
+    setToast(t('pageView.toast.saved'))
+    navigate(location.pathname, { replace: true, state: null })
+  })
+  useEffect(() => {
+    if (loading || savedScrollRatio == null) return
+    confirmSave()
+    const body = bodyRef.current
+    return holdScroll(body, () => scrollToBodyRatio(body, savedScrollRatio))
+  }, [loading, savedScrollRatio])
 
   useDismiss(menuRef, menuOpen, () => setMenuOpen(false))
 
@@ -573,16 +591,18 @@ export default function PageView() {
           )}
         </header>
 
-        <PageBody
-          page={page}
-          onHeadings={handleHeadings}
-          annotations={annotations}
-          activeAnnotationId={focusRequest?.id ?? null}
-          focusAnnotation={focusRequest}
-          onAnnotationClick={openThread}
-          onAnnotationsPlaced={setPlaced}
-          onQuoteSelect={writable && !isGuest ? setQuoteSelection : undefined}
-        />
+        <div ref={bodyRef}>
+          <PageBody
+            page={page}
+            onHeadings={handleHeadings}
+            annotations={annotations}
+            activeAnnotationId={focusRequest?.id ?? null}
+            focusAnnotation={focusRequest}
+            onAnnotationClick={openThread}
+            onAnnotationsPlaced={setPlaced}
+            onQuoteSelect={writable && !isGuest ? setQuoteSelection : undefined}
+          />
+        </div>
         {writable && !isGuest && (
           <InlineCommentComposer selection={quoteSelection} pageSlug={slug} onPost={postInlineComment} />
         )}

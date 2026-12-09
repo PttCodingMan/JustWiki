@@ -805,7 +805,8 @@
       "nowPrivate": "페이지를 비공개로 변경했습니다",
       "nowPublic": "페이지를 공개로 변경했습니다",
       "visibilityFailed": "공개 설정 업데이트에 실패했습니다",
-      "copyPageFailed": "페이지를 복사하지 못했습니다"
+      "copyPageFailed": "페이지를 복사하지 못했습니다",
+      "saved": "저장했습니다"
     },
     "confirm": {
       "makePublicTitle": "이 페이지를 공개할까요?",

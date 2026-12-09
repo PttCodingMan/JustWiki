@@ -16,6 +16,7 @@ import { EditorsNotice } from '../components/EditingPresence'
 import { clearDraft, loadDraft } from '../lib/drafts'
 import { migrateLegacyDrafts } from '../lib/legacyDrafts'
 import { stripBrTags } from '../lib/markdown'
+import { readBodyRatio } from '../lib/scrollPosition'
 
 // Mirrors MAX_TITLE_LENGTH in backend/app/schemas.py.
 const MAX_TITLE_LENGTH = 500
@@ -52,6 +53,7 @@ export default function PageEdit() {
   const baseVersionRef = useRef(null)
   const editorRef = useRef(null)
   const toolbarRef = useRef(null)
+  const paperRef = useRef(null)
   const handleEditorTabOut = useCallback(() => {
     toolbarRef.current?.querySelector('button')?.focus()
   }, [])
@@ -157,7 +159,8 @@ export default function PageEdit() {
       setOriginal({ title, content: cleanContent })
       setSaving(false)
       discardDraft()
-      navigate(`/page/${slug}`)
+      // 檢視頁靠這個 state 提示已儲存，並回到剛才編輯的段落
+      navigate(`/page/${slug}`, { state: { savedScrollRatio: readBodyRatio(paperRef.current) } })
     } catch (err) {
       console.error('Save failed:', err)
       if (err?.response?.status === 409) {
@@ -340,7 +343,7 @@ export default function PageEdit() {
             </div>
           )}
           <div className="mt-5">
-            <div className="editor-paper min-h-[500px]">
+            <div ref={paperRef} className="editor-paper min-h-[500px]">
               <Editor
                 key={`${slug}:${editorEpoch}`}
                 ref={editorRef}

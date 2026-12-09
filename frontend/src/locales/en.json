@@ -814,7 +814,8 @@
       "nowPrivate": "Page is now private",
       "nowPublic": "Page is now public",
       "visibilityFailed": "Failed to update visibility",
-      "copyPageFailed": "Couldn't copy the page"
+      "copyPageFailed": "Couldn't copy the page",
+      "saved": "Saved"
     },
     "confirm": {
       "makePublicTitle": "Make this page public?",
