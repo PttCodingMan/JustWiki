@@ -261,7 +261,7 @@ export default function PageEdit() {
   // on slug as a second guard.)
   if (!page || page.slug !== slug) {
     return (
-      <div className="page-frame page-frame--rail" aria-busy="true" aria-label={t('common.loading')}>
+      <div className="page-frame page-frame--rail page-frame--reading" aria-busy="true" aria-label={t('common.loading')}>
         <div>
           <div className="skeleton h-12 w-2/3 mb-6 rounded-xl" />
           <div className="skeleton h-[500px] w-full rounded-2xl" />
@@ -272,7 +272,7 @@ export default function PageEdit() {
 
   return (
     <div className="edit-host">
-      <div className={`edit-frame ${showPreview ? 'edit-split-root' : 'page-frame page-frame--rail'}`}>
+      <div className={`edit-frame ${showPreview ? 'edit-split-root' : 'page-frame page-frame--rail page-frame--reading'}`}>
         <div className="edit-main">
           <div className="mb-2">
             <TitleInput

@@ -322,7 +322,7 @@ export default function PageView() {
 
   if (loading) {
     return (
-      <div className="page-frame page-frame--rail" aria-busy="true" aria-label={t('common.loading')}>
+      <div className="page-frame page-frame--rail page-frame--reading" aria-busy="true" aria-label={t('common.loading')}>
         <div className="w-full">
           <div className="skeleton h-3 w-40 mb-6" />
           <div className="skeleton h-14 w-3/4 mb-5 rounded-xl" />
@@ -446,7 +446,7 @@ export default function PageView() {
   return (
     <>
     <ReadingProgress />
-    <div className="page-frame page-frame--rail">
+    <div className="page-frame page-frame--rail page-frame--reading">
       <article className="min-w-0 w-full animate-enter">
         <header className="mb-10 sm:mb-12">
           {/* Breadcrumbs. 手機上把編輯、收藏、更多放在同一列，正文才能早一點出現 */}
