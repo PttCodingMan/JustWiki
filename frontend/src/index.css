@@ -878,8 +878,8 @@ code, samp, pre,
 .milkdown .editor li[data-spread="false"] > p,
 .milkdown .editor :is(th, td) > p { margin: 0; }
 .milkdown .editor :is(th, td) > p { text-align: inherit; }
-/* 只放圖片的段落：編輯器為游標補在圖片後面的換行收掉，段落高度才和閱讀頁一樣（Editor/blockHints.js） */
-.milkdown .editor p.is-image-only > :is(img.ProseMirror-separator, br.ProseMirror-trailingBreak) { display: none; }
+/* 只放圖片或嵌入頁面的段落：編輯器為游標補的換行收掉，段落高度才和閱讀頁一樣（Editor/blockHints.js） */
+.milkdown .editor p.is-object-only > :is(img.ProseMirror-separator, br.ProseMirror-trailingBreak) { display: none; }
 /* 任務清單：閱讀頁以 li:has(> input) 拿掉項目符號；編輯器的核取方塊在項目的段落裡（Editor/taskList.js） */
 .milkdown .editor li[data-item-type="task"] { list-style: none; margin-left: -1.4em; }
 .milkdown .editor .task-checkbox { cursor: pointer; }
@@ -1565,8 +1565,10 @@ main:has(.milkdown .editor .ProseMirror-selectednode:is(.jw-img, .jw-img-inline)
 
 /* Atomic wikilink node inside the editor (Milkdown): drawn by the reader's
    wikilink rule (.markdown-viewer a.wikilink-node); only selecting it is editor-only. */
-.milkdown a.wikilink-node.wikilink-transclusion {
-  background: var(--color-surface-hover);
+/* ![[頁面]] 在編輯器裡畫成和閱讀頁一樣的嵌入框（Editor/transclusionView.js），選取時加外框 */
+.milkdown .editor .transclusion.ProseMirror-selectednode {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
 }
 .milkdown a.wikilink-node.ProseMirror-selectednode {
   outline: 2px solid var(--color-primary);

@@ -38,6 +38,7 @@ import { taskCheckboxes } from './taskList'
 import { codeColors } from './codeColors'
 import { footnoteNotes } from './footnoteNotes'
 import { mermaidPreview } from './mermaidPreview'
+import { transclusionView } from './transclusionView'
 import MindmapView from '../MindmapView'
 
 const SLASH_ITEM_DEFS = [
@@ -1000,6 +1001,7 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
         .use(history)
         .use(slash)
         .use(wikilink)
+        .use(transclusionView)
         .use(linkInputRule)
         .use(wikilinkPlugin)
         .use(mention)

@@ -2,6 +2,7 @@ import { describe, it, expect, afterEach } from 'vitest'
 import { TextSelection, NodeSelection } from '@milkdown/kit/prose/state'
 import { makeEditor } from './__tests__/milkdownTestUtils'
 import { imageLayout } from './imageLayout'
+import { wikilink } from './wikilink'
 import { blockHints } from './blockHints'
 
 let env
@@ -11,7 +12,7 @@ afterEach(async () => {
 })
 
 async function editorWith(markdown) {
-  env = await makeEditor(markdown, [imageLayout, blockHints].flat())
+  env = await makeEditor(markdown, [imageLayout, wikilink, blockHints].flat())
   return env
 }
 
@@ -50,19 +51,32 @@ describe('block hints', () => {
   ])('drops the empty line under a paragraph that holds only %s', async (_name, md) => {
     const { view } = await editorWith(`${md}\n\nAfter`)
     putCursorIn(view, 1)
-    expect(block(view, 0).dom.classList.contains('is-image-only')).toBe(true)
+    expect(block(view, 0).dom.classList.contains('is-object-only')).toBe(true)
+  })
+
+  it('drops the empty line under a paragraph that holds only an embedded page', async () => {
+    const { view } = await editorWith('![[Some page]]\n\nAfter')
+    putCursorIn(view, 1)
+    expect(view.state.doc.child(0).firstChild.type.name).toBe('wikilink')
+    expect(block(view, 0).dom.classList.contains('is-object-only')).toBe(true)
+  })
+
+  it('leaves a paragraph with an ordinary page link as it is', async () => {
+    const { view } = await editorWith('[[Some page]]\n\nAfter')
+    putCursorIn(view, 1)
+    expect(block(view, 0).dom.classList.contains('is-object-only')).toBe(false)
   })
 
   it('collapses a paragraph that holds only a wrapped image', async () => {
     const { view } = await editorWith('![a](/x.png){.wrap-right width=40%}\n\nText beside it')
     putCursorIn(view, 1)
-    expect(block(view, 0).dom.classList.contains('is-image-only')).toBe(true)
+    expect(block(view, 0).dom.classList.contains('is-object-only')).toBe(true)
   })
 
   it('keeps it collapsed when the page opens with the selection in it but nobody is typing', async () => {
     const { view } = await editorWith('![a](/x.png)\n\nAfter')
     putCursorIn(view, 0, 2)
-    expect(block(view, 0).dom.classList.contains('is-image-only')).toBe(true)
+    expect(block(view, 0).dom.classList.contains('is-object-only')).toBe(true)
   })
 
   it('keeps that paragraph open while the text cursor is in it', async () => {
@@ -70,13 +84,13 @@ describe('block hints', () => {
     view.dom.dispatchEvent(new FocusEvent('focus'))
     putCursorIn(view, 0, 2)
     expect(view.state.selection.$from.parent).toBe(view.state.doc.child(0))
-    expect(block(view, 0).dom.classList.contains('is-image-only')).toBe(false)
+    expect(block(view, 0).dom.classList.contains('is-object-only')).toBe(false)
   })
 
   it('keeps it collapsed while the image itself is selected', async () => {
     const { view } = await editorWith('![a](/x.png){.wrap-left}\n\nText beside it')
     view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, 1)))
-    expect(block(view, 0).dom.classList.contains('is-image-only')).toBe(true)
+    expect(block(view, 0).dom.classList.contains('is-object-only')).toBe(true)
   })
 
   it.each([
@@ -85,7 +99,7 @@ describe('block hints', () => {
   ])('leaves a paragraph with %s as it is', async (_name, md) => {
     const { view } = await editorWith(`${md}\n\nAfter`)
     putCursorIn(view, 1)
-    expect(block(view, 0).dom.classList.contains('is-image-only')).toBe(false)
+    expect(block(view, 0).dom.classList.contains('is-object-only')).toBe(false)
   })
 
   function press(view, key) {
@@ -102,7 +116,7 @@ describe('block hints', () => {
     putCursorIn(view, from, offset)
     expect(press(view, key)).toBe(true)
     expect(view.state.selection.$from.parent).toBe(view.state.doc.child(1))
-    expect(block(view, 1).dom.classList.contains('is-image-only')).toBe(false)
+    expect(block(view, 1).dom.classList.contains('is-object-only')).toBe(false)
   })
 
   it.each(['ArrowRight', 'ArrowDown'])('%s from the end of the paragraph before goes into the image paragraph', async (key) => {

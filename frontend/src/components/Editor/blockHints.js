@@ -2,11 +2,14 @@ import { Plugin, PluginKey, TextSelection } from '@milkdown/kit/prose/state'
 import { Decoration, DecorationSet } from '@milkdown/kit/prose/view'
 import { $prose } from '@milkdown/kit/utils'
 
-function isImageOnly(node) {
+// 圖片、嵌入頁面（![[頁面]]）這類自成一塊的內容
+const isObject = (node) => node.type.name === 'image' || (node.type.name === 'wikilink' && node.attrs.transclusion)
+
+function isObjectOnly(node) {
   if (node.type.name !== 'paragraph' || node.childCount === 0) return false
-  let images = true
-  node.forEach((child) => { if (child.type.name !== 'image') images = false })
-  return images
+  let objects = true
+  node.forEach((child) => { if (!isObject(child)) objects = false })
+  return objects
 }
 
 const key = new PluginKey('blockHints')
@@ -24,14 +27,14 @@ function hintDecorations(state) {
       break
     }
   }
-  // 只放圖片的段落：編輯器在圖片後面替游標留了一行，閱讀頁沒有。收起那一行，
-  // 圖片下方（繞排時是旁邊）的文字位置才和閱讀頁一樣；文字游標停在段落裡時再放回來，游標才看得到
+  // 只放圖片或嵌入頁面的段落：編輯器在後面替游標留了一行，閱讀頁沒有。收起那一行，
+  // 下方（繞排時是旁邊）的文字位置才和閱讀頁一樣；文字游標停在段落裡時再放回來，游標才看得到
   // 沒有焦點時（例如剛打開頁面，選取停在文件開頭）不算在打字
   const typingIn = key.getState(state).focused && selection instanceof TextSelection ? selection.$from.parent : null
   state.doc.descendants((node, pos) => {
     if (!node.isTextblock) return true
-    if (node !== typingIn && isImageOnly(node)) {
-      decorations.push(Decoration.node(pos, pos + node.nodeSize, { class: 'is-image-only' }))
+    if (node !== typingIn && isObjectOnly(node)) {
+      decorations.push(Decoration.node(pos, pos + node.nodeSize, { class: 'is-object-only' }))
     }
     return false
   })
@@ -41,12 +44,12 @@ function hintDecorations(state) {
 /**
  * Classes that let the editor look like the rendered page while keeping what
  * editing needs within reach: `has-caret` on the heading or code block the
- * cursor is in, and `is-image-only` on a paragraph that holds nothing but
- * images. The Markdown is unchanged.
+ * cursor is in, and `is-object-only` on a paragraph that holds nothing but
+ * images or embedded pages. The Markdown is unchanged.
  */
 const ARROWS = { ArrowLeft: 'left', ArrowUp: 'up', ArrowRight: 'right', ArrowDown: 'down' }
 
-// 收起來的圖片段落沒有可以放游標的行，瀏覽器的方向鍵會直接跳過它；
+// 收起來的段落沒有可以放游標的行，瀏覽器的方向鍵會直接跳過它；
 // 從相鄰段落往它的方向離開時，改由這裡把游標放進去（段落隨即恢復那一行）
 function enterImageParagraph(view, event) {
   const dir = ARROWS[event.key]
@@ -58,7 +61,7 @@ function enterImageParagraph(view, event) {
   const edge = back ? $head.before() : $head.after()
   const $edge = doc.resolve(edge)
   const neighbour = back ? $edge.nodeBefore : $edge.nodeAfter
-  if (!neighbour || !isImageOnly(neighbour)) return false
+  if (!neighbour || !isObjectOnly(neighbour)) return false
   const target = back ? edge - 1 : edge + 1
   view.dispatch(view.state.tr.setSelection(TextSelection.create(doc, target)).scrollIntoView())
   return true
