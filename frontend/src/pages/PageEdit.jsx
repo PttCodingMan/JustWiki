@@ -351,7 +351,7 @@ export default function PageEdit() {
           <div className={`mt-5 ${showPreview ? 'edit-split-panels' : ''}`}>
             {/* Editor panel */}
             <div className={showPreview ? 'edit-split-editor' : ''}>
-              <div className="editor-paper bg-surface rounded-2xl shadow-sm border border-hairline min-h-[500px]">
+              <div className="editor-paper min-h-[500px]">
                 <Editor
                   key={`${slug}:${editorEpoch}`}
                   ref={editorRef}

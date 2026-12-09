@@ -218,7 +218,7 @@ export default function NewPage() {
             />
           </div>
           {error && <Notice className="mb-3 px-3 py-2">{error}</Notice>}
-          <div className="mt-5 editor-paper bg-surface rounded-2xl shadow-sm border border-hairline min-h-[500px]">
+          <div className="mt-5 editor-paper min-h-[500px]">
             <Editor
               key={editorKey}
               ref={editorRef}
