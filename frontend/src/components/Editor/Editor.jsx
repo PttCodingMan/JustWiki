@@ -35,6 +35,7 @@ import { createMindmapNodeViews, mindmapKeys, selectMindmapAt } from './mindmapN
 import { trailingParagraph } from './trailingParagraph'
 import { blockHints } from './blockHints'
 import { taskCheckboxes } from './taskList'
+import { codeColors } from './codeColors'
 import MindmapView from '../MindmapView'
 
 const SLASH_ITEM_DEFS = [
@@ -978,6 +979,7 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
         .use(commonmark)
         .use(codeBlockWithMeta)
         .use(codeLanguage(codeLanguageLabelsRef.current))
+        .use(codeColors)
         .use(imageLayout)
         .use(mindmapNodeViews.view)
         .use(mindmapKeys)

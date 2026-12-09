@@ -84,20 +84,31 @@ export function resolveLanguage(name) {
 }
 
 /**
+ * Shiki tokens for `source` in the language named `name`, one array per line
+ * (`{ content, color, fontStyle }`), or null for a language the viewer does
+ * not highlight. The editor colours its code blocks from these too.
+ */
+export async function codeTokens(source, name) {
+  const lang = resolveLanguage(name)
+  if (!lang) return null
+  const highlighter = await getHighlighter()
+  await loadGrammar(highlighter, lang)
+  return highlighter.codeToTokensBase(source, { lang, theme: THEME })
+}
+
+/**
  * Replace the text of a `<code class="language-…">` element with coloured
  * spans. Text is set through `textContent`, never HTML, so the output is safe
  * without another sanitising pass. Unknown languages are left untouched.
  */
 export async function highlightCodeElement(codeEl) {
-  const lang = resolveLanguage((codeEl.className.match(/language-([\w+#-]+)/) || [])[1])
-  if (!lang || codeEl.dataset.highlighted) return
+  const name = (codeEl.className.match(/language-([\w+#-]+)/) || [])[1]
+  if (!resolveLanguage(name) || codeEl.dataset.highlighted) return
   const source = codeEl.textContent
-  const highlighter = await getHighlighter()
-  await loadGrammar(highlighter, lang)
+  const lines = await codeTokens(source, name)
   // 等待期間頁面可能已換內容，舊節點就不要動
   if (!codeEl.isConnected || codeEl.textContent !== source) return
 
-  const lines = highlighter.codeToTokensBase(source, { lang, theme: THEME })
   const fragment = document.createDocumentFragment()
   lines.forEach((line, i) => {
     if (i > 0) fragment.append('\n')
