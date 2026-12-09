@@ -28,8 +28,6 @@ I also wrote down a few things that have nothing to do with work:
 - The desk by the window gets the afternoon sun. It's lovely in winter.
 - The projector in meeting room B only turns on after a gentle tap on its side.
 
-None of this will ever be on a handover checklist. But it's often the little things that help someone settle into a new place a bit sooner.
-
 ---
 
 :::sticky right
@@ -38,11 +36,11 @@ go get a coffee first.\
 You've got this.
 :::
 
-Someday you'll run into a problem I didn't write about. You will; this system will be around a lot longer than I'll be here.
+You're bound to run into a problem I didn't write about. You will; this system will be around a lot longer than I'll be here.
 
-When that happens, once you've solved it, come back to this page and add a few lines at the bottom. Typos are fine. Messy is fine. Just write it down.
+When that happens, once you've solved it, come back to this page and add what you learned at the bottom. Typos are fine. Messy is fine. Just write it down.
 
-I'll keep watching this page. Whatever you change, I'll get a notification, and I'll sneak back to read it and quietly fix a typo or two.
+I'll keep watching this page. Whatever you change, I'll get a notification, and I'll sneak back to read it and quietly fix a typo or two :D
 
 :::sticky left
 You can still find me.\
@@ -53,16 +51,16 @@ I didn't disappear :)
 And if someday it's your turn to leave, hand this page to the next person.
 
 > Don't worry. Whatever you're running into, I've run into too.\
-> And what you run into and write down will catch the next person.
+> And these notes, together, will catch the next person.
 
 That's all. I hope everything goes well for you.\
 Next coffee's on me. The press-twice kind.
 
 *— The one who sat here before you*
 
-## Where to next
+## Notes
 
-**Getting started**
+**If you're just starting**
 
 - [[tour|JustWiki Guide]]: one page that uses every kind of formatting once
 - [[install|Installation]]: Docker Compose, docker run, upgrades and backups
@@ -98,5 +96,5 @@ Next coffee's on me. The press-twice kind.
 - [[developer|Developer Guide]]: tech stack, local development, API
 
 :::tip
-This guide is a set of ordinary JustWiki pages, so edit it as you like. When you no longer need it, delete this page and the whole guide moves to the trash with it.
+This guide is a set of ordinary JustWiki pages, so edit it as you like. When you no longer need it, delete this page and the whole guide moves to the trash with it. Keep it, and upgrades will update it too!
 :::
