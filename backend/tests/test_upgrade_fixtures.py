@@ -90,16 +90,11 @@ async def upgraded_db(request, tmp_path, monkeypatch):
     await close_db()
 
 
-def _guide_pages_rewritten(db_path: Path, before: dict, after: dict) -> set[int]:
+def _guide_pages_rewritten(before: dict, after: dict) -> set[int]:
     """Ids of the guide pages that startup replaced with this release's guide."""
-    with sqlite3.connect(db_path) as conn:
-        row = conn.execute("SELECT value FROM site_settings WHERE key = 'guide_pages'").fetchone()
-    if row is None:
-        return set()
-    slugs = {e["slug"] for pages in json.loads(row[0]).values() for e in pages.values() if e["hash"]}
     return {
         pid for pid, p in after["pages"].items()
-        if p["slug"] in slugs and pid in before["pages"]
+        if p["is_guide"] and pid in before["pages"]
         and p["content_md"] != before["pages"][pid]["content_md"]
     }
 
@@ -191,13 +186,13 @@ async def test_page_content_and_history_survive(upgraded_db):
             ), pid
 
         # 連結改用新 slug 後仍指向同一頁；換成新版導覽的頁面連到的是新導覽的頁面
-        rewritten = _guide_pages_rewritten(upgraded["data"] / "just-wiki.db", before, after)
+        rewritten = _guide_pages_rewritten(before, after)
         assert after["backlinks"] >= {link for link in before["backlinks"] if link[0] not in rewritten}
 
 
-async def test_untouched_guide_pages_become_this_release_s_guide(upgraded_db):
+async def test_guide_pages_become_this_release_s_guide_and_edited_ones_stay(upgraded_db):
     async with _booted(upgraded_db) as upgraded:
-        after = upgraded["after"]
+        before, after = upgraded["before"], upgraded["after"]
         with sqlite3.connect(upgraded["data"] / "just-wiki.db") as conn:
             row = conn.execute("SELECT value FROM site_settings WHERE key = 'guide_home_slugs'").fetchone()
             if row is None:
@@ -213,9 +208,12 @@ async def test_untouched_guide_pages_become_this_release_s_guide(upgraded_db):
             slugs = {n: e["slug"] for n, e in pages.items() if e["slug"] in by_slug}
             for name, _ in GUIDE_PAGES:
                 page = by_slug.get(pages[name]["slug"])
-                if not page or page["deleted_at"] or (page["version"] > 1 and not pages[name]["hash"]):
+                if not page or page["deleted_at"]:
                     continue
-                assert (page["title"], page["content_md"]) == render_guide_page(lang, name, slugs), (lang, name)
+                if page["is_guide"]:
+                    assert (page["title"], page["content_md"]) == render_guide_page(lang, name, slugs), (lang, name)
+                else:
+                    assert page["content_md"] == before["pages"][page["id"]]["content_md"], (lang, name)
 
 
 async def test_permissions_are_unchanged(upgraded_db):

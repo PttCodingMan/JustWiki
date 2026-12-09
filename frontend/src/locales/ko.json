@@ -834,6 +834,9 @@
     "downloadMarkdown": ".md 다운로드",
     "exportHtml": "HTML로 내보내기",
     "printOrPdf": "인쇄 / PDF로 저장",
+    "guideNotice": "이 페이지는 내장 가이드입니다. JustWiki와 함께 업데이트되므로 편집할 수 없습니다.",
+    "copyToNewPage": "새 페이지로 복사",
+    "copyTitle": "{{title}} (사본)",
     "delete": "삭제",
     "removeBookmark": "북마크 해제",
     "addBookmark": "북마크 추가",
@@ -852,7 +855,8 @@
       "copyFailed": "복사에 실패했습니다 — 클립보드는 HTTPS 또는 localhost에서만 사용할 수 있습니다",
       "nowPrivate": "페이지를 비공개로 변경했습니다",
       "nowPublic": "페이지를 공개로 변경했습니다",
-      "visibilityFailed": "공개 설정 업데이트에 실패했습니다"
+      "visibilityFailed": "공개 설정 업데이트에 실패했습니다",
+      "copyPageFailed": "페이지를 복사하지 못했습니다"
     },
     "confirm": {
       "makePublicTitle": "이 페이지를 공개할까요?",

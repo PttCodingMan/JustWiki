@@ -66,8 +66,8 @@ Purging cannot be undone. Deleted pages go to the trash first, so you can clear 
 :::
 
 :::sticky
-First time here?\
-Read this page first,\
+First time here?  
+Read this page first,  
 take the rest slowly :)
 :::
 

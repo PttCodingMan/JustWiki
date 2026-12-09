@@ -23,10 +23,10 @@ function version(num, overrides = {}) {
 }
 
 let diffs = {}
-function serve({ versions = [], page_version = 5, fail = false } = {}) {
+function serve({ versions = [], page_version = 5, is_guide = false, fail = false } = {}) {
   api.get.mockImplementation((url, opts) => {
     if (url === `/pages/${SLUG}/versions`) {
-      return fail ? Promise.reject(new Error('nope')) : Promise.resolve({ data: { versions, page_version } })
+      return fail ? Promise.reject(new Error('nope')) : Promise.resolve({ data: { versions, page_version, is_guide } })
     }
     if (url === `/pages/${SLUG}/diff`) {
       const { v1, v2 } = opts.params
@@ -161,6 +161,13 @@ describe('PageVersions', () => {
     await waitFor(() =>
       expect(api.get).toHaveBeenLastCalledWith(`/pages/${SLUG}/diff`, { params: { v1: 1, v2: 2 } }),
     )
+  })
+
+  it('offers no revert on a built-in guide page', async () => {
+    serve({ versions: [version(2), version(1)], is_guide: true })
+    renderVersions()
+    expect(await screen.findByText('Versions (2)')).toBeInTheDocument()
+    expect(screen.queryByText('Revert')).toBeNull()
   })
 
   it('does not diff when only one version exists', async () => {
