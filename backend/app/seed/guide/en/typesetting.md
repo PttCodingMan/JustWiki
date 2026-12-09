@@ -30,7 +30,7 @@ The name only matches a mark to its note; notes are numbered in the order they a
 
 When you quote someone, the text switches to the handwritten face, as if copied into a notebook by hand:
 
-> Documentation isn't written for yourself today.\
+> Documentation isn't written for yourself today.  
 > It's written for the person six months from now who has forgotten everything.
 
 ## Code

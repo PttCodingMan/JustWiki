@@ -116,30 +116,30 @@ async def test_leaves_pages_that_became_the_team_s_own_alone(tmp_path, monkeypat
         assert (await page(db, own))["content_md"] == "Our own notes.\n"
         # The guide still links to it.
         slugs = {name: e["slug"] for name, e in rec["en"].items()}
-        index = await page(db, slugs["index"])
-        assert index["content_md"] == render_guide_page("en", "index", slugs)[1]
-        assert f"[[{own}|" in index["content_md"]
+        quick_start = await page(db, slugs["quick-start"])
+        assert quick_start["content_md"] == render_guide_page("en", "quick-start", slugs)[1]
+        assert f"[[{own}|" in quick_start["content_md"]
 
 
 async def test_leaves_out_pages_a_team_deleted(tmp_path, monkeypatch):
     async with seeded_db(tmp_path, monkeypatch) as db:
         en = {name: e["slug"] for name, e in (await record(db))["en"].items()}
-        # The team purged the typesetting page and put the editor page in the trash.
-        await db.execute("DELETE FROM pages WHERE slug = ?", (en["typesetting"],))
+        # The team purged the links page and put the editor page in the trash.
+        await db.execute("DELETE FROM pages WHERE slug = ?", (en["links"],))
         await db.execute("UPDATE pages SET deleted_at = CURRENT_TIMESTAMP WHERE slug = ?", (en["editor"],))
-        for name in ("index", "editor"):
+        for name in ("quick-start", "editor"):
             await write_as_older_guide(db, en[name], "Old", "Old.\n")
 
         await update_guide(db)
 
-        assert await page(db, en["typesetting"]) is None
-        assert (await record(db))["en"]["typesetting"]["slug"] == en["typesetting"]
+        assert await page(db, en["links"]) is None
+        assert (await record(db))["en"]["links"]["slug"] == en["links"]
         assert (await page(db, en["editor"]))["content_md"] == "Old.\n"
-        index = (await page(db, en["index"]))["content_md"]
+        quick_start = (await page(db, en["quick-start"]))["content_md"]
         # The purged page's link is now its text; the trashed page keeps its link.
-        assert en["typesetting"] not in index
-        assert "Typesetting & Sidenotes" in index
-        assert f"[[{en['editor']}|" in index
+        assert en["links"] not in quick_start
+        assert "Links & Embeds" in quick_start
+        assert f"[[{en['editor']}|" in quick_start
 
 
 async def test_a_guide_page_restored_from_the_trash_is_rewritten_on_the_next_start(tmp_path, monkeypatch):
