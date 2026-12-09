@@ -541,3 +541,84 @@ describe('renderMarkdown image layout', () => {
     expect(html).toContain('<span class="jw-img jw-img--center"><span class="jw-img-box"><img src="/a.png" alt="x" title="A title"></span></span>')
   })
 })
+
+describe('renderMarkdown footnotes and sidenotes', () => {
+  const doc = (html) => {
+    const el = document.createElement('div')
+    el.innerHTML = html
+    return el
+  }
+
+  it('numbers references in order and lists every note at the end', () => {
+    const el = doc(renderMarkdown('一[^b]二[^a]\n\n[^a]: 甲\n[^b]: 乙\n'))
+    const refs = [...el.querySelectorAll('sup.footnote-ref a')]
+    expect(refs.map((a) => a.textContent)).toEqual(['1', '2'])
+    expect(refs[0].getAttribute('href')).toBe('#fn1')
+    const items = el.querySelectorAll('section.footnotes li.footnote-item')
+    expect([...items].map((li) => li.textContent.replace('↩︎', '').trim())).toEqual(['乙', '甲'])
+  })
+
+  it('sets a copy of a short note beside its first reference', () => {
+    const el = doc(renderMarkdown('正文[^n]，再一次[^n]。\n\n[^n]: 有 **粗體** 的註\n'))
+    const notes = el.querySelectorAll('.sidenote')
+    expect(notes).toHaveLength(1)
+    expect(notes[0].previousElementSibling.matches('sup.footnote-ref')).toBe(true)
+    expect(notes[0].querySelector('.sidenote-num').textContent).toBe('1')
+    expect(notes[0].querySelector('strong').textContent).toBe('粗體')
+    expect(el.querySelector('#fn1').classList.contains('has-sidenote')).toBe(true)
+  })
+
+  it('keeps the mark on the line of the word before it', () => {
+    expect(renderMarkdown('格[^1]。\n\n[^1]: x\n')).toContain('格⁠<sup')
+  })
+
+  it('leaves notes with other blocks, or referenced only from headings, tables and callouts, in the list', () => {
+    const src = [
+      '## 標題[^h]',
+      '',
+      '| a |',
+      '|---|',
+      '| 格[^t] |',
+      '',
+      ':::info',
+      '提示[^c]',
+      ':::',
+      '',
+      '段落[^list]',
+      '',
+      '[^h]: 標題註',
+      '[^t]: 表格註',
+      '[^c]: 提示註',
+      '[^list]: 註裡的清單',
+      '',
+      '    - 一',
+      '',
+    ].join('\n')
+    const el = doc(renderMarkdown(src))
+    expect(el.querySelectorAll('.sidenote')).toHaveLength(0)
+    expect(el.querySelectorAll('.footnote-item.has-sidenote')).toHaveLength(0)
+    expect(el.querySelectorAll('.footnote-item')).toHaveLength(4)
+  })
+
+  it('places notes referenced from list items and quotes', () => {
+    const el = doc(renderMarkdown('- 項目[^a]\n\n> 引文[^b]\n\n[^a]: 甲\n[^b]: 乙\n'))
+    expect(el.querySelectorAll('li .sidenote, blockquote .sidenote')).toHaveLength(2)
+  })
+
+  it('leaves footnote marks out of heading ids', () => {
+    const el = doc(renderMarkdown('## 安裝[^1]\n\n[^1]: x\n'))
+    expect(el.querySelector('h2').id).toBe('安裝')
+  })
+
+  it('does not treat ^[text] as an inline footnote, which the editor cannot keep', () => {
+    const html = renderMarkdown('一句話^[不是註]。')
+    expect(html).not.toContain('footnote')
+    expect(html).toContain('^[不是註]')
+  })
+
+  it('prefixes ids with docId so a transcluded page keeps its own notes', () => {
+    const html = renderMarkdown('x[^1]\n\n[^1]: y\n', { docId: 'abc' })
+    expect(html).toContain('href="#fn-abc-1"')
+    expect(html).toContain('id="fn-abc-1"')
+  })
+})

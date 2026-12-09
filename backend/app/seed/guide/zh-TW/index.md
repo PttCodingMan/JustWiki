@@ -63,6 +63,7 @@
 - [[quick-start|快速上手]]：第一頁、介面、快捷鍵
 - [[editor|編輯器]]：所見即所得、Slash 指令、圖片、草稿
 - [[rich-content|豐富內容]]：提示框、Mermaid、KaTeX、Draw.io、程式碼
+- [[typesetting|排版與側注]]：手帳主題的正文排版、寫在頁邊的註腳
 - [[mermaid|Mermaid 圖表]]：流程圖、循序圖、類別圖、ER 圖、甘特圖等，以及版面配置
 - [[mindmap|心智圖]]：心智圖、組織圖、時間軸、魚骨圖等九種版面
 - [[links|連結與嵌入]]：Wikilink、反向連結、嵌入、@提及

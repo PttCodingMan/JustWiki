@@ -52,6 +52,23 @@ describe('MarkdownViewer interactions', () => {
       expect(items.map((h) => [h.level, h.text])).toEqual([[1, 'One'], [2, 'Two'], [3, 'Three']])
       items.forEach((h) => expect(document.getElementById(h.id)).not.toBeNull())
     })
+
+    it('leaves footnote numbers out of the TOC text', async () => {
+      const onHeadings = vi.fn()
+      renderViewer({ content: '## 安裝[^1]\n\n[^1]: 註', onHeadings })
+      await waitFor(() => expect(onHeadings).toHaveBeenCalled())
+      expect(onHeadings.mock.calls.at(-1)[0].map((h) => h.text)).toEqual(['安裝'])
+    })
+  })
+
+  describe('footnotes', () => {
+    it('renders sidenotes inside the size container that places them', () => {
+      const { container } = renderViewer({ content: '正文[^a]\n\n[^a]: 邊注' })
+      const viewer = container.querySelector('.markdown-frame > .markdown-viewer')
+      expect(viewer).not.toBeNull()
+      expect(viewer.querySelector('p .sidenote').textContent).toBe('1邊注')
+      expect(viewer.querySelector('#fn1.has-sidenote')).not.toBeNull()
+    })
   })
 
   describe('code blocks', () => {

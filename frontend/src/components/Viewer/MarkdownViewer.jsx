@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import DOMPurify from 'dompurify'
 import 'katex/dist/katex.min.css'
 import { escapeHtml, renderMarkdown } from '../../lib/markdown'
+import { layoutSidenotes } from '../../lib/sidenotes'
 import { ensureMermaid } from '../../lib/mermaidBootstrap'
 import { liftClusterTitles } from '../../lib/mermaidClusterTitles'
 import { sanitizeDiagramSvg } from '../../lib/diagramSvg'
@@ -65,6 +66,15 @@ const EMPTY_ANNOTATIONS = Object.freeze([])
 // Let a drag-selection settle before offering to comment on it.
 const SELECTION_SETTLE_MS = 120
 const FLASH_MS = 1600
+
+// A heading's text for the TOC, without its footnote marks (the number and
+// the word joiner that keeps it on the line).
+function headingText(el) {
+  if (!el.querySelector('.footnote-ref')) return el.textContent || ''
+  const copy = el.cloneNode(true)
+  copy.querySelectorAll('.footnote-ref').forEach((n) => n.remove())
+  return (copy.textContent || '').replace(/\u2060/g, '')
+}
 
 // The element a URL hash like `#%E5%AE%89%E8%A3%9D` names, if it lives in `root`.
 function elementForHash(root, hash) {
@@ -165,6 +175,27 @@ export default function MarkdownViewer({
     setMindmaps(claimMindmapBlocks(root))
   }, [html])
 
+  // Margin notes: place them again whenever the column's size or content
+  // height changes (images, diagrams and transclusions arrive late) and once
+  // the web fonts have loaded.
+  useEffect(() => {
+    const root = containerRef.current
+    if (!root || !root.querySelector('.sidenote')) return
+    let frame = 0
+    const schedule = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => layoutSidenotes(root))
+    }
+    schedule()
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedule)
+    observer?.observe(root)
+    document.fonts?.ready?.then(schedule)
+    return () => {
+      cancelAnimationFrame(frame)
+      observer?.disconnect()
+    }
+  }, [html])
+
   // load 不會冒泡，所以在捕獲階段聽；嵌入頁面晚點才插進來的圖片也一起處理
   useEffect(() => {
     const root = containerRef.current
@@ -205,7 +236,7 @@ export default function MarkdownViewer({
     const items = Array.from(nodes).map((el) => ({
       id: el.id,
       level: Number(el.tagName.slice(1)),
-      text: el.textContent || '',
+      text: headingText(el),
     }))
     onHeadings(items)
   }, [html, onHeadings])
@@ -466,7 +497,7 @@ export default function MarkdownViewer({
           // Encode: the slug is author-controlled, and an unencoded `../backup`
           // would make every viewer's browser call another API endpoint.
           const res = await api.get(`/pages/${encodeURIComponent(slug)}`)
-          el.innerHTML = sanitizeMarkdownHtml(renderMarkdown(res.data.content_md || ''))
+          el.innerHTML = sanitizeMarkdownHtml(renderMarkdown(res.data.content_md || '', { docId: slug }))
           // 內容在請求期間換過時，這個引用區塊已經不在畫面上，不能再把它的心智圖加回去
           if (containerRef.current?.contains(el)) {
             const claimed = claimMindmapBlocks(el)
@@ -586,12 +617,15 @@ export default function MarkdownViewer({
 
   return (
     <>
-      <div
-        ref={containerRef}
-        className="markdown-viewer"
-        onClick={handleClick}
-        onKeyDown={handleKeyDown}
-      />
+      {/* The frame is the size container that decides whether notes go in the margin */}
+      <div className="markdown-frame">
+        <div
+          ref={containerRef}
+          className="markdown-viewer"
+          onClick={handleClick}
+          onKeyDown={handleKeyDown}
+        />
+      </div>
       {mindmaps.map((m) =>
         createPortal(<MindmapView content={m.content} layout={m.layout} />, m.el, m.key),
       )}

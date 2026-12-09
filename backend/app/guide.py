@@ -30,6 +30,7 @@ GUIDE_PAGES = [
     ("shortcuts", "quick-start"),
     ("editor", "index"),
     ("rich-content", "index"),
+    ("typesetting", "index"),
     ("mermaid", "index"),
     ("mindmap", "index"),
     ("links", "index"),

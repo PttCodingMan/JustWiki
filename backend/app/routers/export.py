@@ -13,6 +13,7 @@ from fastapi.responses import StreamingResponse, HTMLResponse
 from markdown_it import MarkdownIt
 from markdown_it.renderer import RendererHTML
 from mdit_py_plugins.container import container_plugin
+from mdit_py_plugins.footnote import footnote_plugin
 from mdit_py_plugins.tasklists import tasklists_plugin
 
 from app.auth import require_admin
@@ -104,6 +105,10 @@ HTML_TEMPLATE = """<!DOCTYPE html>
   a {{ color: #2563eb; text-decoration: underline; }}
   a.wikilink {{ color: #2563eb; text-decoration: none; border-bottom: 1px dashed #93c5fd; }}
   hr {{ border: none; border-top: 2px solid #e2e8f0; margin: 1.5em 0; }}
+  .footnote-ref {{ font-size: 0.75em; }}
+  .footnote-ref a {{ text-decoration: none; }}
+  .footnotes {{ font-size: 0.9em; color: #475569; }}
+  .footnote-backref {{ text-decoration: none; }}
   .callout {{ border: 1px solid; border-left-width: 4px; border-radius: 6px; padding: 0.75em 1em; margin: 1em 0; }}
   .callout-info {{ border-color: #bfdbfe; background: #f0f7ff; }}
   .callout-warning {{ border-color: #fde68a; background: #fffdf5; }}
@@ -222,6 +227,9 @@ def _build_markdown() -> MarkdownIt:
         MarkdownIt("commonmark", {"html": False, "linkify": True})
         .enable(["table", "strikethrough", "linkify"])
         .use(tasklists_plugin)
+        # Footnotes as in the viewer: `[^label]` only, no inline `^[note]`;
+        # the export has no margin, so the notes stay at the end of the page.
+        .use(footnote_plugin, inline=False)
     )
     for kind in ("info", "warning", "tip", "danger"):
         md.use(container_plugin, name=kind, render=_render_callout)

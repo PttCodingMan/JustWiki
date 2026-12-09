@@ -17,9 +17,12 @@
  *   - Draw.io embed:    ::drawio[id]
  *   - GFM task lists:   - [ ] / - [x]
  *   - Image layout:     ![alt](src){.wrap-left width=40% rotate=90 tilt=-3}
+ *   - Footnotes:        [^label] + [^label]: text; each note is also set
+ *                       beside its first reference as a sidenote
  */
 import MarkdownIt from 'markdown-it'
 import container from 'markdown-it-container'
+import footnote from 'markdown-it-footnote'
 import katex from 'katex'
 
 import { CALLOUT_ICONS, CALLOUT_TITLES } from './calloutTitles'
@@ -287,6 +290,8 @@ function slugifyHeading(text) {
     .toLowerCase()
 }
 
+const FOOTNOTE_MARK_RE = /\[\^[^\]\s]+\]/g
+
 // ── Core rule: inject unique id attrs on heading_open tokens so the TOC
 // can jump to them via anchor scrolling.
 function headingIdsRule(state) {
@@ -296,7 +301,8 @@ function headingIdsRule(state) {
     if (tok.type !== 'heading_open') continue
     const inline = state.tokens[i + 1]
     if (!inline || inline.type !== 'inline') continue
-    const base = slugifyHeading(inline.content) || 'section'
+    // Footnote marks ([^1]) are not part of the heading's name
+    const base = slugifyHeading(inline.content.replace(FOOTNOTE_MARK_RE, '')) || 'section'
     let slug = base
     let n = 1
     while (used.has(slug)) slug = `${base}-${n++}`
@@ -386,6 +392,84 @@ function imageLayoutRule(state) {
       kids[i].meta = { ...kids[i].meta, layout: split.layout }
       kids[i + 1].content = split.rest
     }
+  }
+}
+
+// ── Footnotes as sidenotes
+// The footnote list at the end of the page stays complete: narrow screens,
+// the Plain themes and print read the notes there. On top of that, a note
+// whose definition is only paragraphs is copied beside its first reference
+// in running text as <span class="sidenote">, which the notebook themes set
+// in the margin on wide screens (index.css, lib/sidenotes.js); its list item
+// gets .has-sidenote so CSS can hide the duplicate. A note referenced only
+// from a heading, table cell or callout stays in the list: those boxes sit
+// apart from the running text the margin follows.
+const SIDENOTE_HOSTS = new Set(['paragraph', 'bullet_list', 'ordered_list', 'list_item', 'blockquote'])
+const SIDENOTE_BLOCK_PARTS = new Set(['paragraph_open', 'paragraph_close', 'footnote_anchor'])
+
+function sidenoteRule(state) {
+  const { tokens, env, md } = state
+  if (!env.footnotes?.list) return
+  const blockStart = tokens.findIndex((t) => t.type === 'footnote_block_open')
+  if (blockStart < 0) return
+
+  // Each definition's inline HTML, or nothing if it holds other blocks
+  const notes = new Map()
+  for (let i = blockStart; i < tokens.length; i++) {
+    if (tokens[i].type !== 'footnote_open') continue
+    const id = tokens[i].meta.id
+    const parts = []
+    let inlineOnly = true
+    let j = i + 1
+    for (; j < tokens.length && tokens[j].type !== 'footnote_close'; j++) {
+      const t = tokens[j]
+      if (t.type === 'inline') parts.push(md.renderer.renderInline(t.children || [], md.options, env))
+      else if (!SIDENOTE_BLOCK_PARTS.has(t.type)) inlineOnly = false
+    }
+    if (inlineOnly && parts.length > 0) notes.set(id, parts.join('<br>'))
+    i = j
+  }
+
+  const placed = new Set()
+  const stack = []
+  for (let i = 0; i < blockStart; i++) {
+    const t = tokens[i]
+    if (t.nesting === 1) stack.push(t.type.replace(/_open$/, ''))
+    else if (t.nesting === -1) stack.pop()
+    else if (t.type === 'inline' && stack.every((s) => SIDENOTE_HOSTS.has(s))) {
+      for (const child of t.children || []) {
+        const id = child.meta?.id
+        if (child.type !== 'footnote_ref' || placed.has(id) || !notes.has(id)) continue
+        child.meta.sidenote = notes.get(id)
+        placed.add(id)
+      }
+    }
+  }
+  env.sidenotes = placed
+}
+
+function setupSidenotes(md) {
+  md.core.ruler.push('sidenotes', sidenoteRule)
+  const rules = md.renderer.rules
+  // Book-style note numbers: a bare superscript numeral, no brackets
+  rules.footnote_caption = (tokens, idx) => String(tokens[idx].meta.id + 1)
+  const defaultRef = rules.footnote_ref
+  rules.footnote_ref = (tokens, idx, options, env, self) => {
+    // U+2060 WORD JOINER keeps the mark on the line of the word it annotates
+    const ref = '\u2060' + defaultRef(tokens, idx, options, env, self)
+      .replace('<sup class="footnote-ref">', '<sup class="footnote-ref" role="doc-noteref">')
+    const note = tokens[idx].meta.sidenote
+    if (!note) return ref
+    const n = tokens[idx].meta.id + 1
+    return `${ref}<span class="sidenote" role="note"><span class="sidenote-num">${n}</span>${note}</span>`
+  }
+  rules.footnote_block_open = () => '<section class="footnotes" role="doc-endnotes">\n<ol class="footnotes-list">\n'
+  const defaultOpen = rules.footnote_open
+  rules.footnote_open = (tokens, idx, options, env, self) => {
+    const html = defaultOpen(tokens, idx, options, env, self)
+    return env.sidenotes?.has(tokens[idx].meta.id)
+      ? html.replace('class="footnote-item"', 'class="footnote-item has-sidenote"')
+      : html
   }
 }
 
@@ -514,6 +598,12 @@ export function createMarkdown() {
     )
   }
 
+  // Footnotes: `[^label]` + `[^label]: text`. Inline `^[text]` stays off:
+  // the editor has no node for it and would save it back as `^\[text]`.
+  md.use(footnote)
+  md.inline.ruler.disable('footnote_inline')
+  setupSidenotes(md)
+
   // Open external links in a new tab (relative/wiki links kept as-is)
   const defaultLinkOpen =
     md.renderer.rules.link_open ||
@@ -534,9 +624,11 @@ export function createMarkdown() {
 // per-call would waste ~10ms in typical wiki pages.
 const singletonMd = createMarkdown()
 
-export function renderMarkdown(source) {
+// `docId` prefixes footnote ids (`#fn-<docId>-1`), so a transcluded page's
+// notes don't collide with the host page's.
+export function renderMarkdown(source, { docId } = {}) {
   if (!source) return ''
-  return singletonMd.render(source)
+  return singletonMd.render(source, docId ? { docId } : {})
 }
 
 // Lightweight renderer for places (currently: comments) that only need

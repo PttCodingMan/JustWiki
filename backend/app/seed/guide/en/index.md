@@ -63,6 +63,7 @@ What you write today will catch someone else, on a day you'll never see.
 - [[quick-start|Quick Start]]: your first page, the UI, shortcuts
 - [[editor|The Editor]]: WYSIWYG, slash commands, images, drafts
 - [[rich-content|Rich Content]]: callouts, Mermaid, KaTeX, Draw.io, code
+- [[typesetting|Typesetting & Sidenotes]]: how text is set in the notebook themes, footnotes in the margin
 - [[mermaid|Mermaid Diagrams]]: flowcharts, sequence, class, ER, Gantt and more, plus layouts
 - [[mindmap|Mindmaps]]: mindmaps, org charts, timelines, fishbones and more
 - [[links|Links & Embeds]]: wikilinks, backlinks, embeds, @mentions
