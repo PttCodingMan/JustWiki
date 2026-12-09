@@ -152,6 +152,36 @@ describe('image tooltip', () => {
     expect(tooltip().style.left).toBe('500px')
   })
 
+  it('scrolls back what the tilted frame pushes down, so the photo turns about its centre', async () => {
+    await editorWithImage('![Cat](/a.png){width=40%}')
+    env.root.style.overflowY = 'auto'
+    env.root.scrollBy = vi.fn()
+    const { pos } = findNodes(env.view.state.doc, 'image')[0]
+    // 外接框的上下留白把相片往下推了 30px
+    let top = 200
+    env.view.nodeDOM(pos).getBoundingClientRect = () => ({ left: 100, top, right: 300, bottom: top + 100, width: 200, height: 100 })
+    selectImage()
+    const slider = tooltip().querySelector('input[type="range"]')
+    const tiltTo = (value, push) => {
+      const dom = env.view.nodeDOM(pos)
+      const setStyle = dom.setAttribute.bind(dom)
+      dom.setAttribute = (name, value) => {
+        if (name === 'style') top += push
+        setStyle(name, value)
+      }
+      slider.value = value
+      slider.dispatchEvent(new Event('input', { bubbles: true }))
+      dom.setAttribute = setStyle
+    }
+    tiltTo('30', 30)
+    expect(env.root.scrollBy).toHaveBeenCalledWith(0, 30)
+
+    // 其他按鈕照舊讓相片上緣留在原處
+    env.root.scrollBy.mockClear()
+    button('Wrap left').click()
+    expect(env.root.scrollBy).not.toHaveBeenCalled()
+  })
+
   it('stays inside the editor when the image reaches past its edge', async () => {
     await editorWithImage()
     giveEditorSize(env.view, { left: 100, width: 600 })

@@ -124,12 +124,12 @@ HTML_TEMPLATE = """<!DOCTYPE html>
   .sticky-note--tilt-2 {{ --sticky-tilt: -3deg; }}
   .sticky-note--tilt-3 {{ --sticky-tilt: 1.5deg; }}
   .meta {{ color: #94a3b8; font-size: 0.85em; margin-bottom: 2em; }}
-  .jw-img {{ display: block; box-sizing: border-box; width: var(--jw-img-width, fit-content); max-width: 100%; margin: calc(0.75em + var(--jw-img-dy, 0px)) 0 calc(0.75em + var(--jw-img-dy, 0px)) var(--jw-img-dx, 0px); rotate: var(--jw-img-tilt, 0deg); scale: var(--jw-img-scale, 1); }}
+  .jw-img {{ --jw-img-push: max(0px, var(--jw-img-dx, 0px) - 1.5em); display: block; box-sizing: border-box; width: var(--jw-img-width, fit-content); max-width: 100%; margin: calc(0.75em + var(--jw-img-dy, 0px)) 0 calc(0.75em + var(--jw-img-dy, 0px)) var(--jw-img-push); rotate: var(--jw-img-tilt, 0deg); scale: var(--jw-img-scale, 1); }}
   .jw-img-box {{ display: block; position: relative; }}
   .jw-img img {{ display: block; width: 100%; margin: 0; }}
   .jw-img--center {{ margin-inline: auto; }}
-  .jw-img--wrap-left {{ float: left; width: var(--jw-img-width, 50%); margin: calc(0.35em + var(--jw-img-dy, 0px)) calc(1.75em + var(--jw-img-dx, 0px)) calc(1em + var(--jw-img-dy, 0px)) var(--jw-img-dx, 0px); }}
-  .jw-img--wrap-right {{ float: right; width: var(--jw-img-width, 50%); margin: calc(0.35em + var(--jw-img-dy, 0px)) var(--jw-img-dx, 0px) calc(1em + var(--jw-img-dy, 0px)) calc(1.75em + var(--jw-img-dx, 0px)); }}
+  .jw-img--wrap-left {{ float: left; width: var(--jw-img-width, 50%); margin: calc(0.35em + var(--jw-img-dy, 0px)) calc(1.75em + var(--jw-img-dx, 0px)) calc(1em + var(--jw-img-dy, 0px)) var(--jw-img-push); }}
+  .jw-img--wrap-right {{ float: right; width: var(--jw-img-width, 50%); margin: calc(0.35em + var(--jw-img-dy, 0px)) var(--jw-img-push) calc(1em + var(--jw-img-dy, 0px)) calc(1.75em + var(--jw-img-dx, 0px)); }}
   .jw-img--wrap-left, .jw-img--wrap-right {{ shape-outside: var(--jw-img-shape) border-box; shape-margin: 1.5em; }}
   .jw-img--r180 img {{ transform: rotate(180deg); }}
   .jw-img--r90:not(.is-fitted) img {{ transform: rotate(90deg); }}

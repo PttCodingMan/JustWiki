@@ -2,7 +2,7 @@ import { NodeSelection, Plugin, PluginKey, TextSelection } from '@milkdown/kit/p
 import { $prose } from '@milkdown/kit/utils'
 import { WIDTHS, ROTATIONS, MAX_TILT, NARROW_SCREEN_QUERY } from '../../lib/imageLayout'
 import { layoutOf, setImageLayout } from './imageLayout'
-import { placeToolbar } from './floatingToolbar'
+import { placeToolbar, scrollParent } from './floatingToolbar'
 
 // 繞排時沒指定寬度會讓圖片吃掉整欄，文字無處可繞
 const DEFAULT_WRAP_WIDTH = 50
@@ -111,7 +111,7 @@ class ImageTooltip {
     this.tiltSlider.setAttribute('aria-label', labels.tilt)
     this.tiltSlider.addEventListener('input', () => {
       const tilt = Number(this.tiltSlider.value)
-      this.apply(() => ({ tilt }))
+      this.keepCentre(() => this.apply(() => ({ tilt })))
     })
     turns.appendChild(this.tiltSlider)
     this.tiltValue = add(turns, { label: labels.tiltReset, text: '', className: 'image-tooltip-tilt', run: () => ({ tilt: 0 }) })
@@ -139,6 +139,24 @@ class ImageTooltip {
     const sel = this.view && selectedImage(this.view.state)
     if (!sel) return
     setImageLayout(this.view, sel.from, run(layoutOf(sel.node)))
+  }
+
+  // 傾斜要讓相片繞自己的中心轉。外接框變大時上下的留白會把相片往下推，
+  // 這裡把頁面捲回同樣的距離，相片中心就留在螢幕上同一個位置
+  keepCentre(change) {
+    const centreY = () => {
+      const sel = this.view && selectedImage(this.view.state)
+      const dom = sel && this.view.nodeDOM(sel.from)
+      if (!dom || dom.nodeType !== 1) return null
+      const rect = dom.getBoundingClientRect()
+      return rect.top + rect.height / 2
+    }
+    const before = centreY()
+    change()
+    const after = centreY()
+    if (before == null || after == null || Math.abs(after - before) < 0.5) return
+    const scroller = scrollParent(this.view.dom) || document.scrollingElement
+    scroller?.scrollBy?.(0, after - before)
   }
 
   update(view) {

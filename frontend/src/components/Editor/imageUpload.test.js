@@ -128,6 +128,15 @@ describe('image upload', () => {
     expect(upload).not.toHaveBeenCalled()
   })
 
+  it('lets the editor move an image dragged inside it instead of uploading a copy', async () => {
+    const { view, upload } = await editor()
+    // Chrome 拖動頁面上的圖片時，拖曳資料裡也附上那張圖的檔案
+    view.dragging = { slice: Slice.empty, move: true }
+    expect(drop(view, 3, png('moved.png')).handled).toBeFalsy()
+    expect(upload).not.toHaveBeenCalled()
+    view.dragging = null
+  })
+
   it('pastes as text when the clipboard carries text along with a picture of it', async () => {
     const { view, upload } = await editor()
     const event = { clipboardData: { files: [png('cells.png')], getData: (type) => (type === 'text/plain' ? 'A\tB' : '') }, preventDefault: vi.fn() }
