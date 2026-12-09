@@ -124,6 +124,7 @@ CREATE TABLE IF NOT EXISTS pages (
     is_public   INTEGER NOT NULL DEFAULT 0,
     deleted_at  TIMESTAMP,
     deleted_with_id INTEGER,
+    is_guide    INTEGER NOT NULL DEFAULT 0,
     created_by  INTEGER REFERENCES users(id),
     created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP

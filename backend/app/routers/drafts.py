@@ -12,6 +12,7 @@ from pydantic import BaseModel
 
 from app.auth import require_real_user
 from app.database import get_db, write_transaction
+from app.guide import require_editable
 from app.schemas import PageTitle
 from app.services import page_presence
 from app.services.acl import PageAccess, page_dep
@@ -52,6 +53,7 @@ async def get_draft(ctx: PageAccess = Depends(page_dep("write"))):
 
 @router.put("/api/pages/{slug}/draft")
 async def save_draft(body: DraftIn, ctx: PageAccess = Depends(page_dep("write"))):
+    require_editable(ctx.page)
     db = await get_db()
     async with write_transaction(db):
         await db.execute(
@@ -105,6 +107,7 @@ async def _editors_payload(page_id: int, viewer_id: int) -> dict:
 
 @router.post("/api/pages/{slug}/editing")
 async def heartbeat(ctx: PageAccess = Depends(page_dep("write"))):
+    require_editable(ctx.page)
     page_presence.touch(ctx.page["id"], ctx.user["id"])
     return await _editors_payload(ctx.page["id"], ctx.user["id"])
 

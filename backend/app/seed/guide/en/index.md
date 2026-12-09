@@ -98,5 +98,5 @@ Next coffee's on me. The press-twice kind.
 - [[developer|Developer Guide]]: tech stack, local development, API
 
 :::tip
-This guide is a set of ordinary JustWiki pages, so edit it as you like. When you no longer need it, delete this page and the whole guide moves to the trash with it.
+This guide ships with JustWiki and changes with each release, so its pages can't be edited. To adapt a page for your team, choose **Copy to a new page** at the top of it and edit the copy. When you no longer need the guide, delete this page and the whole guide moves to the trash with it.
 :::

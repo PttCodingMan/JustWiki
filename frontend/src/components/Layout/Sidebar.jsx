@@ -217,9 +217,11 @@ const TreeNode = memo(function TreeNode({ node, depth = 0, parentId = null, inde
                 <MenuItem onClick={() => { setMenuOpen(false); go(`/new?parent=${node.id}`) }}>
                   {t('sidebar.newSubpage')}
                 </MenuItem>
-                <MenuItem onClick={() => { setMenuOpen(false); go(`/page/${node.slug}/edit`) }}>
-                  {t('pageView.edit')}
-                </MenuItem>
+                {!node.is_guide && (
+                  <MenuItem onClick={() => { setMenuOpen(false); go(`/page/${node.slug}/edit`) }}>
+                    {t('pageView.edit')}
+                  </MenuItem>
+                )}
                 <MenuItem danger onClick={() => { setMenuOpen(false); setDeleteConfirmOpen(true) }}>
                   {t('pageView.delete')}
                 </MenuItem>

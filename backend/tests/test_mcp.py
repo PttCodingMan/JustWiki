@@ -410,6 +410,24 @@ async def test_update_page_needs_title_or_content(auth_client):
 
 
 @pytest.mark.asyncio
+async def test_guide_pages_cannot_be_edited_through_mcp(auth_client, db):
+    page = await _create_page(auth_client, "Guide", "shipped words")
+    await db.execute("UPDATE pages SET is_guide = 1 WHERE id = ?", (page["id"],))
+    await db.commit()
+    token = await _api_token(auth_client)
+    async with _mcp_client(token) as mc:
+        result = await _call_tool(
+            mc, "edit_page",
+            {"slug": page["slug"], "base_version": page["version"],
+             "old_text": "shipped", "new_text": "our"},
+        )
+
+    assert "guide_page_read_only" in _error_text(result)
+    got = (await auth_client.get(f"/api/pages/{page['slug']}")).json()
+    assert got["content_md"] == "shipped words"
+
+
+@pytest.mark.asyncio
 async def test_update_page_without_write_access_fails(auth_client, db):
     async with await _other_user_client(db, "mcp_update_owner") as owner:
         page = await _create_page(owner, "Owned", "mine")

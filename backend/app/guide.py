@@ -4,16 +4,18 @@ Shared by first-launch seeding (database.seed_welcome_page) and the static
 demo (scripts/build_static_demo.py), so both show the same content. Each tree
 is self-contained, so a team can move it or delete it as a whole.
 
-On every start update_guide brings the guide pages nobody has edited up to the
-guide this release ships, and adds the pages a newer guide has.
+Guide pages are read-only (pages.is_guide): on every start update_guide writes
+the guide this release ships into each guide page still in the wiki, wherever
+it was moved, and adds the pages a newer guide has.
 """
-import hashlib
 import json
 import logging
 import re
 import shutil
 from pathlib import Path
 from typing import Callable
+
+from fastapi import HTTPException
 
 logger = logging.getLogger(__name__)
 
@@ -52,17 +54,10 @@ GUIDE_PAGES = [
 # site_settings key: {language: slug of that language's guide root}.
 GUIDE_HOMES_KEY = "guide_home_slugs"
 
-# site_settings key: {language: {page name: {"slug": slug or None, "hash": hash or None}}}.
-# Every guide page this wiki was given, and a hash of the title and content the
-# guide last wrote there: a page that still matches it has not been edited.
-# A slug of None is a page that was never created here (its parent was gone).
+# site_settings key: {language: {page name: {"slug": slug or None}}}.
+# Every guide page this wiki was given, so a page a team purged is not added
+# back. A slug of None is a page that was never created here (its parent was gone).
 GUIDE_PAGES_KEY = "guide_pages"
-
-# Guide 1.0–1.3 recorded only the roots. Their other pages had these titles
-# ({language: {page name: title}}), which is how update_guide finds them.
-LEGACY_GUIDE_TITLES: dict[str, dict[str, str]] = json.loads(
-    (GUIDE_DIR / "legacy-titles.json").read_text(encoding="utf-8")
-)
 
 
 def read_guide_page(lang: str, name: str) -> tuple[str, str]:
@@ -72,10 +67,6 @@ def read_guide_page(lang: str, name: str) -> tuple[str, str]:
     if not first.startswith("# "):
         raise ValueError(f"{lang}/{name}.md must start with a '# ' title")
     return first[2:].strip(), rest.strip() + "\n"
-
-
-def guide_page_hash(title: str, content: str) -> str:
-    return hashlib.sha256(f"{title}\n{content}".encode()).hexdigest()
 
 
 def render_guide_page(lang: str, name: str, slugs: dict[str, str]) -> tuple[str, str]:
@@ -148,15 +139,15 @@ async def insert_guide(db, admin_id, slug_for: Callable[[str, str], str], sort_o
         record[lang] = {}
         for name, parent in GUIDE_PAGES:
             title, content = render_guide_page(lang, name, slug_map)
-            record[lang][name] = {"slug": slug_map[name], "hash": guide_page_hash(title, content)}
+            record[lang][name] = {"slug": slug_map[name]}
             if parent is None:
                 page_sort = sort_order + lang_index
             else:
                 page_sort = next_sort.get(parent, 0)
                 next_sort[parent] = page_sort + 1
             cursor = await db.execute(
-                """INSERT INTO pages (slug, title, content_md, parent_id, sort_order, created_by)
-                   VALUES (?, ?, ?, ?, ?, ?)""",
+                """INSERT INTO pages (slug, title, content_md, parent_id, sort_order, created_by, is_guide)
+                   VALUES (?, ?, ?, ?, ?, ?, 1)""",
                 (slug_map[name], title, content, page_ids.get(parent), page_sort, admin_id),
             )
             page_ids[name] = cursor.lastrowid
@@ -202,50 +193,6 @@ async def _write_setting(db, key: str, value) -> None:
     )
 
 
-async def _subtree(db, root_id: int) -> list:
-    """Live pages under `root_id` (not the root itself), oldest first."""
-    return await db.execute_fetchall(
-        """WITH RECURSIVE tree(id) AS (
-               SELECT id FROM pages WHERE parent_id = ? AND deleted_at IS NULL
-               UNION ALL
-               SELECT p.id FROM pages p JOIN tree t ON p.parent_id = t.id WHERE p.deleted_at IS NULL
-           )
-           SELECT p.id, p.slug, p.title FROM pages p JOIN tree t ON p.id = t.id ORDER BY p.id""",
-        (root_id,),
-    )
-
-
-async def _find_legacy_guide(db, lang: str, root: dict) -> dict:
-    """{name: entry} for a guide tree seeded before GUIDE_PAGES_KEY existed.
-
-    The root is known; the other pages are found by their old title anywhere in
-    its tree. A page that is not found was renamed or deleted, so it is recorded
-    as gone and not added back. Hashes are unknown: whether a page was edited is
-    told by its history instead.
-    """
-    titles = LEGACY_GUIDE_TITLES.get(lang, {})
-    found: dict[str, str] = {}
-    for row in await _subtree(db, root["id"]):
-        for name, title in titles.items():
-            if name not in found and row["title"] == title:
-                found[name] = row["slug"]
-    pages = {GUIDE_PAGES[0][0]: {"slug": root["slug"], "hash": None}}
-    for name in titles:
-        pages[name] = {"slug": found.get(name), "hash": None}
-    return pages
-
-
-async def _never_edited(db, page: dict, entry: dict) -> bool:
-    if entry.get("hash"):
-        return guide_page_hash(page["title"], page["content_md"]) == entry["hash"]
-    # Seeded before hashes were kept: untouched while its only version is the first.
-    rows = await db.execute_fetchall(
-        "SELECT COUNT(*) AS n, MAX(version_num) AS v FROM page_versions WHERE page_id = ?",
-        (page["id"],),
-    )
-    return page["version"] == 1 and rows[0]["n"] == 1 and rows[0]["v"] == 1
-
-
 async def _make_room(db, parent_id: int, name: str, slugs: dict[str, str]) -> int:
     """sort_order for a new guide page: before the next guide sibling it has, else last."""
     parent = dict(GUIDE_PAGES)[name]
@@ -271,12 +218,13 @@ async def _make_room(db, parent_id: int, name: str, slugs: dict[str, str]) -> in
 
 
 async def update_guide(db) -> int:
-    """Bring each guide page nobody has edited up to this release's guide. Does not commit.
+    """Write this release's guide into each guide page still in the wiki. Does not commit.
 
-    A guide page is updated in place as a new version, so its history shows
-    what changed. A page someone edited, deleted or moved to the trash is left
-    alone; pages the new guide adds are created where they belong in the tree,
-    as long as their parent page is still there. Returns how many pages changed.
+    A guide page is rewritten in place as a new version when the shipped guide
+    differs. Pages in the trash wait until they are restored; pages that are no
+    longer guide pages are left alone. Pages the new guide adds are created where
+    they belong in the tree, as long as their parent page is still there; a page
+    the guide added once is never added again. Returns how many pages changed.
     """
     from app.services.page_slug import new_page_slug
     from app.services.search import rebuild_search_index
@@ -285,8 +233,6 @@ async def update_guide(db) -> int:
     if not homes:
         return 0
     record = await _read_setting(db, GUIDE_PAGES_KEY)
-    if not isinstance(record, dict):
-        record = {}
     admin_rows = await db.execute_fetchall(
         "SELECT id FROM users WHERE role = 'admin' ORDER BY id LIMIT 1"
     )
@@ -297,30 +243,22 @@ async def update_guide(db) -> int:
     for lang in GUIDE_LANGUAGES:
         if lang not in homes:
             continue
-        pages = record.get(lang)
-        if isinstance(pages, dict):
-            pages = {n: e for n, e in pages.items() if isinstance(e, dict)}
-        else:
-            root = (await db.execute_fetchall(
-                "SELECT id, slug FROM pages WHERE slug = ?", (homes[lang],)
-            ))[0]
-            pages = await _find_legacy_guide(db, lang, root)
-        record[lang] = pages
+        pages = record[lang]
 
         rows = {}
-        known = [e["slug"] for e in pages.values() if e.get("slug")]
+        known = [e["slug"] for e in pages.values() if e["slug"]]
         if known:
             placeholders = ",".join("?" * len(known))
             rows = {
                 r["slug"]: dict(r) for r in await db.execute_fetchall(
-                    f"""SELECT id, slug, title, content_md, version, deleted_at FROM pages
+                    f"""SELECT id, slug, title, content_md, version, deleted_at, is_guide FROM pages
                         WHERE slug IN ({placeholders})""",
                     known,
                 )
             }
         # Pages in the trash keep their links: restoring them brings the links back.
         slugs = {
-            name: e["slug"] for name, e in pages.items() if e.get("slug") in rows
+            name: e["slug"] for name, e in pages.items() if e["slug"] in rows
         }
 
         # Pages this guide adds: given a slug first, so every page can link to them.
@@ -330,10 +268,10 @@ async def update_guide(db) -> int:
                 continue
             parent_row = rows.get(slugs.get(parent))
             if parent is None or not parent_row or parent_row["deleted_at"]:
-                pages[name] = {"slug": None, "hash": None}
+                pages[name] = {"slug": None}
                 continue
             slugs[name] = new_page_slug()
-            pages[name] = {"slug": slugs[name], "hash": None}
+            pages[name] = {"slug": slugs[name]}
             added.append(name)
 
         for name in added:
@@ -341,8 +279,8 @@ async def update_guide(db) -> int:
             parent_id = rows[slugs[parent_of[name]]]["id"]
             sort_order = await _make_room(db, parent_id, name, slugs)
             cursor = await db.execute(
-                """INSERT INTO pages (slug, title, content_md, parent_id, sort_order, created_by)
-                   VALUES (?, ?, ?, ?, ?, ?)""",
+                """INSERT INTO pages (slug, title, content_md, parent_id, sort_order, created_by, is_guide)
+                   VALUES (?, ?, ?, ?, ?, ?, 1)""",
                 (slugs[name], title, content, parent_id, sort_order, admin_id),
             )
             await db.execute(
@@ -352,16 +290,13 @@ async def update_guide(db) -> int:
             )
             await rebuild_search_index(db, cursor.lastrowid, title, content)
             rows[slugs[name]] = {"id": cursor.lastrowid, "deleted_at": None}
-            pages[name]["hash"] = guide_page_hash(title, content)
             written.append((cursor.lastrowid, content))
 
         for name, _ in GUIDE_PAGES:
-            entry = pages[name]
-            page = rows.get(entry.get("slug"))
-            if name in added or not page or page["deleted_at"] or not await _never_edited(db, page, entry):
+            page = rows.get(pages[name]["slug"])
+            if name in added or not page or page["deleted_at"] or not page["is_guide"]:
                 continue
             title, content = render_guide_page(lang, name, slugs)
-            entry["hash"] = guide_page_hash(title, content)
             if (title, content) == (page["title"], page["content_md"]):
                 continue
             version = page["version"] + 1
@@ -409,3 +344,15 @@ async def read_guide_homes(db) -> dict[str, str]:
         )
     }
     return {lang: slug for lang, slug in homes.items() if slug in live}
+
+
+def require_editable(page: dict) -> None:
+    """Refuse a change to a guide page's title or content: each start writes them again."""
+    if page["is_guide"]:
+        raise HTTPException(
+            status_code=403,
+            detail={
+                "error": "guide_page_read_only",
+                "message": "Built-in guide pages are read-only. Copy the page to make your own version.",
+            },
+        )

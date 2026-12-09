@@ -14,8 +14,9 @@ const page = {
 }
 
 // Stable references: PageEdit's load effect depends on these.
+let loaded = page
 const pagesStore = {
-  getPage: async () => page,
+  getPage: async () => loaded,
   updatePage: vi.fn(async () => ({ ...page, version: 4 })),
   fetchTree: async () => {},
 }
@@ -66,6 +67,18 @@ describe('PageEdit toolbar', () => {
     fireEvent.change(screen.getByDisplayValue('Deploy guide'), { target: { value: 'Deploy guide v2' } })
 
     expect(toolbar).toHaveTextContent('Unsaved changes')
+  })
+})
+
+describe('PageEdit on a built-in guide page', () => {
+  it('sends the reader back to the page', async () => {
+    loaded = { ...page, is_guide: true }
+    try {
+      renderEditor()
+      expect(await screen.findByText('viewing')).toBeInTheDocument()
+    } finally {
+      loaded = page
+    }
   })
 })
 

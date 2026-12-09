@@ -843,6 +843,9 @@
     "downloadMarkdown": "Download .md",
     "exportHtml": "Export HTML",
     "printOrPdf": "Print / Save as PDF",
+    "guideNotice": "This page is part of the built-in guide. It updates with JustWiki, so it can't be edited.",
+    "copyToNewPage": "Copy to a new page",
+    "copyTitle": "{{title}} (copy)",
     "delete": "Delete",
     "removeBookmark": "Remove bookmark",
     "addBookmark": "Add bookmark",
@@ -861,7 +864,8 @@
       "copyFailed": "Copy failed — clipboard requires HTTPS or localhost",
       "nowPrivate": "Page is now private",
       "nowPublic": "Page is now public",
-      "visibilityFailed": "Failed to update visibility"
+      "visibilityFailed": "Failed to update visibility",
+      "copyPageFailed": "Couldn't copy the page"
     },
     "confirm": {
       "makePublicTitle": "Make this page public?",

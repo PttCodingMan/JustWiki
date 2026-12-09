@@ -2,6 +2,8 @@ import React, { useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useGuardedNavigate } from './useUnsavedWarning'
 import useAuth from '../store/useAuth'
+import usePages from '../store/usePages'
+import { isGuidePage } from '../lib/pageTree'
 
 export default function KeyboardShortcuts({ onOpenSearch }) {
   const navigate = useGuardedNavigate()
@@ -51,7 +53,7 @@ export default function KeyboardShortcuts({ onOpenSearch }) {
           const slug = match[1]
           if (location.pathname.endsWith('/edit')) {
             navigate(`/page/${slug}`)
-          } else {
+          } else if (!isGuidePage(usePages.getState().tree, slug)) {
             navigate(`/page/${slug}/edit`)
           }
         }
