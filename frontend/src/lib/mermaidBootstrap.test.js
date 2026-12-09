@@ -29,9 +29,9 @@ describe('ensureMermaid', () => {
     mermaid.initialize.mockClear()
   })
 
-  it('draws diagrams in the active wiki theme colours', () => {
+  it('draws diagrams in the active wiki theme colours', async () => {
     applyPalette('journal', paper)
-    ensureMermaid()
+    await ensureMermaid()
     const config = mermaid.initialize.mock.calls.at(-1)[0]
     expect(config.theme).toBe('base')
     expect(config.themeVariables).toMatchObject({
@@ -43,18 +43,18 @@ describe('ensureMermaid', () => {
     })
   })
 
-  it('re-initialises when switching between two themes of the same brightness', () => {
+  it('re-initialises when switching between two themes of the same brightness', async () => {
     applyPalette('journal', paper)
-    ensureMermaid()
+    await ensureMermaid()
     applyPalette('plain', { ...paper, '--color-primary': '#8f6d55' })
-    ensureMermaid()
+    await ensureMermaid()
     const config = mermaid.initialize.mock.calls.at(-1)[0]
     expect(config.themeVariables.primaryBorderColor).toBe('#c1afa2')
   })
 
-  it('gives pie slices and mindmap branches distinct colours instead of one washed-out tint', () => {
+  it('gives pie slices and mindmap branches distinct colours instead of one washed-out tint', async () => {
     applyPalette('journal', paper)
-    ensureMermaid()
+    await ensureMermaid()
     const vars = mermaid.initialize.mock.calls.at(-1)[0].themeVariables
     const slices = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => vars[`pie${i}`])
     const branches = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => vars[`cScale${i}`])
@@ -64,16 +64,16 @@ describe('ensureMermaid', () => {
     for (const colour of [...slices, ...branches]) expect(colour).toMatch(/^#[0-9a-f]{6}$/)
   })
 
-  it('writes subgraph titles in the same ink as node labels', () => {
+  it('writes subgraph titles in the same ink as node labels', async () => {
     applyPalette('title-ink', paper)
-    ensureMermaid()
+    await ensureMermaid()
     const vars = mermaid.initialize.mock.calls.at(-1)[0].themeVariables
     expect(vars.titleColor).toBe(paper['--color-text'])
   })
 
-  it('accepts the 3-digit hex the production CSS minifier writes', () => {
+  it('accepts the 3-digit hex the production CSS minifier writes', async () => {
     applyPalette('plain', { ...paper, '--color-surface': '#fff' })
-    ensureMermaid()
+    await ensureMermaid()
     const vars = mermaid.initialize.mock.calls.at(-1)[0].themeVariables
     for (const name of ['primaryBorderColor', 'nodeBorder', 'pie1', 'cScale0', 'critBkgColor', 'noteBkgColor']) {
       expect(vars[name]).toMatch(/^#[0-9a-f]{6}$/)
@@ -81,21 +81,21 @@ describe('ensureMermaid', () => {
     expect(vars.primaryBorderColor).toBe('#7fa89e')
   })
 
-  it('does not re-initialise when the theme has not changed', () => {
+  it('does not re-initialise when the theme has not changed', async () => {
     applyPalette('lamplight', paper)
-    ensureMermaid()
+    await ensureMermaid()
     mermaid.initialize.mockClear()
-    ensureMermaid()
+    await ensureMermaid()
     expect(mermaid.initialize).not.toHaveBeenCalled()
   })
 
-  it('re-initialises when the reading font changes', () => {
+  it('re-initialises when the reading font changes', async () => {
     applyPalette('journal', paper)
     document.documentElement.setAttribute('data-font', 'sans')
-    ensureMermaid()
+    await ensureMermaid()
     mermaid.initialize.mockClear()
     document.documentElement.setAttribute('data-font', 'plex')
-    ensureMermaid()
+    await ensureMermaid()
     expect(mermaid.initialize).toHaveBeenCalled()
   })
 })

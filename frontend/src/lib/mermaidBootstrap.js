@@ -7,12 +7,19 @@
  * of two components racing on the global theme setting got real. Everyone
  * now goes through `ensureMermaid()` — init runs once per theme switch.
  */
-import mermaid from 'mermaid'
-import elkLayouts from '@mermaid-js/layout-elk'
-
-mermaid.registerLayoutLoaders(elkLayouts)
-
 let lastThemeKey = null
+let mermaidPromise = null
+
+// Mermaid 與 ELK 體積龐大，只在真的要畫圖時才載入，一般閱讀頁不必下載
+function loadMermaid() {
+  mermaidPromise ??= Promise.all([import('mermaid'), import('@mermaid-js/layout-elk')]).then(
+    ([{ default: mermaid }, { default: elkLayouts }]) => {
+      mermaid.registerLayoutLoaders(elkLayouts)
+      return mermaid
+    },
+  )
+  return mermaidPromise
+}
 
 function themeKey() {
   const root = document.documentElement
@@ -152,7 +159,8 @@ const THEME_CSS = `
  * Idempotent init. Safe to call on every render: we short-circuit when the
  * wiki theme is the same as the previous call.
  */
-export function ensureMermaid() {
+export async function ensureMermaid() {
+  const mermaid = await loadMermaid()
   if (typeof document === 'undefined') return mermaid
   const key = themeKey()
   if (key === lastThemeKey) return mermaid
@@ -173,5 +181,3 @@ export function ensureMermaid() {
   lastThemeKey = key
   return mermaid
 }
-
-export default mermaid

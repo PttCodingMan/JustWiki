@@ -2,6 +2,7 @@ import hashlib
 import random
 import time
 from fastapi import APIRouter, HTTPException, Depends, Query
+from fastapi.responses import JSONResponse
 from app.config import settings
 from app.schemas import PageCreate, PageUpdate, PageResponse, PageListResponse, PageMoveRequest
 from app.auth import get_current_user
@@ -29,20 +30,36 @@ from app.services.notifications import (
 router = APIRouter(prefix="/api/pages", tags=["pages"])
 
 
-async def _should_count_view(db, user_id: int, page_id: int) -> bool:
-    """Record this view and return True if it should bump view_count.
-
-    Counts at most once per (user, page) per VIEW_DEDUP_MINUTES. Keyed on
-    sha256(user|page|SECRET_KEY) so a plain DB dump doesn't expose reading
-    history — note that an attacker with both the DB and SECRET_KEY can
-    still brute-force the small user_id × page_id space.
-    """
-    cooldown = settings.VIEW_DEDUP_MINUTES * 60
-    now = int(time.time())
-    cutoff = now - cooldown
-    dedup_key = hashlib.sha256(
+def _view_dedup_key(user_id: int, page_id: int) -> str:
+    """Keyed on sha256(user|page|SECRET_KEY) so a plain DB dump doesn't expose
+    reading history — note that an attacker with both the DB and SECRET_KEY
+    can still brute-force the small user_id × page_id space."""
+    return hashlib.sha256(
         f"u:{user_id}|{page_id}|{settings.SECRET_KEY.get_secret_value()}".encode()
     ).hexdigest()
+
+
+def _view_cutoff(now: int) -> int:
+    return now - settings.VIEW_DEDUP_MINUTES * 60
+
+
+async def _viewed_recently(db, dedup_key: str) -> bool:
+    """Read-only pre-check so a deduped view never takes the writer lock.
+    `_should_count_view` still decides; this only skips the obvious repeats."""
+    rows = await db.execute_fetchall(
+        "SELECT 1 FROM view_dedup WHERE dedup_key = ? AND last_viewed_at >= ?",
+        (dedup_key, _view_cutoff(int(time.time()))),
+    )
+    return bool(rows)
+
+
+async def _should_count_view(db, dedup_key: str, page_id: int) -> bool:
+    """Record this view and return True if it should bump view_count.
+
+    Counts at most once per (user, page) per VIEW_DEDUP_MINUTES.
+    """
+    now = int(time.time())
+    cutoff = _view_cutoff(now)
 
     # Single-statement UPSERT so two concurrent views for the same key can't
     # both see no row and race on INSERT. The WHERE clause makes the UPDATE
@@ -108,14 +125,14 @@ async def list_pages(
 async def page_tree(user=Depends(get_current_user)):
     db = await get_db()
     readable = await list_readable_page_ids(db, user)
-    id_clause, id_params = build_id_clause(readable)
     rows = await db.execute_fetchall(
-        f"SELECT id, slug, title, parent_id, sort_order, is_guide FROM pages "
-        f"WHERE deleted_at IS NULL AND {id_clause} "
-        f"ORDER BY sort_order, title",
-        id_params,
+        "SELECT id, slug, title, parent_id, sort_order, is_guide FROM pages "
+        "WHERE deleted_at IS NULL ORDER BY sort_order, title"
     )
-    all_pages = [{**dict(r), "is_guide": bool(r["is_guide"])} for r in rows]
+    # 在 Python 用集合過濾：把幾千個 id 經 json_each 交給 SQLite 比對，比整張表掃一遍還慢
+    all_pages = [
+        {**dict(r), "is_guide": bool(r["is_guide"])} for r in rows if r["id"] in readable
+    ]
 
     # Reparent: if a page's parent is filtered out (not readable), promote
     # the page to a tree root so the user can still find it. Otherwise the
@@ -130,11 +147,13 @@ async def page_tree(user=Depends(get_current_user)):
     # pre-existing or externally-corrupted DB could still contain a cycle —
     # without this guard, build_tree would recurse forever.
     visited: set[int] = set()
+    children_of: dict[int | None, list[dict]] = {}
+    for p in all_pages:
+        children_of.setdefault(p["parent_id"], []).append(p)
 
     def build_tree(parent_id):
-        children = [p for p in all_pages if p["parent_id"] == parent_id]
         result = []
-        for child in children:
+        for child in children_of.get(parent_id, []):
             if child["id"] in visited:
                 continue
             visited.add(child["id"])
@@ -142,7 +161,8 @@ async def page_tree(user=Depends(get_current_user)):
             result.append(child)
         return result
 
-    return build_tree(None)
+    # 樹裡只有 JSON 原生型別；跳過 FastAPI 逐個節點的 jsonable_encoder，幾千頁時它佔掉大半時間
+    return JSONResponse(build_tree(None))
 
 
 @router.get("/graph")
@@ -210,12 +230,14 @@ async def get_page(slug: str, ctx: PageAccess = Depends(page_dep("read"))):
     # same id=0 dedup key, which both makes the count meaningless and lets
     # one IP block all anonymous views from ever counting.
     if not user.get("anonymous"):
-        async with write_transaction(db):
-            if await _should_count_view(db, user["id"], page["id"]):
-                await db.execute(
-                    "UPDATE pages SET view_count = view_count + 1 WHERE id = ?", (page["id"],)
-                )
-                page["view_count"] += 1
+        dedup_key = _view_dedup_key(user["id"], page["id"])
+        if not await _viewed_recently(db, dedup_key):
+            async with write_transaction(db):
+                if await _should_count_view(db, dedup_key, page["id"]):
+                    await db.execute(
+                        "UPDATE pages SET view_count = view_count + 1 WHERE id = ?", (page["id"],)
+                    )
+                    page["view_count"] += 1
 
     page["effective_permission"] = permission
     page["review"] = await get_page_review(db, page["id"])

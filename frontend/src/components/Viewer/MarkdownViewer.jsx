@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import 'katex/dist/katex.min.css'
-import { renderMarkdown } from '../../lib/markdown'
+import { isKatexReady, loadKatexFor, mayHaveMath, renderMarkdown } from '../../lib/markdown'
 import { layoutSidenotes } from '../../lib/sidenotes'
 import { drawMermaid } from '../../lib/mermaidDraw'
 import { loadTransclusions, sanitizeMarkdownHtml } from '../../lib/transclusion'
@@ -82,9 +82,19 @@ export default function MarkdownViewer({
   const navigate = useNavigate()
   const location = useLocation()
   const { t } = useTranslation()
+  // 含數學式的頁面先等 KaTeX 載入完才轉換，避免先閃出原始 TeX 再跳成公式；
+  // 載入失敗也放行，退回顯示原始 TeX，不讓整頁空白
+  const [mathSettled, setMathSettled] = useState(isKatexReady)
+  const waitingForMath = !mathSettled && mayHaveMath(content)
+  useEffect(() => {
+    if (!waitingForMath) return
+    let alive = true
+    loadKatexFor(content).catch(() => {}).finally(() => { if (alive) setMathSettled(true) })
+    return () => { alive = false }
+  }, [content, waitingForMath])
   const html = useMemo(
-    () => sanitizeMarkdownHtml(renderMarkdown(content || '')),
-    [content],
+    () => (waitingForMath ? '' : sanitizeMarkdownHtml(renderMarkdown(content || ''))),
+    [content, waitingForMath],
   )
   const containerRef = useRef(null)
   const [lightboxImg, setLightboxImg] = useState(null)

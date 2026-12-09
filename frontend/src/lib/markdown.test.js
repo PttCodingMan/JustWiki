@@ -1,5 +1,24 @@
-import { describe, it, expect } from 'vitest'
-import { renderMarkdown, stripBrTags, renderMentionsOnly } from './markdown'
+import { describe, it, expect, beforeAll, vi } from 'vitest'
+import { renderMarkdown, stripBrTags, renderMentionsOnly, loadKatexFor } from './markdown'
+
+beforeAll(() => loadKatexFor('$x$'))
+
+describe('KaTeX on-demand loading', () => {
+  it('shows the raw TeX until KaTeX is loaded, then renders it', async () => {
+    vi.resetModules()
+    const fresh = await import('./markdown')
+    expect(fresh.renderMarkdown('$a<b$')).toContain('<code class="katex-pending">a&lt;b</code>')
+    await fresh.loadKatexFor('$a<b$')
+    expect(fresh.renderMarkdown('$a<b$')).toContain('class="katex"')
+  })
+
+  it('does not load KaTeX for content without math', async () => {
+    vi.resetModules()
+    const fresh = await import('./markdown')
+    await fresh.loadKatexFor('plain text')
+    expect(fresh.isKatexReady()).toBe(false)
+  })
+})
 
 describe('renderMarkdown', () => {
   it('returns empty string for null/undefined/empty', () => {

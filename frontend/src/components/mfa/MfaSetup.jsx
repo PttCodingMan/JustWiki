@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import QRCode from 'qrcode'
 import api from '../../api/client'
 import { errDetail } from '../../lib/ui'
 import { AppCodeInput } from './CodeInput'
@@ -42,7 +41,9 @@ function ScanStep({ setup }) {
   useEffect(() => {
     let alive = true
     // QR 一律深色點、白底：深色主題下反白的 QR 有些驗證器掃不到。
-    QRCode.toDataURL(setup.otpauth_uri, { margin: 2, width: 360, color: { dark: '#1b1f27', light: '#ffffff' } })
+    // 只有啟用兩步驟驗證時才需要，不放進首次載入的 bundle
+    import('qrcode')
+      .then(({ default: QRCode }) => QRCode.toDataURL(setup.otpauth_uri, { margin: 2, width: 360, color: { dark: '#1b1f27', light: '#ffffff' } }))
       .then((url) => { if (alive) setQr(url) })
       .catch(() => {})
     return () => { alive = false }

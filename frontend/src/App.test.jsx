@@ -100,7 +100,6 @@ describe('App routes for signed-in users', () => {
 
   it.each([
     ['/', 'Home'],
-    ['/new', 'NewPage'],
     ['/search?q=x', 'SearchResults'],
     ['/activity', 'Activity'],
     ['/profile', 'Profile'],
@@ -108,12 +107,20 @@ describe('App routes for signed-in users', () => {
     ['/trash', 'Trash'],
     ['/reviews', 'Reviews'],
     ['/page/abc', 'PageOrPublicView:abc'],
-    ['/page/abc/edit', 'PageEdit:abc'],
     ['/page/abc/versions', 'PageVersions:abc'],
   ])('renders %s inside the layout', (url, name) => {
     renderAt(url)
     expect(screen.getByTestId('layout')).toContainElement(screen.getByTestId('screen'))
     expect(screen.getByTestId('screen')).toHaveTextContent(name)
+  })
+
+  it.each([
+    ['/new', 'NewPage'],
+    ['/page/abc/edit', 'PageEdit:abc'],
+  ])('lazy-loads %s inside the layout', async (url, name) => {
+    renderAt(url)
+    expect(await screen.findByText(name)).toBeInTheDocument()
+    expect(screen.getByTestId('layout')).toContainElement(screen.getByTestId('screen'))
   })
 
   it('lazy-loads the graph view', async () => {

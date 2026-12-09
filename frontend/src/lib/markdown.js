@@ -23,13 +23,34 @@
 import MarkdownIt from 'markdown-it'
 import container from 'markdown-it-container'
 import footnote from 'markdown-it-footnote'
-import katex from 'katex'
 
 import { CALLOUT_ICONS, CALLOUT_TITLES } from './calloutTitles'
 import { MINDMAP_FENCE_LANG, mindmapLayoutFromMeta } from './mindmapBlock'
 import { splitLayoutSuffix, isEmptyLayout, imageLayoutClass, imageLayoutStyle } from './imageLayout'
 
+// KaTeX 體積大，等頁面真的含有數學式才載入；renderMarkdown 是同步的，
+// 所以呼叫端要先 await loadKatexFor()，載入前只會顯示原始 TeX 文字。
+let katex = null
+let katexPromise = null
+
+export function isKatexReady() {
+  return katex !== null
+}
+
+export function mayHaveMath(markdown) {
+  return typeof markdown === 'string' && markdown.includes('$')
+}
+
+export function loadKatexFor(markdown) {
+  if (katex || !mayHaveMath(markdown)) return Promise.resolve()
+  katexPromise ??= import('katex').then((m) => {
+    katex = m.default
+  })
+  return katexPromise
+}
+
 function renderKatex(tex, displayMode) {
+  if (!katex) return `<code class="katex-pending">${escapeHtml(tex)}</code>`
   try {
     return katex.renderToString(tex, { displayMode, throwOnError: false })
   } catch {
