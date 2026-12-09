@@ -1967,8 +1967,12 @@ mark {
   box-sizing: border-box;
   width: var(--jw-img-width, fit-content);
   max-width: 100%;
-  /* --jw-img-dx/dy/scale/shape 由 lib/imageLayout.js 量出：傾斜後的外接框與斜邊輪廓 */
-  margin: calc(1.25rem + var(--jw-img-dy, 0px)) 0 calc(1.25rem + var(--jw-img-dy, 0px)) var(--jw-img-dx, 0px);
+  /* --jw-img-dx/dy/scale/shape 由 lib/imageLayout.js 量出：傾斜後的外接框與斜邊輪廓。
+     傾斜要繞著相片中心轉：靠欄邊那一側斜出去的角先伸進頁緣（主欄左右各留 2rem），
+     超過 1.5rem 的部分才把相片往欄內推；上下的 dy 把前後的文字推開，
+     編輯器拉傾斜時再捲動補回，相片留在原處 */
+  --jw-img-push: max(0px, var(--jw-img-dx, 0px) - 1.5rem);
+  margin: calc(1.25rem + var(--jw-img-dy, 0px)) 0 calc(1.25rem + var(--jw-img-dy, 0px)) var(--jw-img-push);
   padding: 0.5rem;
   background: var(--color-surface);
   border-radius: 2px;
@@ -1994,12 +1998,12 @@ mark {
 .markdown-viewer .jw-img--wrap-left {
   float: left;
   width: var(--jw-img-width, 50%);
-  margin: calc(0.3rem + var(--jw-img-dy, 0px)) calc(1.75rem + var(--jw-img-dx, 0px)) calc(1rem + var(--jw-img-dy, 0px)) var(--jw-img-dx, 0px);
+  margin: calc(0.3rem + var(--jw-img-dy, 0px)) calc(1.75rem + var(--jw-img-dx, 0px)) calc(1rem + var(--jw-img-dy, 0px)) var(--jw-img-push);
 }
 .markdown-viewer .jw-img--wrap-right {
   float: right;
   width: var(--jw-img-width, 50%);
-  margin: calc(0.3rem + var(--jw-img-dy, 0px)) var(--jw-img-dx, 0px) calc(1rem + var(--jw-img-dy, 0px)) calc(1.75rem + var(--jw-img-dx, 0px));
+  margin: calc(0.3rem + var(--jw-img-dy, 0px)) var(--jw-img-push) calc(1rem + var(--jw-img-dy, 0px)) calc(1.75rem + var(--jw-img-dx, 0px));
 }
 /* 斜放的相片讓文字沿著斜邊走，不是繞著外接矩形 */
 .markdown-viewer :is(.jw-img--wrap-left, .jw-img--wrap-right) {

@@ -12,6 +12,7 @@ JustWiki follows [Semantic Versioning](https://semver.org/). See "Versioning" in
 - Callouts look in the editor the way they do on the page, with the same label in place of the `:::type` and `:::` markers. Moving the cursor onto a marker shows it as text again. Clicking the label switches the callout to info, warning, tip or danger, or removes the callout and keeps its text.
 - Sticky notes: `:::sticky` sticks a short note of yellow paper beside the text, on the right, or on the left with `:::sticky left`. Each note on a page leans a little differently. On a phone the note sits between paragraphs. `/callout-sticky` in the editor inserts one, and the HTML and PDF exports show it too.
 - The guide's first page is now a letter from the colleague who left, with sticky notes and a photo of the coffee machine.
+- Upgrading updates the built-in guide. Guide pages nobody has edited become this release's guide, as a new version in their history, and pages the new guide adds appear in their place in its tree. Edited, trashed and deleted guide pages are left alone.
 - Dropping an image file onto the editor uploads it where it lands, as pasting one always did. While it uploads, a note in the text shows which file is on its way and you can keep typing; if the upload fails, the note says why and stays until you close it. Before, a failed paste left no trace on the page. The image's alt text is now the file's name instead of the word "image". A paste that carries text along with a picture of it, as a spreadsheet's does, goes in as text.
 - Code blocks show their language in the editor, in the corner where the page prints it. Click it to type another one, with the languages the page can highlight as suggestions, and press Enter.
 - An API token can be limited to one page and its subpages with **Limited to** in Profile → API Tokens (`root_slug` in `POST /api/auth/tokens`). It can only edit inside that subtree, through REST and MCP alike: it can't create top-level pages or move pages out, and it reads other pages as its owner can. A limited token never acts as an admin, even when its owner is one. Purging the root page from the trash revokes the token. This keeps an AI agent inside its own part of the wiki without setting permissions on every other top-level page.
@@ -34,6 +35,8 @@ JustWiki follows [Semantic Versioning](https://semver.org/). See "Versioning" in
 - A page ending in a formula, table, divider or code block had nowhere to click or move to for writing after it; text typed there went into the block above. There is always an empty line to continue on, which doesn't change the saved Markdown.
 - Rotating a selected image by 90° made the page jump by half the change in the image's height.
 - On a narrow screen the editor's Cancel and Save buttons broke onto two lines each when the save status took two lines.
+- Tilting an image turns it about its own centre. The photo used to slide sideways and down as it tilted; now its corners reach a little into the margin, and in the editor the page scrolls so the photo stays under the slider.
+- Dragging an image in the editor moves it. Chrome hands the dragged image over as a file, so the drop uploaded a copy and left the original where it was.
 
 ## 1.3.0
 

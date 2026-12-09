@@ -98,6 +98,9 @@ export function imageUpload({ upload, labels }) {
           return true
         },
         handleDrop(editorView, event) {
+          // 在編輯器裡拖動圖片時，Chrome 會把那張圖也當成檔案放進拖曳資料；
+          // 拖曳從編輯器內開始就交給 ProseMirror 搬移，不要當成新圖片上傳
+          if (editorView.dragging) return false
           const files = imageFiles(event.dataTransfer)
           if (!files.length) return false
           event.preventDefault()
