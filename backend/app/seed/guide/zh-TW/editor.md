@@ -19,6 +19,7 @@ JustWiki 的編輯器是所見即所得（WYSIWYG）的 Milkdown，打字時看�
 | `/callout-warning` | 警告提示框（`:::warning`） |
 | `/callout-tip` | 小提示框（`:::tip`） |
 | `/callout-danger` | 危險提示框（`:::danger`） |
+| `/callout-sticky` | 便利貼（`:::sticky`） |
 | `/mermaid` | Mermaid 圖表 |
 | `/mindmap` | 心智圖區塊 |
 | `/math` | KaTeX 數學區塊 |

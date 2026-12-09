@@ -9,6 +9,7 @@
  *
  * Extensions we layer on top of CommonMark + GFM:
  *   - Callout blocks:   :::info / :::warning / :::tip / :::danger
+ *   - Sticky notes:     :::sticky [left|right] — a note pinned beside the text
  *   - Wikilinks:        [[slug]] and [[slug|display]]
  *   - Transclusion:     ![[slug]]
  *   - KaTeX:            inline `$...$` and block `$$...$$`
@@ -473,6 +474,17 @@ function setupSidenotes(md) {
   }
 }
 
+// ── Sticky notes
+// `:::sticky left` / `:::sticky right` (the default). The editor reads the
+// same words (components/Editor/callout.js), and so does the HTML export.
+export const STICKY_SIDES = ['left', 'right']
+const STICKY_TILTS = 4
+
+export function stickySide(info) {
+  const word = String(info || '').trim().split(/\s+/)[1]
+  return STICKY_SIDES.includes(word) ? word : 'right'
+}
+
 // ── Factory
 export function createMarkdown() {
   const md = new MarkdownIt({
@@ -508,6 +520,19 @@ export function createMarkdown() {
       },
     })
   }
+
+  // Sticky notes: a short handwritten note floated beside the text. Each one
+  // on the page leans a little differently, so a row of them looks stuck on
+  // by hand rather than typeset.
+  md.use(container, 'sticky', {
+    render: (tokens, idx) => {
+      if (tokens[idx].nesting !== 1) return `</div>\n`
+      const side = stickySide(tokens[idx].info)
+      let n = 0
+      for (let i = 0; i < idx; i++) if (tokens[i].type === 'container_sticky_open') n++
+      return `<div class="sticky-note sticky-note--${side} sticky-note--tilt-${n % STICKY_TILTS}" role="note">\n`
+    },
+  })
 
   // Math
   md.block.ruler.before('fence', 'math_block', mathBlockRule)

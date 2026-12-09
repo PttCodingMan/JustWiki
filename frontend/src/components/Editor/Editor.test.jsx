@@ -258,13 +258,13 @@ describe('Editor slash menu', () => {
   it('shows every command for a bare slash and filters by query', async () => {
     const { view } = await mount()
     await openSlash(view)
-    expect(items()).toHaveLength(18)
+    expect(items()).toHaveLength(19)
     // The code-block icon is the literal text </>, not swallowed as markup
     const codeRow = items().find((el) => el.textContent.includes('Code Block'))
     expect(codeRow.querySelector('.slash-menu-icon').textContent).toBe('</>')
     expect(items()[0].classList.contains('active')).toBe(true)
     typeAtCursor(view, 'call')
-    await waitFor(() => expect(items()).toHaveLength(4))
+    await waitFor(() => expect(items()).toHaveLength(5))
     // Matching by id works too
     setParagraph(view, '')
     typeAtCursor(view, '/drawio')

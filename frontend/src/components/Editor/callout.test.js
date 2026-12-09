@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { Schema } from '@milkdown/kit/prose/model'
-import { buildDecorations, findCallouts, removeCallout, switchCalloutType } from './callout'
+import { buildDecorations, findCallouts, openingLength, removeCallout, switchCalloutType } from './callout'
 import { EditorState } from '@milkdown/kit/prose/state'
 
 describe('findCallouts', () => {
@@ -15,6 +15,11 @@ describe('findCallouts', () => {
 
   it('ignores an opening marker that is never closed', () => {
     expect(findCallouts([':::info', 'still typing'])).toEqual([])
+  })
+
+  it('finds sticky notes, with or without a side', () => {
+    expect(findCallouts([':::sticky left', 'Hi', ':::'])).toEqual([{ type: 'sticky', start: 0, end: 2 }])
+    expect(findCallouts([':::sticky\nHi\n:::'])).toEqual([{ type: 'sticky', start: 0, end: 0 }])
   })
 
   it('ignores container names the viewer does not render as callouts', () => {
@@ -162,5 +167,41 @@ describe('callout markers and type switching', () => {
     view.state.doc.forEach((n) => texts.push(n.textContent))
     expect(texts).toEqual(['Before', 'Body', 'After'])
     expect(removeCallout(view, 9)).toBe(false)
+  })
+})
+
+describe('sticky note markers', () => {
+  const schema = new Schema({
+    nodes: {
+      doc: { content: 'block+' },
+      paragraph: { group: 'block', content: 'inline*' },
+      hardbreak: { group: 'inline', inline: true, leafText: () => '\n' },
+      text: { group: 'inline' },
+    },
+  })
+  const para = (...parts) => schema.node('paragraph', null, parts.map((p) => (p === '\n' ? schema.node('hardbreak') : schema.text(p))))
+  const hiddenRanges = (set) => set.find().filter((d) => d.type.attrs?.class?.includes('callout-marker-hidden')).map((d) => [d.from, d.to])
+
+  it('counts the side word as part of the opening marker', () => {
+    expect(openingLength(':::sticky left', 'sticky')).toBe(14)
+    expect(openingLength(':::sticky right\nHi', 'sticky')).toBe(15)
+    expect(openingLength(':::sticky lefty', 'sticky')).toBe(9)
+    expect(openingLength(':::info left', 'info')).toBe(7)
+  })
+
+  it('hides `:::sticky left` together with its side word', () => {
+    // :::sticky left <br> Hi <br> :::
+    const doc = schema.node('doc', null, [para(':::sticky left', '\n', 'Hi', '\n', ':::')])
+    const set = buildDecorations(doc, { from: 17, to: 17 })
+    expect(hiddenRanges(set)[0]).toEqual([1, 16])
+    expect(set.find().some((d) => d.type.attrs?.class?.includes('callout-sticky'))).toBe(true)
+  })
+
+  it('drops the side word when a sticky note becomes a callout', () => {
+    const doc = schema.node('doc', null, [para(':::sticky left'), para('Hi'), para(':::')])
+    let state = EditorState.create({ doc })
+    const view = { get state() { return state }, dispatch: (tr) => { state = state.apply(tr) } }
+    expect(switchCalloutType(view, 1, 'sticky', 'tip')).toBe(true)
+    expect(state.doc.firstChild.textContent).toBe(':::tip')
   })
 })

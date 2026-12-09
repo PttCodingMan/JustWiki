@@ -65,6 +65,14 @@ Only you can see your draft. Until you save, everyone else still sees the old ve
 Purging cannot be undone. Deleted pages go to the trash first, so you can clear them out once you are sure.
 :::
 
+:::sticky
+First time here?\
+Read this page first,\
+take the rest slowly :)
+:::
+
+To leave the reader a line beside a paragraph, stick on a note. It sits at a slight angle next to the text, like a reminder someone jotted down.
+
 ## Code
 
 Add a language name after the three backticks for syntax highlighting:
@@ -96,7 +104,7 @@ graph LR
     A --> F[Notify watchers]
 ```
 
-Callouts, code, math, Mermaid and Draw.io: [[rich-content|Rich Content]]; diagram types and layouts: [[mermaid|Mermaid Diagrams]]
+Callouts, sticky notes, code, math, Mermaid and Draw.io: [[rich-content|Rich Content]]; diagram types and layouts: [[mermaid|Mermaid Diagrams]]
 
 ## Mindmaps
 

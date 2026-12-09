@@ -55,6 +55,7 @@ const SLASH_ITEM_DEFS = [
   { id: 'callout-warning', icon: '\u26A0' },
   { id: 'callout-tip', icon: '\u2713' },
   { id: 'callout-danger', icon: '\u2715' },
+  { id: 'callout-sticky', icon: '\u270E', keywords: 'sticky note post-it memo 便利貼 便條 付箋 メモ 포스트잇 메모' },
   { id: 'mermaid', icon: '\u25C7' },
   { id: 'mindmap', icon: '\u2442' },
   { id: 'math', icon: '\u03A3' },

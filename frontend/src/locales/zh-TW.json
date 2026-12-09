@@ -3,7 +3,8 @@
     "info": "資訊",
     "warning": "警告",
     "tip": "提示",
-    "danger": "危險"
+    "danger": "危險",
+    "sticky": "便利貼"
   },
   "common": {
     "loading": "載入中…",
@@ -675,6 +676,7 @@
       "callout-warning": { "label": "警告提示", "desc": ":::warning 區塊" },
       "callout-tip": { "label": "小提示", "desc": ":::tip 區塊" },
       "callout-danger": { "label": "危險提示", "desc": ":::danger 區塊" },
+      "callout-sticky": { "label": "便利貼", "desc": ":::sticky 貼在文字旁的便條" },
       "mermaid": { "label": "Mermaid 圖表", "desc": "插入 mermaid 圖" },
       "mindmap": { "label": "心智圖", "desc": "插入由標題或清單畫成的心智圖" },
       "math": { "label": "數學公式", "desc": "KaTeX 數學區塊" },

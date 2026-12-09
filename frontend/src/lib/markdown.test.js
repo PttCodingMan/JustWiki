@@ -72,6 +72,22 @@ describe('renderMarkdown', () => {
     expect(warning).toContain('class="callout callout-warning"')
   })
 
+  it('renders sticky notes on the right by default, or on the side asked for', () => {
+    const right = renderMarkdown(':::sticky\nRun the tests\n:::')
+    expect(right).toContain('<div class="sticky-note sticky-note--right sticky-note--tilt-0" role="note">')
+    expect(right).toContain('<p>Run the tests</p>')
+    expect(renderMarkdown(':::sticky left\nHi\n:::')).toContain('sticky-note--left')
+    // An unknown word falls back to the right; it is never written into the class.
+    const odd = renderMarkdown(':::sticky "><b>x\nHi\n:::')
+    expect(odd).toContain('class="sticky-note sticky-note--right ')
+    expect(odd).not.toContain('<b>x')
+  })
+
+  it('leans each sticky note on a page a little differently', () => {
+    const html = renderMarkdown(':::sticky\na\n:::\n\ntext\n\n:::sticky left\nb\n:::\n\n:::sticky\nc\n:::')
+    expect(html.match(/sticky-note--tilt-\d/g)).toEqual(['sticky-note--tilt-0', 'sticky-note--tilt-1', 'sticky-note--tilt-2'])
+  })
+
   it('renders wikilinks [[slug]] and [[slug|display]]', () => {
     const plain = renderMarkdown('See [[hello]] for more')
     expect(plain).toContain('<a href="/page/hello" class="wikilink">hello</a>')

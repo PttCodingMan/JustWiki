@@ -3,7 +3,8 @@
     "info": "Info",
     "warning": "Warning",
     "tip": "Tip",
-    "danger": "Danger"
+    "danger": "Danger",
+    "sticky": "Sticky note"
   },
   "common": {
     "loading": "Loading...",
@@ -684,6 +685,7 @@
       "callout-warning": { "label": "Warning Callout", "desc": ":::warning block" },
       "callout-tip": { "label": "Tip Callout", "desc": ":::tip block" },
       "callout-danger": { "label": "Danger Callout", "desc": ":::danger block" },
+      "callout-sticky": { "label": "Sticky Note", "desc": ":::sticky note beside the text" },
       "mermaid": { "label": "Mermaid Diagram", "desc": "Insert mermaid chart" },
       "mindmap": { "label": "Mindmap", "desc": "Insert a mindmap drawn from headings or bullets" },
       "math": { "label": "Math Formula", "desc": "KaTeX math block" },

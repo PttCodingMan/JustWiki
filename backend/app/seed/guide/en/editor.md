@@ -19,6 +19,7 @@ Type `/` in the editor to open the insert menu. Keep typing to filter, use â†‘ â
 | `/callout-warning` | Warning callout (`:::warning`) |
 | `/callout-tip` | Tip callout (`:::tip`) |
 | `/callout-danger` | Danger callout (`:::danger`) |
+| `/callout-sticky` | Sticky note (`:::sticky`) |
 | `/mermaid` | Mermaid diagram |
 | `/mindmap` | Mindmap block |
 | `/math` | KaTeX math block |

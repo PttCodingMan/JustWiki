@@ -1020,6 +1020,7 @@ main:has(.milkdown .editor .ProseMirror-selectednode:is(.jw-img, .jw-img-inline)
 .callout-warning { --callout-hue: #a77a24; }
 .callout-tip { --callout-hue: #5e7f45; }
 .callout-danger { --callout-hue: #b0362a; }
+.callout-sticky { --callout-hue: #a8831a; }
 
 .callout-title {
   display: flex;
@@ -1105,6 +1106,21 @@ main:has(.milkdown .editor .ProseMirror-selectednode:is(.jw-img, .jw-img-inline)
 /* 只有 `:::type` 的段落只顯示標籤；標籤自己有行高，段落不再多出一行 */
 .milkdown .editor p.callout-opener-only { line-height: 0; }
 .milkdown .editor .callout-block .callout-title { font-size: calc(0.85em / 0.95); }
+/* A sticky note while editing: the same yellow paper and hand, kept in the
+   flow of the text (the viewer floats it beside the text). */
+.milkdown .editor .callout-block.callout-sticky {
+  --sticky-paper: #fbeea0;
+  max-width: 22rem;
+  border-left: 0;
+  padding: 0.15em 1.1em;
+  background: var(--sticky-paper);
+  color: #3b3526;
+  font-family: var(--font-display);
+}
+.milkdown .editor .callout-block.callout-sticky.callout-block-first { padding-top: 0.9em; }
+.milkdown .editor .callout-block.callout-sticky.callout-block-last { padding-bottom: 0.9em; box-shadow: 0 10px 18px -12px rgb(0 0 0 / 0.35); }
+.dark .milkdown .editor .callout-block.callout-sticky { --sticky-paper: #e6d77f; color: #2b2618; }
+.milkdown .editor .callout-sticky .callout-editor-title { font-family: var(--font-sans); }
 .milkdown .editor .callout-marker {
   font-family: var(--font-mono);
   font-size: 0.78em;
@@ -2020,6 +2036,47 @@ mark {
 }
 .markdown-viewer :is(p, li):has(.jw-img--wrap-left, .jw-img--wrap-right) ~ :is(ul, ol, blockquote) {
   display: flow-root;
+}
+/* Sticky notes: `:::sticky [left|right]` (lib/markdown.js). A square of
+   yellow paper with a faint strip of glue along the top, stuck beside the
+   text at a slight angle; each note on a page leans its own way. Same
+   classes in backend/app/routers/export.py. */
+.markdown-viewer .sticky-note {
+  --sticky-paper: #fbeea0;
+  --sticky-ink: #3b3526;
+  position: relative;
+  box-sizing: border-box;
+  width: min(15rem, 42%);
+  padding: 1.35rem 1.15rem 1.15rem;
+  background: linear-gradient(to bottom, rgb(0 0 0 / 0.05), transparent 1.1rem), var(--sticky-paper);
+  color: var(--sticky-ink);
+  font-family: var(--font-display);
+  font-size: 1.04em;
+  line-height: 1.6;
+  border-bottom-right-radius: 1.4rem 0.45rem;
+  box-shadow: 0 1px 1px rgb(0 0 0 / 0.08), 0 12px 18px -12px rgb(0 0 0 / 0.4);
+  rotate: var(--sticky-tilt, 0deg);
+}
+.markdown-viewer .sticky-note--right { float: right; margin: 0.4rem 0.3rem 1.25rem 1.75rem; }
+.markdown-viewer .sticky-note--left { float: left; margin: 0.4rem 1.75rem 1.25rem 0.3rem; }
+.markdown-viewer .sticky-note--tilt-0 { --sticky-tilt: 2.5deg; }
+.markdown-viewer .sticky-note--tilt-1 { --sticky-tilt: -2deg; }
+.markdown-viewer .sticky-note--tilt-2 { --sticky-tilt: -3deg; }
+.markdown-viewer .sticky-note--tilt-3 { --sticky-tilt: 1.5deg; }
+/* 深色主題的內文色規則較晚出現，這裡用 :is 拉高權重，便利貼上永遠是深色墨水 */
+:is(.markdown-viewer, .dark .markdown-viewer) .sticky-note :is(p, li, strong, em) { color: inherit; }
+.markdown-viewer .sticky-note p { margin: 0; }
+.markdown-viewer .sticky-note p + p { margin-top: 0.5em; }
+.markdown-viewer .sticky-note > :last-child { margin-bottom: 0; }
+.dark .markdown-viewer .sticky-note { --sticky-paper: #e6d77f; --sticky-ink: #2b2618; }
+.markdown-viewer .sticky-note ~ :is(ul, ol, blockquote) { display: flow-root; }
+@media (max-width: 639px) {
+  .markdown-viewer :is(.sticky-note--left, .sticky-note--right) {
+    float: none;
+    width: auto;
+    max-width: 20rem;
+    margin: 1.25rem auto;
+  }
 }
 .markdown-viewer::after {
   content: '';

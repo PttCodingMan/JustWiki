@@ -114,6 +114,15 @@ HTML_TEMPLATE = """<!DOCTYPE html>
   .callout-warning {{ border-color: #fde68a; background: #fffdf5; }}
   .callout-tip {{ border-color: #a7f3d0; background: #f0fdf8; }}
   .callout-danger {{ border-color: #fecaca; background: #fff5f5; }}
+  .sticky-note {{ box-sizing: border-box; width: min(15em, 42%); padding: 1.2em 1em 1em; background: #fbeea0; color: #3b3526; box-shadow: 0 8px 14px -10px rgba(0,0,0,.4); rotate: var(--sticky-tilt, 0deg); }}
+  .sticky-note p {{ margin: 0; }}
+  .sticky-note p + p {{ margin-top: 0.5em; }}
+  .sticky-note--right {{ float: right; margin: 0.35em 0.25em 1em 1.75em; }}
+  .sticky-note--left {{ float: left; margin: 0.35em 1.75em 1em 0.25em; }}
+  .sticky-note--tilt-0 {{ --sticky-tilt: 2.5deg; }}
+  .sticky-note--tilt-1 {{ --sticky-tilt: -2deg; }}
+  .sticky-note--tilt-2 {{ --sticky-tilt: -3deg; }}
+  .sticky-note--tilt-3 {{ --sticky-tilt: 1.5deg; }}
   .meta {{ color: #94a3b8; font-size: 0.85em; margin-bottom: 2em; }}
   .jw-img {{ display: block; box-sizing: border-box; width: var(--jw-img-width, fit-content); max-width: 100%; margin: calc(0.75em + var(--jw-img-dy, 0px)) 0 calc(0.75em + var(--jw-img-dy, 0px)) var(--jw-img-dx, 0px); rotate: var(--jw-img-tilt, 0deg); scale: var(--jw-img-scale, 1); }}
   .jw-img-box {{ display: block; position: relative; }}
@@ -134,6 +143,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     .jw-img {{ rotate: none; scale: none; margin: 0.75em 0; shape-outside: none; }}
     .jw-img--center {{ margin-inline: auto; }}
     .jw-img--wrap-left, .jw-img--wrap-right {{ float: none; width: 100%; }}
+    .sticky-note--left, .sticky-note--right {{ float: none; width: auto; max-width: 20em; margin: 1em auto; }}
   }}
 </style>
 </head>
@@ -214,6 +224,20 @@ def _render_callout(self, tokens, idx, options, env) -> str:
     return "</div>\n"
 
 
+_STICKY_SIDES = ("left", "right")
+_STICKY_TILTS = 4
+
+
+def _render_sticky(self, tokens, idx, options, env) -> str:
+    # Same markup as the viewer's sticky notes (frontend/src/lib/markdown.js).
+    if tokens[idx].nesting != 1:
+        return "</div>\n"
+    words = tokens[idx].info.split()
+    side = words[1] if len(words) > 1 and words[1] in _STICKY_SIDES else "right"
+    n = sum(1 for t in tokens[:idx] if t.type == "container_sticky_open")
+    return f'<div class="sticky-note sticky-note--{side} sticky-note--tilt-{n % _STICKY_TILTS}" role="note">\n'
+
+
 def _render_image(self, tokens, idx, options, env) -> str:
     img = RendererHTML.image(self, tokens, idx, options, env)
     return wrap_image_html(img, tokens[idx].meta.get("layout"))
@@ -233,6 +257,7 @@ def _build_markdown() -> MarkdownIt:
     )
     for kind in ("info", "warning", "tip", "danger"):
         md.use(container_plugin, name=kind, render=_render_callout)
+    md.use(container_plugin, name="sticky", render=_render_sticky)
     md.inline.ruler.before("link", "wikilink", wikilink_rule)
     md.add_render_rule("wikilink", _render_wikilink)
     md.core.ruler.after("text_join", "image_layout", image_layout_rule)
