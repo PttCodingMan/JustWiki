@@ -28,7 +28,6 @@ vi.mock('../components/Editor/Editor', () => ({
   default: React.forwardRef(() => React.createElement('div', { 'data-testid': 'editor' })),
 }))
 vi.mock('../components/Editor/MediaPickerModal', () => ({ default: () => null }))
-vi.mock('../components/DrawioModal', () => ({ default: () => null }))
 vi.mock('../api/client', () => ({
   default: {
     get: vi.fn(async () => ({ data: {} })),

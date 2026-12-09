@@ -69,35 +69,6 @@ describe('MarkdownViewer publicMode', () => {
     })
     expect(api.get).not.toHaveBeenCalled()
   })
-
-  it('renders drawio diagrams from the diagrams prop in publicMode', async () => {
-    const { container } = renderViewer({
-      content: '::drawio[42]',
-      publicMode: true,
-      diagrams: { '42': '<svg><text>yo</text></svg>' },
-    })
-
-    await waitFor(() => {
-      const svg = container.querySelector('[data-diagram-id="42"] .drawio-svg')
-      expect(svg).not.toBeNull()
-    })
-    expect(api.get).not.toHaveBeenCalled()
-  })
-
-  it('shows an "unavailable" placeholder when a drawio id has no SVG in publicMode', async () => {
-    const { container } = renderViewer({
-      content: '::drawio[99]',
-      publicMode: true,
-      diagrams: {},
-    })
-
-    await waitFor(() => {
-      const block = container.querySelector('[data-diagram-id="99"]')
-      expect(block).not.toBeNull()
-      expect(block.textContent).toMatch(/unavailable/i)
-    })
-    expect(api.get).not.toHaveBeenCalled()
-  })
 })
 
 describe('MarkdownViewer code blocks', () => {

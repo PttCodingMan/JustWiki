@@ -2,9 +2,9 @@
 // again in the rendered page by text search, so an anchor survives edits
 // elsewhere on the page and only breaks when the quoted words change.
 
-// Rendered by other code (embedded pages, diagrams, math) or verbatim code:
+// Rendered by other code (embedded pages, Mermaid, math) or verbatim code:
 // their text is not prose a reader comments on.
-const EXCLUDED = 'pre, [data-transclude], [data-mermaid], [data-diagram-id], [data-mindmap], .katex, svg'
+const EXCLUDED = 'pre, [data-transclude], [data-mermaid], [data-mindmap], .katex, svg'
 const CONTEXT_LENGTH = 32
 // Mirrors MAX_QUOTE_LEN in backend/app/routers/comments.py.
 export const MAX_QUOTE_LENGTH = 2000

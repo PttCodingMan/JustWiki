@@ -1,5 +1,5 @@
 // Behavioural tests for PageEdit: load/redirect, save + conflict handling,
-// drafts, diagrams, media picker and preview. The Milkdown editor is replaced
+// drafts and the media picker. The Milkdown editor is replaced
 // by a light mock exposing the same imperative handle and callbacks.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { forwardRef, useImperativeHandle, useEffect } from 'react'
@@ -28,7 +28,6 @@ vi.mock('../components/Editor/Editor', () => ({
     return (
       <div data-testid="editor" data-default={props.defaultValue} data-delay={String(props.changeDelay)}>
         <button type="button" onClick={() => props.onChange('changed body')}>edit-body</button>
-        <button type="button" onClick={() => props.onDrawioOpen()}>open-drawio</button>
         <button type="button" onClick={() => props.onMediaPickerOpen()}>open-media</button>
         <button type="button" onClick={() => props.onMindmapOpen()}>open-mindmap</button>
         <button type="button" onClick={() => props.onMindmapEdit('7', { content: '# Second\n## B', layout: 'rl' })}>
@@ -47,18 +46,6 @@ vi.mock('../components/Editor/MediaPickerModal', () => ({
         <button type="button" onClick={onClose}>close-media</button>
       </div>
     ) : null,
-}))
-vi.mock('../components/DrawioModal', () => ({
-  default: ({ open, xml, onSave, onClose }) =>
-    open ? (
-      <div data-testid="drawio" data-xml={xml}>
-        <button type="button" onClick={() => onSave({ xml: '<new/>', svg: '<svg id="s"/>' })}>save-drawio</button>
-        <button type="button" onClick={onClose}>close-drawio</button>
-      </div>
-    ) : null,
-}))
-vi.mock('../components/Viewer/MarkdownViewer', () => ({
-  default: ({ content }) => <div data-testid="md-preview">{content}</div>,
 }))
 vi.mock('../components/MindmapView', () => ({
   default: ({ content, layout }) => <div data-testid="mindmap" data-layout={layout}>{content}</div>,
@@ -400,16 +387,14 @@ describe('PageEdit cancel and keyboard', () => {
     fireEvent.keyDown(title, { key: 'Tab' })
     expect(h.editorApi.focus).toHaveBeenCalled()
     fireEvent.click(screen.getByText('tab-out'))
-    const preview = screen.getByRole('button', { name: 'Show preview' })
-    expect(document.activeElement).toBe(preview)
+    const cancel = screen.getByRole('button', { name: 'Cancel' })
+    expect(document.activeElement).toBe(cancel)
 
     // The toolbar follows the title and the text in the document, so Tab
-    // walks title → text → Preview → Cancel → Save and then leaves the page.
+    // walks title → text → Cancel → Save and then leaves the page.
     const follows = (a, b) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
-    const cancel = screen.getByRole('button', { name: 'Cancel' })
     expect(follows(title, screen.getByText('tab-out'))).toBe(true)
-    expect(follows(screen.getByText('tab-out'), preview)).toBe(true)
-    expect(follows(preview, cancel)).toBe(true)
+    expect(follows(screen.getByText('tab-out'), cancel)).toBe(true)
     expect(follows(cancel, saveBtn())).toBe(true)
   })
 })
@@ -497,85 +482,7 @@ describe('PageEdit draft sync and other editors', () => {
   })
 })
 
-describe('PageEdit preview', () => {
-  it('toggles a live markdown preview for documents', async () => {
-    await ready()
-    expect(screen.queryByTestId('md-preview')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Show preview' }))
-    expect(screen.getByTestId('md-preview')).toHaveTextContent('body')
-    expect(screen.getByText('Preview')).toBeInTheDocument()
-    fireEvent.click(screen.getByText('edit-body'))
-    expect(screen.getByTestId('md-preview')).toHaveTextContent('changed body')
-    fireEvent.click(screen.getByRole('button', { name: 'Hide preview' }))
-    expect(screen.queryByTestId('md-preview')).toBeNull()
-  })
-
-  it('offers to open a diagram that has no preview yet', async () => {
-    h.pagesStore.getPage.mockResolvedValue({ ...basePage, content_md: '::drawio[7]' })
-    api.get.mockResolvedValue({ data: { id: 7, xml_data: '<x7/>', svg_cache: null } })
-    await ready()
-
-    const placeholder = await screen.findByText('Diagram #7 has no preview yet. Click to open it in Draw.io and save.')
-    fireEvent.click(placeholder)
-
-    expect(screen.getByTestId('drawio')).toHaveAttribute('data-xml', '<x7/>')
-  })
-
-  it('previews each referenced diagram once and edits an existing one', async () => {
-    h.pagesStore.getPage.mockResolvedValue({
-      ...basePage,
-      content_md: '::drawio[5]\n\n::drawio\\[6\\]\n\n::drawio[5]',
-    })
-    api.get.mockImplementation((url) =>
-      url === '/diagrams/5'
-        ? Promise.resolve({ data: { id: 5, xml_data: '<x5/>', svg_cache: '<svg data-testid="svg5"></svg>' } })
-        : Promise.reject(new Error('gone')),
-    )
-    await ready()
-    expect(screen.getByText('Diagrams in this page (click to edit)')).toBeInTheDocument()
-    await waitFor(() => expect(document.querySelector('.diagram-edit-preview-svg svg')).not.toBeNull())
-    expect(api.get).toHaveBeenCalledTimes(2)
-    expect(screen.getByText('Loading diagram #6...')).toBeInTheDocument()
-
-    // Clicking a diagram without data does nothing
-    fireEvent.click(screen.getByText('Loading diagram #6...'))
-    expect(screen.queryByTestId('drawio')).toBeNull()
-
-    fireEvent.click(document.querySelector('.diagram-edit-preview-svg'))
-    expect(screen.getByTestId('drawio')).toHaveAttribute('data-xml', '<x5/>')
-    fireEvent.click(screen.getByText('save-drawio'))
-    await waitFor(() => expect(screen.queryByTestId('drawio')).toBeNull())
-    expect(api.put).toHaveBeenCalledWith('/diagrams/5', { xml_data: '<new/>', svg_cache: '<svg id="s"/>' })
-
-    // Close without saving
-    fireEvent.click(document.querySelector('.diagram-edit-preview-svg'))
-    fireEvent.click(screen.getByText('close-drawio'))
-    expect(screen.queryByTestId('drawio')).toBeNull()
-  })
-
-  it('creates a new diagram from the slash command and inserts its directive', async () => {
-    api.post.mockResolvedValue({ data: { id: 42, name: 'D' } })
-    await ready()
-    fireEvent.click(screen.getByText('open-drawio'))
-    expect(screen.getByTestId('drawio')).toHaveAttribute('data-xml', '')
-    fireEvent.click(screen.getByText('save-drawio'))
-    await waitFor(() => expect(h.editorApi.insertText).toHaveBeenCalledWith('\n::drawio[42]\n'))
-    expect(api.post).toHaveBeenCalledWith('/diagrams', expect.objectContaining({ xml_data: '<new/>', page_id: 1 }))
-    expect(api.put).toHaveBeenCalledWith('/diagrams/42', { svg_cache: '<svg id="s"/>' })
-    expect(screen.queryByTestId('drawio')).toBeNull()
-  })
-
-  it('logs and closes when saving a diagram fails', async () => {
-    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
-    api.post.mockRejectedValue(new Error('nope'))
-    await ready()
-    fireEvent.click(screen.getByText('open-drawio'))
-    fireEvent.click(screen.getByText('save-drawio'))
-    await waitFor(() => expect(errSpy).toHaveBeenCalledWith('Failed to save diagram:', expect.any(Error)))
-    expect(screen.queryByTestId('drawio')).toBeNull()
-    errSpy.mockRestore()
-  })
-
+describe('PageEdit media picker and mindmap', () => {
   it('opens the media picker and inserts the picked snippet', async () => {
     await ready()
     fireEvent.click(screen.getByText('open-media'))

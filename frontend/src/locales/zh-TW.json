@@ -555,7 +555,9 @@
     "media": {
       "summary": "{{count}} 個檔案 · 共 {{size}} · {{unused}} 未使用",
       "refresh": "重新整理",
+      "showUnusedOnly": "只顯示未使用",
       "empty": "尚未上傳任何媒體。",
+      "emptyFiltered": "沒有符合目前篩選的媒體。",
       "failedLoad": "讀取媒體失敗",
       "col": {
         "preview": "預覽",
@@ -579,38 +581,6 @@
       "confirmDelete": "刪除「{{name}}」？此動作無法復原。",
       "referencedBy": "被以下頁面引用：",
       "fileFallback": "檔案"
-    },
-    "diagrams": {
-      "summary": "{{count}} 個圖表 · {{unused}} 未使用",
-      "showUnusedOnly": "只顯示未使用",
-      "refresh": "重新整理",
-      "empty": "尚未有圖表。",
-      "emptyFiltered": "沒有符合目前篩選的圖表。",
-      "failedLoad": "讀取圖表失敗",
-      "col": {
-        "preview": "預覽",
-        "name": "名稱",
-        "usedBy": "使用於",
-        "created": "建立時間",
-        "actions": "操作"
-      },
-      "noPreview": "無預覽",
-      "idLabel": "id #{{id}}",
-      "pages_one": "{{count}} 個頁面",
-      "pages_other": "{{count}} 個頁面",
-      "unused": "未使用",
-      "copy": "複製",
-      "copied": "已複製！",
-      "copyTitle": "複製 ::drawio[id] 指令",
-      "copyFailed": "複製失敗。指令：\n{{snippet}}",
-      "delete": "刪除",
-      "deleteTip": "刪除圖表",
-      "deleteRefsTip": "無法刪除 — 圖表被頁面引用（包含已在回收桶的）",
-      "deleteFailed": "刪除圖表失敗",
-      "confirmDelete": "刪除「{{name}}」？此動作無法復原。",
-      "inTrash": "（已在回收桶）",
-      "inTrashTitle": "此頁面目前在回收桶",
-      "referencedBy": "被以下頁面引用："
     },
     "templates": {
       "title": "範本",
@@ -637,9 +607,7 @@
       "saveFailed": "更新範本失敗"
     },
     "library": {
-      "title": "媒體庫",
-      "tabMedia": "圖片與檔案",
-      "tabDiagrams": "圖表"
+      "title": "媒體庫"
     }
   },
   "mention": {
@@ -680,7 +648,6 @@
       "mermaid": { "label": "Mermaid 圖表", "desc": "插入 mermaid 圖" },
       "mindmap": { "label": "心智圖", "desc": "插入由標題或清單畫成的心智圖" },
       "math": { "label": "數學公式", "desc": "KaTeX 數學區塊" },
-      "drawio": { "label": "Draw.io 圖表", "desc": "插入 Draw.io 嵌入" },
       "media": { "label": "媒體庫", "desc": "從已上傳檔案中選擇" }
     }
   },
@@ -719,25 +686,15 @@
   "mediaPicker": {
     "title": "從媒體庫插入",
     "close": "關閉",
-    "tabMedia": "圖片與檔案",
-    "tabDiagrams": "圖表",
     "searchMedia": "依檔名搜尋…",
-    "searchDiagram": "依圖表名稱搜尋…",
     "uploading": "上傳中…",
     "uploadNew": "上傳新檔",
     "uploadFailed": "上傳失敗",
     "failedLoadMedia": "讀取媒體庫失敗",
-    "failedLoadDiagrams": "讀取圖表失敗",
     "noMedia": "尚未上傳任何媒體。",
-    "noDiagrams": "尚未有圖表。請使用斜線指令「Draw.io Diagram」建立。",
     "noMatches": "沒有符合的項目。",
-    "noPreview": "無預覽",
-    "usedByPages_one": "{{count}} 個頁面引用",
-    "usedByPages_other": "{{count}} 個頁面引用",
-    "unused": "未使用",
     "fileFallback": "檔案",
-    "insertMedia": "插入 {{name}}",
-    "insertDiagram": "插入 ::drawio[{{id}}]"
+    "insertMedia": "插入 {{name}}"
   },
   "codeBlock": {
     "copy": "複製程式碼",
@@ -793,13 +750,6 @@
       "restore": "還原草稿",
       "discard": "捨棄草稿"
     },
-    "diagramsLabel": "本頁中的圖表（點擊以編輯）",
-    "diagramLoading": "載入圖表 #{{id}}…",
-    "diagramNoPreview": "圖表 #{{id}} 還沒有預覽圖，點擊在 Draw.io 開啟後存檔。",
-    "diagramOverlay": "點擊以在 Draw.io 中編輯",
-    "preview": "預覽",
-    "showPreview": "顯示預覽",
-    "hidePreview": "隱藏預覽",
     "cancel": "取消",
     "save": "儲存",
     "saving": "儲存中…",
@@ -819,7 +769,6 @@
     }
   },
   "pageView": {
-    "diagramNoPreview": "圖表 #{{id}} 還沒有預覽圖。在頁面編輯器裡開啟它並存檔，就會產生預覽圖。",
     "edit": "編輯",
     "editTitle": "編輯 (Ctrl+E)",
     "moreActions": "更多操作",

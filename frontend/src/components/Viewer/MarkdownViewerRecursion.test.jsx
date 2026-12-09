@@ -118,13 +118,10 @@ describe('MarkdownViewer transclusion recursion', () => {
     })
   })
 
-  it('renders Mermaid and Draw.io inside transcluded content', async () => {
+  it('renders Mermaid inside transcluded content', async () => {
     api.get.mockImplementation((url) => {
       if (url === '/pages/B') {
-        return pageResponse('::drawio[42]\n\n```mermaid\ngraph TD\nA-->B\n```')
-      }
-      if (url === '/diagrams/42') {
-        return Promise.resolve({ data: { svg_cache: '<svg>diagram-42</svg>' } })
+        return pageResponse('```mermaid\ngraph TD\nA-->B\n```')
       }
       return httpError(404)
     })
@@ -132,12 +129,6 @@ describe('MarkdownViewer transclusion recursion', () => {
     const { container } = renderViewer({ content: '![[B]]' })
 
     await waitFor(() => {
-      const drawio = container.querySelector('[data-diagram-id="42"]')
-      expect(drawio).not.toBeNull()
-      // The recursive renderDiagramsIn call should replace the placeholder
-      // with the resolved SVG even though the diagram lives inside a
-      // transcluded subtree.
-      expect(drawio.querySelector('.drawio-svg')).not.toBeNull()
       expect(container.querySelector('[data-mermaid]')).not.toBeNull()
     })
   })

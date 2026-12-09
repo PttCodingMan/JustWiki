@@ -41,7 +41,7 @@ from app.services.sync_targets import sync_targets_loop
 from app.services.email_digest import digest_loop
 from app.services.page_review import review_reminder_loop
 from app.services import comment_events
-from app.routers import auth_router, oauth_router, mfa as mfa_router, drafts, pages, media, templates, search, tags, activity, bookmarks, versions, diagrams, users, comments, backup, export, imports, trash, notifications, watch, public, dashboard, acl, groups, tokens, reviews, thanks, digest, sync_targets, settings as settings_router
+from app.routers import auth_router, oauth_router, mfa as mfa_router, drafts, pages, media, templates, search, tags, activity, bookmarks, versions, users, comments, backup, export, imports, trash, notifications, watch, public, dashboard, acl, groups, tokens, reviews, thanks, digest, sync_targets, settings as settings_router
 
 logger = logging.getLogger("justwiki")
 
@@ -484,7 +484,6 @@ async def csrf_guard(request: Request, call_next):
 #   style 'unsafe-inline'   – Mermaid/KaTeX/editor set inline styles
 #   fonts.googleapis/gstatic – web fonts in index.html
 #   img https: http:        – pages may embed external images by URL
-#   embed.diagrams.net      – the Draw.io editor iframe
 def build_csp(config: Settings) -> str:
     script_src = " ".join(["'self'", *config.CSP_EXTRA_SCRIPT_SRC.split()])
     return "; ".join([
@@ -495,7 +494,6 @@ def build_csp(config: Settings) -> str:
         "img-src 'self' data: blob: https: http:",
         "media-src 'self' blob:",
         "connect-src 'self'",
-        "frame-src https://embed.diagrams.net",
         "worker-src 'self' blob:",
         "object-src 'none'",
         "base-uri 'self'",
@@ -519,7 +517,7 @@ _PERMISSIONS_POLICY = ", ".join(
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
     """Baseline hardening headers. `setdefault` so a route that sets a
-    stricter policy of its own (e.g. the diagram SVG endpoint) keeps it."""
+    stricter policy of its own keeps it."""
     response = await call_next(request)
     h = response.headers
     h.setdefault("X-Content-Type-Options", "nosniff")
@@ -579,7 +577,6 @@ app.include_router(tags.router)
 app.include_router(activity.router)
 app.include_router(bookmarks.router)
 app.include_router(versions.router)
-app.include_router(diagrams.router)
 app.include_router(users.router)
 app.include_router(comments.router)
 app.include_router(backup.router)

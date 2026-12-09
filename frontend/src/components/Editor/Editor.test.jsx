@@ -258,7 +258,7 @@ describe('Editor slash menu', () => {
   it('shows every command for a bare slash and filters by query', async () => {
     const { view } = await mount()
     await openSlash(view)
-    expect(items()).toHaveLength(19)
+    expect(items()).toHaveLength(18)
     // The code-block icon is the literal text </>, not swallowed as markup
     const codeRow = items().find((el) => el.textContent.includes('Code Block'))
     expect(codeRow.querySelector('.slash-menu-icon').textContent).toBe('</>')
@@ -267,8 +267,8 @@ describe('Editor slash menu', () => {
     await waitFor(() => expect(items()).toHaveLength(5))
     // Matching by id works too
     setParagraph(view, '')
-    typeAtCursor(view, '/drawio')
-    await waitFor(() => expect(items().map((i) => i.textContent)).toEqual([expect.stringContaining('Draw.io')]))
+    typeAtCursor(view, '/callout-tip')
+    await waitFor(() => expect(items().map((i) => i.textContent)).toEqual([expect.stringContaining('Tip Callout')]))
   })
 
   it('says so when a short command query matches nothing, without taking Enter', async () => {
@@ -449,13 +449,9 @@ describe('Editor slash menu', () => {
     expect(ref.current.getMarkdown().trim()).toBe('Intro\n\n```mermaid\ngraph LR; X-->Y\n```')
   })
 
-  it('draw.io and media items call the open handlers', async () => {
-    const onDrawioOpen = vi.fn()
+  it('the media item calls its open handler', async () => {
     const onMediaPickerOpen = vi.fn()
-    const { view } = await mount({ onDrawioOpen, onMediaPickerOpen })
-    await openSlash(view)
-    clickItem('Draw.io Diagram')
-    expect(onDrawioOpen).toHaveBeenCalledTimes(1)
+    const { view } = await mount({ onMediaPickerOpen })
     await openSlash(view)
     clickItem('Media Library')
     expect(onMediaPickerOpen).toHaveBeenCalledTimes(1)
@@ -470,10 +466,8 @@ describe('Editor slash menu', () => {
     expect(view.state.doc.textContent).toBe('')
   })
 
-  it('draw.io and media items are no-ops without handlers', async () => {
+  it('the media item is a no-op without a handler', async () => {
     const { view } = await mount()
-    await openSlash(view)
-    expect(() => clickItem('Draw.io Diagram')).not.toThrow()
     await openSlash(view)
     expect(() => clickItem('Media Library')).not.toThrow()
     expect(view.state.doc.textContent).toBe('')

@@ -23,7 +23,6 @@ JustWiki のエディターは WYSIWYG エディターの Milkdown です。入�
 | `/mermaid` | Mermaid 図 |
 | `/mindmap` | マインドマップブロック |
 | `/math` | KaTeX 数式ブロック |
-| `/drawio` | Draw.io 図 |
 | `/media` | メディアライブラリから選んだファイル |
 
 それぞれのブロックの見た目は [[rich-content|リッチコンテンツ]] を参照してください。

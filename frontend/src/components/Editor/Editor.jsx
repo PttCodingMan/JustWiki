@@ -59,7 +59,6 @@ const SLASH_ITEM_DEFS = [
   { id: 'mermaid', icon: '\u25C7' },
   { id: 'mindmap', icon: '\u2442' },
   { id: 'math', icon: '\u03A3' },
-  { id: 'drawio', icon: '\u25A1' },
   { id: 'media', icon: '\u{1F5BC}' },
 ]
 
@@ -80,7 +79,7 @@ function buildSlashItems(t) {
   }))
 }
 
-function executeSlashCommand(ctx, id, view, drawioHandlerRef, mediaHandlerRef, mindmapHandlerRef) {
+function executeSlashCommand(ctx, id, view, mediaHandlerRef, mindmapHandlerRef) {
   const commands = ctx.get(commandsCtx)
   commands.call(clearTextInCurrentBlockCommand.key)
 
@@ -99,11 +98,6 @@ function executeSlashCommand(ctx, id, view, drawioHandlerRef, mediaHandlerRef, m
     const mathType = mathBlockSchema.type(ctx)
     const node = mathType.create({ value: 'E = mc^2' })
     dispatch(state.tr.replaceSelectionWith(node))
-    return
-  }
-
-  if (id === 'drawio') {
-    if (drawioHandlerRef?.current) drawioHandlerRef.current()
     return
   }
 
@@ -167,10 +161,9 @@ function executeSlashCommand(ctx, id, view, drawioHandlerRef, mediaHandlerRef, m
 }
 
 class SlashMenuView {
-  constructor(ctx, view, drawioHandlerRef, editorViewRef, mediaHandlerRef, mindmapHandlerRef, items, emptyLabel = '') {
+  constructor(ctx, view, editorViewRef, mediaHandlerRef, mindmapHandlerRef, items, emptyLabel = '') {
     this.ctx = ctx
     this.view = view
-    this.drawioHandlerRef = drawioHandlerRef
     this.mediaHandlerRef = mediaHandlerRef
     this.mindmapHandlerRef = mindmapHandlerRef
     this.editorViewRef = editorViewRef
@@ -245,7 +238,7 @@ class SlashMenuView {
       event.preventDefault()
       const item = this.filteredItems[this.selectedIndex]
       if (item) {
-        executeSlashCommand(this.ctx, item.id, this.view, this.drawioHandlerRef, this.mediaHandlerRef, this.mindmapHandlerRef)
+        executeSlashCommand(this.ctx, item.id, this.view, this.mediaHandlerRef, this.mindmapHandlerRef)
         this.provider.hide()
       }
       return true
@@ -289,7 +282,7 @@ class SlashMenuView {
       el.addEventListener('mousedown', (e) => {
         e.preventDefault()
         e.stopPropagation()
-        executeSlashCommand(this.ctx, item.id, this.view, this.drawioHandlerRef, this.mediaHandlerRef, this.mindmapHandlerRef)
+        executeSlashCommand(this.ctx, item.id, this.view, this.mediaHandlerRef, this.mindmapHandlerRef)
         this.provider.hide()
       })
       this.content.appendChild(el)
@@ -577,13 +570,12 @@ function EditorMindmap({ block, onEdit }) {
   )
 }
 
-const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeDelay, onDrawioOpen, onMediaPickerOpen, onMindmapOpen, onMindmapEdit, onTabOut, pageSlug = null }, ref) {
+const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeDelay, onMediaPickerOpen, onMindmapOpen, onMindmapEdit, onTabOut, pageSlug = null }, ref) {
   const { t } = useTranslation()
   const editorRef = useRef(null)
   const containerRef = useRef(null)
   const onChangeRef = useRef(onChange)
   const changeDelayRef = useRef(changeDelay)
-  const drawioHandlerRef = useRef(onDrawioOpen)
   const mediaHandlerRef = useRef(onMediaPickerOpen)
   const mindmapHandlerRef = useRef(onMindmapOpen)
   const onMindmapEditRef = useRef(onMindmapEdit)
@@ -659,10 +651,6 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
     onChangeRef.current = onChange
     changeDelayRef.current = changeDelay
   })
-
-  useEffect(() => {
-    drawioHandlerRef.current = onDrawioOpen || null
-  }, [onDrawioOpen])
 
   useEffect(() => {
     mediaHandlerRef.current = onMediaPickerOpen || null
@@ -968,7 +956,7 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
           let slashMenuView = null
           ctx.set(slash.key, {
             view: (editorView) => {
-              slashMenuView = new SlashMenuView(ctx, editorView, drawioHandlerRef, editorViewRef, mediaHandlerRef, mindmapHandlerRef, slashItemsRef.current, slashEmptyRef.current)
+              slashMenuView = new SlashMenuView(ctx, editorView, editorViewRef, mediaHandlerRef, mindmapHandlerRef, slashItemsRef.current, slashEmptyRef.current)
               return slashMenuView
             },
             props: {

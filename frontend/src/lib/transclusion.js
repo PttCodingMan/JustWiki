@@ -7,8 +7,7 @@ import { renderMarkdown } from './markdown'
 // Single DOMPurify config shared between the top-level sanitize and the
 // transclusion sanitize. Previously the transclusion path used the default
 // config, which stripped our custom data-* attributes (data-mermaid,
-// data-transclude, data-diagram-id) so transcluded Mermaid and Draw.io
-// diagrams silently failed to render.
+// data-transclude) so transcluded Mermaid diagrams silently failed to render.
 //
 // We explicitly list the attributes we emit rather than enabling
 // ALLOW_DATA_ATTR: true, which would let any future feature reading
@@ -19,7 +18,6 @@ const MARKDOWN_SANITIZE_CONFIG = {
   ADD_ATTR: [
     'data-mermaid',
     'data-transclude',
-    'data-diagram-id',
     'data-mindmap',
     'data-mindmap-layout',
     'checked',
@@ -63,7 +61,7 @@ const MAX_TRANSCLUSION_DEPTH = 5
  *      if `depth` has reached the cap.
  *   3. After injecting the page body, call `onFilled(el)`, recurse into the
  *      new subtree, then `afterChildren(el)` for the renderers that work on
- *      the finished subtree (diagrams).
+ *      the finished subtree (Mermaid).
  */
 export async function loadTransclusions(root, { depth = 0, visited = new Set(), onFilled, afterChildren } = {}) {
   if (!root) return

@@ -3,20 +3,17 @@ import { createPortal } from 'react-dom'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import 'katex/dist/katex.min.css'
-import { escapeHtml, renderMarkdown } from '../../lib/markdown'
+import { renderMarkdown } from '../../lib/markdown'
 import { layoutSidenotes } from '../../lib/sidenotes'
 import { drawMermaid } from '../../lib/mermaidDraw'
 import { loadTransclusions, sanitizeMarkdownHtml } from '../../lib/transclusion'
-import { sanitizeDiagramSvg } from '../../lib/diagramSvg'
 import { highlightCodeElement } from '../../lib/codeHighlight'
 import useTheme from '../../store/useTheme'
-import api from '../../api/client'
 import MindmapView from '../MindmapView'
 import { anchorFromRange, clearAnchors, placeAnchors } from '../../lib/inlineAnchors'
 import { createTiltWatcher, fitRotatedImage, fitTiltedFrame, isTilted } from '../../lib/imageLayout'
 
 // Stable default so non-publicMode callers don't retrigger effects every render.
-const EMPTY_DIAGRAMS = Object.freeze({})
 const EMPTY_ANNOTATIONS = Object.freeze([])
 // Let a drag-selection settle before offering to comment on it.
 const SELECTION_SETTLE_MS = 120
@@ -87,9 +84,7 @@ function claimMindmapBlocks(root) {
 
 export default function MarkdownViewer({
   content,
-  onDiagramClick,
   publicMode = false,
-  diagrams = EMPTY_DIAGRAMS,
   onHeadings,
   // Inline comment threads `{ id, anchor }` whose quotes get marked.
   annotations = EMPTY_ANNOTATIONS,
@@ -109,7 +104,6 @@ export default function MarkdownViewer({
     [content],
   )
   const containerRef = useRef(null)
-  const [lightboxSvg, setLightboxSvg] = useState(null)
   const [lightboxImg, setLightboxImg] = useState(null)
   const [mindmaps, setMindmaps] = useState([])
 
@@ -168,16 +162,15 @@ export default function MarkdownViewer({
   }, [])
 
   useEffect(() => {
-    if (!lightboxSvg && !lightboxImg) return
+    if (!lightboxImg) return
     const onKey = (e) => {
       if (e.key === 'Escape') {
-        setLightboxSvg(null)
         setLightboxImg(null)
       }
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [lightboxSvg, lightboxImg])
+  }, [lightboxImg])
 
   // Extract h1-h3 headings for the TOC. Runs after DOM is populated.
   useEffect(() => {
@@ -288,12 +281,11 @@ export default function MarkdownViewer({
       }
 
       // Inline image click → open lightbox. Skip when the image is wrapped in
-      // a link (the link wins) or sits inside a draw.io / mermaid block (those
-      // have their own handlers right below).
+      // a link (the link wins) or sits inside a mermaid block (its click
+      // is left to the mermaid block itself).
       if (
         e.target.tagName === 'IMG' &&
         !e.target.closest('a') &&
-        !e.target.closest('.drawio-embed') &&
         !e.target.closest('[data-mermaid]')
       ) {
         const src = e.target.getAttribute('src')
@@ -303,22 +295,8 @@ export default function MarkdownViewer({
           return
         }
       }
-
-      // Draw.io diagram click
-      const diagram = e.target.closest('.drawio-embed')
-      if (diagram) {
-        if (onDiagramClick) {
-          const id = parseInt(diagram.dataset.diagramId)
-          if (id) onDiagramClick(id)
-        } else {
-          const svgEl = diagram.querySelector('.drawio-svg')
-          if (svgEl) {
-            setLightboxSvg(sanitizeDiagramSvg(svgEl.innerHTML))
-          }
-        }
-      }
     },
-    [navigate, onDiagramClick, onAnnotationClick, t],
+    [navigate, onAnnotationClick, t],
   )
 
   const handleKeyDown = useCallback(
@@ -344,49 +322,6 @@ export default function MarkdownViewer({
     })
   }, [])
 
-  // Hoisted so transcluded subtrees can be diagram-loaded after their HTML is
-  // injected — without this, [[wiki]]-embedded pages would render with stuck
-  // "Loading Draw.io..." placeholders.
-  //
-  // In publicMode we don't have access to /api/diagrams/* — the caller passes
-  // already-resolved SVGs via the `diagrams` prop (keyed by diagram id).
-  const renderDiagramsIn = useCallback(async (root) => {
-    if (!root) return
-    const blocks = root.querySelectorAll('[data-diagram-id]:not([data-diagram-rendered])')
-    if (blocks.length === 0) return
-    if (publicMode) {
-      blocks.forEach((el) => {
-        el.setAttribute('data-diagram-rendered', '1')
-        const id = el.dataset.diagramId
-        const svg = diagrams[id]
-        if (svg) {
-          const safeSvg = sanitizeDiagramSvg(svg)
-          el.innerHTML = `<div class="drawio-svg">${safeSvg}</div>`
-          el.classList.add('drawio-clickable')
-        } else {
-          el.innerHTML = `<div class="drawio-placeholder">Diagram #${id} unavailable</div>`
-        }
-      })
-      return
-    }
-    blocks.forEach(async (el) => {
-      el.setAttribute('data-diagram-rendered', '1')
-      const id = el.dataset.diagramId
-      try {
-        const res = await api.get(`/diagrams/${id}`)
-        if (res.data.svg_cache) {
-          const safeSvg = sanitizeDiagramSvg(res.data.svg_cache)
-          el.innerHTML = `<div class="drawio-svg">${safeSvg}</div>`
-          el.classList.add('drawio-clickable')
-        } else {
-          el.innerHTML = `<div class="drawio-placeholder">${escapeHtml(t('pageView.diagramNoPreview', { id }))}</div>`
-        }
-      } catch {
-        el.innerHTML = `<div class="drawio-placeholder drawio-error">Diagram #${id} not found</div>`
-      }
-    })
-  }, [publicMode, diagrams, t])
-
   // Load transclusions (disabled in publicMode: we never fetch private page
   // content anonymously; show a placeholder instead — see Q2 in to-do.md).
   // The loader (lib/transclusion.js) recurses into each embedded page; this
@@ -408,12 +343,9 @@ export default function MarkdownViewer({
           if (claimed.length > 0) setMindmaps((prev) => [...prev, ...claimed])
         }
       },
-      afterChildren: async (el) => {
-        await renderMermaidIn(el)
-        await renderDiagramsIn(el)
-      },
+      afterChildren: renderMermaidIn,
     })
-  }, [html, publicMode, renderMermaidIn, renderDiagramsIn])
+  }, [html, publicMode, renderMermaidIn])
 
   // Top-level Mermaid pass — transcluded subtrees get their own
   // renderMermaidIn call from the loadTransclusions callbacks.
@@ -433,12 +365,6 @@ export default function MarkdownViewer({
     root.querySelectorAll('[data-mermaid-rendered]').forEach((el) => el.removeAttribute('data-mermaid-rendered'))
     renderMermaidIn(root)
   }, [theme, renderMermaidIn])
-
-  // Top-level Draw.io pass — transcluded subtrees are handled by the
-  // loadTransclusions callbacks.
-  useEffect(() => {
-    renderDiagramsIn(containerRef.current)
-  }, [html, renderDiagramsIn])
 
   // Inline comment marks. Placed last so the code-block and diagram passes
   // above have already reshaped the DOM the quotes are searched in.
@@ -521,15 +447,6 @@ export default function MarkdownViewer({
       </div>
       {mindmaps.map((m) =>
         createPortal(<MindmapView content={m.content} layout={m.layout} />, m.el, m.key),
-      )}
-      {lightboxSvg && (
-        <div className="drawio-lightbox-overlay" onClick={() => setLightboxSvg(null)}>
-          <div
-            className="drawio-lightbox-content"
-            dangerouslySetInnerHTML={{ __html: lightboxSvg }}
-            onClick={(e) => e.stopPropagation()}
-          />
-        </div>
       )}
       {lightboxImg && (
         <div

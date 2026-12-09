@@ -104,7 +104,7 @@ graph LR
     A --> F[구독자에게 알림]
 ```
 
-콜아웃, 포스트잇, 코드, 수식, Mermaid, Draw.io: [[rich-content|리치 콘텐츠]]. 다이어그램 종류와 레이아웃: [[mermaid|Mermaid 다이어그램]]
+콜아웃, 포스트잇, 코드, 수식, Mermaid: [[rich-content|리치 콘텐츠]]. 다이어그램 종류와 레이아웃: [[mermaid|Mermaid 다이어그램]]
 
 ## 마인드맵
 

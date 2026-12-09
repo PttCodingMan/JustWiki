@@ -104,7 +104,7 @@ graph LR
     A --> F[Notify watchers]
 ```
 
-Callouts, sticky notes, code, math, Mermaid and Draw.io: [[rich-content|Rich Content]]; diagram types and layouts: [[mermaid|Mermaid Diagrams]]
+Callouts, sticky notes, code, math and Mermaid: [[rich-content|Rich Content]]; diagram types and layouts: [[mermaid|Mermaid Diagrams]]
 
 ## Mindmaps
 

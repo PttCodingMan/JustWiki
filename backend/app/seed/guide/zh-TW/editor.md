@@ -23,7 +23,6 @@ JustWiki 的編輯器是所見即所得（WYSIWYG）的 Milkdown，打字時看�
 | `/mermaid` | Mermaid 圖表 |
 | `/mindmap` | 心智圖區塊 |
 | `/math` | KaTeX 數學區塊 |
-| `/drawio` | Draw.io 圖表 |
 | `/media` | 從媒體庫挑選已上傳的檔案 |
 
 每種區塊的寫法與效果請看 [[rich-content|豐富內容]]。

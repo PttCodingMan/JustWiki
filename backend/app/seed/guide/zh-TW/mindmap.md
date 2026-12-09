@@ -53,7 +53,6 @@
 ### Callout 提示框
 ### Mermaid 圖表
 ### KaTeX 數學公式
-### Draw.io 整合
 ### Transclusion 嵌入
 
 ## 組織與檢視

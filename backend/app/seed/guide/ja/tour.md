@@ -104,7 +104,7 @@ graph LR
     A --> F[購読者に通知]
 ```
 
-コールアウト、付箋、コード、数式、Mermaid、Draw.io：[[rich-content|リッチコンテンツ]]。図の種類とレイアウト：[[mermaid|Mermaid 図]]
+コールアウト、付箋、コード、数式、Mermaid：[[rich-content|リッチコンテンツ]]。図の種類とレイアウト：[[mermaid|Mermaid 図]]
 
 ## マインドマップ
 

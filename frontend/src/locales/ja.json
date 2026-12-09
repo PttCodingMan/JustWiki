@@ -555,7 +555,9 @@
     "media": {
       "summary": "{{count}} ファイル · 合計 {{size}} · {{unused}} 未使用",
       "refresh": "更新",
+      "showUnusedOnly": "未使用のみ表示",
       "empty": "アップロードされたメディアはまだありません。",
+      "emptyFiltered": "現在のフィルターに該当するメディアはありません。",
       "failedLoad": "メディアの読み込みに失敗しました",
       "col": {
         "preview": "プレビュー",
@@ -579,38 +581,6 @@
       "confirmDelete": "「{{name}}」を削除しますか？取り消せません。",
       "referencedBy": "参照中のページ:",
       "fileFallback": "ファイル"
-    },
-    "diagrams": {
-      "summary": "{{count}} 個の図 · {{unused}} 未使用",
-      "showUnusedOnly": "未使用のみ表示",
-      "refresh": "更新",
-      "empty": "図はまだありません。",
-      "emptyFiltered": "現在のフィルターに該当する図はありません。",
-      "failedLoad": "図の読み込みに失敗しました",
-      "col": {
-        "preview": "プレビュー",
-        "name": "名前",
-        "usedBy": "使用ページ",
-        "created": "作成",
-        "actions": "操作"
-      },
-      "noPreview": "プレビューなし",
-      "idLabel": "id #{{id}}",
-      "pages_one": "{{count}} ページ",
-      "pages_other": "{{count}} ページ",
-      "unused": "未使用",
-      "copy": "コピー",
-      "copied": "コピーしました！",
-      "copyTitle": "::drawio[id] ディレクティブをコピー",
-      "copyFailed": "コピーに失敗しました。ディレクティブ:\n{{snippet}}",
-      "delete": "削除",
-      "deleteTip": "図を削除",
-      "deleteRefsTip": "削除できません — 図がページから参照されています（ゴミ箱内含む）",
-      "deleteFailed": "図の削除に失敗しました",
-      "confirmDelete": "「{{name}}」を削除しますか？取り消せません。",
-      "inTrash": "（ゴミ箱内）",
-      "inTrashTitle": "このページは現在ゴミ箱にあります",
-      "referencedBy": "参照中のページ:"
     },
     "templates": {
       "title": "テンプレート",
@@ -637,9 +607,7 @@
       "saveFailed": "テンプレートの更新に失敗しました"
     },
     "library": {
-      "title": "ライブラリ",
-      "tabMedia": "画像とファイル",
-      "tabDiagrams": "図"
+      "title": "ライブラリ"
     }
   },
   "mention": {
@@ -680,7 +648,6 @@
       "mermaid": { "label": "Mermaid 図", "desc": "mermaid チャートを挿入" },
       "mindmap": { "label": "マインドマップ", "desc": "見出しや箇条書きから描くマインドマップを挿入" },
       "math": { "label": "数式", "desc": "KaTeX 数式ブロック" },
-      "drawio": { "label": "Draw.io 図", "desc": "Draw.io 埋め込み" },
       "media": { "label": "メディアライブラリ", "desc": "アップロード済みのファイルから選択" }
     }
   },
@@ -719,25 +686,15 @@
   "mediaPicker": {
     "title": "ライブラリから挿入",
     "close": "閉じる",
-    "tabMedia": "画像とファイル",
-    "tabDiagrams": "図",
     "searchMedia": "ファイル名で検索…",
-    "searchDiagram": "図の名前で検索…",
     "uploading": "アップロード中…",
     "uploadNew": "新規アップロード",
     "uploadFailed": "アップロードに失敗しました",
     "failedLoadMedia": "メディアライブラリの読み込みに失敗しました",
-    "failedLoadDiagrams": "図の読み込みに失敗しました",
     "noMedia": "アップロードされたメディアはまだありません。",
-    "noDiagrams": "図はまだありません。スラッシュコマンド「Draw.io Diagram」から作成してください。",
     "noMatches": "一致する項目はありません。",
-    "noPreview": "プレビューなし",
-    "usedByPages_one": "{{count}} ページで使用中",
-    "usedByPages_other": "{{count}} ページで使用中",
-    "unused": "未使用",
     "fileFallback": "ファイル",
-    "insertMedia": "{{name}} を挿入",
-    "insertDiagram": "::drawio[{{id}}] を挿入"
+    "insertMedia": "{{name}} を挿入"
   },
   "codeBlock": {
     "copy": "コードをコピー",
@@ -793,13 +750,6 @@
       "restore": "下書きを復元",
       "discard": "下書きを破棄"
     },
-    "diagramsLabel": "このページの図（クリックで編集）",
-    "diagramLoading": "図 #{{id}} を読み込み中…",
-    "diagramNoPreview": "図 #{{id}} にはまだプレビューがありません。クリックして Draw.io で開き、保存してください。",
-    "diagramOverlay": "クリックして Draw.io で編集",
-    "preview": "プレビュー",
-    "showPreview": "プレビューを表示",
-    "hidePreview": "プレビューを隠す",
     "cancel": "キャンセル",
     "save": "保存",
     "saving": "保存中…",
@@ -819,7 +769,6 @@
     }
   },
   "pageView": {
-    "diagramNoPreview": "図 #{{id}} にはまだプレビューがありません。ページエディターで開いて保存すると作成されます。",
     "edit": "編集",
     "editTitle": "編集 (Ctrl+E)",
     "moreActions": "その他の操作",

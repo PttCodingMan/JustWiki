@@ -23,7 +23,6 @@ Type `/` in the editor to open the insert menu. Keep typing to filter, use â†‘ â
 | `/mermaid` | Mermaid diagram |
 | `/mindmap` | Mindmap block |
 | `/math` | KaTeX math block |
-| `/drawio` | Draw.io diagram |
 | `/media` | A file picked from the media library |
 
 See [[rich-content|Rich Content]] for what each block looks like.

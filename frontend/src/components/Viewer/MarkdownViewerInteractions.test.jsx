@@ -3,7 +3,6 @@ import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import i18n from '../../i18n'
 import MarkdownViewer from './MarkdownViewer'
-import api from '../../api/client'
 import { highlightCodeElement } from '../../lib/codeHighlight'
 import { ensureMermaid } from '../../lib/mermaidBootstrap'
 
@@ -262,55 +261,6 @@ describe('MarkdownViewer interactions', () => {
     })
   })
 
-  describe('draw.io diagrams', () => {
-    it('loads the cached SVG and opens it in a lightbox on click', async () => {
-      api.get.mockResolvedValue({ data: { svg_cache: '<svg><rect width="1"/><script>bad()</script></svg>' } })
-      const { container } = renderViewer({ content: '::drawio[5]' })
-      await waitFor(() => expect(container.querySelector('.drawio-svg svg')).not.toBeNull())
-      expect(api.get).toHaveBeenCalledWith('/diagrams/5')
-      const block = container.querySelector('[data-diagram-id="5"]')
-      expect(block).toHaveClass('drawio-clickable')
-      expect(block.querySelector('script')).toBeNull()
-
-      fireEvent.click(block.querySelector('rect'))
-      const overlay = document.querySelector('.drawio-lightbox-overlay')
-      expect(overlay.querySelector('svg rect')).not.toBeNull()
-      fireEvent.click(overlay.querySelector('.drawio-lightbox-content'))
-      expect(document.querySelector('.drawio-lightbox-overlay')).not.toBeNull()
-      fireEvent.click(overlay)
-      expect(document.querySelector('.drawio-lightbox-overlay')).toBeNull()
-
-      fireEvent.click(block.querySelector('rect'))
-      fireEvent.keyDown(document, { key: 'Escape' })
-      expect(document.querySelector('.drawio-lightbox-overlay')).toBeNull()
-    })
-
-    it('hands the diagram id to onDiagramClick when provided', async () => {
-      api.get.mockResolvedValue({ data: { svg_cache: '<svg><rect/></svg>' } })
-      const onDiagramClick = vi.fn()
-      const { container } = renderViewer({ content: '::drawio[8]', onDiagramClick })
-      await waitFor(() => expect(container.querySelector('.drawio-svg')).not.toBeNull())
-      fireEvent.click(container.querySelector('[data-diagram-id="8"]'))
-      expect(onDiagramClick).toHaveBeenCalledWith(8)
-      expect(document.querySelector('.drawio-lightbox-overlay')).toBeNull()
-    })
-
-    it('does nothing when a diagram without a preview is clicked', async () => {
-      api.get.mockResolvedValue({ data: { svg_cache: null } })
-      const { container } = renderViewer({ content: '::drawio[6]' })
-      await waitFor(() => expect(container).toHaveTextContent('Diagram #6 has no preview yet. Open it from the page editor and save it to create one.'))
-      fireEvent.click(container.querySelector('[data-diagram-id="6"]'))
-      expect(document.querySelector('.drawio-lightbox-overlay')).toBeNull()
-    })
-
-    it('shows a not-found placeholder when the diagram fails to load', async () => {
-      api.get.mockRejectedValue(new Error('404'))
-      const { container } = renderViewer({ content: '::drawio[7]' })
-      await waitFor(() => expect(container).toHaveTextContent('Diagram #7 not found'))
-      expect(container.querySelector('.drawio-error')).not.toBeNull()
-    })
-  })
-
   describe('mermaid', () => {
     it('renders the diagram SVG', async () => {
       const { container } = renderViewer({ content: '```mermaid\ngraph TD; A-->B\n```' })
@@ -337,18 +287,18 @@ describe('MarkdownViewer interactions', () => {
   })
 
   it('keeps imperatively rendered content across unrelated re-renders', async () => {
-    api.get.mockResolvedValue({ data: { svg_cache: '<svg><rect/></svg>' } })
     const ui = (extra) => (
       <MemoryRouter>
-        <MarkdownViewer content="::drawio[1]" />
+        <MarkdownViewer content={'```mermaid\ngraph TD; A-->B\n```'} />
         <span>{extra}</span>
       </MemoryRouter>
     )
     const { container, rerender } = render(ui('a'))
-    await waitFor(() => expect(container.querySelector('.drawio-svg')).not.toBeNull())
+    await waitFor(() => expect(container.querySelector('[data-mermaid] svg')).not.toBeNull())
+    mermaidRender.mockClear()
     rerender(ui('b'))
-    expect(container.querySelector('.drawio-svg')).not.toBeNull()
-    expect(api.get).toHaveBeenCalledTimes(1)
+    expect(container.querySelector('[data-mermaid] svg')).not.toBeNull()
+    expect(mermaidRender).not.toHaveBeenCalled()
   })
 
   it('renders empty content without crashing', () => {

@@ -564,7 +564,9 @@
     "media": {
       "summary": "{{count}} files · {{size}} total · {{unused}} unused",
       "refresh": "Refresh",
+      "showUnusedOnly": "Show unused only",
       "empty": "No uploaded media yet.",
+      "emptyFiltered": "No media match the current filter.",
       "failedLoad": "Failed to load media",
       "col": {
         "preview": "Preview",
@@ -588,38 +590,6 @@
       "confirmDelete": "Delete \"{{name}}\"? This cannot be undone.",
       "referencedBy": "Referenced by:",
       "fileFallback": "file"
-    },
-    "diagrams": {
-      "summary": "{{count}} diagrams · {{unused}} unused",
-      "showUnusedOnly": "Show unused only",
-      "refresh": "Refresh",
-      "empty": "No diagrams yet.",
-      "emptyFiltered": "No diagrams match the current filter.",
-      "failedLoad": "Failed to load diagrams",
-      "col": {
-        "preview": "Preview",
-        "name": "Name",
-        "usedBy": "Used by",
-        "created": "Created",
-        "actions": "Actions"
-      },
-      "noPreview": "no preview",
-      "idLabel": "id #{{id}}",
-      "pages_one": "{{count}} page",
-      "pages_other": "{{count}} pages",
-      "unused": "unused",
-      "copy": "Copy",
-      "copied": "Copied!",
-      "copyTitle": "Copy ::drawio[id] directive",
-      "copyFailed": "Copy failed. Directive:\n{{snippet}}",
-      "delete": "Delete",
-      "deleteTip": "Delete diagram",
-      "deleteRefsTip": "Cannot delete — diagram is referenced by a page (live or in trash)",
-      "deleteFailed": "Failed to delete diagram",
-      "confirmDelete": "Delete \"{{name}}\"? This cannot be undone.",
-      "inTrash": " (in trash)",
-      "inTrashTitle": "This page is currently in the trash",
-      "referencedBy": "Referenced by:"
     },
     "templates": {
       "title": "Templates",
@@ -646,9 +616,7 @@
       "saveFailed": "Failed to update template"
     },
     "library": {
-      "title": "Library",
-      "tabMedia": "Images & Files",
-      "tabDiagrams": "Diagrams"
+      "title": "Library"
     }
   },
   "mention": {
@@ -689,7 +657,6 @@
       "mermaid": { "label": "Mermaid Diagram", "desc": "Insert mermaid chart" },
       "mindmap": { "label": "Mindmap", "desc": "Insert a mindmap drawn from headings or bullets" },
       "math": { "label": "Math Formula", "desc": "KaTeX math block" },
-      "drawio": { "label": "Draw.io Diagram", "desc": "Insert Draw.io embed" },
       "media": { "label": "Media Library", "desc": "Pick from uploaded files" }
     }
   },
@@ -728,25 +695,15 @@
   "mediaPicker": {
     "title": "Insert from Library",
     "close": "Close",
-    "tabMedia": "Images & Files",
-    "tabDiagrams": "Diagrams",
     "searchMedia": "Search by filename...",
-    "searchDiagram": "Search by diagram name...",
     "uploading": "Uploading...",
     "uploadNew": "Upload new",
     "uploadFailed": "Upload failed",
     "failedLoadMedia": "Failed to load media library",
-    "failedLoadDiagrams": "Failed to load diagrams",
     "noMedia": "No uploaded media yet.",
-    "noDiagrams": "No diagrams yet. Use the slash command \"Draw.io Diagram\" to create one.",
     "noMatches": "No matches.",
-    "noPreview": "no preview",
-    "usedByPages_one": "used by {{count}} page",
-    "usedByPages_other": "used by {{count}} pages",
-    "unused": "unused",
     "fileFallback": "file",
-    "insertMedia": "Insert {{name}}",
-    "insertDiagram": "Insert ::drawio[{{id}}]"
+    "insertMedia": "Insert {{name}}"
   },
   "codeBlock": {
     "copy": "Copy code",
@@ -802,13 +759,6 @@
       "restore": "Restore draft",
       "discard": "Discard draft"
     },
-    "diagramsLabel": "Diagrams in this page (click to edit)",
-    "diagramLoading": "Loading diagram #{{id}}...",
-    "diagramNoPreview": "Diagram #{{id}} has no preview yet. Click to open it in Draw.io and save.",
-    "diagramOverlay": "Click to edit in Draw.io",
-    "preview": "Preview",
-    "showPreview": "Show preview",
-    "hidePreview": "Hide preview",
     "cancel": "Cancel",
     "save": "Save",
     "saving": "Saving...",
@@ -828,7 +778,6 @@
     }
   },
   "pageView": {
-    "diagramNoPreview": "Diagram #{{id}} has no preview yet. Open it from the page editor and save it to create one.",
     "edit": "Edit",
     "editTitle": "Edit (Ctrl+E)",
     "moreActions": "More actions",

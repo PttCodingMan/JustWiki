@@ -555,7 +555,9 @@
     "media": {
       "summary": "파일 {{count}}개 · 합계 {{size}} · 미사용 {{unused}}",
       "refresh": "새로고침",
+      "showUnusedOnly": "미사용만 표시",
       "empty": "업로드된 미디어가 아직 없습니다.",
+      "emptyFiltered": "현재 필터에 해당하는 미디어가 없습니다.",
       "failedLoad": "미디어를 불러오지 못했습니다",
       "col": {
         "preview": "미리보기",
@@ -579,38 +581,6 @@
       "confirmDelete": "\"{{name}}\"을(를) 삭제할까요? 되돌릴 수 없습니다.",
       "referencedBy": "참조 페이지:",
       "fileFallback": "파일"
-    },
-    "diagrams": {
-      "summary": "다이어그램 {{count}}개 · 미사용 {{unused}}",
-      "showUnusedOnly": "미사용만 표시",
-      "refresh": "새로고침",
-      "empty": "아직 다이어그램이 없습니다.",
-      "emptyFiltered": "현재 필터에 해당하는 다이어그램이 없습니다.",
-      "failedLoad": "다이어그램을 불러오지 못했습니다",
-      "col": {
-        "preview": "미리보기",
-        "name": "이름",
-        "usedBy": "사용 페이지",
-        "created": "생성",
-        "actions": "작업"
-      },
-      "noPreview": "미리보기 없음",
-      "idLabel": "id #{{id}}",
-      "pages_one": "페이지 {{count}}개",
-      "pages_other": "페이지 {{count}}개",
-      "unused": "미사용",
-      "copy": "복사",
-      "copied": "복사됨!",
-      "copyTitle": "::drawio[id] 지시문 복사",
-      "copyFailed": "복사 실패. 지시문:\n{{snippet}}",
-      "delete": "삭제",
-      "deleteTip": "다이어그램 삭제",
-      "deleteRefsTip": "삭제할 수 없습니다 — 다이어그램이 페이지(휴지통 포함)에서 참조되고 있습니다",
-      "deleteFailed": "다이어그램 삭제에 실패했습니다",
-      "confirmDelete": "\"{{name}}\"을(를) 삭제할까요? 되돌릴 수 없습니다.",
-      "inTrash": " (휴지통)",
-      "inTrashTitle": "이 페이지는 현재 휴지통에 있습니다",
-      "referencedBy": "참조 페이지:"
     },
     "templates": {
       "title": "템플릿",
@@ -637,9 +607,7 @@
       "saveFailed": "템플릿 업데이트에 실패했습니다"
     },
     "library": {
-      "title": "라이브러리",
-      "tabMedia": "이미지 및 파일",
-      "tabDiagrams": "다이어그램"
+      "title": "라이브러리"
     }
   },
   "mention": {
@@ -680,7 +648,6 @@
       "mermaid": { "label": "Mermaid 다이어그램", "desc": "mermaid 차트 삽입" },
       "mindmap": { "label": "마인드맵", "desc": "제목이나 목록으로 그리는 마인드맵 삽입" },
       "math": { "label": "수식", "desc": "KaTeX 수식 블록" },
-      "drawio": { "label": "Draw.io 다이어그램", "desc": "Draw.io 임베드" },
       "media": { "label": "미디어 라이브러리", "desc": "업로드된 파일에서 선택" }
     }
   },
@@ -719,25 +686,15 @@
   "mediaPicker": {
     "title": "라이브러리에서 삽입",
     "close": "닫기",
-    "tabMedia": "이미지 및 파일",
-    "tabDiagrams": "다이어그램",
     "searchMedia": "파일명으로 검색…",
-    "searchDiagram": "다이어그램 이름으로 검색…",
     "uploading": "업로드 중…",
     "uploadNew": "새로 업로드",
     "uploadFailed": "업로드에 실패했습니다",
     "failedLoadMedia": "미디어 라이브러리를 불러오지 못했습니다",
-    "failedLoadDiagrams": "다이어그램을 불러오지 못했습니다",
     "noMedia": "업로드된 미디어가 아직 없습니다.",
-    "noDiagrams": "다이어그램이 없습니다. 슬래시 명령어 \"Draw.io Diagram\"으로 만들 수 있습니다.",
     "noMatches": "일치하는 항목이 없습니다.",
-    "noPreview": "미리보기 없음",
-    "usedByPages_one": "페이지 {{count}}개에서 사용 중",
-    "usedByPages_other": "페이지 {{count}}개에서 사용 중",
-    "unused": "사용되지 않음",
     "fileFallback": "파일",
-    "insertMedia": "{{name}} 삽입",
-    "insertDiagram": "::drawio[{{id}}] 삽입"
+    "insertMedia": "{{name}} 삽입"
   },
   "codeBlock": {
     "copy": "코드 복사",
@@ -793,13 +750,6 @@
       "restore": "초안 복원",
       "discard": "초안 삭제"
     },
-    "diagramsLabel": "이 페이지의 다이어그램 (클릭하여 편집)",
-    "diagramLoading": "다이어그램 #{{id}} 불러오는 중…",
-    "diagramNoPreview": "다이어그램 #{{id}}에는 아직 미리보기가 없습니다. 클릭해 Draw.io에서 열고 저장하세요.",
-    "diagramOverlay": "Draw.io에서 편집하려면 클릭",
-    "preview": "미리보기",
-    "showPreview": "미리보기 표시",
-    "hidePreview": "미리보기 숨기기",
     "cancel": "취소",
     "save": "저장",
     "saving": "저장 중…",
@@ -819,7 +769,6 @@
     }
   },
   "pageView": {
-    "diagramNoPreview": "다이어그램 #{{id}}에는 아직 미리보기가 없습니다. 페이지 편집기에서 열어 저장하면 만들어집니다.",
     "edit": "편집",
     "editTitle": "편집 (Ctrl+E)",
     "moreActions": "추가 작업",

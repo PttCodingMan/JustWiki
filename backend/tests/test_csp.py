@@ -12,7 +12,6 @@ DEFAULT_CSP = (
     "img-src 'self' data: blob: https: http:; "
     "media-src 'self' blob:; "
     "connect-src 'self'; "
-    "frame-src https://embed.diagrams.net; "
     "worker-src 'self' blob:; "
     "object-src 'none'; "
     "base-uri 'self'; "

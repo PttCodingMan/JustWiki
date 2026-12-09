@@ -82,7 +82,6 @@ GLOBAL_ENDPOINTS = [
     "/dashboard/stats",
     "/trash",
     "/templates",
-    "/diagrams",
     "/media",
 ]
 
@@ -128,7 +127,6 @@ async def _snapshot(out_dir: Path) -> None:
                                 JOIN tags t ON t.id = pt.tag_id WHERE pt.page_id = p.id), '[]') AS tags
                FROM pages p WHERE p.deleted_at IS NULL ORDER BY p.title"""
         )]
-        diagram_ids = [r["id"] for r in await db.execute_fetchall("SELECT id FROM diagrams")]
     await close_db()
 
     api_root = out_dir / "demo-api"
@@ -138,7 +136,6 @@ async def _snapshot(out_dir: Path) -> None:
     endpoints = list(GLOBAL_ENDPOINTS)
     for p in pages:
         endpoints += [f"/pages/{p['slug']}{suffix}" for suffix in PAGE_ENDPOINTS]
-    endpoints += [f"/diagrams/{i}" for i in diagram_ids]
 
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://demo") as client:
         for ep in endpoints:
