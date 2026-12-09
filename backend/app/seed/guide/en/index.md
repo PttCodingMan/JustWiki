@@ -60,15 +60,6 @@ Next coffee's on me. The press-twice kind.
 
 *— The one who sat here before you*
 
----
-
-Every team has someone like this, and sooner or later, a next someone.
-
-What pulls you through when you're stuck is often a few lines someone wrote here long ago.\
-What you write today will catch someone else, on a day you'll never see.
-
-**JustWiki**
-
 ## Where to next
 
 **Getting started**
