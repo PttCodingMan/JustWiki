@@ -6,8 +6,7 @@ import DOMPurify from 'dompurify'
 import 'katex/dist/katex.min.css'
 import { escapeHtml, renderMarkdown } from '../../lib/markdown'
 import { layoutSidenotes } from '../../lib/sidenotes'
-import { ensureMermaid } from '../../lib/mermaidBootstrap'
-import { liftClusterTitles } from '../../lib/mermaidClusterTitles'
+import { drawMermaid } from '../../lib/mermaidDraw'
 import { sanitizeDiagramSvg } from '../../lib/diagramSvg'
 import { highlightCodeElement } from '../../lib/codeHighlight'
 import useTheme from '../../store/useTheme'
@@ -388,20 +387,9 @@ export default function MarkdownViewer({
   const renderMermaidIn = useCallback(async (root) => {
     if (!root) return
     const blocks = root.querySelectorAll('[data-mermaid]:not([data-mermaid-rendered])')
-    if (blocks.length === 0) return
-    const mermaid = ensureMermaid()
-    const stamp = Date.now()
-    blocks.forEach(async (el, i) => {
+    blocks.forEach((el) => {
       el.setAttribute('data-mermaid-rendered', '1')
-      const code = decodeURIComponent(el.dataset.mermaid)
-      try {
-        const id = `mermaid-${stamp}-${Math.random().toString(36).slice(2, 8)}-${i}`
-        const { svg } = await mermaid.render(id, code)
-        el.innerHTML = svg
-        liftClusterTitles(el.querySelector('svg'))
-      } catch (err) {
-        el.innerHTML = `<pre class="mermaid-error">Mermaid error: ${escapeHtml(err.message || 'Unknown error')}</pre>`
-      }
+      drawMermaid(el, decodeURIComponent(el.dataset.mermaid))
     })
   }, [])
 

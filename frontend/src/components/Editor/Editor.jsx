@@ -37,6 +37,7 @@ import { blockHints } from './blockHints'
 import { taskCheckboxes } from './taskList'
 import { codeColors } from './codeColors'
 import { footnoteNotes } from './footnoteNotes'
+import { mermaidPreview } from './mermaidPreview'
 import MindmapView from '../MindmapView'
 
 const SLASH_ITEM_DEFS = [
@@ -981,6 +982,7 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
         .use(codeBlockWithMeta)
         .use(codeLanguage(codeLanguageLabelsRef.current))
         .use(codeColors)
+        .use(mermaidPreview)
         .use(imageLayout)
         .use(mindmapNodeViews.view)
         .use(mindmapKeys)

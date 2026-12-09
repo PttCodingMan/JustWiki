@@ -916,6 +916,10 @@ code, samp, pre,
 .milkdown .editor h5.has-caret::before { content: "#####"; }
 .milkdown .editor h6.has-caret::before { content: "######"; }
 
+/* Mermaid：平常和閱讀頁一樣只看到圖（Editor/mermaidPreview.js）；游標進到程式碼時才展開程式碼，圖留在下方當即時預覽 */
+.milkdown .editor pre[data-language="mermaid"]:not(.has-caret) { display: none; }
+.milkdown .editor .mermaid-block { cursor: pointer; }
+
 /* Language field (Editor/codeLanguage.js): sits where the viewer prints the
    language and looks like that label. A block with no language has no label
    on the page, so its field only shows, above the block, while the cursor is
