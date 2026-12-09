@@ -1842,10 +1842,13 @@ mark {
   z-index: 1;
   font-family: var(--font-mono);
   font-size: 0.75em;
-  font-weight: 500;
-  color: var(--code-muted);
+  font-weight: 400;
+  /* 語言標籤只是附註：平常淡到幾乎退進底色，滑到區塊上時才和複製按鈕一起浮現 */
+  color: color-mix(in oklab, var(--code-muted) 50%, var(--code-bg));
+  transition: color 0.2s;
   pointer-events: none;
 }
+.markdown-viewer .code-block[data-lang]:is(:hover, :focus-within)::before { color: var(--code-muted); }
 .markdown-viewer .code-copy {
   position: absolute;
   top: 0.55em;
