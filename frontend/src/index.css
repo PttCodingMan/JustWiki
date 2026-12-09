@@ -3631,13 +3631,14 @@ mark {
   border-bottom-color: color-mix(in oklab, var(--color-text) 45%, transparent);
 }
 
-/* The reading measure: about 34 characters a line, as in a bunkobon page */
-:is([data-theme="journal"], [data-theme="lamplight"]) .markdown-viewer { max-width: 40em; }
+/* The reading measure: about 35 characters a line, as in a bunkobon page */
+:is([data-theme="journal"], [data-theme="lamplight"]) .markdown-viewer { max-width: 36em; }
 
 /* Marginalia. lib/sidenotes.js nudges notes down so they never overlap each
    other or a code block or table that reaches into the margin. */
 @container reading (min-width: 48rem) {
-  :is([data-theme="journal"], [data-theme="lamplight"]) .markdown-viewer {
+  /* 只有頁面自己有側注時才留出頁邊（引用進來的頁面的註不算） */
+  :is([data-theme="journal"], [data-theme="lamplight"]) .markdown-viewer:has(> :not(.transclusion) .sidenote) {
     position: relative;
     max-width: calc(36em + var(--sidenote-gap) + var(--sidenote-width));
     padding-right: calc(var(--sidenote-gap) + var(--sidenote-width));
