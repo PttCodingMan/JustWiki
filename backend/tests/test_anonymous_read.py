@@ -472,7 +472,7 @@ async def test_flag_on_guest_can_read_media_on_open_page(
     assert res.status_code == 200, "guest must read media on open-default pages"
 
 
-# ── Page write/admin paths via diagrams / versions / move (review gaps) ──
+# ── Page write/admin paths via versions / move (review gaps) ──
 
 
 @pytest.mark.asyncio
@@ -481,13 +481,6 @@ async def test_flag_on_guest_blocked_on_misc_writes(anon_on, auth_client, client
         "title": "Misc target", "content_md": "x",
     })
     slug = created.json()["slug"]
-
-    # Diagram create: viewer-cap inside the router → 403; require_real_user
-    # would also work, but the existing endpoint uses get_current_user.
-    res = await client.post("/api/diagrams", json={
-        "name": "x", "xml_data": "<mxfile/>",
-    })
-    assert res.status_code in (401, 403)
 
     # Page move: viewer-cap → 403.
     res = await client.patch(f"/api/pages/{slug}/move", json={

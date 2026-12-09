@@ -40,8 +40,7 @@ Add, edit and delete the site-wide page templates. Four ship by default: Meeting
 ## Library
 
 - **Images & Files** — every upload with its size and the pages that use it; copy a Markdown snippet to reuse it elsewhere
-- **Diagrams** — every Draw.io diagram and where it's used
-- Files marked **unused** are safe to delete; files still referenced by a page can't be deleted
+- Tick **Show unused only** to list the files no page uses. Files marked **unused** are safe to delete; files still referenced by a page can't be deleted
 
 ## Webhooks
 
@@ -136,7 +135,6 @@ To restore from git: clone the repository and run `python3 restore.py` in it, wh
 
 - `<slug>.md`: one file per page, in the same format as the `jw` command-line client: title, parent and order in front matter, then the page's Markdown
 - `media/`: only the files those pages use
-- `diagrams/`: the draw.io diagrams those pages embed
 - `justwiki-sync.json`: the format version and which pages the target covers
 
 Pages with their own permissions are never pushed, and neither are the pages under them; the target lists them so you can see what was left out. Accounts, permissions, comments and history stay on this site.

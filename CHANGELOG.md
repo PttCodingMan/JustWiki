@@ -16,16 +16,22 @@ JustWiki follows [Semantic Versioning](https://semver.org/). See "Versioning" in
 - Dropping an image file onto the editor uploads it where it lands, as pasting one always did. While it uploads, a note in the text shows which file is on its way and you can keep typing; if the upload fails, the note says why and stays until you close it. Before, a failed paste left no trace on the page. The image's alt text is now the file's name instead of the word "image". A paste that carries text along with a picture of it, as a spreadsheet's does, goes in as text.
 - Code blocks show their language in the editor, in the corner where the page prints it. Click it to type another one, with the languages the page can highlight as suggestions, and press Enter.
 - An API token can be limited to one page and its subpages with **Limited to** in Profile → API Tokens (`root_slug` in `POST /api/auth/tokens`). It can only edit inside that subtree, through REST and MCP alike: it can't create top-level pages or move pages out, and it reads other pages as its owner can. A limited token never acts as an admin, even when its owner is one. Purging the root page from the trash revokes the token. This keeps an AI agent inside its own part of the wiki without setting permissions on every other top-level page.
+- Admin → Media has a **Show unused only** filter, which only the Diagrams tab had before.
 
 ### Changed
 
 - Questions that used the browser's own confirm box, such as leaving the editor with unsaved changes or deleting a user, now open JustWiki's dialog, and its buttons say what they do ("Discard and leave" / "Keep editing"). The browser box showed the site address as its title and labelled its buttons in the browser's language, so after pressing the editor's Cancel, its Cancel meant "stay". Closing the tab or reloading still gets the browser's own warning, which only the browser can show.
 - The 6-digit sign-in and setup code is typed into six boxes, sends itself once the sixth digit is in, and marks a wrong code before letting you type again. Autofill, pasting and recovery codes work as before; recovery codes are upper-cased and grouped as you type.
 - Writing at the end of a long page keeps some room under the cursor, so the `[[`, `@` and `/` menus no longer open below the bottom of the screen; those menus also open upward when there's no space below.
-- In the editor, Tab now goes title, text, Preview, Cancel, Save and then on to the rest of the page. It used to jump from the text straight to Save and loop back to the title, so Preview and Cancel could only be reached with Shift+Tab. The three buttons keep that order whether or not the preview is open.
+- In the editor, Tab now goes title, text, Cancel, Save and then on to the rest of the page. It used to jump from the text straight to Save and loop back to the title, so Cancel could only be reached with Shift+Tab.
 - The image and table toolbars stay inside the editor's column. They used to slide over the top bar's search box or the side rail when the image was tilted, wrapped to the right or scrolled partly out of view. Escape closes either toolbar and returns to the text.
 - On a phone-width screen, where images always show full width and upright, the image toolbar's wrap and tilt controls are switched off and a line says so. They used to look active and change nothing.
 - The `/` menu matches descriptions and aliases as well as names (`/表格`, `/grid`, `/blockquote`), says so when nothing matches instead of vanishing, and shows the code block's `</>` icon, which was blank.
+
+### Removed
+
+- The editor's Preview pane is gone. The editor already shows the page as it will look, so a second copy beside it only took up room.
+- Draw.io is removed. On upgrade, each existing diagram becomes an SVG image in the page that used it, in that page's history, and in templates and drafts, and the image is listed under Admin → Media. A diagram no page uses shows there as unused. A diagram that was saved without a preview becomes a placeholder image. The draw.io source (XML) is not kept, so export any diagram you still want to edit before upgrading. `/api/diagrams` no longer exists, and sync targets no longer write a `diagrams/` folder.
 
 ### Fixed
 

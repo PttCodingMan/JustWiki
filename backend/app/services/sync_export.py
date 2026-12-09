@@ -1,4 +1,4 @@
-"""同步目標匯出的內容：範圍內的頁面寫成 jw 的頁面檔，加上它們引用的 media 與 diagram。
+"""同步目標匯出的內容：範圍內的頁面寫成 jw 的頁面檔，加上它們引用的 media。
 
 格式見 docs/sync-format.md 的「Exported repositories」。頁面檔格式只有一份，在
 justwiki_cli.page_file，jw 和鏡像站讀的是同一種檔案。
@@ -10,7 +10,6 @@ from pathlib import Path
 from justwiki_cli.page_file import PageFile, render
 
 from app.config import settings
-from app.services.diagram_ref import DRAWIO_ID_RE, extract_diagram_ids
 
 FORMAT = 1
 MANIFEST = "justwiki-sync.json"
@@ -32,7 +31,6 @@ class Selection:
 class ExportData:
     manifest: str
     pages: dict[str, str]
-    diagrams: dict[str, str]
     media: list[str]
 
 
@@ -96,21 +94,6 @@ async def collect(db, kind: str, slug: str | None) -> ExportData:
     )
     slug_of = {p["id"]: p["slug"] for p in pages}
 
-    diagram_ids = set()
-    for page in pages:
-        diagram_ids |= extract_diagram_ids(page["content_md"])
-    diagrams = await db.execute_fetchall(
-        "SELECT id, sync_key, xml_data FROM diagrams WHERE id IN (SELECT value FROM json_each(?))",
-        (json.dumps(sorted(diagram_ids)),),
-    )
-    diagrams = [d for d in diagrams if d["sync_key"]]
-    key_of = {d["id"]: d["sync_key"] for d in diagrams}
-
-    def rewrite_diagrams(content: str) -> str:
-        return DRAWIO_ID_RE.sub(
-            lambda m: f"::drawio[{key_of[int(m[1])]}]" if int(m[1]) in key_of else m[0], content
-        )
-
     media = await db.execute_fetchall(
         "SELECT DISTINCT m.filename FROM media_references r JOIN media m ON m.id = r.media_id "
         "WHERE r.page_id IN (SELECT value FROM json_each(?))",
@@ -124,23 +107,21 @@ async def collect(db, kind: str, slug: str | None) -> ExportData:
                 title=p["title"],
                 # 父頁不在匯出範圍內就不寫，鏡像站上它是頂層頁
                 parent=slug_of.get(p["parent_id"]),
-                content=rewrite_diagrams(p["content_md"]),
+                content=p["content_md"],
                 order=p["sort_order"],
                 public=bool(p["is_public"]),
             ))
             for p in pages
         },
-        diagrams={d["sync_key"]: d["xml_data"] for d in diagrams},
         media=sorted(m["filename"] for m in media),
     )
 
 
 def stage(data: ExportData, folder: Path) -> list[tuple[str, Path]]:
     """把內容寫進 `folder`，回傳每個檔案的 (repo 裡的路徑, 磁碟上的檔案)；media 直接用原檔。"""
-    (folder / "diagrams").mkdir(parents=True)
+    folder.mkdir(parents=True)
     files = {MANIFEST: data.manifest, ".gitattributes": GITATTRIBUTES}
     files.update({f"{slug}.md": text for slug, text in data.pages.items()})
-    files.update({f"diagrams/{key}.drawio": xml for key, xml in data.diagrams.items()})
     entries = []
     for repo_path, text in files.items():
         path = folder / repo_path

@@ -104,7 +104,7 @@ graph LR
     A --> F[通知訂閱的人]
 ```
 
-提示框、便利貼、程式碼、數學式、Mermaid 與 Draw.io：[[rich-content|豐富內容]]；圖表類型與版面配置：[[mermaid|Mermaid 圖表]]
+提示框、便利貼、程式碼、數學式與 Mermaid：[[rich-content|豐富內容]]；圖表類型與版面配置：[[mermaid|Mermaid 圖表]]
 
 ## 心智圖
 

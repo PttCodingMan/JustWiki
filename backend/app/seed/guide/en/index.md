@@ -71,7 +71,7 @@ Next coffee's on me. The press-twice kind.
 
 - [[quick-start|Quick Start]]: your first page, the UI, shortcuts
 - [[editor|The Editor]]: WYSIWYG, slash commands, images, drafts
-- [[rich-content|Rich Content]]: callouts, sticky notes, Mermaid, KaTeX, Draw.io, code
+- [[rich-content|Rich Content]]: callouts, sticky notes, Mermaid, KaTeX, code
 - [[typesetting|Typesetting & Sidenotes]]: how text is set in the notebook themes, footnotes in the margin
 - [[mermaid|Mermaid Diagrams]]: flowcharts, sequence, class, ER, Gantt and more, plus layouts
 - [[mindmap|Mindmaps]]: mindmaps, org charts, timelines, fishbones and more

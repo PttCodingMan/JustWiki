@@ -23,7 +23,6 @@ JustWiki의 편집기는 WYSIWYG 편집기인 Milkdown입니다. 입력한 모�
 | `/mermaid` | Mermaid 다이어그램 |
 | `/mindmap` | 마인드맵 블록 |
 | `/math` | KaTeX 수식 블록 |
-| `/drawio` | Draw.io 다이어그램 |
 | `/media` | 미디어 라이브러리에서 고른 파일 |
 
 각 블록이 어떻게 보이는지는 [[rich-content|리치 콘텐츠]]에서 확인하세요.

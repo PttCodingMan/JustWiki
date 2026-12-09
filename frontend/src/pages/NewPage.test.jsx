@@ -19,7 +19,6 @@ const editor = {
   insertMindmap: vi.fn(),
   focus: vi.fn(),
 }
-const drawio = { props: null }
 const picker = { props: null }
 
 vi.mock('../store/usePages', () => ({ default: (sel) => (sel ? sel(pagesStore) : pagesStore) }))
@@ -49,17 +48,6 @@ vi.mock('../components/Editor/MediaPickerModal', async () => {
         picker.props = props
       })
       return props.open ? <div data-testid="media-picker" /> : null
-    },
-  }
-})
-vi.mock('../components/DrawioModal', async () => {
-  const { useEffect } = await import('react')
-  return {
-    default: function MockDrawio(props) {
-      useEffect(() => {
-        drawio.props = props
-      })
-      return props.open ? <div data-testid="drawio" /> : null
     },
   }
 })
@@ -316,36 +304,6 @@ describe('NewPage parent page', () => {
 })
 
 describe('NewPage embeds', () => {
-  it('saves a new draw.io diagram and inserts its directive', async () => {
-    api.post.mockResolvedValue({ data: { id: 42 } })
-    api.put.mockResolvedValue({ data: {} })
-    await startBlank()
-    act(() => editor.props.onDrawioOpen())
-    expect(await screen.findByTestId('drawio')).toBeInTheDocument()
-
-    await act(() => drawio.props.onSave({ xml: '<x/>', svg: '<svg/>' }))
-    expect(api.post).toHaveBeenCalledWith('/diagrams', expect.objectContaining({ xml_data: '<x/>' }))
-    expect(api.put).toHaveBeenCalledWith('/diagrams/42', { svg_cache: '<svg/>' })
-    expect(editor.insertText).toHaveBeenCalledWith('\n::drawio[42]\n')
-    await waitFor(() => expect(screen.queryByTestId('drawio')).not.toBeInTheDocument())
-  })
-
-  it('closes the diagram editor even when saving fails', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {})
-    api.post.mockRejectedValue(new Error('boom'))
-    await startBlank()
-    act(() => editor.props.onDrawioOpen())
-    await screen.findByTestId('drawio')
-    await act(() => drawio.props.onSave({ xml: '', svg: '' }))
-    expect(editor.insertText).not.toHaveBeenCalled()
-    await waitFor(() => expect(screen.queryByTestId('drawio')).not.toBeInTheDocument())
-
-    act(() => editor.props.onDrawioOpen())
-    await screen.findByTestId('drawio')
-    act(() => drawio.props.onClose())
-    await waitFor(() => expect(screen.queryByTestId('drawio')).not.toBeInTheDocument())
-  })
-
   it('inserts a mindmap block written in the mindmap dialog', async () => {
     await startBlank()
     act(() => editor.props.onMindmapOpen())

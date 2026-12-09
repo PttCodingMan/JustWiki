@@ -15,7 +15,6 @@
  *   - KaTeX:            inline `$...$` and block `$$...$$`
  *   - Mermaid:          ```mermaid code fences
  *   - Mindmap:          ```mindmap [lr|rl|both|tree|org|brace|timeline|fishbone|radial] code fences
- *   - Draw.io embed:    ::drawio[id]
  *   - GFM task lists:   - [ ] / - [x]
  *   - Image layout:     ![alt](src){.wrap-left width=40% rotate=90 tilt=-3}
  *   - Footnotes:        [^label] + [^label]: text; each note is also set
@@ -261,23 +260,6 @@ function brRule(state, silent) {
   return true
 }
 
-// ── Inline rule: ::drawio[id]
-function drawioRule(state, silent) {
-  const src = state.src
-  const start = state.pos
-  if (src.charCodeAt(start) !== 0x3a /* : */ || src.charCodeAt(start + 1) !== 0x3a) return false
-  // Accept both ::drawio[123] and Milkdown-escaped ::drawio\[123\]
-  const remainder = src.slice(start + 2)
-  const m = remainder.match(/^drawio\\?\[(\d+)\\?\]/)
-  if (!m) return false
-  if (!silent) {
-    const token = state.push('drawio', '', 0)
-    token.meta = { id: m[1] }
-  }
-  state.pos = start + 2 + m[0].length
-  return true
-}
-
 // CJK-safe slugify — preserves Unicode letters (so Chinese/Japanese/Korean
 // headings get readable anchor ids). Spaces collapse to `-`, punctuation
 // drops. Intentionally not lowercased because CJK has no case.
@@ -352,7 +334,7 @@ function taskListRule(state) {
 
 // ── Core rule: GFM only autolinks text with a scheme, a `www.` prefix or an
 // email address. linkify-it's fuzzy matching also takes product names such as
-// "Draw.io" or "Node.js" for domains (even inside headings), so those links
+// "Socket.io" or "Node.js" for domains (even inside headings), so those links
 // are turned back into the plain text they came from.
 const EXPLICIT_AUTOLINK = /^(?:[a-z][a-z0-9+.-]*:\/\/|www\.|mailto:)|@/i
 
@@ -578,13 +560,6 @@ export function createMarkdown() {
   // Standalone <br> whitelist (must run before markdown-it's default tokenizer
   // consumes `<` as text). See brRule comment for rationale.
   md.inline.ruler.before('link', 'br_tag', brRule)
-
-  // Draw.io directive
-  md.inline.ruler.before('link', 'drawio', drawioRule)
-  md.renderer.rules.drawio = (tokens, idx) => {
-    const { id } = tokens[idx].meta
-    return `<div class="drawio-embed" data-diagram-id="${id}"><div class="drawio-placeholder">Loading Draw.io diagram #${id}...</div></div>`
-  }
 
   // Mermaid / mindmap: override fence rendering
   const defaultFence = md.renderer.rules.fence

@@ -1,7 +1,7 @@
 """Tests for the public read-only page feature.
 
 Covers:
-- /api/public/pages/{slug} (success, 404, soft-delete, drawio inline, HTML strip)
+- /api/public/pages/{slug} (success, 404, soft-delete, HTML strip)
 - PUT /api/pages/{slug} with is_public (auth required, activity log, version unchanged)
 - Rate limit and view_count invariants
 """
@@ -51,7 +51,6 @@ async def test_public_page_returns_content(auth_client, client):
     assert data["content_md"] == "# Hello world"
     assert "updated_at" in data
     assert "author_name" in data
-    assert data["diagrams"] == {}
 
 
 @pytest.mark.asyncio
@@ -98,99 +97,6 @@ async def test_html_comments_stripped(auth_client, client):
     body = res.json()
     assert "secret" not in body["content_md"]
     assert "visible" in body["content_md"]
-
-
-@pytest.mark.asyncio
-async def test_drawio_inline(auth_client, client, db):
-    created = await auth_client.post("/api/pages", json={
-        "title": "Diagram Page",
-        "content_md": "before ::drawio[42] after",
-    })
-    slug = created.json()["slug"]
-    await auth_client.put(f"/api/pages/{slug}", json={"is_public": True})
-    page_rows = await db.execute_fetchall(
-        "SELECT id FROM pages WHERE slug = ?", (slug,)
-    )
-    public_page_id = page_rows[0]["id"]
-
-    # Diagram owned by the public page → inlined.
-    await db.execute(
-        "INSERT INTO diagrams (id, name, xml_data, svg_cache, page_id) VALUES (?, ?, ?, ?, ?)",
-        (42, "test", "<mxfile/>", "<svg>hi</svg>", public_page_id),
-    )
-    await db.commit()
-
-    res = await client.get(f"/api/public/pages/{slug}")
-    assert res.status_code == 200
-    body = res.json()
-    assert body["diagrams"] == {"42": "<svg>hi</svg>"}
-
-
-@pytest.mark.asyncio
-async def test_drawio_inline_rejects_private_diagram(auth_client, client, db):
-    """A public page must not exfiltrate a diagram owned by a private page."""
-    # Public page embeds a diagram id owned by a private page.
-    host = await auth_client.post("/api/pages", json={
-        "title": "Public Host",
-        "content_md": "before ::drawio[91] after",
-    })
-    host_slug = host.json()["slug"]
-    await auth_client.put(f"/api/pages/{host_slug}", json={"is_public": True})
-
-    owner = await auth_client.post("/api/pages", json={
-        "title": "Private Owner",
-        "content_md": "owns a secret diagram",
-    })
-    owner_slug = owner.json()["slug"]
-    priv_rows = await db.execute_fetchall(
-        "SELECT id FROM pages WHERE slug = ?", (owner_slug,)
-    )
-    private_page_id = priv_rows[0]["id"]
-
-    await db.execute(
-        "INSERT INTO diagrams (id, name, xml_data, svg_cache, page_id) VALUES (?, ?, ?, ?, ?)",
-        (91, "secret", "<mxfile/>", "<svg>secret</svg>", private_page_id),
-    )
-    await db.commit()
-
-    res = await client.get(f"/api/public/pages/{host_slug}")
-    assert res.status_code == 200
-    # The private diagram's SVG is NOT inlined.
-    assert res.json()["diagrams"] == {}
-
-
-@pytest.mark.asyncio
-async def test_drawio_without_svg_cache_omitted(auth_client, client, db):
-    created = await auth_client.post("/api/pages", json={
-        "title": "Diagram No SVG",
-        "content_md": "before ::drawio[77] after",
-    })
-    slug = created.json()["slug"]
-    await auth_client.put(f"/api/pages/{slug}", json={"is_public": True})
-
-    await db.execute(
-        "INSERT INTO diagrams (id, name, xml_data, svg_cache) VALUES (?, ?, ?, ?)",
-        (77, "test", "<mxfile/>", None),
-    )
-    await db.commit()
-
-    res = await client.get(f"/api/public/pages/{slug}")
-    assert res.status_code == 200
-    assert "77" not in res.json()["diagrams"]
-
-
-@pytest.mark.asyncio
-async def test_no_drawio_empty_dict(auth_client, client):
-    created = await auth_client.post("/api/pages", json={
-        "title": "No Diagrams",
-        "content_md": "just text",
-    })
-    slug = created.json()["slug"]
-    await auth_client.put(f"/api/pages/{slug}", json={"is_public": True})
-
-    res = await client.get(f"/api/public/pages/{slug}")
-    assert res.status_code == 200
-    assert res.json()["diagrams"] == {}
 
 
 @pytest.mark.asyncio

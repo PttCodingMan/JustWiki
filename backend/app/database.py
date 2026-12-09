@@ -189,19 +189,6 @@ CREATE TABLE IF NOT EXISTS media_references (
 
 CREATE INDEX IF NOT EXISTS idx_media_refs_media ON media_references(media_id);
 
-CREATE TABLE IF NOT EXISTS diagrams (
-    id         INTEGER PRIMARY KEY AUTOINCREMENT,
-    page_id    INTEGER REFERENCES pages(id) ON DELETE SET NULL,
-    name       TEXT NOT NULL,
-    xml_data   TEXT NOT NULL,
-    svg_cache  TEXT,
-    -- 跨站穩定的 id：同步目標匯出時 ::drawio[id] 改寫成它，兩站的整數 id 會撞
-    sync_key   TEXT,
-    created_by INTEGER REFERENCES users(id),
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
-
 CREATE TABLE IF NOT EXISTS bookmarks (
     user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     page_id    INTEGER NOT NULL REFERENCES pages(id) ON DELETE CASCADE,

@@ -122,7 +122,7 @@ export default function PublicPageView({ notFound }) {
               </div>
             </header>
             <div>
-              <PageBody page={page} publicMode diagrams={page.diagrams || {}} onHeadings={handleHeadings} />
+              <PageBody page={page} publicMode onHeadings={handleHeadings} />
             </div>
           </article>
 

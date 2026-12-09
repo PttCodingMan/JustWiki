@@ -2035,7 +2035,7 @@ mark {
 /* Wide blocks and new sections start below a wrapped photo instead of being
    squeezed beside it; lists and quotes become their own block so markers and
    the quote rule stay clear. */
-.markdown-viewer :is(h1, h2, hr, pre, .table-wrap, table, .callout, .mermaid-block, .mindmap-block, .drawio-embed, .transclusion) {
+.markdown-viewer :is(h1, h2, hr, pre, .table-wrap, table, .callout, .mermaid-block, .mindmap-block, .transclusion) {
   clear: both;
 }
 .markdown-viewer :is(p, li):has(.jw-img--wrap-left, .jw-img--wrap-right) ~ :is(ul, ol, blockquote) {
@@ -2287,41 +2287,6 @@ mark {
   box-shadow: 0 0 0 3px var(--color-ring);
 }
 
-/* Draw.io embeds */
-.drawio-embed {
-  margin: 1.5em 0;
-  border: 1px solid var(--color-border);
-  border-radius: 14px;
-  overflow: hidden;
-  background: var(--color-surface);
-}
-.drawio-svg {
-  padding: 1em;
-  text-align: center;
-}
-.drawio-svg svg {
-  max-width: 100%;
-  height: auto;
-}
-.drawio-placeholder {
-  padding: 2em;
-  text-align: center;
-  color: var(--color-text-tertiary);
-  font-size: 0.85em;
-  background: color-mix(in oklab, var(--color-text) 3%, var(--color-surface));
-}
-.drawio-error {
-  color: #c0504a;
-  background: color-mix(in oklab, #e0453a 6%, var(--color-surface));
-}
-.drawio-clickable {
-  cursor: pointer;
-  transition: box-shadow 0.15s;
-}
-.drawio-clickable:hover {
-  box-shadow: 0 0 0 2px var(--color-ring);
-}
-
 /* Image zoom lightbox (mindmap thumbnails + viewer images) */
 .image-lightbox-overlay {
   position: fixed;
@@ -2354,140 +2319,6 @@ mark {
   rotate: 90deg;
 }
 .image-lightbox-image.is-r270 { rotate: -90deg; }
-
-/* Draw.io zoom lightbox */
-.drawio-lightbox-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.7);
-  z-index: 1000;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: zoom-out;
-}
-.drawio-lightbox-content {
-  background: white;
-  border-radius: 12px;
-  padding: 2rem;
-  max-width: 90vw;
-  max-height: 90vh;
-  overflow: auto;
-  cursor: default;
-}
-.drawio-lightbox-content svg {
-  max-width: 100%;
-  height: auto;
-}
-
-/* Draw.io full-screen modal */
-.drawio-modal-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.6);
-  z-index: 1000;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.drawio-modal-iframe {
-  width: 100vw;
-  height: 100vh;
-  border: none;
-}
-
-/* Diagram preview cards in edit mode */
-.diagram-edit-preview {
-  position: relative;
-  background: white;
-  border: 1px solid var(--color-border);
-  border-radius: 14px;
-  overflow: hidden;
-  cursor: pointer;
-  transition: border-color 0.15s, box-shadow 0.15s;
-}
-.diagram-edit-preview:hover {
-  border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px var(--color-ring);
-}
-.diagram-edit-preview-svg {
-  padding: 1em;
-  text-align: center;
-}
-.diagram-edit-preview-svg svg {
-  max-width: 100%;
-  height: auto;
-}
-.diagram-edit-preview-placeholder {
-  padding: 2em;
-  text-align: center;
-  color: var(--color-text-tertiary);
-  font-size: 0.85em;
-}
-.diagram-edit-preview-overlay {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: color-mix(in oklab, var(--color-primary) 10%, transparent);
-  opacity: 0;
-  transition: opacity 0.15s;
-}
-.diagram-edit-preview:hover .diagram-edit-preview-overlay {
-  opacity: 1;
-}
-.diagram-edit-preview-overlay span {
-  background: var(--color-primary);
-  color: var(--color-primary-text);
-  padding: 0.4em 1em;
-  border-radius: 6px;
-  font-size: 0.85em;
-  font-weight: 500;
-}
-
-/* Split-view editor + preview */
-.edit-split-root {
-  max-width: 100%;
-  padding: 0 1rem;
-}
-
-.edit-split-panels {
-  display: flex;
-  gap: 1rem;
-  align-items: flex-start;
-}
-
-.edit-split-editor {
-  flex: 1;
-  min-width: 0;
-}
-
-.edit-split-preview {
-  flex: 1;
-  min-width: 0;
-  position: sticky;
-  top: 1rem;
-  max-height: calc(100vh - 10rem);
-}
-
-.edit-split-preview > div {
-  max-height: calc(100vh - 10rem);
-  overflow-y: auto;
-}
-
-@media (max-width: 900px) {
-  .edit-split-panels {
-    flex-direction: column;
-  }
-  .edit-split-preview {
-    position: static;
-    max-height: none;
-  }
-  .edit-split-preview > div {
-    max-height: 50vh;
-  }
-}
 
 /* ── RWD Mobile ── */
 @media (max-width: 640px) {
@@ -2705,7 +2536,7 @@ mark {
 .edit-host { container-type: inline-size; }
 /* 編輯欄和閱讀頁的 .markdown-frame 一樣是 reading 容器，依欄寬切換的排版規則（兩端對齊、側注頁邊）
    在兩邊同時生效 */
-.edit-main, .edit-split-editor { container: reading / inline-size; }
+.edit-main { container: reading / inline-size; }
 .edit-rail { display: contents; }
 /* 工具列在文件裡排在內文之後，Tab 才會照「標題、內文、工具列」走；
    沒有右欄的版面（窄螢幕、預覽分割）用 order 把它放回頂端 */
@@ -2990,19 +2821,6 @@ mark {
 
 /* Search highlight */
 .dark mark { background: color-mix(in oklab, #f5c518 42%, transparent); color: var(--color-text); box-shadow: none; }
-
-/* Draw.io */
-.dark .drawio-placeholder { background: var(--color-surface); color: var(--color-text-secondary); }
-.dark .drawio-svg { background: transparent; }
-.dark .drawio-svg svg { filter: invert(1) hue-rotate(180deg); }
-.dark .drawio-lightbox-content { background: var(--color-surface); }
-.dark .drawio-lightbox-content svg { filter: invert(1) hue-rotate(180deg); }
-
-/* Diagram previews */
-.dark .diagram-edit-preview { border-color: var(--color-border); background: var(--color-surface); }
-.dark .diagram-edit-preview:hover { border-color: var(--color-primary); }
-.dark .diagram-edit-preview-svg { background: transparent; }
-.dark .diagram-edit-preview-svg svg { filter: invert(1) hue-rotate(180deg); }
 
 /* Mermaid */
 .dark .mermaid-loading { background: var(--color-surface); border-color: var(--color-border); color: var(--color-text-secondary); }

@@ -38,7 +38,6 @@ const GET_DEFAULTS = {
   '/groups': [],
   '/templates': [],
   '/media': [],
-  '/diagrams': [],
   '/webhooks': [],
   '/pages/tree': [],
 }

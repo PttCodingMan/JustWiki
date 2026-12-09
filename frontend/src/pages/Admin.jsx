@@ -2133,9 +2133,8 @@ function GroupsSection() {
   )
 }
 
-/* Media and diagrams share one library table: rows that are referenced by
-   pages can be expanded to list them, and only unreferenced rows can be
-   deleted. `kind` holds everything that differs between the two. */
+/* Library table: rows that are referenced by pages can be expanded to list
+   them, and only unreferenced rows can be deleted. */
 const LIBRARY = {
   media: {
     endpoint: '/media',
@@ -2147,50 +2146,27 @@ const LIBRARY = {
     },
     summary: (items, unused) => ({ count: items.length, size: formatBytes(items.reduce((s, m) => s + (m.size_bytes || 0), 0)), unused }),
   },
-  diagrams: {
-    endpoint: '/diagrams',
-    cols: ['preview', 'name', 'usedBy', 'created', 'actions'],
-    nameOf: (d) => d.name,
-    snippet: (d) => `::drawio[${d.id}]`,
-    summary: (items, unused) => ({ count: items.length, unused }),
-    unusedFilter: true,
-  },
 }
 
-function LibraryCells({ kind, item }) {
+function LibraryCells({ item }) {
   const { t } = useTranslation()
-  if (kind === 'media') {
-    return <>
-      <td className={TD}>
-        {item.mime_type?.startsWith('image/') ? (
-          <a href={item.url} target="_blank" rel="noreferrer">
-            <img src={item.url} alt={item.original_name} className="h-10 w-10 object-cover rounded border border-border" />
-          </a>
-        ) : (
-          <a href={item.url} target="_blank" rel="noreferrer" className="text-text-secondary text-xs">
-            {item.mime_type || t('admin.media.fileFallback')}
-          </a>
-        )}
-      </td>
-      <td className={`${TD} text-text`}>
-        <div className="truncate max-w-[220px]" title={item.original_name}>{item.original_name}</div>
-        <div className="text-xs text-text-secondary truncate max-w-[220px]" title={item.filename}>{item.filename}</div>
-      </td>
-      <td className={`${TD} text-text-secondary`}>{formatBytes(item.size_bytes)}</td>
-    </>
-  }
   return <>
     <td className={TD}>
-      {item.has_svg ? (
-        <img src={`/api/diagrams/${item.id}/svg`} alt={item.name} className="h-10 w-10 object-contain rounded border border-border bg-white" />
+      {item.mime_type?.startsWith('image/') ? (
+        <a href={item.url} target="_blank" rel="noreferrer">
+          <img src={item.url} alt={item.original_name} className="h-10 w-10 object-cover rounded border border-border" />
+        </a>
       ) : (
-        <span className="text-xs text-text-secondary">{t('admin.diagrams.noPreview')}</span>
+        <a href={item.url} target="_blank" rel="noreferrer" className="text-text-secondary text-xs">
+          {item.mime_type || t('admin.media.fileFallback')}
+        </a>
       )}
     </td>
     <td className={`${TD} text-text`}>
-      <div className="truncate max-w-[260px]" title={item.name}>{item.name}</div>
-      <div className="text-xs text-text-secondary">{t('admin.diagrams.idLabel', { id: item.id })}</div>
+      <div className="truncate max-w-[220px]" title={item.original_name}>{item.original_name}</div>
+      <div className="text-xs text-text-secondary truncate max-w-[220px]" title={item.filename}>{item.filename}</div>
     </td>
+    <td className={`${TD} text-text-secondary`}>{formatBytes(item.size_bytes)}</td>
   </>
 }
 
@@ -2239,12 +2215,10 @@ function LibraryPanel({ kind }) {
       <div className="flex items-center justify-between mb-4">
         <p className="text-sm text-text-secondary">{t(k('summary'), cfg.summary(items, unused.length))}</p>
         <div className="flex items-center gap-3">
-          {cfg.unusedFilter && (
-            <label className="flex items-center gap-2 text-sm text-text-secondary cursor-pointer">
-              <input type="checkbox" checked={unusedOnly} onChange={(e) => setUnusedOnly(e.target.checked)} />
-              {t(k('showUnusedOnly'))}
-            </label>
-          )}
+          <label className="flex items-center gap-2 text-sm text-text-secondary cursor-pointer">
+            <input type="checkbox" checked={unusedOnly} onChange={(e) => setUnusedOnly(e.target.checked)} />
+            {t(k('showUnusedOnly'))}
+          </label>
           <button onClick={reload} className={BTN_SM_ALT}>{t(k('refresh'))}</button>
         </div>
       </div>
@@ -2263,7 +2237,7 @@ function LibraryPanel({ kind }) {
             return (
               <Fragment key={item.id}>
                 <tr className="border-b border-border align-top">
-                  <LibraryCells kind={kind} item={item} />
+                  <LibraryCells item={item} />
                   <td className={TD}>
                     {hasRefs ? (
                       <button onClick={() => toggleExpanded(item.id)} className="text-primary hover:underline">
@@ -2447,15 +2421,9 @@ function TemplatesSection() {
 
 function LibrarySection() {
   const { t } = useTranslation()
-  const [tab, setTab] = useState('media')
   return (
-    <Card
-      title={t('admin.library.title')}
-      actions={
-        <Tabs value={tab} onChange={setTab} items={[['media', t('admin.library.tabMedia')], ['diagrams', t('admin.library.tabDiagrams')]]} />
-      }
-    >
-      <LibraryPanel key={tab} kind={tab} />
+    <Card title={t('admin.library.title')}>
+      <LibraryPanel kind="media" />
     </Card>
   )
 }

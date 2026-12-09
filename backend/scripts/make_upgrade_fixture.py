@@ -8,7 +8,7 @@ backend requirements into its own venv with `uv`, starts it, fills it through
 its own HTTP API, and copies the data directory to
 backend/tests/fixtures/upgrade/<tag>/. Alongside the data it writes
 expected.json: what that version itself answered (permissions per user and
-page, search hits, comments, media and diagram references, notifications), so
+page, search hits, comments, media references, notifications), so
 tests/test_upgrade_fixtures.py can check the current code answers the same
 after migrating.
 
@@ -46,13 +46,6 @@ PNG = bytes.fromhex(
     "89504e470d0a1a0a0000000d4948445200000001000000010806000000"
     "1f15c4890000000d49444154789c6360000002000154a24f5d0000000049454e44ae426082"
 )
-DRAWIO_XML = (
-    '<mxfile><diagram name="p1"><mxGraphModel><root><mxCell id="0"/>'
-    '<mxCell id="1" parent="0"/><mxCell id="2" value="部署" vertex="1" parent="1">'
-    '<mxGeometry x="10" y="10" width="80" height="40" as="geometry"/></mxCell>'
-    "</root></mxGraphModel></diagram></mxfile>"
-)
-DRAWIO_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="60"><text>部署</text></svg>'
 
 
 def free_port() -> int:
@@ -151,10 +144,8 @@ def seed(base: str) -> dict:
     bob.call("PUT", f"/api/pages/{ja['slug']}", json={"title": "デプロイ手順（改訂）", "base_version": ja["version"]})
 
     media = alice.call("POST", "/api/media/upload", files={"file": ("架構圖.png", PNG, "image/png")})
-    diagram = alice.call("POST", "/api/diagrams", json={"name": "部署架構", "xml_data": DRAWIO_XML, "page_id": root["id"]})
-    alice.call("PUT", f"/api/diagrams/{diagram['id']}", json={"svg_cache": DRAWIO_SVG})
     root = alice.call("PUT", f"/api/pages/{root['slug']}", json={
-        "content_md": root["content_md"] + f"\n\n![架構圖]({media['url']})\n\n::drawio[{diagram['id']}]\n",
+        "content_md": root["content_md"] + f"\n\n![架構圖]({media['url']})\n",
         "base_version": root["version"]})
 
     for slug, tag in [(deploy["slug"], "部署"), (deploy["slug"], "infra"), (ko["slug"], "部署"), (ja["slug"], "日本語")]:
@@ -180,7 +171,7 @@ def seed(base: str) -> dict:
 
     pages = {"root": root, "deploy": deploy, "ja": ja, "ko": ko, "secret": secret, "mindmap": mindmap, "trashed": trashed}
     return {"ids": ids, "group_id": group["id"], "token": token["token"],
-            "media_filename": media["filename"], "diagram_id": diagram["id"],
+            "media_filename": media["filename"],
             "page_ids": {k: v["id"] for k, v in pages.items()}}
 
 

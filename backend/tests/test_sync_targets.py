@@ -79,12 +79,9 @@ async def site(admin_client, admin_user):
        outside（範圍外，有自己的圖片）"""
     docs = await _page(admin_client, "Docs", "docs home\n")
     upload = (await admin_client.post("/api/media/upload", files={"file": ("in.png", PNG, "image/png")})).json()
-    diagram = (await admin_client.post(
-        "/api/diagrams", json={"name": "flow", "xml_data": "<mxfile>flow</mxfile>", "page_id": docs["id"]}
-    )).json()
     guide = await _page(
         admin_client, 'Guide "one"',
-        f"![shot](/api/media/{upload['filename']})\n\n::drawio[{diagram['id']}]\n", docs,
+        f"![shot](/api/media/{upload['filename']})\n", docs,
     )
     deep = await _page(admin_client, "Deep", "deep body\n", guide)
     team = await _page(admin_client, "Team", "team only\n", docs)
@@ -97,7 +94,7 @@ async def site(admin_client, admin_user):
     outside = await _page(admin_client, "Outside", f"![o](/api/media/{other['filename']})\n")
     return {
         "docs": docs, "guide": guide, "deep": deep, "team": team, "secret": secret, "outside": outside,
-        "upload": upload, "other": other, "diagram": diagram,
+        "upload": upload, "other": other,
     }
 
 
@@ -194,7 +191,7 @@ async def test_a_plain_http_remote_warns(admin_client, target):
 # ── 匯出 ──
 
 
-async def test_run_exports_the_subtree_as_page_files_with_its_media_and_diagrams(
+async def test_run_exports_the_subtree_as_page_files_with_its_media(
     admin_client, git_server, target, site, tmp_path
 ):
     r = await admin_client.post(f"/api/sync-targets/{target['id']}/run")
@@ -204,21 +201,19 @@ async def test_run_exports_the_subtree_as_page_files_with_its_media_and_diagrams
     assert body["last_commit"] == _head(git_server)
     assert body["last_success_at"] and body["error"] is None
     clone = _clone(git_server, tmp_path / "clone")
-    key = (await admin_client.get(f"/api/diagrams/{site['diagram']['id']}")).json()["sync_key"]
     assert _files(clone) == {
         "justwiki-sync.json", ".gitattributes",
         f"{site['docs']['slug']}.md", f"{site['guide']['slug']}.md", f"{site['deep']['slug']}.md",
-        f"media/{site['upload']['filename']}", f"diagrams/{key}.drawio",
+        f"media/{site['upload']['filename']}",
     }
     assert json.loads((clone / "justwiki-sync.json").read_text()) == {
         "format": 1, "scope": f"subtree:{site['docs']['slug']}",
     }
     guide = parse((clone / f"{site['guide']['slug']}.md").read_text(encoding="utf-8"))
     assert (guide.title, guide.parent, guide.public) == ('Guide "one"', site["docs"]["slug"], False)
-    assert guide.content == f"![shot](/api/media/{site['upload']['filename']})\n\n::drawio[{key}]\n"
+    assert guide.content == f"![shot](/api/media/{site['upload']['filename']})\n"
     assert parse((clone / f"{site['docs']['slug']}.md").read_text(encoding="utf-8")).parent is None
     assert (clone / "media" / site["upload"]["filename"]).read_bytes() == PNG
-    assert (clone / "diagrams" / f"{key}.drawio").read_text() == "<mxfile>flow</mxfile>"
 
 
 async def test_pages_with_their_own_permissions_are_skipped_with_their_subpages(admin_client, target, site):
@@ -348,10 +343,3 @@ async def test_last_success_survives_a_restart(admin_client, target):
 
     assert status["last_commit"] == commit
     assert status["last_success_at"]
-
-
-async def test_new_diagrams_get_a_sync_key(admin_client):
-    a = (await admin_client.post("/api/diagrams", json={"name": "a", "xml_data": "<a/>"})).json()
-    b = (await admin_client.post("/api/diagrams", json={"name": "b", "xml_data": "<b/>"})).json()
-
-    assert a["sync_key"] and b["sync_key"] and a["sync_key"] != b["sync_key"]

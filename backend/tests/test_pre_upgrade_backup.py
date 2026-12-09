@@ -72,6 +72,8 @@ async def test_backs_up_the_old_database_before_migrating(old_install):
     db_path = old_install / "just-wiki.db"
     applied_before = _applied(db_path)
     assert applied_before != {v for v, _, _ in MIGRATIONS}
+    # 遷移本身也可能新增 media（例如 Draw.io 圖表轉成 SVG），備份只會有遷移前的檔案
+    media_before = {f"media/{p.name}" for p in (old_install / "media").iterdir()}
 
     async with _boot():
         pass
@@ -82,7 +84,7 @@ async def test_backs_up_the_old_database_before_migrating(old_install):
     with zipfile.ZipFile(backups[0]) as zf:
         names = set(zf.namelist())
         assert "just-wiki.db" in names
-        assert {f"media/{p.name}" for p in (old_install / "media").iterdir()} <= names
+        assert media_before <= names
         zf.extract("just-wiki.db", old_install / "extracted")
     # 備份裡是遷移前的資料庫
     assert _applied(old_install / "extracted" / "just-wiki.db") == applied_before

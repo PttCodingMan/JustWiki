@@ -119,12 +119,6 @@ describe('renderMarkdown', () => {
     expect(html).not.toContain('katex-inline')
   })
 
-  it('renders draw.io directive', () => {
-    const html = renderMarkdown('::drawio[42]')
-    expect(html).toContain('class="drawio-embed"')
-    expect(html).toContain('data-diagram-id="42"')
-  })
-
   it('handles nested lists and bold/italic', () => {
     const html = renderMarkdown('- **bold** item\n  - *italic* child\n- second')
     expect(html).toContain('<strong>bold</strong>')
@@ -494,9 +488,9 @@ describe('stripBrTags', () => {
 
 describe('renderMarkdown autolinks', () => {
   it('leaves product names that look like domains as plain text', () => {
-    const html = renderMarkdown('## Draw.io Diagrams\n\nWe use Draw.io and Node.js.')
+    const html = renderMarkdown('## Socket.io Notes\n\nWe use Socket.io and Node.js.')
     expect(html).not.toContain('<a')
-    expect(html).toContain('Draw.io Diagrams')
+    expect(html).toContain('Socket.io Notes')
   })
 
   it('still links full URLs, www addresses and email addresses', () => {

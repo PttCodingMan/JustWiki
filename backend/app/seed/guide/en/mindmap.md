@@ -53,7 +53,6 @@ Below is an overview of JustWiki written as Markdown headings. Edit this page an
 ### Callout Blocks
 ### Mermaid Diagrams
 ### KaTeX Math
-### Draw.io Integration
 ### Transclusion
 
 ## Organization & Views

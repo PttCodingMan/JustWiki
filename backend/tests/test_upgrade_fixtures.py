@@ -41,11 +41,27 @@ def _access(status: int, permission) -> str:
 def _snapshot(db_path: Path) -> dict:
     with sqlite3.connect(db_path) as conn:
         conn.row_factory = sqlite3.Row
+        has_diagrams = conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'diagrams'").fetchone()
         return {
             "pages": {r["id"]: dict(r) for r in conn.execute("SELECT * FROM pages")},
             "versions": {r["id"]: dict(r) for r in conn.execute("SELECT * FROM page_versions")},
             "backlinks": {(r[0], r[1]) for r in conn.execute("SELECT source_page_id, target_page_id FROM backlinks")},
+            "media": {r["filename"]: r["original_name"] for r in conn.execute("SELECT * FROM media")},
+            "diagrams": {r["id"]: r["name"] for r in conn.execute("SELECT * FROM diagrams")} if has_diagrams else {},
         }
+
+
+_DRAWIO_EMBED = re.compile(r"::drawio\\?\[(\d+)\\?\]")
+
+
+def _drawio_images(before: dict, after: dict) -> dict[str, str]:
+    """The image markup the migration wrote for each diagram -> the embed it replaced."""
+    id_of = {f"{name}.svg": did for did, name in before["diagrams"].items()}
+    return {
+        f"![{original[:-4]}](/api/media/{filename})": f"::drawio[{id_of[original]}]"
+        for filename, original in after["media"].items()
+        if filename not in before["media"] and original in id_of
+    }
 
 
 _SELF_ALIASED_LINK = re.compile(r"\[\[([^\]|]+)\|\1\]\]")
@@ -149,9 +165,15 @@ async def test_page_content_and_history_survive(upgraded_db):
             if after["pages"][pid]["slug"] != p["slug"]
         }
 
+        drawio_images = _drawio_images(before, after)
+
         def same_content(new_md: str, old_md: str, was_mindmap: bool) -> bool:
             if was_mindmap:
                 return old_md.strip() in new_md
+            # Draw.io 圖表轉成了 SVG 圖片（m027），換回原本的嵌入語法再比
+            for image, embed in drawio_images.items():
+                new_md = new_md.replace(image, embed)
+            old_md = _DRAWIO_EMBED.sub(r"::drawio[\1]", old_md)
             return _restore_slugs(new_md, new_to_old) == old_md
 
         for pid, old in before["pages"].items():
@@ -261,14 +283,18 @@ async def test_media_and_diagrams_stay_referenced(upgraded_db):
             referenced = {p["id"] for p in media[expected["media_filename"]]["referenced_pages"]}
             assert expected["page_ids"]["root"] in referenced
 
+            if "diagram_id" not in expected:
+                return
+            # 有 Draw.io 的版本：圖表變成根頁面引用的 SVG 圖片
+            diagram = upgraded["before"]["diagrams"][expected["diagram_id"]]
+            converted = [m for m in media.values() if m["original_name"] == f"{diagram}.svg"]
+            assert len(converted) == 1
+            assert expected["page_ids"]["root"] in {p["id"] for p in converted[0]["referenced_pages"]}
+            r = await admin.get(f"/api/media/{converted[0]['filename']}")
+            assert r.status_code == 200
+            assert "部署" in r.text
             r = await admin.get(f"/api/diagrams/{expected['diagram_id']}")
-            assert r.status_code == 200
-            assert r.json()["page_id"] == expected["page_ids"]["root"]
-            assert "部署" in r.json()["xml_data"]
-            # 同步目標匯出時用它取代站內的整數 id
-            assert r.json()["sync_key"]
-            r = await admin.get(f"/api/diagrams/{expected['diagram_id']}/svg")
-            assert r.status_code == 200
+            assert r.status_code == 404
 
 
 async def test_api_token_still_authenticates(upgraded_db):

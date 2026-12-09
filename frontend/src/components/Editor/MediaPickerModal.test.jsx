@@ -14,15 +14,9 @@ const MEDIA = [
   { id: 3, url: '/media/c.bin', original_name: 'blob', filename: 'zzz.bin', mime_type: null, size_bytes: 1 },
 ]
 
-const DIAGRAMS = [
-  { id: 7, name: 'Network', has_svg: true, reference_count: 2 },
-  { id: 8, name: 'Flow', has_svg: false, reference_count: 0 },
-]
-
-function mockLists({ media = MEDIA, diagrams = DIAGRAMS } = {}) {
+function mockLists({ media = MEDIA } = {}) {
   api.get.mockImplementation((url) => {
     if (url === '/media') return Promise.resolve({ data: media })
-    if (url === '/diagrams') return Promise.resolve({ data: diagrams })
     return Promise.reject(new Error('unexpected ' + url))
   })
 }
@@ -103,88 +97,13 @@ describe('MediaPickerModal', () => {
     expect(await screen.findByText('Failed to load media library')).toBeInTheDocument()
   })
 
-  it('switches to diagrams and inserts a drawio directive', async () => {
-    mockLists()
-    const { onInsert, onClose } = renderModal()
-    await screen.findByTitle('Insert spec.pdf')
-    fireEvent.click(screen.getByText('Diagrams'))
-    const net = await screen.findByTitle('Insert ::drawio[7]')
-    expect(screen.getByText('used by 2 pages')).toBeInTheDocument()
-    expect(screen.getByText('unused')).toBeInTheDocument()
-    expect(screen.getByText('no preview')).toBeInTheDocument()
-    expect(screen.getByAltText('Network')).toHaveAttribute('src', '/api/diagrams/7/svg')
-    // Upload is media-only
-    expect(screen.queryByText('Upload new')).toBeNull()
-    fireEvent.click(net)
-    expect(onInsert).toHaveBeenCalledWith('::drawio[7]')
-    expect(onClose).toHaveBeenCalled()
-  })
-
-  it('clicking the active tab again does not refetch', async () => {
-    mockLists()
-    renderModal()
-    await screen.findByTitle('Insert spec.pdf')
-    expect(api.get).toHaveBeenCalledTimes(1)
-    fireEvent.click(screen.getByText('Images & Files'))
-    expect(api.get).toHaveBeenCalledTimes(1)
-  })
-
-  it('filters diagrams by name and shows empty states', async () => {
-    mockLists()
-    renderModal()
-    fireEvent.click(screen.getByText('Diagrams'))
-    await screen.findByTitle('Insert ::drawio[8]')
-    const search = screen.getByPlaceholderText('Search by diagram name...')
-    fireEvent.change(search, { target: { value: 'flo' } })
-    expect(screen.queryByTitle('Insert ::drawio[7]')).toBeNull()
-    fireEvent.change(search, { target: { value: 'xyz' } })
-    expect(screen.getByText('No matches.')).toBeInTheDocument()
-  })
-
-  it('shows the no-diagrams state', async () => {
-    mockLists({ diagrams: [{ id: 9, has_svg: false, reference_count: 0 }] })
-    renderModal()
-    fireEvent.click(screen.getByText('Diagrams'))
-    await screen.findByTitle('Insert ::drawio[9]')
-    // A diagram with no name still matches nothing when searching
-    fireEvent.change(screen.getByPlaceholderText('Search by diagram name...'), { target: { value: 'a' } })
-    expect(screen.getByText('No matches.')).toBeInTheDocument()
-  })
-
-  it('shows the empty diagrams message', async () => {
-    mockLists({ diagrams: 'bad' })
-    renderModal()
-    fireEvent.click(screen.getByText('Diagrams'))
-    expect(await screen.findByText(/No diagrams yet/)).toBeInTheDocument()
-  })
-
-  it('reports diagram load errors', async () => {
-    api.get.mockImplementation((url) =>
-      url === '/media' ? Promise.resolve({ data: [] }) : Promise.reject(new Error('x')),
-    )
-    renderModal()
-    await screen.findByText('No uploaded media yet.')
-    fireEvent.click(screen.getByText('Diagrams'))
-    expect(await screen.findByText('Failed to load diagrams')).toBeInTheDocument()
-  })
-
-  it('reports diagram load error detail', async () => {
-    api.get.mockImplementation((url) =>
-      url === '/media'
-        ? Promise.resolve({ data: [] })
-        : Promise.reject({ response: { data: { detail: 'denied' } } }),
-    )
-    renderModal()
-    fireEvent.click(screen.getByText('Diagrams'))
-    expect(await screen.findByText('denied')).toBeInTheDocument()
-  })
-
-  it('resets to the media tab when reopened', async () => {
+  it('clears the search when reopened', async () => {
     mockLists()
     const props = { onClose: () => {}, onInsert: () => {} }
     const { rerender } = render(<MediaPickerModal open {...props} />)
-    fireEvent.click(screen.getByText('Diagrams'))
-    await screen.findByTitle('Insert ::drawio[7]')
+    await screen.findByTitle('Insert spec.pdf')
+    fireEvent.change(screen.getByPlaceholderText('Search by filename...'), { target: { value: 'blob' } })
+    expect(screen.queryByTitle('Insert spec.pdf')).toBeNull()
     rerender(<MediaPickerModal open={false} {...props} />)
     rerender(<MediaPickerModal open {...props} />)
     expect(await screen.findByTitle('Insert spec.pdf')).toBeInTheDocument()

@@ -1,16 +1,14 @@
 import { useEffect, useState, useCallback, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { sanitizeDiagramSvg } from '../lib/diagramSvg'
 import usePages from '../store/usePages'
 import useAuth from '../store/useAuth'
 import { canEdit } from '../store/usePermissions'
 import Editor from '../components/Editor/Editor'
 import { EditorModals, TitleInput } from '../components/Editor/EditorChrome'
-import MarkdownViewer from '../components/Viewer/MarkdownViewer'
 import { Notice } from '../components/ui'
 import useUnsavedWarning, { confirmDiscard } from '../hooks/useUnsavedWarning'
-import { useDrawio, useMediaPicker, useMindmapBlock, useSaveShortcut } from '../hooks/useEditorPage'
+import { useMediaPicker, useMindmapBlock, useSaveShortcut } from '../hooks/useEditorPage'
 import useDraftAutosave from '../hooks/useDraftAutosave'
 import { askConfirm } from '../lib/askConfirm'
 import { useEditingHeartbeat } from '../hooks/usePresence'
@@ -62,11 +60,7 @@ export default function PageEdit() {
     !!page &&
     (title !== original.title || content !== original.content)
 
-  const [showPreview, setShowPreview] = useState(false)
-
   const mediaPicker = useMediaPicker(editorRef)
-  const drawio = useDrawio(editorRef, { pageId: page?.id, content })
-  const { diagrams, diagramIds } = drawio
   const mindmapBlock = useMindmapBlock(editorRef)
 
   const titleTooLong = title.length > MAX_TITLE_LENGTH
@@ -123,9 +117,6 @@ export default function PageEdit() {
       setOriginal({ title: p.title, content: p.content_md })
       baseVersionRef.current = p.version
       setDraftOffer(null)
-      // React Router keeps PageEdit mounted across slug transitions; start
-      // every page with the preview closed.
-      setShowPreview(false)
       await migrateLegacyDrafts(user?.id)
       // Without the server copy we can't offer it; editing still works and
       // autosave starts a fresh draft.
@@ -272,7 +263,7 @@ export default function PageEdit() {
 
   return (
     <div className="edit-host">
-      <div className={`edit-frame ${showPreview ? 'edit-split-root' : 'page-frame page-frame--rail'}`}>
+      <div className="edit-frame page-frame page-frame--rail">
         <div className="edit-main">
           <div className="mb-2">
             <TitleInput
@@ -348,68 +339,20 @@ export default function PageEdit() {
               </div>
             </div>
           )}
-          <div className={`mt-5 ${showPreview ? 'edit-split-panels' : ''}`}>
-            {/* Editor panel */}
-            <div className={showPreview ? 'edit-split-editor' : ''}>
-              <div className="editor-paper min-h-[500px]">
-                <Editor
-                  key={`${slug}:${editorEpoch}`}
-                  ref={editorRef}
-                  defaultValue={content}
-                  onChange={setContent}
-                  onDrawioOpen={drawio.onOpen}
-                  onMediaPickerOpen={mediaPicker.onOpen}
-                  onMindmapOpen={mindmapBlock.onOpen}
-                  onMindmapEdit={mindmapBlock.edit}
-                  onTabOut={handleEditorTabOut}
-                  pageSlug={slug}
-                />
-              </div>
-
-              {/* Diagram previews */}
-              {diagramIds.length > 0 && (
-                <div className="mt-4">
-                  <div className="text-sm font-medium text-text-secondary mb-2">
-                    {t('pageEdit.diagramsLabel')}
-                  </div>
-                  <div className="space-y-3">
-                    {diagramIds.map(id => (
-                      <div
-                        key={id}
-                        className="diagram-edit-preview"
-                        onClick={() => drawio.edit(id)}
-                      >
-                        {diagrams[id]?.svg_cache ? (
-                          <div
-                            className="diagram-edit-preview-svg"
-                            dangerouslySetInnerHTML={{ __html: sanitizeDiagramSvg(diagrams[id].svg_cache) }}
-                          />
-                        ) : (
-                          <div className="diagram-edit-preview-placeholder">
-                            {diagrams[id] ? t('pageEdit.diagramNoPreview', { id }) : t('pageEdit.diagramLoading', { id })}
-                          </div>
-                        )}
-                        <div className="diagram-edit-preview-overlay">
-                          <span>{t('pageEdit.diagramOverlay')}</span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
+          <div className="mt-5">
+            <div className="editor-paper min-h-[500px]">
+              <Editor
+                key={`${slug}:${editorEpoch}`}
+                ref={editorRef}
+                defaultValue={content}
+                onChange={setContent}
+                onMediaPickerOpen={mediaPicker.onOpen}
+                onMindmapOpen={mindmapBlock.onOpen}
+                onMindmapEdit={mindmapBlock.edit}
+                onTabOut={handleEditorTabOut}
+                pageSlug={slug}
+              />
             </div>
-
-            {/* Live preview panel */}
-            {showPreview && (
-              <div className="edit-split-preview">
-                <div className="bg-surface rounded-2xl shadow-sm border border-hairline min-h-[500px] p-6 sm:p-8 overflow-auto">
-                  <div className="flex items-center justify-between mb-4 pb-2 border-b border-border">
-                    <span className="eyebrow">{t('pageEdit.preview')}</span>
-                  </div>
-                  <MarkdownViewer content={content} />
-                </div>
-              </div>
-            )}
           </div>
         </div>
         <aside className="edit-rail">
@@ -427,19 +370,6 @@ export default function PageEdit() {
             </p>
             <span className="edit-hint max-lg:hidden text-xs text-text-secondary">{t('pageEdit.shortcutHint')}</span>
             <div className="edit-actions ml-auto flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setShowPreview(v => !v)}
-                aria-pressed={showPreview}
-                aria-label={showPreview ? t('pageEdit.hidePreview') : t('pageEdit.showPreview')}
-                title={showPreview ? t('pageEdit.hidePreview') : t('pageEdit.showPreview')}
-                className="btn-quiet !px-0 w-9"
-              >
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                  <rect x="1" y="2" width="6" height="12" rx="1" stroke="currentColor" strokeWidth="1.5" fill="none"/>
-                  <rect x="9" y="2" width="6" height="12" rx="1" stroke="currentColor" strokeWidth="1.5" fill={showPreview ? 'currentColor' : 'none'} fillOpacity="0.15"/>
-                </svg>
-              </button>
               <button type="button" onClick={handleCancel} className="btn-quiet">
                 {t('pageEdit.cancel')}
               </button>
@@ -456,7 +386,7 @@ export default function PageEdit() {
         </aside>
       </div>
 
-      <EditorModals drawio={drawio} mediaPicker={mediaPicker} mindmap={mindmapBlock} />
+      <EditorModals mediaPicker={mediaPicker} mindmap={mindmapBlock} />
     </div>
   )
 }

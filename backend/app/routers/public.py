@@ -1,7 +1,7 @@
 """Public read-only page access.
 
 No authentication required. Rate-limited by IP.
-Strips HTML comments, inlines drawio SVGs, does not touch view_count.
+Strips HTML comments, does not touch view_count.
 """
 import re
 import time
@@ -11,7 +11,6 @@ from fastapi import APIRouter, HTTPException, Request
 
 from app.database import get_db
 from app.services.client_ip import client_ip
-from app.services.diagram_ref import DRAWIO_ID_RE as _DRAWIO_ID_RE
 
 router = APIRouter(prefix="/api/public", tags=["public"])
 
@@ -76,27 +75,6 @@ async def get_public_page(slug: str, request: Request):
 
     # Strip HTML comments from source (Q8).
     page["content_md"] = _HTML_COMMENT_RE.sub("", page["content_md"])
-
-    # Inline drawio SVGs (Q3). Only diagrams that live on a public, non-deleted
-    # page may be inlined — otherwise an editor could embed ::drawio[<any id>]
-    # into a public page and exfiltrate the rendered SVG of a diagram owned by
-    # a page they can't read (the authenticated path gates this by page ACL).
-    ids = set(_DRAWIO_ID_RE.findall(page["content_md"]))
-    diagrams: dict[str, str] = {}
-    if ids:
-        placeholders = ",".join("?" * len(ids))
-        diag_rows = await db.execute_fetchall(
-            f"""SELECT d.id, d.svg_cache
-                FROM diagrams d
-                JOIN pages dp ON dp.id = d.page_id
-                WHERE d.id IN ({placeholders})
-                  AND dp.is_public = 1 AND dp.deleted_at IS NULL""",
-            list(ids),
-        )
-        diagrams = {
-            str(r["id"]): r["svg_cache"] for r in diag_rows if r["svg_cache"]
-        }
-    page["diagrams"] = diagrams
 
     # Note: intentionally does NOT update view_count (Q10).
     return page

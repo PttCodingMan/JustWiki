@@ -377,7 +377,6 @@ write to keep backlinks and media refs in sync; the viewer renders them.
   ending with `:::`.
 - **Math** — `$inline$` and `$$display$$` (KaTeX).
 - **Mermaid** — ```` ```mermaid ... ``` ```` fences.
-- **Draw.io** — `::drawio[diagram_id]` embeds.
 
 `content_md` is stored verbatim; the viewer sanitises on render with
 DOMPurify. You can assume raw HTML in markdown will be stripped.

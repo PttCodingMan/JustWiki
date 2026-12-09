@@ -38,7 +38,6 @@ const GET_DEFAULTS = {
   '/groups': [],
   '/templates': [],
   '/media': [],
-  '/diagrams': [],
   '/webhooks': [],
   '/pages/tree': [],
 }
@@ -291,165 +290,28 @@ describe('Library: media', () => {
     expect(card().getByTitle('spec(final).pdf')).toBeInTheDocument()
   })
 
+  it('filters to unused files', async () => {
+    await renderAdmin()
+    expect(card().getByTitle('diagram [v2].png')).toBeInTheDocument()
+    fireEvent.click(card().getByRole('checkbox', { name: 'Show unused only' }))
+    expect(card().queryByTitle('diagram [v2].png')).not.toBeInTheDocument()
+    expect(card().getByTitle('spec(final).pdf')).toBeInTheDocument()
+    fireEvent.click(card().getByRole('checkbox', { name: 'Show unused only' }))
+    expect(card().getByTitle('diagram [v2].png')).toBeInTheDocument()
+  })
+
+  it('explains when the filter hides everything', async () => {
+    getRoutes['/media'] = [media[0]]
+    await renderAdmin()
+    fireEvent.click(card().getByRole('checkbox', { name: 'Show unused only' }))
+    expect(card().getByText('No media match the current filter.')).toBeInTheDocument()
+    expect(card().queryByRole('table')).not.toBeInTheDocument()
+  })
+
   it('reloads on refresh', async () => {
     await renderAdmin()
     fireEvent.click(card().getByRole('button', { name: 'Refresh' }))
     await waitFor(() => expect(getCalls('/media')).toHaveLength(2))
-  })
-})
-
-describe('Library: diagrams', () => {
-  const diagrams = [
-    {
-      id: 5, name: 'Network', has_svg: true, reference_count: 2, created_by_name: 'bob',
-      created_at: '2026-06-07T00:00:00Z',
-      referenced_pages: [
-        { id: 1, slug: 'live0001', title: 'Infra', deleted: false },
-        { id: 2, slug: 'gone0001', title: 'Old Infra', deleted: true },
-      ],
-    },
-    { id: 6, name: 'Sketch', has_svg: false, reference_count: 0, created_by_name: null, created_at: null, referenced_pages: [] },
-  ]
-  const card = () => within(section('Library'))
-  const row = (name) => within(card().getByTitle(name).closest('tr'))
-
-  async function openDiagrams() {
-    await renderAdmin()
-    fireEvent.click(card().getByRole('button', { name: 'Diagrams' }))
-    await waitFor(() => expect(card().queryByText('Loading...')).not.toBeInTheDocument())
-  }
-
-  beforeEach(() => {
-    getRoutes['/diagrams'] = diagrams
-  })
-
-  it('switches between the media and diagram tabs', async () => {
-    await openDiagrams()
-    expect(getCalls('/diagrams')).toHaveLength(1)
-    expect(card().getByRole('button', { name: 'Diagrams' })).toHaveClass('bg-primary')
-    expect(card().getByText('2 diagrams · 1 unused')).toBeInTheDocument()
-
-    fireEvent.click(card().getByRole('button', { name: 'Images & Files' }))
-    await waitFor(() => expect(card().getByText('No uploaded media yet.')).toBeInTheDocument())
-  })
-
-  it('shows an empty state and handles malformed responses', async () => {
-    getRoutes['/diagrams'] = 'not a list'
-    await openDiagrams()
-    expect(card().getByText('No diagrams yet.')).toBeInTheDocument()
-  })
-
-  it.each([
-    [apiError('Diagram store offline'), 'Diagram store offline'],
-    [new Error('x'), 'Failed to load diagrams'],
-  ])('shows load errors (%#)', async (err, message) => {
-    getRoutes['/diagrams'] = () => Promise.reject(err)
-    await openDiagrams()
-    expect(await card().findByText(message)).toBeInTheDocument()
-  })
-
-  it('lists diagrams with previews and owners', async () => {
-    await openDiagrams()
-    const network = row('Network')
-    expect(network.getByRole('img', { name: 'Network' })).toHaveAttribute('src', '/api/diagrams/5/svg')
-    expect(network.getByText('id #5')).toBeInTheDocument()
-    expect(network.getByText('bob')).toBeInTheDocument()
-    expect(network.getByText(new Date('2026-06-07T00:00:00Z').toLocaleDateString())).toBeInTheDocument()
-    expect(network.getByRole('button', { name: 'Delete' })).toBeDisabled()
-
-    const sketch = row('Sketch')
-    expect(sketch.getByText('no preview')).toBeInTheDocument()
-    expect(sketch.getByText('unused')).toBeInTheDocument()
-    expect(sketch.getByText('-')).toBeInTheDocument()
-    expect(sketch.getByRole('button', { name: 'Delete' })).toHaveAttribute('title', 'Delete diagram')
-  })
-
-  it('filters to unused diagrams', async () => {
-    await openDiagrams()
-    fireEvent.click(card().getByRole('checkbox', { name: 'Show unused only' }))
-    expect(card().queryByTitle('Network')).not.toBeInTheDocument()
-    expect(card().getByTitle('Sketch')).toBeInTheDocument()
-  })
-
-  it('explains when the filter hides everything', async () => {
-    getRoutes['/diagrams'] = [diagrams[0]]
-    await openDiagrams()
-    fireEvent.click(card().getByRole('checkbox', { name: 'Show unused only' }))
-    expect(card().getByText('No diagrams match the current filter.')).toBeInTheDocument()
-    expect(card().queryByRole('table')).not.toBeInTheDocument()
-  })
-
-  it('expands referencing pages and marks trashed ones', async () => {
-    await openDiagrams()
-    fireEvent.click(row('Network').getByRole('button', { name: '2 pages' }))
-    expect(card().getByRole('link', { name: 'Infra' })).toHaveAttribute('href', '/page/live0001')
-    const trashed = card().getByRole('link', { name: 'Old Infra (in trash)' })
-    expect(trashed).toHaveAttribute('title', 'This page is currently in the trash')
-    expect(card().getByRole('link', { name: 'Infra' })).not.toHaveAttribute('title')
-
-    fireEvent.click(row('Network').getByRole('button', { name: '2 pages' }))
-    expect(card().queryByRole('link', { name: 'Infra' })).not.toBeInTheDocument()
-  })
-
-  it('copies the drawio directive', async () => {
-    const writeText = mockClipboard()
-    await openDiagrams()
-    vi.useFakeTimers()
-    try {
-      await act(async () => {
-        fireEvent.click(row('Sketch').getByRole('button', { name: 'Copy' }))
-      })
-      expect(writeText).toHaveBeenCalledWith('::drawio[6]')
-      expect(row('Sketch').getByRole('button', { name: 'Copied!' })).toBeInTheDocument()
-      await act(() => vi.advanceTimersByTimeAsync(1500))
-      expect(row('Sketch').getByRole('button', { name: 'Copy' })).toBeInTheDocument()
-    } finally {
-      vi.useRealTimers()
-    }
-  })
-
-  it('alerts with the directive when copying fails', async () => {
-    mockClipboard(vi.fn().mockRejectedValue(new Error('denied')))
-    await openDiagrams()
-    fireEvent.click(row('Network').getByRole('button', { name: 'Copy' }))
-    await waitFor(() => expect(window.alert).toHaveBeenCalledWith('Copy failed. Directive:\n::drawio[5]'))
-  })
-
-  it('deletes an unused diagram after confirmation', async () => {
-    await openDiagrams()
-    window.confirm.mockReturnValueOnce(false)
-    fireEvent.click(row('Sketch').getByRole('button', { name: 'Delete' }))
-    expect(window.confirm).toHaveBeenCalledWith('Delete "Sketch"? This cannot be undone.')
-    expect(api.delete).not.toHaveBeenCalled()
-
-    fireEvent.click(row('Sketch').getByRole('button', { name: 'Delete' }))
-    await waitFor(() => expect(api.delete).toHaveBeenCalledWith('/diagrams/6'))
-    await waitFor(() => expect(card().queryByTitle('Sketch')).not.toBeInTheDocument())
-  })
-
-  it('never deletes referenced diagrams', async () => {
-    await openDiagrams()
-    const btn = row('Network').getByRole('button', { name: 'Delete' })
-    btn.disabled = false
-    fireEvent.click(btn)
-    expect(window.confirm).not.toHaveBeenCalled()
-    expect(api.delete).not.toHaveBeenCalled()
-  })
-
-  it.each([
-    [apiError('Diagram busy'), 'Diagram busy'],
-    [new Error('x'), 'Failed to delete diagram'],
-  ])('alerts when deleting fails (%#)', async (err, message) => {
-    api.delete.mockRejectedValue(err)
-    await openDiagrams()
-    fireEvent.click(row('Sketch').getByRole('button', { name: 'Delete' }))
-    await waitFor(() => expect(window.alert).toHaveBeenCalledWith(message))
-  })
-
-  it('reloads on refresh', async () => {
-    await openDiagrams()
-    fireEvent.click(card().getByRole('button', { name: 'Refresh' }))
-    await waitFor(() => expect(getCalls('/diagrams')).toHaveLength(2))
   })
 })
 
