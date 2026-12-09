@@ -36,6 +36,9 @@ export function insertMermaid(view) {
   const { $from } = state.selection
   const at = isEmptyParagraph($from.parent) ? $from.before() : null
   const tr = at == null ? state.tr.replaceSelectionWith(node) : state.tr.replaceWith(at, $from.after(), node)
-  const inside = at == null ? tr.selection.from : at + 1
-  view.dispatch(tr.setSelection(TextSelection.near(tr.doc.resolve(inside))).scrollIntoView())
+  // replaceSelectionWith 會把游標留在插入的區塊尾端，所以從那裡就能找到區塊
+  const $body = at == null ? tr.selection.$from : tr.doc.resolve(at + 1)
+  const bodyStart = $body.start()
+  // 範例整段選起來：直接打字就換成自己的圖，想留著範例就按方向鍵
+  view.dispatch(tr.setSelection(TextSelection.create(tr.doc, bodyStart, bodyStart + $body.parent.content.size)).scrollIntoView())
 }

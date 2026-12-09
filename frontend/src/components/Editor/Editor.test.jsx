@@ -14,6 +14,7 @@ vi.mock('../../api/client', () => ({
 
 import api from '../../api/client'
 import Editor from './Editor'
+import { insertMermaid } from './slashBlocks'
 
 const PAGES = [
   { slug: 'aaa11111', title: 'Alpha' },
@@ -430,6 +431,22 @@ describe('Editor slash menu', () => {
     const [block] = findNodes(view.state.doc, 'code_block')
     expect(block.node.attrs.language).toBe('mermaid')
     expect(ref.current.getMarkdown().trim()).toBe('```mermaid\ngraph TD\n    A[Start] --> B[End]\n```')
+  })
+
+  it('typing right after "Mermaid Diagram" replaces the starter diagram', async () => {
+    const { view, ref } = await mount()
+    await openSlash(view)
+    clickItem('Mermaid Diagram')
+    typeAtCursor(view, 'graph LR; X-->Y')
+    expect(ref.current.getMarkdown().trim()).toBe('```mermaid\ngraph LR; X-->Y\n```')
+  })
+
+  it('a mermaid block inserted after text also starts with the starter selected', async () => {
+    const { view, ref } = await mount()
+    setParagraph(view, 'Intro')
+    insertMermaid(view)
+    typeAtCursor(view, 'graph LR; X-->Y')
+    expect(ref.current.getMarkdown().trim()).toBe('Intro\n\n```mermaid\ngraph LR; X-->Y\n```')
   })
 
   it('draw.io and media items call the open handlers', async () => {

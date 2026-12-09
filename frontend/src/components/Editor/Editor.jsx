@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, forwardRef, useImperativeHandle } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
-import { Editor as MilkdownEditor, rootCtx, defaultValueCtx, commandsCtx, serializerCtx, editorViewCtx } from '@milkdown/kit/core'
+import { Editor as MilkdownEditor, rootCtx, defaultValueCtx, commandsCtx, serializerCtx, editorViewCtx, editorViewOptionsCtx } from '@milkdown/kit/core'
 import { commonmark, headingSchema, blockquoteSchema, hrSchema, bulletListSchema, orderedListSchema, codeBlockSchema } from '@milkdown/kit/preset/commonmark'
 import { clearTextInCurrentBlockCommand, setBlockTypeCommand, wrapInBlockTypeCommand, addBlockTypeCommand } from '@milkdown/kit/preset/commonmark'
 import { gfm, insertTableCommand } from '@milkdown/kit/preset/gfm'
@@ -33,6 +33,12 @@ import { insertMindmapBlock, replaceMindmapBlockAt } from './mindmapBlock'
 import { insertCallout, insertMermaid } from './slashBlocks'
 import { createMindmapNodeViews, mindmapKeys, selectMindmapAt } from './mindmapNodeView'
 import { trailingParagraph } from './trailingParagraph'
+import { blockHints } from './blockHints'
+import { taskCheckboxes } from './taskList'
+import { codeColors } from './codeColors'
+import { footnoteNotes } from './footnoteNotes'
+import { mermaidPreview } from './mermaidPreview'
+import { transclusionView } from './transclusionView'
 import MindmapView from '../MindmapView'
 
 const SLASH_ITEM_DEFS = [
@@ -957,6 +963,8 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
         .config((ctx) => {
           ctx.set(rootCtx, containerRef.current)
           ctx.set(defaultValueCtx, defaultValue)
+          // 編輯區直接套閱讀頁的排版規則（字級、行高、間距、表格、圖片框），存檔前後的換行才會一樣
+          ctx.update(editorViewOptionsCtx, (prev) => ({ ...prev, attributes: { ...prev.attributes, class: 'markdown-viewer' } }))
           let slashMenuView = null
           ctx.set(slash.key, {
             view: (editorView) => {
@@ -975,13 +983,18 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
         .use(commonmark)
         .use(codeBlockWithMeta)
         .use(codeLanguage(codeLanguageLabelsRef.current))
+        .use(codeColors)
+        .use(mermaidPreview)
         .use(imageLayout)
         .use(mindmapNodeViews.view)
         .use(mindmapKeys)
         .use(gfm)
+        .use(taskCheckboxes)
         .use(math)
         .use(trailingParagraph)
         .use(calloutDecorations)
+        .use(blockHints)
+        .use(footnoteNotes)
         .use(changePlugin)
         // 排在 clipboard 之前：貼上的若是圖檔就上傳，不讓它被當成 HTML 裡的外部圖片貼進來
         .use(imageUpload({ upload: uploadImage, labels: imageUploadLabelsRef.current }))
@@ -989,6 +1002,7 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
         .use(history)
         .use(slash)
         .use(wikilink)
+        .use(transclusionView)
         .use(linkInputRule)
         .use(wikilinkPlugin)
         .use(mention)

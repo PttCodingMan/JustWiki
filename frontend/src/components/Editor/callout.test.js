@@ -56,6 +56,8 @@ describe('callout markers and type switching', () => {
       paragraph: { group: 'block', content: 'inline*' },
       hardbreak: { group: 'inline', inline: true, leafText: () => '\n' },
       text: { group: 'inline' },
+      bullet_list: { group: 'block', content: 'list_item+' },
+      list_item: { content: 'paragraph block*' },
     },
   })
   const para = (...parts) => schema.node('paragraph', null, parts.map((p) => (p === '\n' ? schema.node('hardbreak') : schema.text(p))))
@@ -75,6 +77,41 @@ describe('callout markers and type switching', () => {
     const set = buildDecorations(doc, { from: 3, to: 3 })
     expect(classesAt(set, 1, 7)).toContain('callout-marker')
     expect(set.find().some((d) => d.type.spec?.key?.startsWith('callout-title'))).toBe(false)
+  })
+
+  it('marks a paragraph that holds only the opening marker, so only its label takes room', () => {
+    const doc = schema.node('doc', null, [para(':::info'), para('Body'), para(':::')])
+    const set = buildDecorations(doc, { from: 10, to: 10 })
+    expect(set.find().some((d) => d.type.attrs?.class === 'callout-opener-only')).toBe(true)
+  })
+
+  it('leaves the opening paragraph as a text line while the cursor is on its marker', () => {
+    const doc = schema.node('doc', null, [para(':::info'), para('Body'), para(':::')])
+    const set = buildDecorations(doc, { from: 3, to: 3 })
+    expect(set.find().some((d) => d.type.attrs?.class === 'callout-opener-only')).toBe(false)
+  })
+
+  it('marks the callout the cursor is in, and not one it is outside of', () => {
+    const doc = schema.node('doc', null, [para(':::info'), para('Body'), para(':::'), para('After')])
+    const inside = buildDecorations(doc, { from: 10, to: 10 })
+    expect(inside.find().filter((d) => d.type.attrs?.class?.includes('callout-has-caret'))).toHaveLength(3)
+    const outside = buildDecorations(doc, { from: 22, to: 22 })
+    expect(outside.find().some((d) => d.type.attrs?.class?.includes('callout-has-caret'))).toBe(false)
+  })
+
+  it('finds a closing marker that Markdown folded into the last list item', () => {
+    // :::warning <br> Intro, then a list whose last item ends with <br> :::
+    const list = schema.node('bullet_list', null, [
+      schema.node('list_item', null, [para('One')]),
+      schema.node('list_item', null, [para('Two', '\n', ':::')]),
+    ])
+    const doc = schema.node('doc', null, [para(':::warning', '\n', 'Intro'), list, para('After')])
+    const set = buildDecorations(doc, { from: 40, to: 40 })
+    const blocks = set.find().filter((d) => d.type.attrs?.class?.includes('callout-block'))
+    // 開頭段落 0–18、清單 18–38；`:::` 在 32–35，連同前面的換行（31）一起收起
+    expect(blocks.map((d) => [d.from, d.to])).toEqual([[0, 18], [18, 38]])
+    const hidden = set.find().filter((d) => d.type.attrs?.class?.includes('callout-marker-hidden'))
+    expect(hidden.map((d) => [d.from, d.to])).toContainEqual([31, 35])
   })
 
   it('collapses a paragraph that holds only the closing marker', () => {

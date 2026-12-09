@@ -2,12 +2,11 @@ import React, { useMemo, useEffect, useEffectEvent, useLayoutEffect, useRef, use
 import { createPortal } from 'react-dom'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import DOMPurify from 'dompurify'
 import 'katex/dist/katex.min.css'
 import { escapeHtml, renderMarkdown } from '../../lib/markdown'
 import { layoutSidenotes } from '../../lib/sidenotes'
-import { ensureMermaid } from '../../lib/mermaidBootstrap'
-import { liftClusterTitles } from '../../lib/mermaidClusterTitles'
+import { drawMermaid } from '../../lib/mermaidDraw'
+import { loadTransclusions, sanitizeMarkdownHtml } from '../../lib/transclusion'
 import { sanitizeDiagramSvg } from '../../lib/diagramSvg'
 import { highlightCodeElement } from '../../lib/codeHighlight'
 import useTheme from '../../store/useTheme'
@@ -15,50 +14,6 @@ import api from '../../api/client'
 import MindmapView from '../MindmapView'
 import { anchorFromRange, clearAnchors, placeAnchors } from '../../lib/inlineAnchors'
 import { createTiltWatcher, fitRotatedImage, fitTiltedFrame, isTilted } from '../../lib/imageLayout'
-
-// Single DOMPurify config shared between the top-level sanitize and the
-// transclusion sanitize. Previously the transclusion path used the default
-// config, which stripped our custom data-* attributes (data-mermaid,
-// data-transclude, data-diagram-id) so transcluded Mermaid and Draw.io
-// diagrams silently failed to render.
-//
-// We explicitly list the attributes we emit rather than enabling
-// ALLOW_DATA_ATTR: true, which would let any future feature reading
-// user-controlled data-* attributes become an XSS sink. Dangerous
-// container tags that could smuggle active content are forbidden.
-const MARKDOWN_SANITIZE_CONFIG = {
-  ADD_TAGS: ['div', 'input', 'svg', 'path', 'line', 'circle', 'polygon'],
-  ADD_ATTR: [
-    'data-mermaid',
-    'data-transclude',
-    'data-diagram-id',
-    'data-mindmap',
-    'data-mindmap-layout',
-    'checked',
-    'disabled',
-    'type',
-    'viewBox',
-    'fill',
-    'stroke',
-    'stroke-width',
-    'stroke-linecap',
-    'stroke-linejoin',
-    'x1',
-    'y1',
-    'x2',
-    'y2',
-    'cx',
-    'cy',
-    'r',
-    'd',
-    'points',
-  ],
-  FORBID_TAGS: ['style', 'iframe', 'object', 'embed', 'form', 'noscript'],
-}
-
-function sanitizeMarkdownHtml(dirty) {
-  return DOMPurify.sanitize(dirty, MARKDOWN_SANITIZE_CONFIG)
-}
 
 // Stable default so non-publicMode callers don't retrigger effects every render.
 const EMPTY_DIAGRAMS = Object.freeze({})
@@ -111,11 +66,6 @@ function threadIdOf(mark) {
   return Number(mark.dataset.commentThread)
 }
 
-// Cap how deep ![[transclusion]] chains can recurse. Five levels is a soft
-// ceiling — beyond that an include chain is almost certainly accidental, and
-// the cap keeps a runaway loop from generating an unbounded tree even if the
-// per-path visited check is somehow defeated.
-const MAX_TRANSCLUSION_DEPTH = 5
 
 let nextMindmapKey = 0
 
@@ -388,20 +338,9 @@ export default function MarkdownViewer({
   const renderMermaidIn = useCallback(async (root) => {
     if (!root) return
     const blocks = root.querySelectorAll('[data-mermaid]:not([data-mermaid-rendered])')
-    if (blocks.length === 0) return
-    const mermaid = ensureMermaid()
-    const stamp = Date.now()
-    blocks.forEach(async (el, i) => {
+    blocks.forEach((el) => {
       el.setAttribute('data-mermaid-rendered', '1')
-      const code = decodeURIComponent(el.dataset.mermaid)
-      try {
-        const id = `mermaid-${stamp}-${Math.random().toString(36).slice(2, 8)}-${i}`
-        const { svg } = await mermaid.render(id, code)
-        el.innerHTML = svg
-        liftClusterTitles(el.querySelector('svg'))
-      } catch (err) {
-        el.innerHTML = `<pre class="mermaid-error">Mermaid error: ${escapeHtml(err.message || 'Unknown error')}</pre>`
-      }
+      drawMermaid(el, decodeURIComponent(el.dataset.mermaid))
     })
   }, [])
 
@@ -449,23 +388,9 @@ export default function MarkdownViewer({
   }, [publicMode, diagrams, t])
 
   // Load transclusions (disabled in publicMode: we never fetch private page
-  // content anonymously; show a placeholder instead — see Q2 in to-do.md)
-  //
-  // The recursive loader is defined inside the effect so its self-reference
-  // doesn't run afoul of the react-hooks accessed-before-declared rule, and
-  // because there's no caller outside this effect that needs a stable
-  // reference to it.
-  //
-  //   1. Find [data-transclude] inside `root` we haven't claimed yet.
-  //   2. Mark each claimed (data-transclude-loaded) so a re-fired effect
-  //      doesn't fire a duplicate fetch while the original is still in
-  //      flight. This is per-element, NOT per-slug — the same slug embedded
-  //      in two places will still load both times.
-  //   3. Refuse to recurse if the slug is already on the current path
-  //      (per-path `visited` so two siblings can include the same page),
-  //      or if depth has reached the cap.
-  //   4. After injecting the page body, recurse into the new subtree, then
-  //      kick the imperative diagram/mermaid renderers on it.
+  // content anonymously; show a placeholder instead — see Q2 in to-do.md).
+  // The loader (lib/transclusion.js) recurses into each embedded page; this
+  // effect adds the viewer's own renderers for the new subtrees.
   useEffect(() => {
     if (!containerRef.current) return
     if (publicMode) {
@@ -475,55 +400,23 @@ export default function MarkdownViewer({
       })
       return
     }
-    const loadTransclusionsIn = async (root, depth, visited) => {
-      if (!root) return
-      const elements = root.querySelectorAll('[data-transclude]:not([data-transclude-loaded])')
-      if (elements.length === 0) return
-
-      await Promise.all(Array.from(elements).map(async (el) => {
-        el.setAttribute('data-transclude-loaded', '1')
-        const slug = el.dataset.transclude
-
-        if (visited.has(slug)) {
-          el.innerHTML = '<em class="text-text-secondary">(circular transclusion)</em>'
-          return
+    loadTransclusions(containerRef.current, {
+      onFilled: (el) => {
+        // 內容在請求期間換過時，這個引用區塊已經不在畫面上，不能再把它的心智圖加回去
+        if (containerRef.current?.contains(el)) {
+          const claimed = claimMindmapBlocks(el)
+          if (claimed.length > 0) setMindmaps((prev) => [...prev, ...claimed])
         }
-        if (depth >= MAX_TRANSCLUSION_DEPTH) {
-          el.innerHTML = '<em class="text-text-secondary">(max transclusion depth reached)</em>'
-          return
-        }
-
-        try {
-          // Encode: the slug is author-controlled, and an unencoded `../backup`
-          // would make every viewer's browser call another API endpoint.
-          const res = await api.get(`/pages/${encodeURIComponent(slug)}`)
-          el.innerHTML = sanitizeMarkdownHtml(renderMarkdown(res.data.content_md || '', { docId: slug }))
-          // 內容在請求期間換過時，這個引用區塊已經不在畫面上，不能再把它的心智圖加回去
-          if (containerRef.current?.contains(el)) {
-            const claimed = claimMindmapBlocks(el)
-            if (claimed.length > 0) setMindmaps((prev) => [...prev, ...claimed])
-          }
-          const nextVisited = new Set(visited).add(slug)
-          await loadTransclusionsIn(el, depth + 1, nextVisited)
-          await renderMermaidIn(el)
-          await renderDiagramsIn(el)
-        } catch (err) {
-          const status = err?.response?.status
-          if (status === 404) {
-            el.innerHTML = '<em class="text-text-tertiary">Page not found</em>'
-          } else if (status === 403) {
-            el.innerHTML = '<em class="text-text-secondary">(no access)</em>'
-          } else {
-            el.innerHTML = '<em class="text-text-tertiary">Failed to load transclusion</em>'
-          }
-        }
-      }))
-    }
-    loadTransclusionsIn(containerRef.current, 0, new Set())
+      },
+      afterChildren: async (el) => {
+        await renderMermaidIn(el)
+        await renderDiagramsIn(el)
+      },
+    })
   }, [html, publicMode, renderMermaidIn, renderDiagramsIn])
 
   // Top-level Mermaid pass — transcluded subtrees get their own
-  // renderMermaidIn call from inside loadTransclusionsIn.
+  // renderMermaidIn call from the loadTransclusions callbacks.
   useEffect(() => {
     renderMermaidIn(containerRef.current)
   }, [html, renderMermaidIn])
@@ -542,7 +435,7 @@ export default function MarkdownViewer({
   }, [theme, renderMermaidIn])
 
   // Top-level Draw.io pass — transcluded subtrees are handled by the
-  // loadTransclusionsIn recursion.
+  // loadTransclusions callbacks.
   useEffect(() => {
     renderDiagramsIn(containerRef.current)
   }, [html, renderDiagramsIn])
