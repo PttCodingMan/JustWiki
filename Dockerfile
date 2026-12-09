@@ -8,7 +8,7 @@
 # ── Frontend build ──
 # The bundle is platform-independent, so build it once on the runner's native
 # arch instead of again under QEMU for every target platform.
-FROM --platform=$BUILDPLATFORM node:20-alpine AS frontend
+FROM --platform=$BUILDPLATFORM node:26-alpine AS frontend
 
 # Mirror the repo layout so vite.config.js finds VERSION at ../VERSION.
 WORKDIR /src/frontend
