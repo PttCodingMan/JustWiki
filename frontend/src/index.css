@@ -1776,8 +1776,10 @@ mark {
  * Editorial reading rhythm: a serif display face for top-level headings,
  * tight sans for subheads, a 1.75 body leading and generous vertical
  * cadence between blocks. */
+/* 正文字級；筆記本主題的行寬（--reading-measure）也由它換算，閱讀頁的正文欄才能和正文同寬 */
+:root { --reading-text-size: 1.0625rem; }
 .markdown-viewer {
-  font-size: 1.0625rem;
+  font-size: var(--reading-text-size);
   line-height: 1.75;
   color: var(--color-text);
   overflow-wrap: break-word;
@@ -2495,7 +2497,7 @@ mark {
     padding: 0.5rem 0.65rem;
     font-size: 0.75rem;
   }
-  .markdown-viewer { font-size: 1rem; }
+  :root { --reading-text-size: 1rem; }
   .markdown-viewer h1 { font-size: 2.1em; }
   .markdown-viewer h2 { font-size: 1.7em; }
   .markdown-viewer blockquote { font-size: 1em; }
@@ -2690,10 +2692,13 @@ mark {
   margin-inline: auto;
 }
 @media (min-width: 1024px) {
+  /* 正文有行寬上限的主題會設 --page-text-column：正文欄收到正文的寬度、整組置中，
+     多出的寬度才會平均分到兩側，而不是全部堆在正文和右欄之間 */
   .page-frame--rail {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 14rem;
+    grid-template-columns: minmax(0, var(--page-text-column, 1fr)) 14rem;
     column-gap: 3.5rem;
+    justify-content: center;
   }
 }
 @media (min-width: 1280px) {
@@ -3647,6 +3652,15 @@ mark {
 :is([data-theme="journal"], [data-theme="lamplight"]) {
   --sidenote-gap: 2.25rem;
   --sidenote-width: 11.5rem;
+  /* The reading measure: about 35 characters a line, as in a bunkobon page */
+  --reading-measure: calc(36 * var(--reading-text-size));
+}
+:is([data-theme="journal"], [data-theme="lamplight"]) .page-frame--reading {
+  --page-text-column: var(--reading-measure);
+}
+/* 有側注的頁面，頁邊也算在正文欄裡，否則 reading 容器不到 48rem，側注放不到頁邊 */
+:is([data-theme="journal"], [data-theme="lamplight"]) .page-frame--reading:has(.markdown-viewer > :not(.transclusion) .sidenote) {
+  --page-text-column: calc(var(--reading-measure) + var(--sidenote-gap) + var(--sidenote-width));
 }
 
 :is([data-theme="journal"], [data-theme="lamplight"]) .markdown-viewer {
@@ -3711,14 +3725,13 @@ mark {
   border-bottom-color: color-mix(in oklab, var(--color-border) 55%, transparent);
 }
 
-/* The reading measure: about 35 characters a line, as in a bunkobon page */
-:is([data-theme="journal"], [data-theme="lamplight"]) .markdown-viewer { max-width: 36em; }
+:is([data-theme="journal"], [data-theme="lamplight"]) .markdown-viewer { max-width: var(--reading-measure); }
 
 /* 編輯器以內容寬計算（box-sizing: content-box），頁邊的註要留在內距裡：
    文字欄和閱讀頁一樣是 min(36em, 欄寬 − 頁邊)，頁邊副本由 Editor/footnoteNotes.js 放上 */
 @container reading (min-width: 48rem) {
   :is([data-theme="journal"], [data-theme="lamplight"]) .page-frame--rail.edit-frame .editor-paper .milkdown .editor:has(> :not(.transclusion) .sidenote) {
-    max-width: min(36em, 100cqw - var(--sidenote-gap) - var(--sidenote-width));
+    max-width: min(var(--reading-measure), 100cqw - var(--sidenote-gap) - var(--sidenote-width));
     padding-right: calc(var(--sidenote-gap) + var(--sidenote-width));
   }
 }
@@ -3729,7 +3742,7 @@ mark {
   /* 只有頁面自己有側注時才留出頁邊（引用進來的頁面的註不算） */
   :is([data-theme="journal"], [data-theme="lamplight"]) .markdown-viewer:has(> :not(.transclusion) .sidenote) {
     position: relative;
-    max-width: calc(36em + var(--sidenote-gap) + var(--sidenote-width));
+    max-width: calc(var(--reading-measure) + var(--sidenote-gap) + var(--sidenote-width));
     padding-right: calc(var(--sidenote-gap) + var(--sidenote-width));
   }
   /* 程式碼和表格在正文寬度放不下時（lib/sidenotes.js 標上 .is-wide），延伸到頁邊 */
