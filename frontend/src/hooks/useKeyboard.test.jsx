@@ -3,6 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { MemoryRouter, useNavigate, useLocation } from 'react-router-dom'
 import KeyboardShortcuts from './useKeyboard'
+import usePages from '../store/usePages'
 
 // Mock react-router-dom
 vi.mock('react-router-dom', async () => {
@@ -83,6 +84,22 @@ describe('KeyboardShortcuts Component', () => {
 
     fireEvent.keyDown(window, { key: 'e', ctrlKey: true })
     expect(mockNavigate).toHaveBeenCalledWith('/page/test-page')
+  })
+
+  it('does not open the editor on a built-in guide page', () => {
+    usePages.setState({ tree: [{ id: 1, slug: 'test-page', is_guide: true, children: [] }] })
+    try {
+      render(
+        <MemoryRouter>
+          <KeyboardShortcuts onOpenSearch={onOpenSearch} />
+        </MemoryRouter>
+      )
+
+      fireEvent.keyDown(window, { key: 'e', ctrlKey: true })
+      expect(mockNavigate).not.toHaveBeenCalled()
+    } finally {
+      usePages.setState({ tree: [] })
+    }
   })
 
   // Regression: previously Ctrl+N / Ctrl+E would fire even while typing in

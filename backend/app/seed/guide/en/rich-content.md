@@ -34,13 +34,13 @@ To leave a line beside the text, stick on a note with `:::sticky`. It sits at a 
 
 ```
 :::sticky
-Run the tests\
+Run the tests  
 before you push!
 :::
 ```
 
 :::sticky
-Run the tests\
+Run the tests  
 before you push!
 :::
 

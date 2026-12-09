@@ -110,11 +110,13 @@ export default function PageVersions() {
   const [reverting, setReverting] = useState(false)
   const [confirmRevert, setConfirmRevert] = useState(null)
   const [pageVersion, setPageVersion] = useState(null)
+  const [isGuide, setIsGuide] = useState(false)
 
   useEffect(() => {
     api.get(`/pages/${slug}/versions`).then((res) => {
       setVersions(res.data.versions)
       setPageVersion(res.data.page_version)
+      setIsGuide(res.data.is_guide)
       setLoading(false)
       // Auto-select latest two for diff
       if (res.data.versions.length >= 2) {
@@ -218,16 +220,18 @@ export default function PageVersions() {
               >
                 <div className="flex items-center justify-between">
                   <span className="font-medium text-sm text-text">v{v.version_num}</span>
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      setConfirmRevert(v.version_num)
-                    }}
-                    className="text-xs text-primary hover:text-primary-hover"
-                    title={t('versions.revertTitle')}
-                  >
-                    {t('versions.revert')}
-                  </button>
+                  {!isGuide && (
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        setConfirmRevert(v.version_num)
+                      }}
+                      className="text-xs text-primary hover:text-primary-hover"
+                      title={t('versions.revertTitle')}
+                    >
+                      {t('versions.revert')}
+                    </button>
+                  )}
                 </div>
                 <div className="text-xs text-text-secondary mt-1">
                   {v.username ? (

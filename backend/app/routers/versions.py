@@ -3,6 +3,7 @@ import difflib
 from fastapi import APIRouter, HTTPException, Depends, Query
 from pydantic import BaseModel
 from app.database import fetch_one_or_404, get_db, write_transaction
+from app.guide import require_editable
 from app.services.acl import PageAccess, page_dep
 from app.services.page_queries import fetch_page_version, list_page_versions
 from app.services.search import rebuild_search_index
@@ -97,6 +98,7 @@ async def revert_to_version(
     db = await get_db()
     user = ctx.user
     current = ctx.page
+    require_editable(current)
 
     # Optimistic lock — same contract as PUT /pages/{slug}. Reverting always
     # changes content, so the client MUST pin to a known base_version (no

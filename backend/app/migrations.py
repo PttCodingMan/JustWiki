@@ -18,7 +18,9 @@ Ground rules:
     decide whether expensive follow-up work (full-text rebuild etc.) is
     needed.
 """
+import hashlib
 import html
+import json
 import logging
 import re
 import uuid
@@ -700,7 +702,7 @@ async def _m024_sync_targets(db: aiosqlite.Connection) -> None:
             UNIQUE (remote, branch)
         )"""
     )
-    # diagrams 表已經移除（m027），從更舊的版本升級時 SCHEMA_SQL 不會再建立它
+    # diagrams 表已經移除（m028），從更舊的版本升級時 SCHEMA_SQL 不會再建立它
     if await _table_exists(db, "diagrams"):
         if not await _column_exists(db, "diagrams", "sync_key"):
             await db.execute("ALTER TABLE diagrams ADD COLUMN sync_key TEXT")
@@ -728,6 +730,97 @@ async def _m026_api_token_root(db: aiosqlite.Connection) -> None:
     """Add `root_page_id` to api_tokens; existing tokens stay unrestricted (NULL)."""
     if not await _column_exists(db, "api_tokens", "root_page_id"):
         await db.execute("ALTER TABLE api_tokens ADD COLUMN root_page_id INTEGER")
+
+
+async def _m027_guide_read_only(db: aiosqlite.Connection) -> None:
+    """內建導覽改成唯讀（pages.is_guide），每次啟動都把導覽頁寫成這一版的導覽。
+
+    以前導覽頁可以編輯，啟動時只更新沒人改過的頁，改過的頁從此停在舊版。這裡把
+    還是導覽原樣的頁標成導覽頁；有人改過的頁轉成一般頁，內容留給團隊，導覽也不
+    再補建它。guide_pages 紀錄改成只記 slug，判斷有沒有改過的 hash 之後用不到。
+    1.0–1.3 的導覽沒有紀錄，各頁靠舊標題在導覽樹裡找（seed/guide/legacy-titles.json）。
+    """
+    if not await _column_exists(db, "pages", "is_guide"):
+        await db.execute("ALTER TABLE pages ADD COLUMN is_guide INTEGER NOT NULL DEFAULT 0")
+    homes = await _setting_json(db, "guide_home_slugs")
+    if not isinstance(homes, dict):
+        return
+    record = await _setting_json(db, "guide_pages")
+    if not isinstance(record, dict):
+        record = {}
+    for lang, root_slug in homes.items():
+        pages = record.get(lang)
+        if isinstance(pages, dict):
+            pages = {name: e for name, e in pages.items() if isinstance(e, dict)}
+        else:
+            pages = await _find_legacy_guide(db, lang, root_slug)
+            if pages is None:
+                continue
+        for entry in pages.values():
+            rows = await db.execute_fetchall(
+                "SELECT id, title, content_md, version FROM pages WHERE slug = ?", (entry.get("slug"),)
+            )
+            if rows and await _guide_page_unedited(db, rows[0], entry.get("hash")):
+                await db.execute("UPDATE pages SET is_guide = 1 WHERE id = ?", (rows[0]["id"],))
+        record[lang] = {name: {"slug": entry.get("slug")} for name, entry in pages.items()}
+    await db.execute(
+        "INSERT OR REPLACE INTO site_settings (key, value) VALUES ('guide_pages', ?)",
+        (json.dumps(record, ensure_ascii=False),),
+    )
+
+
+async def _setting_json(db: aiosqlite.Connection, key: str):
+    rows = await db.execute_fetchall("SELECT value FROM site_settings WHERE key = ?", (key,))
+    if not rows:
+        return None
+    try:
+        return json.loads(rows[0]["value"])
+    except ValueError:
+        return None
+
+
+async def _guide_page_unedited(db: aiosqlite.Connection, page, guide_hash: str | None) -> bool:
+    if guide_hash:
+        written = hashlib.sha256(f"{page['title']}\n{page['content_md']}".encode()).hexdigest()
+        return written == guide_hash
+    # 1.0–1.3 沒記 hash：只有導覽寫下的第一個版本，代表沒人改過
+    rows = await db.execute_fetchall(
+        "SELECT COUNT(*) AS n, MAX(version_num) AS v FROM page_versions WHERE page_id = ?",
+        (page["id"],),
+    )
+    return page["version"] == 1 and rows[0]["n"] == 1 and rows[0]["v"] == 1
+
+
+async def _find_legacy_guide(db: aiosqlite.Connection, lang: str, root_slug) -> dict | None:
+    """{name: {"slug": slug}} of a 1.0–1.3 guide tree, found by the pages' old titles.
+
+    None when the root page is gone. A page not found was renamed or deleted, so
+    it is recorded with no slug and the guide does not add it back.
+    """
+    from app.guide import GUIDE_DIR
+
+    roots = await db.execute_fetchall("SELECT id FROM pages WHERE slug = ?", (root_slug,))
+    if not roots:
+        return None
+    titles = json.loads((GUIDE_DIR / "legacy-titles.json").read_text(encoding="utf-8")).get(lang, {})
+    subtree = await db.execute_fetchall(
+        """WITH RECURSIVE tree(id) AS (
+               SELECT id FROM pages WHERE parent_id = ?
+               UNION ALL
+               SELECT p.id FROM pages p JOIN tree t ON p.parent_id = t.id
+           )
+           SELECT p.slug, p.title FROM pages p JOIN tree t ON p.id = t.id ORDER BY p.id""",
+        (roots[0]["id"],),
+    )
+    found: dict[str, str] = {}
+    for row in subtree:
+        for name, title in titles.items():
+            if name not in found and row["title"] == title:
+                found[name] = row["slug"]
+    pages = {"index": {"slug": root_slug}}
+    for name in titles:
+        pages[name] = {"slug": found.get(name)}
+    return pages
 
 
 # Milkdown 存檔時會把 ::drawio[123] 跳脫成 ::drawio\[123\]
@@ -764,7 +857,7 @@ def _placeholder_svg(label: str) -> str:
     )
 
 
-async def _m027_drawio_to_media(db: aiosqlite.Connection) -> None:
+async def _m028_drawio_to_media(db: aiosqlite.Connection) -> None:
     """Turn every Draw.io diagram into an SVG media file and drop the diagrams table.
 
     Draw.io is gone from the app. Each `::drawio[id]` in pages (trashed ones
@@ -874,7 +967,8 @@ MIGRATIONS: list[Migration] = [
     (24, "sync_targets", _m024_sync_targets),
     (25, "markdown_link_backlinks", _m025_markdown_link_backlinks),
     (26, "api_token_root", _m026_api_token_root),
-    (27, "drawio_to_media", _m027_drawio_to_media),
+    (27, "guide_read_only", _m027_guide_read_only),
+    (28, "drawio_to_media", _m028_drawio_to_media),
 ]
 
 

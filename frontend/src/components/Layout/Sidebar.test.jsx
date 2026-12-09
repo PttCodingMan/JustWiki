@@ -150,6 +150,25 @@ describe('Sidebar Component', () => {
     expect(screen.getByRole('menuitem', { name: 'Delete' })).toBeDefined()
   })
 
+  it('offers no Edit for a built-in guide page', () => {
+    mockStore(usePages, {
+      tree: [{ id: 5, title: 'Guide Page', slug: 'guide', is_guide: true, children: [] }],
+      movePage: vi.fn(),
+      deletePage: vi.fn(),
+      fetchTree: vi.fn(),
+    })
+
+    render(
+      <MemoryRouter>
+        <Sidebar />
+      </MemoryRouter>
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Page actions for Guide Page' }))
+    expect(screen.queryByRole('menuitem', { name: 'Edit' })).toBeNull()
+    expect(screen.getByRole('menuitem', { name: 'Delete' })).toBeDefined()
+  })
+
   it('expands the ancestors of a deeply nested active page', () => {
     mockStore(usePages, {
       tree: [

@@ -7,8 +7,8 @@ I don't know who you are, or how many days into the job you were when you found 
 Next month I'm moving to another team. Before I go, I want to leave as much of what's in my head here as I can.
 
 :::sticky right
-Red text? Don't panic!\
-It's normal.\
+Red text? Don't panic!  
+It's normal.  
 Just run it again :)
 :::
 
@@ -33,8 +33,8 @@ None of this will ever be on a handover checklist. But it's often the little thi
 ---
 
 :::sticky right
-When you're stuck,\
-go get a coffee first.\
+When you're stuck,  
+go get a coffee first.  
 You've got this.
 :::
 
@@ -45,58 +45,17 @@ When that happens, once you've solved it, come back to this page and add a few l
 I'll keep watching this page. Whatever you change, I'll get a notification, and I'll sneak back to read it and quietly fix a typo or two.
 
 :::sticky left
-You can still find me.\
-I only changed teams,\
+You can still find me.  
+I only changed teams,  
 I didn't disappear :)
 :::
 
 And if someday it's your turn to leave, hand this page to the next person.
 
-> Don't worry. Whatever you're running into, I've run into too.\
+> Don't worry. Whatever you're running into, I've run into too.  
 > And what you run into and write down will catch the next person.
 
-That's all. I hope everything goes well for you.\
+That's all. I hope everything goes well for you.  
 Next coffee's on me. The press-twice kind.
 
 *— The one who sat here before you*
-
-## Where to next
-
-**Getting started**
-
-- [[tour|JustWiki Guide]]: one page that uses every kind of formatting once
-- [[install|Installation]]: Docker Compose, docker run, upgrades and backups
-
-**Writing**
-
-- [[quick-start|Quick Start]]: your first page, the UI, shortcuts
-- [[editor|The Editor]]: WYSIWYG, slash commands, images, drafts
-- [[rich-content|Rich Content]]: callouts, sticky notes, Mermaid, KaTeX, code
-- [[typesetting|Typesetting & Sidenotes]]: how text is set in the notebook themes, footnotes in the margin
-- [[mermaid|Mermaid Diagrams]]: flowcharts, sequence, class, ER, Gantt and more, plus layouts
-- [[mindmap|Mindmaps]]: mindmaps, org charts, timelines, fishbones and more
-- [[links|Links & Embeds]]: wikilinks, backlinks, embeds, @mentions
-
-**Organizing & browsing**
-
-- [[organize|Organizing Pages]]: hierarchy, tags, templates, the trash
-- [[browse|Search & Browse]]: full-text search, graph view, bookmarks, themes and languages
-
-**Teams**
-
-- [[collaboration|Collaboration]]: comments, watching, version history, periodic review
-- [[permissions|Permissions & Accounts]]: roles, page permissions, groups, SSO, API tokens
-
-**AI**
-
-- [[mcp|AI Tools (MCP)]]: let Claude Code and other AI tools search, read and edit the wiki
-
-**Operations**
-
-- [[admin|Admin Guide]]: site settings, users, backups, import and export
-- [[migrate|Moving from Other Tools]]: bring content in from Notion, Wiki.js, Obsidian and more, with Wiki.js's old URLs redirected
-- [[developer|Developer Guide]]: tech stack, local development, API
-
-:::tip
-This guide is a set of ordinary JustWiki pages, so edit it as you like. When you no longer need it, delete this page and the whole guide moves to the trash with it.
-:::

@@ -60,6 +60,7 @@ class PageResponse(BaseModel):
     view_count: int = 0
     version: int = 1
     is_public: bool = False
+    is_guide: bool = False
     created_by: int | None = None
     author_name: str | None = None
     author_username: str | None = None

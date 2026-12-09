@@ -100,6 +100,7 @@ export default function PageView() {
   const getPage = usePages((s) => s.getPage)
   const deletePage = usePages((s) => s.deletePage)
   const fetchTree = usePages((s) => s.fetchTree)
+  const createPage = usePages((s) => s.createPage)
   const tree = usePages((s) => s.tree)
   const { pageTags, fetchPageTags, addTag, removeTag } = useTags()
   const { checkBookmark, addBookmark, removeBookmark, fetchBookmarks } = useBookmarks()
@@ -121,6 +122,7 @@ export default function PageView() {
   const [aclManagerOpen, setAclManagerOpen] = useState(false)
   const [reviewDialogOpen, setReviewDialogOpen] = useState(false)
   const [toast, setToast] = useState('')
+  const [copying, setCopying] = useState(false)
   const [headings, setHeadings] = useState([])
   const [tocDrawerOpen, setTocDrawerOpen] = useState(false)
 
@@ -285,6 +287,21 @@ export default function PageView() {
     }
   }
 
+  const handleCopyPage = async () => {
+    setCopying(true)
+    try {
+      const copy = await createPage({
+        title: t('pageView.copyTitle', { title: page.title }),
+        content_md: page.content_md,
+      })
+      await fetchTree()
+      navigate(`/page/${copy.slug}/edit`)
+    } catch {
+      setToast(t('pageView.toast.copyPageFailed'))
+      setCopying(false)
+    }
+  }
+
   const handleDownloadMarkdown = () => {
     const blob = new Blob([stripBrTags(page.content_md ?? '')], { type: 'text/markdown;charset=utf-8' })
     const url = URL.createObjectURL(blob)
@@ -322,7 +339,7 @@ export default function PageView() {
 
   if (loading) {
     return (
-      <div className="page-frame page-frame--rail" aria-busy="true" aria-label={t('common.loading')}>
+      <div className="page-frame page-frame--rail page-frame--reading" aria-busy="true" aria-label={t('common.loading')}>
         <div className="w-full">
           <div className="skeleton h-3 w-40 mb-6" />
           <div className="skeleton h-14 w-3/4 mb-5 rounded-xl" />
@@ -347,6 +364,8 @@ export default function PageView() {
 
   const permission = page.effective_permission
   const writable = canEdit(permission, user?.role)
+  const editable = writable && !page.is_guide
+  const canCreatePages = !isGuest && user?.role !== 'viewer'
   const manageable = canManageAcl(permission, user?.role)
 
   const quoted = (body) => <><div className="font-medium text-text mb-1">&quot;{page.title}&quot;</div><div>{body}</div></>
@@ -365,7 +384,7 @@ export default function PageView() {
 
   const renderActions = (variant) => (
     <div className={`page-actions page-actions-${variant}`}>
-      {writable && (
+      {editable && (
       <button
         onClick={() => navigate(`/page/${slug}/edit`)}
         className="fab-btn fab-btn-primary"
@@ -446,7 +465,7 @@ export default function PageView() {
   return (
     <>
     <ReadingProgress />
-    <div className="page-frame page-frame--rail">
+    <div className="page-frame page-frame--rail page-frame--reading">
       <article className="min-w-0 w-full animate-enter">
         <header className="mb-10 sm:mb-12">
           {/* Breadcrumbs. 手機上把編輯、收藏、更多放在同一列，正文才能早一點出現 */}
@@ -496,6 +515,22 @@ export default function PageView() {
           </div>
 
           <ReviewBanner review={page.review} writable={writable} onVerify={handleVerify} />
+
+          {page.is_guide && (
+            <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 rounded-lg text-[13px] bg-primary-soft text-text ring-1 ring-inset ring-primary/15 no-print">
+              <span>{t('pageView.guideNotice')}</span>
+              {canCreatePages && (
+                <button
+                  type="button"
+                  onClick={handleCopyPage}
+                  disabled={copying}
+                  className="ml-auto h-7 px-3 rounded-md text-xs font-medium bg-surface/70 hover:bg-surface border border-current/20 transition-colors disabled:opacity-50"
+                >
+                  {t('pageView.copyToNewPage')}
+                </button>
+              )}
+            </div>
+          )}
 
           {/* Tags */}
           {(pageTags.length > 0 || !isGuest) && (
