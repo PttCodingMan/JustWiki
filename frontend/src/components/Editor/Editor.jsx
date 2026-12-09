@@ -36,6 +36,7 @@ import { trailingParagraph } from './trailingParagraph'
 import { blockHints } from './blockHints'
 import { taskCheckboxes } from './taskList'
 import { codeColors } from './codeColors'
+import { footnoteNotes } from './footnoteNotes'
 import MindmapView from '../MindmapView'
 
 const SLASH_ITEM_DEFS = [
@@ -989,6 +990,7 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
         .use(trailingParagraph)
         .use(calloutDecorations)
         .use(blockHints)
+        .use(footnoteNotes)
         .use(changePlugin)
         // 排在 clipboard 之前：貼上的若是圖檔就上傳，不讓它被當成 HTML 裡的外部圖片貼進來
         .use(imageUpload({ upload: uploadImage, labels: imageUploadLabelsRef.current }))

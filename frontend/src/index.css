@@ -3522,14 +3522,14 @@ mark {
  * Unlayered like the viewer typography it extends, so it can override it. */
 .markdown-frame { container: reading / inline-size; }
 
-.markdown-viewer sup.footnote-ref {
+.markdown-viewer :is(sup.footnote-ref, sup[data-type="footnote_reference"]) {
   text-autospace: no-autospace;
   font-size: 0.72em;
   line-height: 0;
   vertical-align: 0.55em;
   margin-inline: 0.08em 0.12em;
 }
-.markdown-viewer sup.footnote-ref a {
+.markdown-viewer :is(sup.footnote-ref a, sup[data-type="footnote_reference"]) {
   color: var(--stamp);
   text-decoration: none;
   font-weight: 700;
@@ -3647,11 +3647,12 @@ mark {
 /* The reading measure: about 35 characters a line, as in a bunkobon page */
 :is([data-theme="journal"], [data-theme="lamplight"]) .markdown-viewer { max-width: 36em; }
 
-/* 閱讀頁在欄寬 48rem 以上替側注留頁邊，文字欄跟著縮。編輯器看不到哪些註會排進頁邊，
-   有腳註定義就照有側注算 */
+/* 編輯器以內容寬計算（box-sizing: content-box），頁邊的註要留在內距裡：
+   文字欄和閱讀頁一樣是 min(36em, 欄寬 − 頁邊)，頁邊副本由 Editor/footnoteNotes.js 放上 */
 @container reading (min-width: 48rem) {
-  :is([data-theme="journal"], [data-theme="lamplight"]) .milkdown .editor:has(dl[data-type="footnote_definition"]) {
+  :is([data-theme="journal"], [data-theme="lamplight"]) .page-frame--rail.edit-frame .editor-paper .milkdown .editor:has(> :not(.transclusion) .sidenote) {
     max-width: min(36em, 100cqw - var(--sidenote-gap) - var(--sidenote-width));
+    padding-right: calc(var(--sidenote-gap) + var(--sidenote-width));
   }
 }
 
@@ -3699,7 +3700,7 @@ mark {
   :is([data-theme="journal"], [data-theme="lamplight"]) .markdown-viewer .footnote-item.has-sidenote { display: none; }
   :is([data-theme="journal"], [data-theme="lamplight"]) .markdown-viewer .footnotes:not(:has(.footnote-item:not(.has-sidenote))) { display: none; }
   /* 滑過正文的註號，對應的邊注跟著亮起 */
-  :is([data-theme="journal"], [data-theme="lamplight"]) .markdown-viewer sup.footnote-ref:hover + .sidenote {
+  :is([data-theme="journal"], [data-theme="lamplight"]) .markdown-viewer :is(sup.footnote-ref, sup[data-type="footnote_reference"]):hover + .sidenote {
     color: var(--color-text);
     border-left-color: var(--stamp);
   }
@@ -3714,35 +3715,55 @@ mark {
   .markdown-viewer > :is(.code-block, pre, .table-wrap).is-wide { margin-right: 0 !important; }
 }
 
-/* Footnotes in the editor: Milkdown's GFM preset keeps `[^1]` as a numbered
-   mark and each `[^1]: …` definition as a small block, so they round-trip
-   untouched. The margin layout is the reader's view only. */
-.milkdown .editor sup[data-type="footnote_reference"] {
-  text-autospace: no-autospace;
-  font-size: 0.72em;
-  line-height: 0;
-  vertical-align: 0.55em;
-  margin-inline: 0.08em 0.12em;
-  color: var(--stamp);
-  font-weight: 700;
-}
+/* Footnotes in the editor (Editor/footnoteNotes.js): marks are numbered and
+   drawn by the reader's rule above; each definition is a block set like an
+   item of the reader's end-of-page list. The Markdown keeps `[^label]`. */
 /* 閱讀頁在註號前插了 U+2060（不斷行），註號不會和前一個字分到兩行；編輯器用生成內容補上同一個字元 */
 .milkdown .editor sup[data-type="footnote_reference"]::before { content: "\2060"; }
+.milkdown .editor sup[data-type="footnote_reference"] { position: relative; cursor: default; }
+/* 選到註號時，在上方標出它在 Markdown 裡的名稱 */
+.milkdown .editor sup[data-type="footnote_reference"].ProseMirror-selectednode::after {
+  content: attr(data-label);
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  translate: -50% -0.35rem;
+  padding: 0.1rem 0.4rem;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font: 500 0.7rem/1.4 var(--font-mono);
+  white-space: nowrap;
+}
+.milkdown .editor :is(.footnotes, .sidenote) { cursor: pointer; }
+/* 寫在文中的定義是原稿：平常收起來（頁尾清單和頁邊是它的副本），點副本打開來改時才在原處出現 */
+.milkdown .editor dl[data-type="footnote_definition"]:not(.is-editing) { display: none; }
 .milkdown .editor dl[data-type="footnote_definition"] {
-  display: flex;
-  gap: 0.6em;
-  margin: 0.6em 0;
-  padding-left: 0.75em;
-  border-left: 1.5px solid color-mix(in oklab, var(--stamp) 45%, transparent);
+  position: relative;
+  clear: both;
+  margin: 1em 0;
+  padding: 0.5em 0 0.5em 1.75em;
+  border-block: 1.5px dashed var(--color-border);
   font-size: 0.875em;
   line-height: 1.7;
   color: var(--color-text-secondary);
 }
+/* 編號照閱讀頁清單的 ::marker：粗體、朱色、等寬數字，靠右貼著內文 */
 .milkdown .editor dl[data-type="footnote_definition"] > dt {
-  flex: none;
+  position: absolute;
+  top: 0.5em;
+  left: 0;
+  width: 1.75em;
+  padding-right: 0.35em;
+  box-sizing: border-box;
+  text-align: right;
   color: var(--stamp);
   font-weight: 700;
+  font-feature-settings: "tnum";
   user-select: none;
 }
-.milkdown .editor dl[data-type="footnote_definition"] > dd { margin: 0; min-width: 0; flex: 1; }
-.milkdown .editor dl[data-type="footnote_definition"] > dd > p { margin: 0; }
+.milkdown .editor dl[data-type="footnote_definition"] > dt::after { content: "."; }
+.milkdown .editor dl[data-type="footnote_definition"] > dd { margin: 0; }
+.milkdown .editor dl[data-type="footnote_definition"] > dd > p { margin: 0 0 0.4em; }
+.milkdown .editor dl[data-type="footnote_definition"] > dd > :last-child { margin-bottom: 0; }
