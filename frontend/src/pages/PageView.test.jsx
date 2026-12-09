@@ -1,7 +1,7 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
-import { MemoryRouter, Routes, Route, useParams } from 'react-router-dom'
+import { MemoryRouter, Routes, Route, useParams, useLocation } from 'react-router-dom'
 
 // Capture the page object that the store hands back so each test can
 // override it (slug, content_md, permissions, etc.) via `currentPage`.
@@ -407,9 +407,10 @@ describe('PageView — built-in guide pages', () => {
     return <div>editing {slug}</div>
   }
 
-  it('offers no Edit and says why', async () => {
+  it('offers no Edit, only a copy in the page menu', async () => {
     renderAt('guide')
-    expect(await screen.findByText(/part of the built-in guide/)).toBeInTheDocument()
+    await openMenu()
+    expect(screen.getAllByRole('button', { name: 'Copy to a new page' })[0]).toBeInTheDocument()
     expect(screen.queryByTitle('Edit (Ctrl+E)')).toBeNull()
   })
 
@@ -424,7 +425,8 @@ describe('PageView — built-in guide pages', () => {
       </MemoryRouter>,
     )
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Copy to a new page' }))
+    await openMenu()
+    fireEvent.click(screen.getAllByRole('button', { name: 'Copy to a new page' })[0])
 
     expect(await screen.findByText('editing cOpy1234')).toBeInTheDocument()
     expect(api.post).toHaveBeenCalledWith('/pages', { title: 'Quick Start (copy)', content_md: 'shipped words' })
@@ -435,10 +437,69 @@ describe('PageView — built-in guide pages', () => {
     authStore.user = { id: 2, role: 'viewer' }
     try {
       renderAt('guide')
-      await screen.findByText(/part of the built-in guide/)
-      expect(screen.queryByRole('button', { name: 'Copy to a new page' })).toBeNull()
+      await openMenu()
+      expect(screen.getAllByRole('button', { name: 'Copy Markdown' })[0]).toBeInTheDocument()
+      expect(screen.queryAllByRole('button', { name: 'Copy to a new page' })).toHaveLength(0)
     } finally {
       authStore.user = realUser
     }
+  })
+})
+
+describe('PageView — switching to and from the editor', () => {
+  beforeEach(() => {
+    currentPage = {
+      id: 1, slug: 'hello', title: 'Hello', content_md: 'world', view_count: 0,
+      updated_at: '2026-04-01T00:00:00Z', author_name: 'Alice', version: 4,
+      is_public: false, effective_permission: 'admin',
+    }
+    perms.editable = true
+    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  function HistoryState() {
+    const { state } = useLocation()
+    return <output data-testid="history-state">{JSON.stringify(state)}</output>
+  }
+
+  function renderFrom(state) {
+    return render(
+      <MemoryRouter initialEntries={[{ pathname: '/page/hello', state }]}>
+        <Routes>
+          <Route path="/page/:slug" element={<><PageView /><HistoryState /></>} />
+          <Route path="/page/:slug/edit" element={<HistoryState />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+  }
+
+  it('confirms the save and forgets it so a reload does not repeat it', async () => {
+    renderFrom({ scrollRatio: 0.5, saved: true })
+
+    expect(await screen.findByText('Saved')).toBeInTheDocument()
+    // 清 history state 的導覽是 transition，可能比 toast 晚一個 render
+    await waitFor(() => expect(screen.getByTestId('history-state')).toHaveTextContent('null'))
+  })
+
+  it('says nothing about saving when the editor was left without saving', async () => {
+    renderFrom({ scrollRatio: 0.5 })
+    await screen.findByTestId('md-viewer')
+    await waitFor(() => expect(screen.getByTestId('history-state')).toHaveTextContent('null'))
+    expect(screen.queryByText('Saved')).toBeNull()
+  })
+
+  it('says nothing about saving on an ordinary visit', async () => {
+    renderAt('hello')
+    await screen.findByTestId('md-viewer')
+    expect(screen.queryByText('Saved')).toBeNull()
+  })
+
+  it('opens the editor at the reading position', async () => {
+    renderFrom(null)
+    fireEvent.click((await screen.findAllByTitle('Edit (Ctrl+E)'))[0])
+    expect(await screen.findByText('{"scrollRatio":0}')).toBeInTheDocument()
   })
 })

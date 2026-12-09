@@ -62,7 +62,7 @@ describe('KeyboardShortcuts Component', () => {
     expect(onOpenSearch).toHaveBeenCalledTimes(1)
   })
 
-  it('navigates to edit page on Ctrl+E from view page', () => {
+  it('navigates to edit page at the reading position on Ctrl+E from view page', () => {
     render(
       <MemoryRouter>
         <KeyboardShortcuts onOpenSearch={onOpenSearch} />
@@ -70,10 +70,10 @@ describe('KeyboardShortcuts Component', () => {
     )
 
     fireEvent.keyDown(window, { key: 'e', ctrlKey: true })
-    expect(mockNavigate).toHaveBeenCalledWith('/page/test-page/edit')
+    expect(mockNavigate).toHaveBeenCalledWith('/page/test-page/edit', { state: { scrollRatio: 0 } })
   })
 
-  it('navigates to view page on Ctrl+E from edit page', () => {
+  it('navigates to view page at the reading position on Ctrl+E from edit page', () => {
     useLocation.mockReturnValue({ pathname: '/page/test-page/edit' })
 
     render(
@@ -83,7 +83,7 @@ describe('KeyboardShortcuts Component', () => {
     )
 
     fireEvent.keyDown(window, { key: 'e', ctrlKey: true })
-    expect(mockNavigate).toHaveBeenCalledWith('/page/test-page')
+    expect(mockNavigate).toHaveBeenCalledWith('/page/test-page', { state: { scrollRatio: 0 } })
   })
 
   it('does not open the editor on a built-in guide page', () => {

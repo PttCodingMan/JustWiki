@@ -783,7 +783,6 @@
     "downloadMarkdown": "下載 .md",
     "exportHtml": "匯出 HTML",
     "printOrPdf": "列印 / 另存為 PDF",
-    "guideNotice": "這一頁是內建導覽，會隨 JustWiki 更新，所以不能編輯。",
     "copyToNewPage": "複製成新頁面",
     "copyTitle": "{{title}}（副本）",
     "delete": "刪除",
@@ -805,7 +804,8 @@
       "nowPrivate": "頁面已設為私人",
       "nowPublic": "頁面已設為公開",
       "visibilityFailed": "更新可見性失敗",
-      "copyPageFailed": "無法複製頁面"
+      "copyPageFailed": "無法複製頁面",
+      "saved": "已儲存"
     },
     "confirm": {
       "makePublicTitle": "要將此頁面設為公開嗎？",
