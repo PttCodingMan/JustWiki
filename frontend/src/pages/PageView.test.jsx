@@ -480,7 +480,8 @@ describe('PageView — switching to and from the editor', () => {
     renderFrom({ scrollRatio: 0.5, saved: true })
 
     expect(await screen.findByText('Saved')).toBeInTheDocument()
-    expect(screen.getByTestId('history-state')).toHaveTextContent('null')
+    // 清 history state 的導覽是 transition，可能比 toast 晚一個 render
+    await waitFor(() => expect(screen.getByTestId('history-state')).toHaveTextContent('null'))
   })
 
   it('says nothing about saving when the editor was left without saving', async () => {
