@@ -1,12 +1,12 @@
 # Typesetting & Sidenotes
 
-The Journal and Lamplight themes treat a page like a dot-grid notebook: headings are written with a fountain pen, body text is set in a Mincho serif, and notes go in the margin the way an editor marks up a manuscript in red ink. This page is its own specimen. Everything on it is rendered live.
+The Journal and Lamplight themes treat a page like a dot-grid notebook: headings are written with a fountain pen, quotations look copied out by hand, and notes go in the margin the way an editor marks up a manuscript in red ink. This page is its own specimen. Everything on it is rendered live.
 
 ## Body text
 
-Body text is set in Noto Serif, with Source Serif for Latin letters and numerals. Between Chinese, Japanese or Korean text and English words or numbers like 2026, the browser adds about a quarter of a character's space, so you don't type spaces yourself[^autospace]. Adjacent punctuation is compressed, so marks like 「『quotes』」 or （brackets） don't each take a full character cell. Full stops and commas never start a line, and an opening bracket is never left alone at the end of one.
+Body text keeps the system's sans-serif: PingFang on a Mac, Microsoft JhengHei on Windows. Between Chinese, Japanese or Korean text and English words or numbers like 2026, the browser adds about a quarter of a character's space, so you don't type spaces yourself[^autospace]. Adjacent punctuation is compressed, so marks like 「『quotes』」 or （brackets） don't each take a full character cell. Full stops and commas never start a line, and an opening bracket is never left alone at the end of one.
 
-Paragraphs are justified, with a measure close to that of a pocket paperback. *Emphasis* in Chinese and Japanese is written upright in the handwritten face instead of being slanted artificially; English *emphasis* keeps a true italic. **Bold** works as usual.
+Paragraphs are justified, at about 36 characters a line, close to the measure of a pocket paperback. *Emphasis* in Chinese and Japanese is written upright in the handwritten face instead of being slanted artificially; English *emphasis* keeps a true italic. **Bold** works as usual.
 
 [^autospace]: The spacing and punctuation compression need a browser that supports the CSS properties `text-autospace` and `text-spacing-trim`. Older browsers show the page normally, without the extra spacing.
 
@@ -56,7 +56,7 @@ Tables have only three rules, at the top, under the header and at the bottom, an
 | Element | Typeface | Size | Line height |
 |---|---|--:|--:|
 | Page title | LXGW WenKai | 52 px | 1.04 |
-| Body text | Noto Serif, Source Serif | 17 px | 1.9 |
+| Body text | System sans-serif | 17 px | 1.85 |
 | Quotation | LXGW WenKai | 18 px | 1.85 |
 | Sidenote | LXGW WenKai | 13 px | 1.65 |
 | Code | JetBrains Mono | 14 px | 1.7 |
@@ -65,9 +65,9 @@ Tables have only three rules, at the top, under the header and at the bottom, an
 
 ## Lists
 
-- Body text: serif, justified
+- Body text: sans-serif, justified
 - Quotations and sidenotes: the handwritten face
 - Note marks and the sidenote rule: vermilion seal ink
   - Hover over a mark in the text and its sidenote darkens
 
-To go back to sans-serif body text, choose a Plain theme from the theme menu at the top right.
+For a page without the handwritten face and margin notes, choose a Plain theme from the theme menu at the top right.

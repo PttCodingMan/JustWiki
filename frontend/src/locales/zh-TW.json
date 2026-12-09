@@ -74,8 +74,7 @@
     "plain-dark": "素面・深色",
     "font": "字體",
     "fontMono": "等寬",
-    "fontDefault": "預設",
-    "fontByTheme": "隨主題"
+    "fontDefault": "預設"
   },
   "home": {
     "title": "所有頁面",

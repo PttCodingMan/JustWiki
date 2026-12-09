@@ -3533,30 +3533,22 @@ mark {
 /* ── Manuscript reading: Journal and Lamplight ──────────────────────────
  * The notebook stays a notebook: dot-grid paper, the handwritten display
  * face, the vermilion seal. What changes is how the writing sits on it.
- *  - Body text is set in Mincho/Song (思源宋體), the face of literary books,
- *    with CJK spacing rules: a quarter-em between CJK and Latin or numerals,
- *    compressed adjacent punctuation, strict line breaking.
+ *  - Body text keeps the system sans of the rest of the app, set with CJK
+ *    spacing rules: a quarter-em between CJK and Latin or numerals,
+ *    compressed adjacent punctuation, strict line breaking, and a measure
+ *    of about 36 characters.
  *  - Quotations are copied out by hand (霞鶩文楷), as into a techō.
  *  - Footnotes become an editor's red-pen marginalia (朱入れ): handwritten
  *    notes in the margin, numbered in seal ink.
  *  - Tables are ruled like a printed book (top, header and bottom rules
  *    only) and sit straight on the paper. */
-:root { --font-reading: var(--font-sans); }
 :is([data-theme="journal"], [data-theme="lamplight"]) {
-  --font-reading: "Source Serif 4", "Noto Serif TC", "Noto Serif CJK TC", "Songti TC",
-    "Noto Serif JP", "Noto Serif CJK JP", "Hiragino Mincho ProN", "Yu Mincho",
-    "Noto Serif KR", "AppleMyungjo", serif;
   --sidenote-gap: 2.25rem;
   --sidenote-width: 11.5rem;
 }
-/* 選了等寬字體的人，正文跟著等寬字體走 */
-:root[data-font="jetbrains"], :root[data-font="plex"] { --font-reading: var(--font-sans); }
-
-.markdown-viewer, .milkdown .editor { font-family: var(--font-reading); }
 
 :is([data-theme="journal"], [data-theme="lamplight"]) :is(.markdown-viewer, .milkdown .editor) {
-  line-height: 1.9;
-  font-optical-sizing: auto;
+  line-height: 1.85;
   text-autospace: normal;
   text-spacing-trim: normal;
   line-break: strict;
@@ -3569,10 +3561,10 @@ mark {
 @media (min-width: 640px) {
   :is([data-theme="journal"], [data-theme="lamplight"]) .milkdown .editor :is(p, li) { text-align: justify; }
 }
-:is([data-theme="journal"], [data-theme="lamplight"]) :is(.markdown-viewer, .milkdown .editor) strong { font-weight: 700; }
-/* 中日文沒有斜體：強調改用手寫字直立書寫，英文仍取宋體的真斜體 */
+/* 中日文沒有斜體：強調改用手寫字直立書寫。英文取系統字體的真斜體；這裡不列
+   -apple-system，因為 Safari 會讓它連中文都用蘋方，輪不到手寫字 */
 :is([data-theme="journal"], [data-theme="lamplight"]) :is(.markdown-viewer, .milkdown .editor) em {
-  font-family: "Source Serif 4", var(--font-display);
+  font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, var(--font-display);
   font-style: italic;
   font-synthesis-style: none;
 }

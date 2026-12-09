@@ -6,9 +6,7 @@ import useDismiss from '../hooks/useDismiss'
 // Each font option's label is drawn in that face so the menu doubles as a
 // preview. Keep in sync with the `:root[data-font=…]` stacks in index.css.
 const fontPreviewFamily = {
-  // The default reading face depends on the theme: Mincho in the notebook
-  // themes, the system sans in Plain
-  sans: 'var(--font-reading)',
+  sans: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
   jetbrains: '"JetBrains Mono", monospace',
   plex: '"IBM Plex Mono", monospace',
 }
@@ -111,7 +109,7 @@ export default function ThemeSwitcher() {
                   : 'text-text-secondary hover:bg-surface-hover hover:text-text'
               }`}
             >
-              <span style={{ fontFamily: fontPreviewFamily[id] }}>{id === 'sans' ? t('theme.fontByTheme') : def.name}</span>
+              <span style={{ fontFamily: fontPreviewFamily[id] }}>{def.name}</span>
               <span className="text-[11px] text-text-tertiary">
                 {def.mono ? t('theme.fontMono') : t('theme.fontDefault')}
               </span>
