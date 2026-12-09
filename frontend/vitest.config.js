@@ -10,7 +10,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     globals: true,
-    setupFiles: ['./src/test/setup.js'],
+    setupFiles: ['./src/test/localStorage.js', './src/test/setup.js'],
   },
   // The automatic JSX runtime lets components (and `.test.jsx` tests) write
   // JSX without importing React. `@vitejs/plugin-react` handles this for the
