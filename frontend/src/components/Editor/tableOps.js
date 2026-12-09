@@ -20,6 +20,7 @@
 // silently reject.
 
 import { Fragment } from '@milkdown/kit/prose/model'
+import { TextSelection } from '@milkdown/kit/prose/state'
 import { findParent } from '@milkdown/prose'
 
 const HEADER_ROW = 'table_header_row'
@@ -227,6 +228,21 @@ export function addRow(state, location, where) {
   if (!newRow) return null
   const insertPos = rowStartPos(table, insertIndex)
   return state.tr.insert(insertPos, newRow)
+}
+
+/**
+ * In the table's last cell there is no next cell for Tab to go to; add a row
+ * and continue there, as spreadsheets do. Returns null from any other cell.
+ */
+export function appendRowFromLastCell(state) {
+  const location = locateTable(state)
+  if (!location) return null
+  const { table, row, rowIndex, colIndex } = location
+  if (rowIndex !== table.node.childCount - 1 || colIndex !== row.node.childCount - 1) return null
+  const tr = addRow(state, location, 'after')
+  if (!tr) return null
+  const firstCell = rowStartPos(table, rowIndex + 1) + 1
+  return tr.setSelection(TextSelection.near(tr.doc.resolve(firstCell + 1)))
 }
 
 export function addColumn(state, location, where) {

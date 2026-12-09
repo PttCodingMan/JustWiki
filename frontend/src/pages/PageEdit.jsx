@@ -53,9 +53,9 @@ export default function PageEdit() {
   const [editorEpoch, setEditorEpoch] = useState(0)
   const baseVersionRef = useRef(null)
   const editorRef = useRef(null)
-  const saveBtnRef = useRef(null)
+  const toolbarRef = useRef(null)
   const handleEditorTabOut = useCallback(() => {
-    saveBtnRef.current?.focus()
+    toolbarRef.current?.querySelector('button')?.focus()
   }, [])
 
   const dirty =
@@ -273,49 +273,6 @@ export default function PageEdit() {
   return (
     <div className="edit-host">
       <div className={`edit-frame ${showPreview ? 'edit-split-root' : 'page-frame page-frame--rail'}`}>
-        <aside className="edit-rail">
-          <div role="toolbar" aria-label={t('pageEdit.toolbar')} className="edit-toolbar">
-            <p className="edit-status" aria-live="polite">
-              <span className={`edit-status-dot${dirty ? ' is-dirty' : ''}`} aria-hidden="true" />
-              <span className="edit-status-text">
-                <span>{saving ? t('pageEdit.saving') : dirty ? t('pageEdit.status.unsaved') : t('pageEdit.status.clean')}</span>
-                {!saving && dirty && SYNC_NOTE[syncState] && (
-                  <span className={`edit-status-sync${syncState === 'failed' ? ' is-failed' : ''}`}>
-                    {t(SYNC_NOTE[syncState])}
-                  </span>
-                )}
-              </span>
-            </p>
-            <span className="edit-hint max-lg:hidden text-xs text-text-secondary">{t('pageEdit.shortcutHint')}</span>
-            <div className="ml-auto flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setShowPreview(v => !v)}
-                aria-pressed={showPreview}
-                aria-label={showPreview ? t('pageEdit.hidePreview') : t('pageEdit.showPreview')}
-                title={showPreview ? t('pageEdit.hidePreview') : t('pageEdit.showPreview')}
-                className="btn-quiet !px-0 w-9"
-              >
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                  <rect x="1" y="2" width="6" height="12" rx="1" stroke="currentColor" strokeWidth="1.5" fill="none"/>
-                  <rect x="9" y="2" width="6" height="12" rx="1" stroke="currentColor" strokeWidth="1.5" fill={showPreview ? 'currentColor' : 'none'} fillOpacity="0.15"/>
-                </svg>
-              </button>
-              <button type="button" onClick={handleCancel} className="btn-quiet">
-                {t('pageEdit.cancel')}
-              </button>
-              <button
-                ref={saveBtnRef}
-                type="button"
-                onClick={handleSave}
-                disabled={saving || !title.trim() || titleTooLong}
-                className="btn-primary"
-              >
-                {t('pageEdit.save')}
-              </button>
-            </div>
-          </div>
-        </aside>
         <div className="edit-main">
           <div className="mb-2">
             <TitleInput
@@ -455,6 +412,48 @@ export default function PageEdit() {
             )}
           </div>
         </div>
+        <aside className="edit-rail">
+          <div ref={toolbarRef} role="toolbar" aria-label={t('pageEdit.toolbar')} className="edit-toolbar">
+            <p className="edit-status" aria-live="polite">
+              <span className={`edit-status-dot${dirty ? ' is-dirty' : ''}`} aria-hidden="true" />
+              <span className="edit-status-text">
+                <span>{saving ? t('pageEdit.saving') : dirty ? t('pageEdit.status.unsaved') : t('pageEdit.status.clean')}</span>
+                {!saving && dirty && SYNC_NOTE[syncState] && (
+                  <span className={`edit-status-sync${syncState === 'failed' ? ' is-failed' : ''}`}>
+                    {t(SYNC_NOTE[syncState])}
+                  </span>
+                )}
+              </span>
+            </p>
+            <span className="edit-hint max-lg:hidden text-xs text-text-secondary">{t('pageEdit.shortcutHint')}</span>
+            <div className="edit-actions ml-auto flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowPreview(v => !v)}
+                aria-pressed={showPreview}
+                aria-label={showPreview ? t('pageEdit.hidePreview') : t('pageEdit.showPreview')}
+                title={showPreview ? t('pageEdit.hidePreview') : t('pageEdit.showPreview')}
+                className="btn-quiet !px-0 w-9"
+              >
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <rect x="1" y="2" width="6" height="12" rx="1" stroke="currentColor" strokeWidth="1.5" fill="none"/>
+                  <rect x="9" y="2" width="6" height="12" rx="1" stroke="currentColor" strokeWidth="1.5" fill={showPreview ? 'currentColor' : 'none'} fillOpacity="0.15"/>
+                </svg>
+              </button>
+              <button type="button" onClick={handleCancel} className="btn-quiet">
+                {t('pageEdit.cancel')}
+              </button>
+              <button
+                type="button"
+                onClick={handleSave}
+                disabled={saving || !title.trim() || titleTooLong}
+                className="btn-primary"
+              >
+                {t('pageEdit.save')}
+              </button>
+            </div>
+          </div>
+        </aside>
       </div>
 
       <EditorModals drawio={drawio} mediaPicker={mediaPicker} mindmap={mindmapBlock} />

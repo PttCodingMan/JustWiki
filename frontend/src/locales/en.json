@@ -700,6 +700,16 @@
     "deleteCol": "Delete column",
     "deleteTable": "Delete table"
   },
+  "codeLanguage": {
+    "label": "Code language",
+    "plain": "plain text"
+  },
+  "imageUpload": {
+    "uploading": "Uploading {{name}}…",
+    "failed": "Could not upload {{name}}: {{reason}}",
+    "failedNoReason": "Could not upload {{name}}. Check your connection and paste it again.",
+    "dismiss": "Dismiss"
+  },
   "imageTooltip": {
     "toolbar": "Image layout",
     "inline": "In line with text",
@@ -710,7 +720,8 @@
     "width": "Width",
     "rotate": "Rotate 90° clockwise",
     "tilt": "Tilt angle",
-    "tiltReset": "Straighten"
+    "tiltReset": "Straighten",
+    "narrowNote": "Text wrap and tilt only show on wider screens"
   },
   "mediaPicker": {
     "title": "Insert from Library",

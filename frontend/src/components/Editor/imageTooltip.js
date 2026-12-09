@@ -1,7 +1,8 @@
-import { NodeSelection, Plugin, PluginKey } from '@milkdown/kit/prose/state'
+import { NodeSelection, Plugin, PluginKey, TextSelection } from '@milkdown/kit/prose/state'
 import { $prose } from '@milkdown/kit/utils'
-import { WIDTHS, ROTATIONS, MAX_TILT } from '../../lib/imageLayout'
+import { WIDTHS, ROTATIONS, MAX_TILT, NARROW_SCREEN_QUERY } from '../../lib/imageLayout'
 import { layoutOf, setImageLayout } from './imageLayout'
+import { placeToolbar } from './floatingToolbar'
 
 // 繞排時沒指定寬度會讓圖片吃掉整欄，文字無處可繞
 const DEFAULT_WRAP_WIDTH = 50
@@ -37,6 +38,10 @@ class ImageTooltip {
     // 按鈕的 mousedown 會把焦點與選取從圖片上拿走；拉桿例外，不然拖不動
     this.el.addEventListener('mousedown', (e) => {
       if (e.target !== this.tiltSlider) e.preventDefault()
+    })
+
+    this.el.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && this.dismiss()) e.preventDefault()
     })
 
     const group = () => {
@@ -111,6 +116,17 @@ class ImageTooltip {
     turns.appendChild(this.tiltSlider)
     this.tiltValue = add(turns, { label: labels.tiltReset, text: '', className: 'image-tooltip-tilt', run: () => ({ tilt: 0 }) })
 
+    this.note = document.createElement('p')
+    this.note.className = 'image-tooltip-note'
+    this.note.textContent = labels.narrowNote
+    this.el.appendChild(this.note)
+    this.narrowScreen = window.matchMedia(NARROW_SCREEN_QUERY)
+    this.onScreenWidthChange = () => {
+      const sel = this.view && selectedImage(this.view.state)
+      if (sel) this.sync(layoutOf(sel.node))
+    }
+    this.narrowScreen.addEventListener('change', this.onScreenWidthChange)
+
     document.body.appendChild(this.el)
     this.onScrollOrResize = () => {
       if (this.el.style.display !== 'none') this.reposition()
@@ -146,32 +162,43 @@ class ImageTooltip {
 
   sync(layout) {
     const wrapped = layout.wrap === 'left' || layout.wrap === 'right'
-    for (const { wrap, btn } of this.wrapButtons) btn.setAttribute('aria-pressed', String(layout.wrap === wrap))
+    // 窄螢幕上圖片一律滿版、不傾斜，這些控制項按了畫面也不會變
+    const narrow = this.narrowScreen.matches
+    for (const { wrap, btn } of this.wrapButtons) {
+      btn.setAttribute('aria-pressed', String(layout.wrap === wrap))
+      btn.disabled = narrow && (wrap === 'left' || wrap === 'right')
+    }
     for (const { width, btn } of this.widthButtons) {
       btn.setAttribute('aria-pressed', String(layout.width === width))
-      btn.disabled = wrapped && width === 0
+      btn.disabled = wrapped && (narrow || width === 0)
     }
     this.tiltSlider.value = String(layout.tilt)
     this.tiltSlider.setAttribute('aria-valuetext', formatTilt(layout.tilt))
+    this.tiltSlider.disabled = narrow
     this.tiltValue.textContent = formatTilt(layout.tilt)
-    this.tiltValue.disabled = layout.tilt === 0
+    this.tiltValue.disabled = narrow || layout.tilt === 0
+    this.note.hidden = !narrow
   }
 
   reposition() {
     const sel = this.view && selectedImage(this.view.state)
     const dom = sel && this.view.nodeDOM(sel.from)
     if (!dom || dom.nodeType !== 1) return
-    const rect = dom.getBoundingClientRect()
-    const tipRect = this.el.getBoundingClientRect()
-    let top = rect.top - tipRect.height - 8
-    if (top < 4) top = rect.bottom + 8
-    const maxLeft = window.innerWidth - tipRect.width - 4
-    const left = Math.max(4, Math.min(rect.left, maxLeft))
-    this.el.style.left = `${left}px`
-    this.el.style.top = `${top}px`
+    placeToolbar(this.el, dom, this.view.dom, 8)
+  }
+
+  /** Put the text cursor after the image, which closes the toolbar, and hand focus back to the editor. */
+  dismiss() {
+    const sel = this.view && selectedImage(this.view.state)
+    if (!sel) return false
+    const { tr } = this.view.state
+    this.view.dispatch(tr.setSelection(TextSelection.near(tr.doc.resolve(sel.to), 1)))
+    this.view.focus()
+    return true
   }
 
   destroy() {
+    this.narrowScreen.removeEventListener('change', this.onScreenWidthChange)
     window.removeEventListener('scroll', this.onScrollOrResize, true)
     window.removeEventListener('resize', this.onScrollOrResize)
     this.el.remove()
@@ -185,6 +212,9 @@ export function imageTooltip(labels) {
     let tooltip = null
     return new Plugin({
       key: imageTooltipKey,
+      props: {
+        handleKeyDown: (_view, event) => event.key === 'Escape' && !!tooltip?.dismiss(),
+      },
       view(editorView) {
         tooltip = new ImageTooltip(labels)
         tooltip.update(editorView)

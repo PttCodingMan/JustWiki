@@ -53,9 +53,9 @@ export default function NewPage() {
   const [error, setError] = useState('')
   const [editorKey, setEditorKey] = useState(0)
   const editorRef = useRef(null)
-  const createBtnRef = useRef(null)
+  const toolbarRef = useRef(null)
   const handleEditorTabOut = useCallback(() => {
-    createBtnRef.current?.focus()
+    toolbarRef.current?.querySelector('button')?.focus()
   }, [])
   const dirty = !saved && !showTemplates && (title.trim() !== '' || content.trim() !== '')
 
@@ -205,32 +205,6 @@ export default function NewPage() {
   return (
     <div className="edit-host animate-enter">
       <div className="edit-frame page-frame page-frame--rail">
-        <aside className="edit-rail">
-          <div className="edit-toolbar">
-            <p className="edit-status">
-              <span>{selectedTemplate ? t('newPage.templateLabel', { name: selectedTemplate.name }) : t('newPage.blankPage')}</span>
-              <button onClick={() => setShowTemplates(true)} className="text-primary hover:text-primary-hover underline">
-                {selectedTemplate ? t('newPage.change') : t('newPage.useTemplate')}
-              </button>
-            </p>
-            <div className="ml-auto flex items-center gap-2">
-              <button
-                onClick={handleCancel}
-                className="btn-quiet"
-              >
-                {t('newPage.cancel')}
-              </button>
-              <button
-                ref={createBtnRef}
-                onClick={handleSave}
-                disabled={saving || !title.trim()}
-                className="btn-primary"
-              >
-                {saving ? t('newPage.creating') : t('newPage.create')}
-              </button>
-            </div>
-          </div>
-        </aside>
         <div className="edit-main">
           {parentHint}
           <div className="mb-2">
@@ -258,6 +232,31 @@ export default function NewPage() {
             />
           </div>
         </div>
+        <aside className="edit-rail">
+          <div ref={toolbarRef} className="edit-toolbar">
+            <p className="edit-status">
+              <span>{selectedTemplate ? t('newPage.templateLabel', { name: selectedTemplate.name }) : t('newPage.blankPage')}</span>
+              <button onClick={() => setShowTemplates(true)} className="text-primary hover:text-primary-hover underline">
+                {selectedTemplate ? t('newPage.change') : t('newPage.useTemplate')}
+              </button>
+            </p>
+            <div className="edit-actions ml-auto flex items-center gap-2">
+              <button
+                onClick={handleCancel}
+                className="btn-quiet"
+              >
+                {t('newPage.cancel')}
+              </button>
+              <button
+                onClick={handleSave}
+                disabled={saving || !title.trim()}
+                className="btn-primary"
+              >
+                {saving ? t('newPage.creating') : t('newPage.create')}
+              </button>
+            </div>
+          </div>
+        </aside>
       </div>
 
       <EditorModals drawio={drawio} mediaPicker={mediaPicker} mindmap={mindmapBlock} />

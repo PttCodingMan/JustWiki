@@ -226,13 +226,18 @@ describe('NewPage creating a page', () => {
     expect(await screen.findByText('Create failed')).toBeInTheDocument()
   })
 
-  it('moves focus from the title into the editor on Tab and back to Create on tab-out', async () => {
+  it('moves focus from the title into the editor on Tab and on to the toolbar on tab-out', async () => {
     const title = await startBlank()
     fireEvent.keyDown(title, { key: 'Tab' })
     expect(editor.focus).toHaveBeenCalled()
     fireEvent.change(title, { target: { value: 'T' } })
     act(() => editor.props.onTabOut())
-    expect(screen.getByRole('button', { name: 'Create' })).toHaveFocus()
+    const first = screen.getByRole('button', { name: 'Use template' })
+    expect(first).toHaveFocus()
+    const follows = (a, b) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(follows(title, first)).toBe(true)
+    expect(follows(first, screen.getByRole('button', { name: 'Cancel' }))).toBe(true)
+    expect(follows(screen.getByRole('button', { name: 'Cancel' }), screen.getByRole('button', { name: 'Create' }))).toBe(true)
   })
 })
 

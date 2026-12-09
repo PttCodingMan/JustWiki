@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, forwardRef, useImperativeHandle } from 're
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { Editor as MilkdownEditor, rootCtx, defaultValueCtx, commandsCtx, serializerCtx, editorViewCtx } from '@milkdown/kit/core'
-import { commonmark, headingSchema, blockquoteSchema, hrSchema, bulletListSchema, orderedListSchema, codeBlockSchema, insertImageCommand } from '@milkdown/kit/preset/commonmark'
+import { commonmark, headingSchema, blockquoteSchema, hrSchema, bulletListSchema, orderedListSchema, codeBlockSchema } from '@milkdown/kit/preset/commonmark'
 import { clearTextInCurrentBlockCommand, setBlockTypeCommand, wrapInBlockTypeCommand, addBlockTypeCommand } from '@milkdown/kit/preset/commonmark'
 import { gfm, insertTableCommand } from '@milkdown/kit/preset/gfm'
 import { clipboard } from '@milkdown/kit/plugin/clipboard'
@@ -17,8 +17,10 @@ import { mention } from './mention'
 import { math, mathBlockSchema } from './math'
 import { calloutDecorations } from './callout'
 import { tableTooltip } from './tableTooltip'
+import { tableKeys } from './tableKeys'
 import { imageLayout } from './imageLayout'
 import { imageTooltip } from './imageTooltip'
+import { imageUpload } from './imageUpload'
 import { tablePasteExpand } from './tablePasteExpand'
 import { isStrayPostCompositionEnter, NO_COMPOSITION } from './imeGuard'
 import { createChangeEmitter } from './changeEmitter'
@@ -26,8 +28,11 @@ import { matchSlashItems, looksLikeCommandQuery } from './slashMatch'
 import { typingRoom } from './typingRoom'
 import { formatToolbar } from './formatToolbar'
 import { codeBlockWithMeta } from './codeBlockMeta'
+import { codeLanguage } from './codeLanguage'
 import { insertMindmapBlock, replaceMindmapBlockAt } from './mindmapBlock'
-import { createMindmapNodeViews, mindmapKeys, mindmapTrailingParagraph, selectMindmapAt } from './mindmapNodeView'
+import { insertCallout, insertMermaid } from './slashBlocks'
+import { createMindmapNodeViews, mindmapKeys, selectMindmapAt } from './mindmapNodeView'
+import { trailingParagraph } from './trailingParagraph'
 import MindmapView from '../MindmapView'
 
 const SLASH_ITEM_DEFS = [
@@ -51,6 +56,13 @@ const SLASH_ITEM_DEFS = [
   { id: 'media', icon: '\u{1F5BC}' },
 ]
 
+async function uploadImage(file) {
+  const formData = new FormData()
+  formData.append('file', file)
+  const res = await api.post('/media/upload', formData)
+  return res.data.url
+}
+
 function buildSlashItems(t) {
   return SLASH_ITEM_DEFS.map((d) => ({
     id: d.id,
@@ -66,21 +78,12 @@ function executeSlashCommand(ctx, id, view, drawioHandlerRef, mediaHandlerRef, m
   commands.call(clearTextInCurrentBlockCommand.key)
 
   if (id.startsWith('callout-')) {
-    const type = id.replace('callout-', '')
-    if (view) {
-      const { state, dispatch } = view
-      const { from } = state.selection
-      const text = `\n:::${type}\n\n:::\n`
-      dispatch(state.tr.insertText(text, from))
-    }
+    if (view) insertCallout(view, id.replace('callout-', ''))
     return
   }
 
-  if (id === 'mermaid' && view) {
-    const { state, dispatch } = view
-    const { from } = state.selection
-    const text = '\n```mermaid\ngraph TD\n    A[Start] --> B[End]\n```\n'
-    dispatch(state.tr.insertText(text, from))
+  if (id === 'mermaid') {
+    if (view) insertMermaid(view)
     return
   }
 
@@ -592,6 +595,8 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
   const tableTooltipLabelsRef = useRef(null)
   const formatLabelsRef = useRef(null)
   const imageTooltipLabelsRef = useRef(null)
+  const imageUploadLabelsRef = useRef(null)
+  const codeLanguageLabelsRef = useRef(null)
   const pageSlugRef = useRef(pageSlug)
   useEffect(() => { pageSlugRef.current = pageSlug }, [pageSlug])
   useEffect(() => {
@@ -630,6 +635,16 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
       rotate: t('imageTooltip.rotate'),
       tilt: t('imageTooltip.tilt'),
       tiltReset: t('imageTooltip.tiltReset'),
+      narrowNote: t('imageTooltip.narrowNote'),
+    }
+    codeLanguageLabelsRef.current = {
+      language: t('codeLanguage.label'),
+      plain: t('codeLanguage.plain'),
+    }
+    imageUploadLabelsRef.current = {
+      uploading: (name) => t('imageUpload.uploading', { name }),
+      failed: (name, reason) => t(reason ? 'imageUpload.failed' : 'imageUpload.failedNoReason', { name, reason }),
+      dismiss: t('imageUpload.dismiss'),
     }
   }, [t])
 
@@ -955,16 +970,20 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
           })
         })
         .use(tablePasteExpand)
+        .use(tableKeys)
         .use(commonmark)
         .use(codeBlockWithMeta)
+        .use(codeLanguage(codeLanguageLabelsRef.current))
         .use(imageLayout)
         .use(mindmapNodeViews.view)
-        .use(mindmapTrailingParagraph)
         .use(mindmapKeys)
         .use(gfm)
         .use(math)
+        .use(trailingParagraph)
         .use(calloutDecorations)
         .use(changePlugin)
+        // 排在 clipboard 之前：貼上的若是圖檔就上傳，不讓它被當成 HTML 裡的外部圖片貼進來
+        .use(imageUpload({ upload: uploadImage, labels: imageUploadLabelsRef.current }))
         .use(clipboard)
         .use(history)
         .use(slash)
@@ -1003,45 +1022,6 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
         containerRef.current.innerHTML = ''
       }
     }
-  }, [])
-
-  // Image paste handler
-  useEffect(() => {
-    const container = containerRef.current
-    if (!container) return
-
-    const handlePaste = async (e) => {
-      const items = e.clipboardData?.items
-      if (!items) return
-
-      for (const item of items) {
-        if (item.type.startsWith('image/')) {
-          e.preventDefault()
-          const file = item.getAsFile()
-          if (!file) continue
-
-          const formData = new FormData()
-          formData.append('file', file)
-
-          try {
-            const res = await api.post('/media/upload', formData)
-            const url = res.data.url
-            const editor = editorRef.current
-            if (editor) {
-              editor.action((ctx) => {
-                const commands = ctx.get(commandsCtx)
-                commands.call(insertImageCommand.key, { src: url, alt: 'image' })
-              })
-            }
-          } catch (err) {
-            console.error('Image upload failed:', err)
-          }
-        }
-      }
-    }
-
-    container.addEventListener('paste', handlePaste)
-    return () => container.removeEventListener('paste', handlePaste)
   }, [])
 
   return (

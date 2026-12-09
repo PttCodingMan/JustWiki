@@ -344,7 +344,7 @@ describe('Editor slash menu', () => {
     await openSlash(view, 'h')
     const { schema } = view.state
     view.dispatch(view.state.tr.insert(view.state.doc.content.size, schema.nodes.hr.create()))
-    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, view.state.doc.content.size - 1)))
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, findNodes(view.state.doc, 'hr')[0].pos)))
     await waitFor(() => expect(slashMenu().dataset.show).toBe('false'))
   })
 
@@ -400,8 +400,6 @@ describe('Editor slash menu', () => {
     ['Blockquote', (doc) => doc.firstChild.type.name === 'blockquote'],
     ['Code Block', (doc) => doc.firstChild.type.name === 'code_block'],
     ['Divider', (doc) => findNodes(doc, 'hr').length === 1],
-    ['Warning Callout', (doc) => doc.textContent.includes(':::warning')],
-    ['Mermaid Diagram', (doc) => doc.textContent.includes('```mermaid')],
     ['Math Formula', (doc) => findNodes(doc, 'math_block')[0]?.node.attrs.value === 'E = mc^2'],
   ])('slash command "%s"', async (label, check) => {
     const { view } = await mount()
@@ -409,6 +407,29 @@ describe('Editor slash menu', () => {
     clickItem(label)
     expect(check(view.state.doc)).toBe(true)
     expect(view.state.doc.textContent.startsWith('/')).toBe(false)
+  })
+
+  it.each([
+    ['Info Callout', 'info'],
+    ['Warning Callout', 'warning'],
+    ['Tip Callout', 'tip'],
+    ['Danger Callout', 'danger'],
+  ])('slash command "%s" opens a callout ready for typing', async (label, type) => {
+    const { view, ref } = await mount()
+    await openSlash(view)
+    clickItem(label)
+    expect(view.dom.querySelector(`.callout-block.callout-${type}`)).not.toBeNull()
+    typeAtCursor(view, 'Never skip backups.')
+    expect(ref.current.getMarkdown().trim()).toBe(`:::${type}\n\nNever skip backups.\n\n:::`)
+  })
+
+  it('slash command "Mermaid Diagram" inserts a mermaid code block', async () => {
+    const { view, ref } = await mount()
+    await openSlash(view)
+    clickItem('Mermaid Diagram')
+    const [block] = findNodes(view.state.doc, 'code_block')
+    expect(block.node.attrs.language).toBe('mermaid')
+    expect(ref.current.getMarkdown().trim()).toBe('```mermaid\ngraph TD\n    A[Start] --> B[End]\n```')
   })
 
   it('draw.io and media items call the open handlers', async () => {
@@ -449,6 +470,21 @@ describe('Editor slash menu', () => {
     await new Promise((r) => setTimeout(r, 80))
     expect(slashMenu().dataset.show).toBe('false')
     delete view.composing
+  })
+})
+
+describe('Editor tables', () => {
+  it('Tab in the last cell adds a row and keeps typing in the table', async () => {
+    const { view, ref } = await mount({ defaultValue: '| A | B |\n| - | - |\n| 1 | 2 |' })
+    const [lastCell] = findNodes(view.state.doc, 'table_cell').slice(-1)
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, lastCell.pos + 2)))
+
+    const { handled, event } = keydown(view, 'Tab')
+    expect(handled).toBe(true)
+    expect(event.defaultPrevented).toBe(true)
+    typeAtCursor(view, '3')
+    expect(findNodes(view.state.doc, 'table_row').map((r) => r.node.textContent)).toEqual(['12', '3'])
+    expect(ref.current.getMarkdown()).toContain('| 3 ')
   })
 })
 
@@ -563,7 +599,7 @@ describe('Editor wikilink autocomplete', () => {
     setParagraph(view, '[[a')
     const { schema } = view.state
     view.dispatch(view.state.tr.insert(view.state.doc.content.size, schema.nodes.hr.create()))
-    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, view.state.doc.content.size - 1)))
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, findNodes(view.state.doc, 'hr')[0].pos)))
     expect(wikiMenu().style.display).toBe('none')
   })
 
@@ -743,7 +779,7 @@ describe('Editor mention autocomplete', () => {
     expect(mentionMenu().style.display).toBe('')
     const { schema } = view.state
     view.dispatch(view.state.tr.insert(view.state.doc.content.size, schema.nodes.hr.create()))
-    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, view.state.doc.content.size - 1)))
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, findNodes(view.state.doc, 'hr')[0].pos)))
     expect(mentionMenu().style.display).toBe('none')
 
     Object.defineProperty(view, 'composing', { configurable: true, get: () => true })
@@ -873,58 +909,59 @@ describe('Editor keyboard plugins', () => {
   })
 })
 
-describe('Editor image paste', () => {
-  function pasteEvent(items) {
-    const ev = new Event('paste', { bubbles: true, cancelable: true })
-    Object.defineProperty(ev, 'clipboardData', { value: items === undefined ? undefined : { items } })
+describe('Editor image upload', () => {
+  function transferEvent(type, field, files) {
+    const ev = new Event(type, { bubbles: true, cancelable: true })
+    Object.defineProperty(ev, field, { value: { files, items: [], types: ['Files'], getData: () => '' } })
     return ev
   }
 
-  it('uploads pasted images and inserts them', async () => {
+  it('uploads a pasted image and inserts it, named after the file', async () => {
     api.post.mockResolvedValue({ data: { url: '/media/p.png' } })
-    const { container, view } = await mount()
+    const { view } = await mount()
     setParagraph(view, 'x')
-    const file = new File(['x'], 'p.png', { type: 'image/png' })
-    const ev = pasteEvent([
-      { type: 'text/plain', getAsFile: () => null },
-      { type: 'image/png', getAsFile: () => null },
-      { type: 'image/png', getAsFile: () => file },
-    ])
-    container.firstChild.dispatchEvent(ev)
+    const file = new File(['x'], 'release plan.png', { type: 'image/png' })
+    const ev = transferEvent('paste', 'clipboardData', [file])
+    view.dom.dispatchEvent(ev)
     expect(ev.defaultPrevented).toBe(true)
+    expect(view.dom.querySelector('.image-upload-placeholder').textContent).toBe('Uploading release plan.png…')
     await waitFor(() => expect(findNodes(view.state.doc, 'image')).toHaveLength(1))
-    expect(findNodes(view.state.doc, 'image')[0].node.attrs).toMatchObject({ src: '/media/p.png', alt: 'image' })
+    expect(findNodes(view.state.doc, 'image')[0].node.attrs).toMatchObject({ src: '/media/p.png', alt: 'release plan' })
     expect(api.post).toHaveBeenCalledTimes(1)
+    expect(api.post.mock.calls[0][0]).toBe('/media/upload')
     expect(api.post.mock.calls[0][1].get('file')).toBe(file)
   })
 
-  it('ignores pastes without clipboard items or images', async () => {
-    const { container } = await mount()
-    const noData = pasteEvent(undefined)
-    container.firstChild.dispatchEvent(noData)
-    const textOnly = pasteEvent([{ type: 'text/html', getAsFile: () => null }])
-    container.firstChild.dispatchEvent(textOnly)
-    expect(textOnly.defaultPrevented).toBe(false)
-    expect(api.post).not.toHaveBeenCalled()
+  it('uploads a dropped image', async () => {
+    api.post.mockResolvedValue({ data: { url: '/media/d.png' } })
+    const { view } = await mount()
+    // jsdom has no layout to resolve the drop point from
+    view.posAtCoords = () => ({ pos: 1, inside: -1 })
+    view.dom.dispatchEvent(transferEvent('drop', 'dataTransfer', [new File(['x'], 'd.png', { type: 'image/png' })]))
+    await waitFor(() => expect(findNodes(view.state.doc, 'image')).toHaveLength(1))
   })
 
-  it('logs upload failures', async () => {
-    const err = vi.spyOn(console, 'error').mockImplementation(() => {})
-    api.post.mockRejectedValue(new Error('too big'))
-    const { container } = await mount()
-    container.firstChild.dispatchEvent(
-      pasteEvent([{ type: 'image/gif', getAsFile: () => new File(['g'], 'g.gif', { type: 'image/gif' }) }]),
-    )
-    await waitFor(() => expect(err).toHaveBeenCalledWith('Image upload failed:', expect.any(Error)))
-    err.mockRestore()
+  it('shows why an upload failed', async () => {
+    api.post.mockRejectedValue({ response: { data: { detail: 'File too large' } } })
+    const { view } = await mount()
+    view.dom.dispatchEvent(transferEvent('paste', 'clipboardData', [new File(['g'], 'g.gif', { type: 'image/gif' })]))
+    await waitFor(() => expect(view.dom.querySelector('[role="alert"]').textContent).toContain('Could not upload g.gif: File too large'))
+    expect(findNodes(view.state.doc, 'image')).toHaveLength(0)
+  })
+
+  it('leaves text pastes alone', async () => {
+    const { view } = await mount()
+    view.dom.dispatchEvent(transferEvent('paste', 'clipboardData', []))
+    // ProseMirror retries an unhandled paste on a timer; let it run before the editor is torn down
+    await act(async () => { await new Promise((r) => setTimeout(r, 80)) })
+    expect(api.post).not.toHaveBeenCalled()
   })
 
   it('skips insertion if the editor was torn down mid-upload', async () => {
     let resolve
     api.post.mockReturnValue(new Promise((r) => { resolve = r }))
-    const { container, unmount } = await mount()
-    const host = container.firstChild
-    host.dispatchEvent(pasteEvent([{ type: 'image/png', getAsFile: () => new File(['x'], 'a.png') }]))
+    const { view, unmount } = await mount()
+    view.dom.dispatchEvent(transferEvent('paste', 'clipboardData', [new File(['x'], 'a.png', { type: 'image/png' })]))
     unmount()
     await act(async () => resolve({ data: { url: '/m.png' } }))
     expect(api.post).toHaveBeenCalled()

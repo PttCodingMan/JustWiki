@@ -691,6 +691,16 @@
     "deleteCol": "刪除此欄",
     "deleteTable": "刪除整個表格"
   },
+  "codeLanguage": {
+    "label": "程式語言",
+    "plain": "純文字"
+  },
+  "imageUpload": {
+    "uploading": "正在上傳 {{name}}…",
+    "failed": "無法上傳 {{name}}：{{reason}}",
+    "failedNoReason": "無法上傳 {{name}}，請確認網路連線後再貼一次。",
+    "dismiss": "關閉"
+  },
   "imageTooltip": {
     "toolbar": "圖片排版",
     "inline": "跟著文字",
@@ -701,7 +711,8 @@
     "width": "寬度",
     "rotate": "順時針轉 90°",
     "tilt": "傾斜角度",
-    "tiltReset": "擺正"
+    "tiltReset": "擺正",
+    "narrowNote": "文繞圖與傾斜要在較寬的畫面才會呈現"
   },
   "mediaPicker": {
     "title": "從媒體庫插入",
