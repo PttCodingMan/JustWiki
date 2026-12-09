@@ -12,6 +12,7 @@ import { Notice } from '../components/ui'
 import useUnsavedWarning, { confirmDiscard } from '../hooks/useUnsavedWarning'
 import { useDrawio, useMediaPicker, useMindmapBlock, useSaveShortcut } from '../hooks/useEditorPage'
 import useDraftAutosave from '../hooks/useDraftAutosave'
+import { askConfirm } from '../lib/askConfirm'
 import { useEditingHeartbeat } from '../hooks/usePresence'
 import { EditorsNotice } from '../components/EditingPresence'
 import { clearDraft, loadDraft } from '../lib/drafts'
@@ -83,8 +84,8 @@ export default function PageEdit() {
   })
   const otherEditors = useEditingHeartbeat(slug, pageLoaded)
 
-  const handleCancel = useCallback(() => {
-    if (confirmDiscard(dirty, t('pageEdit.unsavedWarning'))) {
+  const handleCancel = useCallback(async () => {
+    if (await confirmDiscard(dirty, t('pageEdit.unsavedWarning'))) {
       discardDraft()
       navigate(`/page/${slug}`)
     }
@@ -192,7 +193,13 @@ export default function PageEdit() {
   const handleReloadLatest = useCallback(async () => {
     try {
       const latest = await getPage(slug)
-      if (confirm(t('pageEdit.conflict.confirmDiscard'))) {
+      const discard = await askConfirm({
+        title: t('pageEdit.conflict.confirmDiscard'),
+        confirmLabel: t('pageEdit.conflict.discardMine'),
+        cancelLabel: t('confirm.stay'),
+        variant: 'danger',
+      })
+      if (discard) {
         setTitle(latest.title)
         setContent(latest.content_md)
         setOriginal({ title: latest.title, content: latest.content_md })
@@ -226,7 +233,14 @@ export default function PageEdit() {
       serverContent === localContent
         ? t('pageEdit.conflict.summarySame')
         : t('pageEdit.conflict.summaryDiff', { server: serverContent.length, local: localContent.length })
-    if (!confirm(t('pageEdit.conflict.confirmOverwrite', { summary }))) return
+    const overwrite = await askConfirm({
+      title: t('pageEdit.conflict.overwriteTitle'),
+      message: summary,
+      confirmLabel: t('pageEdit.conflict.overwriteMine'),
+      cancelLabel: t('confirm.stay'),
+      variant: 'danger',
+    })
+    if (!overwrite) return
 
     baseVersionRef.current = latest.version
     setConflict(null)

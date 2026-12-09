@@ -1,6 +1,6 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, fireEvent } from '@testing-library/react'
+import { render, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter, useNavigate } from 'react-router-dom'
 import useUnsavedWarning, { confirmLeave, confirmDiscard, useGuardedNavigate } from './useUnsavedWarning'
 
@@ -31,15 +31,15 @@ describe('unsaved-changes guard for programmatic navigation', () => {
     mockNavigate.mockReset()
   })
 
-  it('confirmLeave passes without prompting when nothing is dirty', () => {
+  it('confirmLeave passes without prompting when nothing is dirty', async () => {
     const confirmSpy = vi.spyOn(window, 'confirm')
     const { unmount } = render(<DirtyEditor dirty={false} />)
-    expect(confirmLeave()).toBe(true)
+    expect(await confirmLeave()).toBe(true)
     expect(confirmSpy).not.toHaveBeenCalled()
     unmount()
   })
 
-  it('asks before navigating while an editor is dirty, and stays on cancel', () => {
+  it('asks before navigating while an editor is dirty, and stays on cancel', async () => {
     const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false)
     const { getByText, unmount } = render(
       <MemoryRouter>
@@ -48,12 +48,13 @@ describe('unsaved-changes guard for programmatic navigation', () => {
       </MemoryRouter>
     )
     fireEvent.click(getByText('new'))
-    expect(confirmSpy).toHaveBeenCalledWith('discard?')
+    await waitFor(() => expect(confirmSpy).toHaveBeenCalledWith(expect.stringContaining('discard?')))
+    await Promise.resolve()
     expect(mockNavigate).not.toHaveBeenCalled()
     unmount()
   })
 
-  it('navigates when the user accepts the prompt', () => {
+  it('navigates when the user accepts the prompt', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     const { getByText, unmount } = render(
       <MemoryRouter>
@@ -62,15 +63,15 @@ describe('unsaved-changes guard for programmatic navigation', () => {
       </MemoryRouter>
     )
     fireEvent.click(getByText('new'))
-    expect(mockNavigate).toHaveBeenCalledWith('/new')
+    await waitFor(() => expect(mockNavigate).toHaveBeenCalledWith('/new'))
     unmount()
   })
 
-  it('releases the guard when the editor unmounts', () => {
+  it('releases the guard when the editor unmounts', async () => {
     const confirmSpy = vi.spyOn(window, 'confirm')
     const { unmount } = render(<DirtyEditor dirty />)
     unmount()
-    expect(confirmLeave()).toBe(true)
+    expect(await confirmLeave()).toBe(true)
     expect(confirmSpy).not.toHaveBeenCalled()
   })
 })
@@ -122,23 +123,29 @@ describe('useUnsavedWarning page-leave guards', () => {
     expect(after.defaultPrevented).toBe(false)
   })
 
-  it('cancels an in-app link click when the user declines', () => {
+  it('cancels an in-app link click when the user declines', async () => {
     const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false)
     const { unmount } = render(<DirtyEditor dirty />)
     const a = link({ href: '/page/other' })
     const ev = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 })
     a.dispatchEvent(ev)
-    expect(confirmSpy).toHaveBeenCalledWith('discard?')
     expect(ev.defaultPrevented).toBe(true)
+    await waitFor(() => expect(confirmSpy).toHaveBeenCalledWith(expect.stringContaining('discard?')))
+    await Promise.resolve()
     expect(reachedBubble).toBe(false)
     unmount()
   })
 
-  it('lets the click through when the user accepts', () => {
+  it('holds the click while asking, then replays it when the user chooses to leave', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     const { unmount } = render(<DirtyEditor dirty />)
     fireEvent.click(link({ href: '/page/other?x=1' }))
-    expect(reachedBubble).toBe(true)
+    expect(reachedBubble).toBe(false)
+    await waitFor(() => expect(reachedBubble).toBe(true))
+    // The confirmed leave doesn't trigger the browser's own unload box as well.
+    const unload = new Event('beforeunload', { cancelable: true })
+    window.dispatchEvent(unload)
+    expect(unload.defaultPrevented).toBe(false)
     unmount()
   })
 
@@ -201,17 +208,17 @@ describe('useUnsavedWarning page-leave guards', () => {
 describe('confirmDiscard', () => {
   afterEach(() => vi.restoreAllMocks())
 
-  it('passes without asking when clean', () => {
+  it('passes without asking when clean', async () => {
     const confirmSpy = vi.spyOn(window, 'confirm')
-    expect(confirmDiscard(false, 'm')).toBe(true)
+    expect(await confirmDiscard(false, 'm')).toBe(true)
     expect(confirmSpy).not.toHaveBeenCalled()
   })
 
-  it('returns the confirm answer when dirty', () => {
+  it('resolves to the answer when dirty', async () => {
     const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true)
-    expect(confirmDiscard(true, 'm')).toBe(false)
-    expect(confirmDiscard(true, 'm')).toBe(true)
-    expect(confirmSpy).toHaveBeenCalledWith('m')
+    expect(await confirmDiscard(true, 'm')).toBe(false)
+    expect(await confirmDiscard(true, 'm')).toBe(true)
+    expect(confirmSpy).toHaveBeenCalledWith(expect.stringContaining('m'))
   })
 })
 
@@ -229,37 +236,38 @@ describe('useGuardedNavigate targets', () => {
   })
   afterEach(() => vi.restoreAllMocks())
 
-  it('navigates to the current location without asking', () => {
+  it('navigates to the current location without asking', async () => {
     const confirmSpy = vi.spyOn(window, 'confirm')
     const { getByText, unmount } = render(<><DirtyEditor dirty /><Nav to="/" /></>)
     fireEvent.click(getByText('nav'))
     expect(confirmSpy).not.toHaveBeenCalled()
     expect(mockNavigate).toHaveBeenCalledWith('/', { replace: true })
-    expect(result).toBe(true)
+    expect(await result).toBe(true)
     unmount()
   })
 
-  it('asks for non-string and unparseable targets', () => {
+  it('asks for non-string and unparseable targets', async () => {
     const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false)
     const { getByText, rerender, unmount } = render(<><DirtyEditor dirty /><Nav to={-1} /></>)
     fireEvent.click(getByText('nav'))
-    expect(result).toBe(false)
+    expect(await result).toBe(false)
     rerender(<><DirtyEditor dirty /><Nav to="http://[" /></>)
     fireEvent.click(getByText('nav'))
+    await result
     expect(confirmSpy).toHaveBeenCalledTimes(2)
     expect(mockNavigate).not.toHaveBeenCalled()
     unmount()
   })
 
-  it('uses the most recently registered message', () => {
+  it('uses the most recently registered message', async () => {
     const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
     function Other() {
       useUnsavedWarning(true, 'second?')
       return null
     }
     const { unmount } = render(<><DirtyEditor dirty /><Other /></>)
-    expect(confirmLeave()).toBe(true)
-    expect(confirmSpy).toHaveBeenCalledWith('second?')
+    expect(await confirmLeave()).toBe(true)
+    expect(confirmSpy).toHaveBeenCalledWith(expect.stringContaining('second?'))
     unmount()
   })
 })

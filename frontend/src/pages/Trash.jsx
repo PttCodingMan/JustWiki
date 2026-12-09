@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { askConfirm } from '../lib/askConfirm'
 import api from '../api/client'
 import useAsync from '../hooks/useAsync'
 import { Notice } from '../components/ui'
@@ -43,7 +44,7 @@ export default function Trash() {
     const message = count
       ? t('trash.confirmPurgeTree', { title, count })
       : t('trash.confirmPurge', { title })
-    if (!confirm(message)) return
+    if (!(await askConfirm({ title: message, confirmLabel: t('trash.deleteForever'), variant: 'danger' }))) return
     setBusySlug(slug)
     setActionError('')
     try {

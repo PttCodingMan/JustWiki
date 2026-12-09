@@ -83,7 +83,11 @@
   },
   "confirm": {
     "confirm": "確定",
-    "cancel": "キャンセル"
+    "cancel": "キャンセル",
+    "leaveTitle": "保存していない変更を破棄しますか？",
+    "leave": "変更を破棄して移動",
+    "stay": "編集を続ける",
+    "delete": "削除"
   },
   "comments": {
     "title": "ディスカッション",
@@ -640,8 +644,23 @@
   "mention": {
     "empty": "一致するものがありません"
   },
+  "calloutMenu": {
+    "remove": "コールアウトを解除（本文は残す）"
+  },
+  "formatToolbar": {
+    "toolbar": "文字の書式",
+    "bold": "太字（Ctrl+B）",
+    "italic": "斜体（Ctrl+I）",
+    "strike": "取り消し線（Ctrl+Alt+X）",
+    "code": "インラインコード（Ctrl+E）",
+    "link": "リンク（Ctrl+K）",
+    "linkPlaceholder": "URL を貼り付けまたは入力",
+    "apply": "適用",
+    "removeLink": "リンクを解除"
+  },
   "slash": {
     "wikilinkEmpty": "ページが見つかりません",
+    "empty": "一致するコマンドがありません",
     "items": {
       "h1": { "label": "見出し 1", "desc": "大きなセクション見出し" },
       "h2": { "label": "見出し 2", "desc": "中サイズの見出し" },
@@ -651,6 +670,7 @@
       "quote": { "label": "引用ブロック", "desc": "Blockquote" },
       "code": { "label": "コードブロック", "desc": "コードスニペット" },
       "hr": { "label": "区切り線", "desc": "水平線" },
+      "table": { "label": "表", "desc": "3 × 3 の表を挿入" },
       "callout-info": { "label": "情報コールアウト", "desc": ":::info ブロック" },
       "callout-warning": { "label": "警告コールアウト", "desc": ":::warning ブロック" },
       "callout-tip": { "label": "ヒント", "desc": ":::tip ブロック" },
@@ -782,7 +802,7 @@
       "fetchLatestFailed": "最新版の取得に失敗しました。もう一度お試しください。",
       "summarySame": "サーバー内容はあなたの編集と同じです。メタデータ（タイトルや構成）のみ更新されます。",
       "summaryDiff": "サーバー上の {{server}} 文字を、あなたの編集 {{local}} 文字で上書きします。",
-      "confirmOverwrite": "{{summary}}\n\n続行して上書きしますか？"
+      "overwriteTitle": "サーバー上の内容を自分の版で上書きしますか？"
     }
   },
   "pageView": {

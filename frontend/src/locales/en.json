@@ -85,7 +85,11 @@
   },
   "confirm": {
     "confirm": "Confirm",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "leaveTitle": "Discard unsaved changes?",
+    "leave": "Discard and leave",
+    "stay": "Keep editing",
+    "delete": "Delete"
   },
   "comments": {
     "title": "Discussion",
@@ -649,8 +653,23 @@
   "mention": {
     "empty": "No matches"
   },
+  "calloutMenu": {
+    "remove": "Remove callout (keep text)"
+  },
+  "formatToolbar": {
+    "toolbar": "Text formatting",
+    "bold": "Bold (Ctrl+B)",
+    "italic": "Italic (Ctrl+I)",
+    "strike": "Strikethrough (Ctrl+Alt+X)",
+    "code": "Inline code (Ctrl+E)",
+    "link": "Link (Ctrl+K)",
+    "linkPlaceholder": "Paste or type a URL",
+    "apply": "Apply",
+    "removeLink": "Remove link"
+  },
   "slash": {
     "wikilinkEmpty": "No pages found",
+    "empty": "No matching command",
     "items": {
       "h1": { "label": "Heading 1", "desc": "Big section heading" },
       "h2": { "label": "Heading 2", "desc": "Medium section heading" },
@@ -660,6 +679,7 @@
       "quote": { "label": "Blockquote", "desc": "Quote block" },
       "code": { "label": "Code Block", "desc": "Code snippet" },
       "hr": { "label": "Divider", "desc": "Horizontal rule" },
+      "table": { "label": "Table", "desc": "Insert a 3 × 3 table" },
       "callout-info": { "label": "Info Callout", "desc": ":::info block" },
       "callout-warning": { "label": "Warning Callout", "desc": ":::warning block" },
       "callout-tip": { "label": "Tip Callout", "desc": ":::tip block" },
@@ -791,7 +811,7 @@
       "fetchLatestFailed": "Could not fetch latest server version. Try again.",
       "summarySame": "Server content matches yours; only metadata (title or structure) will change.",
       "summaryDiff": "You are about to overwrite {{server}} chars of server content with {{local}} chars of your edits.",
-      "confirmOverwrite": "{{summary}}\n\nContinue and overwrite?"
+      "overwriteTitle": "Overwrite the server's version with yours?"
     }
   },
   "pageView": {

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { Schema } from '@milkdown/kit/prose/model'
-import { buildDecorations, findCallouts } from './callout'
+import { buildDecorations, findCallouts, removeCallout, switchCalloutType } from './callout'
+import { EditorState } from '@milkdown/kit/prose/state'
 
 describe('findCallouts', () => {
   it('spans the blocks from the opening marker to the closing one', () => {
@@ -40,5 +41,89 @@ describe('buildDecorations', () => {
   it('decorates a callout written in paragraphs', () => {
     const doc = schema.node('doc', null, [block('paragraph', ':::tip'), block('paragraph', 'Pick one.'), block('paragraph', ':::')])
     expect(buildDecorations(doc).find().length).toBeGreaterThan(0)
+  })
+})
+
+describe('callout markers and type switching', () => {
+  const schema = new Schema({
+    nodes: {
+      doc: { content: 'block+' },
+      paragraph: { group: 'block', content: 'inline*' },
+      hardbreak: { group: 'inline', inline: true, leafText: () => '\n' },
+      text: { group: 'inline' },
+    },
+  })
+  const para = (...parts) => schema.node('paragraph', null, parts.map((p) => (p === '\n' ? schema.node('hardbreak') : schema.text(p))))
+  const classesAt = (set, from, to) => set.find(from, to).map((d) => d.type.attrs?.class).filter(Boolean)
+
+  it('hides the markers and the line breaks next to them when the cursor is elsewhere', () => {
+    // :::warning <br> Body <br> :::
+    const doc = schema.node('doc', null, [para(':::warning', '\n', 'Body', '\n', ':::')])
+    const set = buildDecorations(doc, { from: 13, to: 13 })
+    const hidden = set.find().filter((d) => d.type.attrs?.class?.includes('callout-marker-hidden'))
+    expect(hidden.map((d) => [d.from, d.to])).toEqual([[1, 12], [16, 20]])
+    expect(set.find().some((d) => d.type.spec?.key?.startsWith('callout-title-warning'))).toBe(true)
+  })
+
+  it('keeps a marker visible while the selection touches it', () => {
+    const doc = schema.node('doc', null, [para(':::tip', '\n', 'Body', '\n', ':::')])
+    const set = buildDecorations(doc, { from: 3, to: 3 })
+    expect(classesAt(set, 1, 7)).toContain('callout-marker')
+    expect(set.find().some((d) => d.type.spec?.key?.startsWith('callout-title'))).toBe(false)
+  })
+
+  it('collapses a paragraph that holds only the closing marker', () => {
+    const doc = schema.node('doc', null, [para(':::info'), para('Body'), para(':::')])
+    const set = buildDecorations(doc, { from: 10, to: 10 })
+    expect(set.find().some((d) => d.type.attrs?.class === 'callout-closer-hidden')).toBe(true)
+  })
+
+  it('switches the type by rewriting only the marker text', () => {
+    const doc = schema.node('doc', null, [para(':::info', '\n', 'Body', '\n', ':::')])
+    let state = { doc, tr: null }
+    const dispatched = []
+    const view = {
+      get state() {
+        return {
+          doc: state.doc,
+          get tr() {
+            const steps = []
+            const tr = {
+              insertText(text, from, to) { steps.push({ text, from, to }); return tr },
+              steps,
+            }
+            return tr
+          },
+        }
+      },
+      dispatch: (tr) => dispatched.push(...tr.steps),
+    }
+    expect(switchCalloutType(view, 1, 'info', 'danger')).toBe(true)
+    expect(dispatched).toEqual([{ text: ':::danger', from: 1, to: 8 }])
+    // Text moved since the menu opened: leave it alone
+    expect(switchCalloutType(view, 1, 'tip', 'danger')).toBe(false)
+    expect(dispatched).toHaveLength(1)
+  })
+  function viewOf(doc) {
+    let state = EditorState.create({ doc })
+    return {
+      get state() { return state },
+      dispatch: (tr) => { state = state.apply(tr) },
+    }
+  }
+
+  it('removes a one-paragraph callout but keeps its text', () => {
+    const view = viewOf(schema.node('doc', null, [para(':::warning', '\n', 'Body text', '\n', ':::')]))
+    expect(removeCallout(view, 1)).toBe(true)
+    expect(view.state.doc.textContent).toBe('Body text')
+  })
+
+  it('removes the marker paragraphs of a multi-paragraph callout', () => {
+    const view = viewOf(schema.node('doc', null, [para('Before'), para(':::info'), para('Body'), para(':::'), para('After')]))
+    expect(removeCallout(view, 9)).toBe(true)
+    const texts = []
+    view.state.doc.forEach((n) => texts.push(n.textContent))
+    expect(texts).toEqual(['Before', 'Body', 'After'])
+    expect(removeCallout(view, 9)).toBe(false)
   })
 })

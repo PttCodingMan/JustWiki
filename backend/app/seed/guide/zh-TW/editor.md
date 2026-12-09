@@ -14,6 +14,7 @@ JustWiki 的編輯器是所見即所得（WYSIWYG）的 Milkdown，打字時看�
 | `/quote` | 引用區塊 |
 | `/code` | 程式碼區塊 |
 | `/hr` | 分隔線 |
+| `/table` | 表格（3 × 3，游標放在表格裡會出現增刪列、欄的工具列） |
 | `/callout-info` | 資訊提示框（`:::info`） |
 | `/callout-warning` | 警告提示框（`:::warning`） |
 | `/callout-tip` | 小提示框（`:::tip`） |

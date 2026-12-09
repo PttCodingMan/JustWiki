@@ -285,11 +285,14 @@ describe('NewPage parent page', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Blank Page/ }))
     fireEvent.change(screen.getByPlaceholderText('Page title'), { target: { value: 'Orphan' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Create' }))
-    await waitFor(() => expect(pagesStore.createPage).toHaveBeenCalled())
-    expect(pagesStore.createPage.mock.calls[0][0].parent_id).toBeNull()
-
+    // The warning stays up while writing. Check it before Create: once the page
+    // is created it navigates away, and how soon that render lands depends on
+    // timer ordering, so asserting on the old page afterwards is a race.
     expect(screen.getByRole('button', { name: 'Dismiss' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }))
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/page/root'))
+    expect(pagesStore.createPage).toHaveBeenCalledTimes(1)
+    expect(pagesStore.createPage.mock.calls[0][0].parent_id).toBeNull()
   })
 
   it('dismisses the missing-parent warning', async () => {

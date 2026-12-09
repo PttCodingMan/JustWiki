@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Editor as MilkdownEditor, rootCtx, defaultValueCtx, commandsCtx, serializerCtx, editorViewCtx } from '@milkdown/kit/core'
 import { commonmark, headingSchema, blockquoteSchema, hrSchema, bulletListSchema, orderedListSchema, codeBlockSchema, insertImageCommand } from '@milkdown/kit/preset/commonmark'
 import { clearTextInCurrentBlockCommand, setBlockTypeCommand, wrapInBlockTypeCommand, addBlockTypeCommand } from '@milkdown/kit/preset/commonmark'
-import { gfm } from '@milkdown/kit/preset/gfm'
+import { gfm, insertTableCommand } from '@milkdown/kit/preset/gfm'
 import { clipboard } from '@milkdown/kit/plugin/clipboard'
 import { history } from '@milkdown/kit/plugin/history'
 import { slashFactory, SlashProvider } from '@milkdown/kit/plugin/slash'
@@ -22,6 +22,9 @@ import { imageTooltip } from './imageTooltip'
 import { tablePasteExpand } from './tablePasteExpand'
 import { isStrayPostCompositionEnter, NO_COMPOSITION } from './imeGuard'
 import { createChangeEmitter } from './changeEmitter'
+import { matchSlashItems, looksLikeCommandQuery } from './slashMatch'
+import { typingRoom } from './typingRoom'
+import { formatToolbar } from './formatToolbar'
 import { codeBlockWithMeta } from './codeBlockMeta'
 import { insertMindmapBlock, replaceMindmapBlockAt } from './mindmapBlock'
 import { createMindmapNodeViews, mindmapKeys, mindmapTrailingParagraph, selectMindmapAt } from './mindmapNodeView'
@@ -36,6 +39,7 @@ const SLASH_ITEM_DEFS = [
   { id: 'quote', icon: '\u275D' },
   { id: 'code', icon: '</>' },
   { id: 'hr', icon: '\u2014' },
+  { id: 'table', icon: '\u25A6', keywords: 'table grid 表格 表 テーブル 표' },
   { id: 'callout-info', icon: '\u2139' },
   { id: 'callout-warning', icon: '\u26A0' },
   { id: 'callout-tip', icon: '\u2713' },
@@ -53,6 +57,7 @@ function buildSlashItems(t) {
     icon: d.icon,
     label: t(`slash.items.${d.id}.label`),
     desc: t(`slash.items.${d.id}.desc`),
+    keywords: d.keywords || '',
   }))
 }
 
@@ -127,11 +132,32 @@ function executeSlashCommand(ctx, id, view, drawioHandlerRef, mediaHandlerRef, m
     case 'hr':
       commands.call(addBlockTypeCommand.key, { nodeType: hrSchema.type(ctx) })
       break
+    case 'table': {
+      // Milkdown 的插入表格在清單裡會把游標留在表格前面；插好後把游標放進第一格，直接就能打字。
+      const before = view ? view.state.selection.from : null
+      commands.call(insertTableCommand.key, { row: 3, col: 3 })
+      if (view && before != null) {
+        const { doc } = view.state
+        let cellPos = null
+        doc.nodesBetween(Math.min(before, doc.content.size), doc.content.size, (node, pos) => {
+          if (cellPos != null) return false
+          if (node.type.name === 'table_header' || node.type.name === 'table_cell') {
+            cellPos = pos
+            return false
+          }
+          return true
+        })
+        if (cellPos != null) {
+          view.dispatch(view.state.tr.setSelection(TextSelection.near(doc.resolve(cellPos + 1))).scrollIntoView())
+        }
+      }
+      break
+    }
   }
 }
 
 class SlashMenuView {
-  constructor(ctx, view, drawioHandlerRef, editorViewRef, mediaHandlerRef, mindmapHandlerRef, items) {
+  constructor(ctx, view, drawioHandlerRef, editorViewRef, mediaHandlerRef, mindmapHandlerRef, items, emptyLabel = '') {
     this.ctx = ctx
     this.view = view
     this.drawioHandlerRef = drawioHandlerRef
@@ -142,6 +168,7 @@ class SlashMenuView {
     editorViewRef.current = view
     this.selectedIndex = 0
     this.filteredItems = [...items]
+    this.emptyLabel = emptyLabel
     this.isVisible = false
 
     this.content = document.createElement('div')
@@ -169,12 +196,10 @@ class SlashMenuView {
         if (!currentText.startsWith('/')) return false
 
         const filter = currentText.slice(1).toLowerCase()
-        this.filteredItems = this.items.filter(
-          (item) => item.label.toLowerCase().includes(filter) || item.id.includes(filter)
-        )
+        this.filteredItems = matchSlashItems(this.items, filter)
         this.selectedIndex = 0
         this.renderItems()
-        return this.filteredItems.length > 0
+        return this.filteredItems.length > 0 || (!!this.emptyLabel && looksLikeCommandQuery(filter))
       },
       offset: 10,
     })
@@ -187,6 +212,15 @@ class SlashMenuView {
   handleKey(event) {
     if (!this.isVisible) return false
     if (event.isComposing || event.keyCode === 229) return false
+    // 「沒有符合的指令」只是提示：Enter、方向鍵都照常交給編輯器。
+    if (this.filteredItems.length === 0) {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        this.provider.hide()
+        return true
+      }
+      return false
+    }
     if (event.key === 'ArrowDown') {
       event.preventDefault()
       this.selectedIndex = Math.min(this.selectedIndex + 1, this.filteredItems.length - 1)
@@ -215,16 +249,29 @@ class SlashMenuView {
 
   renderItems() {
     this.content.innerHTML = ''
+    if (this.filteredItems.length === 0) {
+      const empty = document.createElement('div')
+      empty.className = 'slash-menu-empty'
+      empty.textContent = this.emptyLabel
+      this.content.appendChild(empty)
+      return
+    }
     this.filteredItems.forEach((item, i) => {
       const el = document.createElement('div')
       el.className = 'slash-menu-item' + (i === this.selectedIndex ? ' active' : '')
-      el.innerHTML = `
-        <span class="slash-menu-icon">${item.icon}</span>
-        <div>
-          <div class="slash-menu-label">${item.label}</div>
-          <div class="slash-menu-desc">${item.desc}</div>
-        </div>
-      `
+      // 用 textContent：程式碼區塊的圖示「</>」放進 innerHTML 會被當成標籤吃掉，圖示變成空白。
+      const icon = document.createElement('span')
+      icon.className = 'slash-menu-icon'
+      icon.textContent = item.icon
+      const label = document.createElement('div')
+      label.className = 'slash-menu-label'
+      label.textContent = item.label
+      const desc = document.createElement('div')
+      desc.className = 'slash-menu-desc'
+      desc.textContent = item.desc
+      const text = document.createElement('div')
+      text.append(label, desc)
+      el.append(icon, text)
       el.addEventListener('mouseenter', () => {
         this.selectedIndex = i
         this.updateActiveItem()
@@ -286,6 +333,17 @@ class CursorMenu {
     Object.assign(this.el.style, {
       position: 'fixed', left: coords.left + 'px', top: (coords.bottom + 4) + 'px', display: '', zIndex: '200',
     })
+    // 游標靠近螢幕底部時，清單往上長；也別讓它超出右邊。
+    const { width, height } = this.el.getBoundingClientRect()
+    const vw = window.innerWidth
+    const vh = window.innerHeight
+    const gap = 8
+    if (coords.bottom + 4 + height > vh - gap && coords.top - 4 - height >= gap) {
+      this.el.style.top = (coords.top - 4 - height) + 'px'
+    }
+    if (coords.left + width > vw - gap) {
+      this.el.style.left = Math.max(gap, vw - gap - width) + 'px'
+    }
   }
 
   hide() {
@@ -528,16 +586,30 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
   // so they cannot read t() from context. Snapshot translated strings into
   // refs before the editor's init effect runs.
   const slashItemsRef = useRef(null)
+  const slashEmptyRef = useRef('')
   const wikilinkEmptyRef = useRef('')
   const mentionEmptyRef = useRef('')
   const tableTooltipLabelsRef = useRef(null)
+  const formatLabelsRef = useRef(null)
   const imageTooltipLabelsRef = useRef(null)
   const pageSlugRef = useRef(pageSlug)
   useEffect(() => { pageSlugRef.current = pageSlug }, [pageSlug])
   useEffect(() => {
     slashItemsRef.current = buildSlashItems(t)
+    slashEmptyRef.current = t('slash.empty')
     wikilinkEmptyRef.current = t('slash.wikilinkEmpty')
     mentionEmptyRef.current = t('mention.empty', 'No matches')
+    formatLabelsRef.current = {
+      toolbar: t('formatToolbar.toolbar'),
+      bold: t('formatToolbar.bold'),
+      italic: t('formatToolbar.italic'),
+      strike: t('formatToolbar.strike'),
+      code: t('formatToolbar.code'),
+      link: t('formatToolbar.link'),
+      linkPlaceholder: t('formatToolbar.linkPlaceholder'),
+      apply: t('formatToolbar.apply'),
+      removeLink: t('formatToolbar.removeLink'),
+    }
     tableTooltipLabelsRef.current = {
       addRowAbove: t('tableTooltip.addRowAbove'),
       addRowBelow: t('tableTooltip.addRowBelow'),
@@ -872,7 +944,7 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
           let slashMenuView = null
           ctx.set(slash.key, {
             view: (editorView) => {
-              slashMenuView = new SlashMenuView(ctx, editorView, drawioHandlerRef, editorViewRef, mediaHandlerRef, mindmapHandlerRef, slashItemsRef.current)
+              slashMenuView = new SlashMenuView(ctx, editorView, drawioHandlerRef, editorViewRef, mediaHandlerRef, mindmapHandlerRef, slashItemsRef.current, slashEmptyRef.current)
               return slashMenuView
             },
             props: {
@@ -903,7 +975,9 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
         .use(mentionPlugin)
         .use(tabOutPlugin)
         .use(compositionGuardPlugin)
+        .use(typingRoom)
         .use(tableTooltip(tableTooltipLabelsRef.current))
+        .use(formatToolbar(formatLabelsRef.current))
         .use(imageTooltip(imageTooltipLabelsRef.current))
         .create()
 
