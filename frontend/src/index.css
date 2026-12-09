@@ -880,6 +880,10 @@ code, samp, pre,
 .milkdown .editor :is(th, td) > p { text-align: inherit; }
 /* 只放圖片的段落：編輯器為游標補在圖片後面的換行收掉，段落高度才和閱讀頁一樣（Editor/blockHints.js） */
 .milkdown .editor p.is-image-only > :is(img.ProseMirror-separator, br.ProseMirror-trailingBreak) { display: none; }
+/* 任務清單：閱讀頁以 li:has(> input) 拿掉項目符號；編輯器的核取方塊在項目的段落裡（Editor/taskList.js） */
+.milkdown .editor li[data-item-type="task"] { list-style: none; margin-left: -1.4em; }
+.milkdown .editor .task-checkbox { cursor: pointer; }
+.milkdown .editor .task-checkbox input { pointer-events: none; }
 /* 閱讀頁的圖片框規則也會套到 ProseMirror 放在行內節點旁的隱形 img */
 .milkdown .editor img.ProseMirror-separator {
   /* Tailwind 的基礎樣式把 img 設成 block，會在行內節點後面多斷一行；ProseMirror 自己的樣式表沒有載入 */

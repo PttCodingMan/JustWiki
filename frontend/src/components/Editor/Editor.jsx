@@ -34,6 +34,7 @@ import { insertCallout, insertMermaid } from './slashBlocks'
 import { createMindmapNodeViews, mindmapKeys, selectMindmapAt } from './mindmapNodeView'
 import { trailingParagraph } from './trailingParagraph'
 import { blockHints } from './blockHints'
+import { taskCheckboxes } from './taskList'
 import MindmapView from '../MindmapView'
 
 const SLASH_ITEM_DEFS = [
@@ -981,6 +982,7 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
         .use(mindmapNodeViews.view)
         .use(mindmapKeys)
         .use(gfm)
+        .use(taskCheckboxes)
         .use(math)
         .use(trailingParagraph)
         .use(calloutDecorations)
