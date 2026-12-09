@@ -109,7 +109,6 @@ function MfaStep({ inputClass, onVerify, onStartOver }) {
               autoComplete="one-time-code"
               autoCapitalize="characters"
               spellCheck={false}
-              maxLength={19}
               placeholder="XXXX-XXXX-XXXX-XXXX"
               value={code}
               onChange={(e) => setCode(formatRecoveryCode(e.target.value))}

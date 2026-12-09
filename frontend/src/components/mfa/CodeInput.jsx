@@ -55,7 +55,6 @@ export function AppCodeInput({ id, value, onChange, onComplete, invalid = false,
         pattern="[0-9]*"
         autoComplete="one-time-code"
         spellCheck={false}
-        maxLength={APP_CODE_LENGTH + 1}
         value={value}
         onChange={handleChange}
         onFocus={(e) => { setFocused(true); keepCaretAtEnd(e) }}

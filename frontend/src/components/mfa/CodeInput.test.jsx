@@ -44,6 +44,16 @@ describe('AppCodeInput', () => {
     expect(field).toHaveAttribute('inputmode', 'numeric')
   })
 
+  it('has no length cap of its own, so a pasted code with spaces around it is not cut short', () => {
+    const onComplete = vi.fn()
+    render(<Harness onComplete={onComplete} />)
+    const field = screen.getByLabelText('Code')
+    expect(field).not.toHaveAttribute('maxlength')
+    fireEvent.change(field, { target: { value: '  123 456  ' } })
+    expect(field).toHaveValue('123456')
+    expect(onComplete).toHaveBeenCalledWith('123456')
+  })
+
   it('calls onComplete once when the sixth digit arrives', () => {
     const onComplete = vi.fn()
     render(<Harness onComplete={onComplete} />)
