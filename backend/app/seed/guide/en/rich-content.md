@@ -93,7 +93,7 @@ Every diagram is listed under **Admin → Library → Diagrams**, along with the
 
 ## Code blocks
 
-Add a language name after the opening backticks for syntax highlighting:
+Add a language name after the opening backticks for syntax highlighting; the language also appears, faintly, in the block's top-left corner:
 
 ````
 ```python
