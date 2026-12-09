@@ -204,7 +204,7 @@ export default function NewPage() {
 
   return (
     <div className="edit-host animate-enter">
-      <div className="edit-frame page-frame page-frame--rail">
+      <div className="edit-frame page-frame page-frame--rail page-frame--reading">
         <div className="edit-main">
           {parentHint}
           <div className="mb-2">
