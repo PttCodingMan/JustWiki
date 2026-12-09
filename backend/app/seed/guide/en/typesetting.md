@@ -24,7 +24,7 @@ The name only matches a mark to its note; notes are numbered in the order they a
 
 [^margin]: A sidenote sits on the same line as its mark in the text. When two notes are too close together, the later one moves down.
 
-[^editor]: In the editor, a mark shows the name you gave it. When you save, it is still ordinary Markdown footnote syntax.
+[^editor]: The editor shows the same numbers. Select a mark to see the name you gave it. When you save, it is still ordinary Markdown footnote syntax.
 
 ## Quotations
 

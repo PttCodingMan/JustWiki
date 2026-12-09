@@ -19,9 +19,11 @@ const CLOSING = ':::'
 /**
  * Given the text of consecutive top-level blocks, return each callout as the
  * range of block indexes it covers. A callout may sit in one block (soft line
- * breaks) or span several (blank lines between the markers).
+ * breaks) or span several (blank lines between the markers). `tails` is the
+ * text a block ends with, where the closing marker is looked for: a `:::`
+ * written right after a list item belongs to that item in Markdown.
  */
-export function findCallouts(blocks) {
+export function findCallouts(blocks, tails = blocks) {
   const found = []
   for (let i = 0; i < blocks.length; i++) {
     const open = blocks[i].match(OPENING)
@@ -31,7 +33,7 @@ export function findCallouts(blocks) {
       found.push({ type: open[1], start: i, end: i })
       continue
     }
-    const close = blocks.findIndex((text, j) => j > i && text.trimEnd().endsWith(CLOSING))
+    const close = tails.findIndex((text, j) => j > i && text.trimEnd().endsWith(CLOSING))
     if (close === -1) continue
     found.push({ type: open[1], start: i, end: close })
     i = close
@@ -62,16 +64,24 @@ function titleDOM(type, markerFrom) {
   return el
 }
 
+// 區塊最後一個文字區塊（段落本身，或清單、引用裡的最後一段）與它在文件中的位置
+function lastTextblock(node, pos) {
+  if (node.type.name === 'paragraph') return { node, pos }
+  if (node.isTextblock || node.isLeaf || !node.lastChild) return null
+  return lastTextblock(node.lastChild, pos + 1 + node.content.size - node.lastChild.nodeSize)
+}
+
 /** Every callout in `doc` with the positions of its blocks and markers. */
 export function locateCallouts(doc) {
   const blocks = []
   doc.forEach((node, offset) => {
     // 只看段落：程式碼區塊、標題裡示範 `:::tip` 語法的文字不是 callout
-    blocks.push({ node, pos: offset, text: node.type.name === 'paragraph' ? node.textContent : '' })
+    const tail = lastTextblock(node, offset)
+    blocks.push({ node, pos: offset, text: node.type.name === 'paragraph' ? node.textContent : '', tail })
   })
-  return findCallouts(blocks.map((b) => b.text)).map(({ type, start, end }) => {
+  return findCallouts(blocks.map((b) => b.text), blocks.map((b) => b.tail?.node.textContent ?? '')).map(({ type, start, end }) => {
     const first = blocks[start]
-    const last = blocks[end]
+    const last = { ...blocks[end].tail, top: blocks[end] }
     const markerFrom = first.pos + 1
     const markerTo = markerFrom + 3 + type.length
     const afterMarker = first.node.childAfter(markerTo - markerFrom)
@@ -84,6 +94,7 @@ export function locateCallouts(doc) {
     return {
       type,
       blocks: blocks.slice(start, end + 1),
+      closer: last,
       markerFrom,
       markerTo,
       openHideTo,
@@ -91,7 +102,7 @@ export function locateCallouts(doc) {
       closeHideFrom,
       contentEnd,
       openerOnly: first.text.trim() === `:::${type}` && end !== start,
-      closerOnly: last.text.trim() === CLOSING && end !== start,
+      closerOnly: last.top.node === last.node && last.node.textContent.trim() === CLOSING && end !== start,
     }
   })
 }
@@ -104,9 +115,12 @@ export function buildDecorations(doc, selection = null) {
   const touches = (from, to) => !!selection && selection.from <= to && selection.to >= from
   const decorations = []
   for (const c of locateCallouts(doc)) {
+    const lastBlock = c.blocks[c.blocks.length - 1]
+    // 類型選單的 ▾ 只在游標停在這個提示框時出現，平常標籤和閱讀頁一樣
+    const active = touches(c.blocks[0].pos, lastBlock.pos + lastBlock.node.nodeSize) ? ' callout-has-caret' : ''
     c.blocks.forEach(({ node, pos }, k) => {
       const edges = `${k === 0 ? ' callout-block-first' : ''}${k === c.blocks.length - 1 ? ' callout-block-last' : ''}`
-      decorations.push(Decoration.node(pos, pos + node.nodeSize, { class: `callout-block callout-${c.type}${edges}` }))
+      decorations.push(Decoration.node(pos, pos + node.nodeSize, { class: `callout-block callout-${c.type}${edges}${active}` }))
     })
 
     // Opening marker `:::type`, plus the line break that follows it.
@@ -119,6 +133,11 @@ export function buildDecorations(doc, selection = null) {
         ignoreSelection: true,
       }))
       decorations.push(Decoration.inline(c.markerFrom, c.openHideTo, { class: 'callout-marker callout-marker-hidden' }))
+      // A paragraph holding nothing but `:::type` shows only the label, not an empty line under it.
+      if (c.openerOnly) {
+        const first = c.blocks[0]
+        decorations.push(Decoration.node(first.pos, first.pos + first.node.nodeSize, { class: 'callout-opener-only' }))
+      }
     }
 
     // Closing marker `:::`, plus the line break before it.
@@ -126,7 +145,7 @@ export function buildDecorations(doc, selection = null) {
     if (touches(c.closeFrom, c.contentEnd)) {
       decorations.push(Decoration.inline(c.closeFrom, c.contentEnd, { class: 'callout-marker callout-marker-close' }))
     } else {
-      decorations.push(Decoration.inline(Math.max(c.closeHideFrom, last.pos + 1), c.contentEnd, { class: 'callout-marker callout-marker-hidden' }))
+      decorations.push(Decoration.inline(Math.max(c.closeHideFrom, c.closer.pos + 1), c.contentEnd, { class: 'callout-marker callout-marker-hidden' }))
       // A paragraph holding nothing but `:::` would leave an empty line.
       if (c.closerOnly) {
         decorations.push(Decoration.node(last.pos, last.pos + last.node.nodeSize, { class: 'callout-closer-hidden' }))
