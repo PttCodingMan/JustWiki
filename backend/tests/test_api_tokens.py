@@ -44,6 +44,44 @@ async def test_create_and_use_token(auth_client, db):
 
 
 @pytest.mark.asyncio
+async def test_last_used_is_refreshed_at_most_once_a_minute(auth_client, db):
+    """Every token request used to write last_used; a timestamp under a minute
+    old is now left alone, and an older one is still refreshed."""
+    r = await auth_client.post("/api/auth/tokens", json={"name": "poller"})
+    token = r.json()["token"]
+    token_hash = hash_api_token(token)
+
+    async def set_last_used(seconds_ago: int) -> str:
+        await db.execute(
+            "UPDATE api_tokens SET last_used = datetime('now', ?) WHERE token_hash = ?",
+            (f"-{seconds_ago} seconds", token_hash),
+        )
+        await db.commit()
+        rows = await db.execute_fetchall(
+            "SELECT last_used FROM api_tokens WHERE token_hash = ?", (token_hash,)
+        )
+        return rows[0]["last_used"]
+
+    async def last_used_after_request() -> str:
+        async with AsyncClient(
+            transport=ASGITransport(app=app),
+            base_url="http://test",
+            headers={"Authorization": f"Bearer {token}"},
+        ) as tc:
+            assert (await tc.get("/api/auth/me")).status_code == 200
+        rows = await db.execute_fetchall(
+            "SELECT last_used FROM api_tokens WHERE token_hash = ?", (token_hash,)
+        )
+        return rows[0]["last_used"]
+
+    recent = await set_last_used(30)
+    assert await last_used_after_request() == recent
+
+    stale = await set_last_used(120)
+    assert await last_used_after_request() > stale
+
+
+@pytest.mark.asyncio
 async def test_list_tokens(auth_client):
     await auth_client.post("/api/auth/tokens", json={"name": "one"})
     await auth_client.post("/api/auth/tokens", json={"name": "two"})

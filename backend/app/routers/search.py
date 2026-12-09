@@ -1,5 +1,6 @@
 import html
 import re
+from functools import lru_cache
 from fastapi import APIRouter, Depends, HTTPException, Query
 from app.auth import get_current_user
 from app.database import get_db
@@ -9,10 +10,17 @@ from app.services.search import MAX_QUERY_LENGTH, search_readable_pages, snippet
 router = APIRouter(prefix="/api/search", tags=["search"])
 
 
+# 每筆結果都要把整頁 Markdown 轉成純文字（linkify 的正規式很貴），是搜尋最重的一步；
+# 常見頁面會反覆出現在結果裡，以內容本身為鍵，頁面一改內容就換鍵，不會拿到舊文字
+@lru_cache(maxsize=256)
+def _plain_text(markdown: str) -> str:
+    return markdown_to_plain(markdown)
+
+
 def make_snippet(text: str, query: str, max_len: int = 200) -> str:
     """Extract a snippet around the first match and wrap matches in <mark>."""
     query_words = [w for w in query.split() if w]
-    snippet = snippet_text(markdown_to_plain(text), query, max_len)
+    snippet = snippet_text(_plain_text(text), query, max_len)
 
     # Escape first so the snippet is safe to render as HTML, then highlight.
     snippet = html.escape(snippet)

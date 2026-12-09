@@ -10,8 +10,6 @@ import ConfirmHost from './components/ConfirmHost'
 import Login from './pages/Login'
 import Home from './pages/Home'
 import PageView from './pages/PageView'
-import PageEdit from './pages/PageEdit'
-import NewPage from './pages/NewPage'
 import SearchResults from './pages/SearchResults'
 import Activity from './pages/Activity'
 import PageVersions from './pages/PageVersions'
@@ -21,6 +19,11 @@ const GraphView = lazy(() => import('./pages/GraphView'))
 // Admin.jsx is large (~50 KB) and only usable by admins; lazy-load so viewers
 // and editors never pull it down.
 const Admin = lazy(() => import('./pages/Admin'))
+// 編輯器（Milkdown / ProseMirror）很大，只有編輯與新增頁面才需要
+const loadPageEdit = () => import('./pages/PageEdit')
+const loadNewPage = () => import('./pages/NewPage')
+const PageEdit = lazy(loadPageEdit)
+const NewPage = lazy(loadNewPage)
 import Dashboard from './pages/Dashboard'
 import Profile from './pages/Profile'
 import UserProfile from './pages/UserProfile'
@@ -123,6 +126,8 @@ function RoleRoute({ role }) {
 export default function App() {
   const { t } = useTranslation()
   const { checkAuth } = useAuth()
+  const user = useAuth((s) => s.user)
+  const canEdit = Boolean(user && !user.anonymous && user.role !== 'viewer')
   const initTheme = useTheme((s) => s.init)
   const fetchSettings = useSettings((s) => s.fetch)
   const siteName = useSettings((s) => s.site_name)
@@ -132,6 +137,18 @@ export default function App() {
     initTheme()
     fetchSettings()
   }, [checkAuth, initTheme, fetchSettings])
+
+  // 編輯器拆出首次載入後，第一次按編輯得等下載；能編輯的人在瀏覽器閒置時先抓好，按下去就直接開
+  useEffect(() => {
+    if (!canEdit) return
+    const schedule = window.requestIdleCallback ?? setTimeout
+    const cancel = window.cancelIdleCallback ?? clearTimeout
+    const id = schedule(() => {
+      loadPageEdit()
+      loadNewPage()
+    })
+    return () => cancel(id)
+  }, [canEdit])
 
   // Drive the browser tab title from settings so per-page useEffects can
   // append "- {site_name}" without re-reading state from individual pages.
@@ -151,7 +168,11 @@ export default function App() {
 
         <Route element={<AuthGate />}>
           <Route path="/" element={<Home />} />
-          <Route path="/new" element={<NewPage />} />
+          <Route path="/new" element={
+              <Suspense fallback={<div className="text-text-secondary">{t('common.loading')}</div>}>
+                <NewPage />
+              </Suspense>
+            } />
           <Route path="/search" element={<SearchResults />} />
           <Route path="/activity" element={<Activity />} />
           <Route
@@ -178,7 +199,11 @@ export default function App() {
           <Route path="/trash" element={<Trash />} />
           <Route path="/reviews" element={<Reviews />} />
           <Route path="/page/:slug" element={<PageOrPublicView />} />
-          <Route path="/page/:slug/edit" element={<PageEdit />} />
+          <Route path="/page/:slug/edit" element={
+              <Suspense fallback={<div className="text-text-secondary">{t('common.loading')}</div>}>
+                <PageEdit />
+              </Suspense>
+            } />
           <Route path="/page/:slug/versions" element={<PageVersions />} />
         </Route>
       </Routes>

@@ -2,7 +2,7 @@
 // box. Shared by the viewer and the editor so both show the same thing.
 import DOMPurify from 'dompurify'
 import api from '../api/client'
-import { renderMarkdown } from './markdown'
+import { loadKatexFor, renderMarkdown } from './markdown'
 
 // Single DOMPurify config shared between the top-level sanitize and the
 // transclusion sanitize. Previously the transclusion path used the default
@@ -85,6 +85,8 @@ export async function loadTransclusions(root, { depth = 0, visited = new Set(), 
       // Encode: the slug is author-controlled, and an unencoded `../backup`
       // would make every viewer's browser call another API endpoint.
       const res = await api.get(`/pages/${encodeURIComponent(slug)}`)
+      // KaTeX 載入失敗時照樣顯示內容，數學式退回原始 TeX
+      await loadKatexFor(res.data.content_md).catch(() => {})
       el.innerHTML = sanitizeMarkdownHtml(renderMarkdown(res.data.content_md || '', { docId: slug }))
       onFilled?.(el)
       const nextVisited = new Set(visited).add(slug)

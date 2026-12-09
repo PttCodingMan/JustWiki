@@ -235,10 +235,13 @@ def api_token_role(owner_role: str, root_page_id: int | None) -> str:
     return owner_role
 
 
+_LAST_USED_REFRESH_SECONDS = 60
+
+
 async def _resolve_api_token(token: str) -> dict | None:
     """Look up a personal API token and return the owning user dict, or None.
 
-    Bumps `last_used` on hit. Rejects tokens that are revoked or past their
+    Bumps `last_used` on hit, at most once a minute. Rejects tokens that are revoked or past their
     `expires_at`; both paths simply return None so the caller emits a single
     generic 401 rather than leaking token state.
     """
@@ -246,11 +249,12 @@ async def _resolve_api_token(token: str) -> dict | None:
     rows = await db.execute_fetchall(
         """SELECT t.id, t.expires_at, t.revoked_at, t.scope, t.root_page_id,
                   u.id AS user_id, u.username, u.role, u.display_name, u.email,
-                  u.deleted_at, u.is_active
+                  u.deleted_at, u.is_active,
+                  (t.last_used IS NULL OR t.last_used < datetime('now', ?)) AS last_used_stale
            FROM api_tokens t
            JOIN users u ON u.id = t.user_id
            WHERE t.token_hash = ?""",
-        (hash_api_token(token),),
+        (f"-{_LAST_USED_REFRESH_SECONDS} seconds", hash_api_token(token)),
     )
     if not rows:
         return None
@@ -272,11 +276,14 @@ async def _resolve_api_token(token: str) -> dict | None:
             if exp <= datetime.now(timezone.utc):
                 return None
 
-    async with write_transaction(db):
-        await db.execute(
-            "UPDATE api_tokens SET last_used = CURRENT_TIMESTAMP WHERE id = ?",
-            (row["id"],),
-        )
+    # 每個請求都寫一次會拿全域寫入鎖並 commit，輪詢或 MCP 的連續讀取全被拖慢；
+    # last_used 只用來看 token 最近有沒有在用，一分鐘的精度就夠
+    if row["last_used_stale"]:
+        async with write_transaction(db):
+            await db.execute(
+                "UPDATE api_tokens SET last_used = CURRENT_TIMESTAMP WHERE id = ?",
+                (row["id"],),
+            )
 
     return {
         "id": row["user_id"],
