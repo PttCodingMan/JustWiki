@@ -14,6 +14,7 @@ JustWiki의 편집기는 WYSIWYG 편집기인 Milkdown입니다. 입력한 모�
 | `/quote` | 인용 블록 |
 | `/code` | 코드 블록 |
 | `/hr` | 구분선 |
+| `/table` | 표(3 × 3, 표 안에 커서를 두면 행·열을 추가하거나 삭제하는 도구 모음이 나타납니다) |
 | `/callout-info` | 정보 콜아웃 (`:::info`) |
 | `/callout-warning` | 경고 콜아웃 (`:::warning`) |
 | `/callout-tip` | 팁 콜아웃 (`:::tip`) |

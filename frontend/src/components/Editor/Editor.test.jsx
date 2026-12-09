@@ -257,7 +257,10 @@ describe('Editor slash menu', () => {
   it('shows every command for a bare slash and filters by query', async () => {
     const { view } = await mount()
     await openSlash(view)
-    expect(items()).toHaveLength(17)
+    expect(items()).toHaveLength(18)
+    // The code-block icon is the literal text </>, not swallowed as markup
+    const codeRow = items().find((el) => el.textContent.includes('Code Block'))
+    expect(codeRow.querySelector('.slash-menu-icon').textContent).toBe('</>')
     expect(items()[0].classList.contains('active')).toBe(true)
     typeAtCursor(view, 'call')
     await waitFor(() => expect(items()).toHaveLength(4))
@@ -267,10 +270,62 @@ describe('Editor slash menu', () => {
     await waitFor(() => expect(items().map((i) => i.textContent)).toEqual([expect.stringContaining('Draw.io')]))
   })
 
-  it('hides when nothing matches or the slash is not at the start', async () => {
+  it('says so when a short command query matches nothing, without taking Enter', async () => {
     const { view } = await mount()
     await openSlash(view)
     typeAtCursor(view, 'zzzzqqq')
+    await waitFor(() => expect(slashMenu().textContent).toContain('No matching command'))
+    expect(slashMenu().dataset.show).toBe('true')
+    expect(items()).toHaveLength(0)
+    expect(pluginKeydown(view, 'slash-menu_SLASH', 'Enter')).toBe(false)
+    expect(pluginKeydown(view, 'slash-menu_SLASH', 'ArrowDown')).toBe(false)
+    expect(keydown(view, 'Escape').handled).toBe(true)
+    expect(slashMenu().dataset.show).toBe('false')
+  })
+
+  it('finds commands by description and aliases', async () => {
+    const { view } = await mount()
+    await openSlash(view, 'grid')
+    await waitFor(() => expect(items().map((i) => i.textContent)).toEqual([expect.stringContaining('Table')]))
+    setParagraph(view, '')
+    typeAtCursor(view, '/表格')
+    await waitFor(() => expect(items().map((i) => i.textContent)).toEqual([expect.stringContaining('Table')]))
+  })
+
+  it('inserts a 3 × 3 table from /table', async () => {
+    const { view } = await mount()
+    await openSlash(view, 'table')
+    expect(keydown(view, 'Enter').handled).toBe(true)
+    let table = null
+    view.state.doc.descendants((node) => { if (node.type.name === 'table') table = node })
+    expect(table).not.toBeNull()
+    expect(table.childCount).toBe(3)
+    expect(table.firstChild.childCount).toBe(3)
+    expect(view.state.selection.$from.parent.type.name).toBe('paragraph')
+    expect(view.state.selection.$from.node(-1).type.name).toMatch(/table_(header|cell)/)
+  })
+
+  it('puts the cursor in the first cell when /table is used inside a list item', async () => {
+    const { view } = await mount()
+    const { schema } = view.state
+    const item = schema.nodes.list_item.create(null, schema.nodes.paragraph.create(null, schema.text('/table')))
+    const list = schema.nodes.bullet_list.create(null, item)
+    const tr = view.state.tr.replaceWith(0, view.state.doc.content.size, list)
+    tr.setSelection(TextSelection.atEnd(tr.doc))
+    view.dispatch(tr)
+    await waitFor(() => expect(slashMenu().dataset.show).toBe('true'))
+    expect(keydown(view, 'Enter').handled).toBe(true)
+    expect(view.state.selection.$from.node(-1).type.name).toMatch(/table_(header|cell)/)
+    view.dispatch(view.state.tr.insertText('Name'))
+    expect(view.state.selection.$from.node(-1).textContent).toBe('Name')
+  })
+
+  it('hides when nothing matches a path or sentence, or the slash is not at the start', async () => {
+    const { view } = await mount()
+    await openSlash(view)
+    typeAtCursor(view, 'etc/hosts')
+    await waitFor(() => expect(slashMenu().dataset.show).toBe('false'))
+    setParagraph(view, '/zz zz')
     await waitFor(() => expect(slashMenu().dataset.show).toBe('false'))
     setParagraph(view, 'a/')
     await new Promise((r) => setTimeout(r, 80))
@@ -422,6 +477,24 @@ describe('Editor wikilink autocomplete', () => {
     expect(link.node.attrs).toEqual({ slug: 'aaa11111', display: 'Alpha', transclusion: false })
     expect(view.state.doc.textContent).toBe('see ')
     expect(menu.style.display).toBe('none')
+  })
+
+  it('opens upward when the cursor is near the bottom of the screen, and stays inside the right edge', async () => {
+    const { view } = await mount()
+    const vh = window.innerHeight
+    const vw = window.innerWidth
+    const coords = vi.spyOn(view, 'coordsAtPos').mockReturnValue({ left: vw - 40, right: vw - 40, top: vh - 30, bottom: vh - 10 })
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: 240, height: 200, top: 0, left: 0, right: 240, bottom: 200 })
+    try {
+      setParagraph(view, '')
+      typeAtCursor(view, '[[')
+      expect(wikiMenu().style.display).toBe('')
+      expect(wikiMenu().style.top).toBe(`${vh - 30 - 4 - 200}px`)
+      expect(wikiMenu().style.left).toBe(`${vw - 8 - 240}px`)
+    } finally {
+      coords.mockRestore()
+      rect.mockRestore()
+    }
   })
 
   it('matches by slug, supports Tab, and uses the part before |', async () => {
@@ -677,6 +750,79 @@ describe('Editor mention autocomplete', () => {
     setParagraph(view, '@b')
     expect(mentionMenu().style.display).toBe('none')
     delete view.composing
+  })
+})
+
+describe('Editor format toolbar', () => {
+  const toolbar = () => document.body.querySelector('.format-toolbar')
+  function selectWord(view, word) {
+    const text = view.state.doc.textContent
+    const i = text.indexOf(word)
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1 + i, 1 + i + word.length)))
+  }
+
+  it('appears over a text selection and applies a mark from its buttons', async () => {
+    const { view } = await mount()
+    setParagraph(view, 'make this bold')
+    expect(toolbar().style.display).toBe('none')
+    selectWord(view, 'bold')
+    expect(toolbar().style.display).toBe('')
+    const bold = toolbar().querySelector('[data-action="bold"]')
+    expect(bold.getAttribute('aria-label')).toMatch(/Bold/)
+    bold.click()
+    expect(view.state.doc.rangeHasMark(11, 15, view.state.schema.marks.strong)).toBe(true)
+    expect(bold.classList.contains('is-active')).toBe(true)
+    // Collapsing the selection hides it again
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 2)))
+    expect(toolbar().style.display).toBe('none')
+  })
+
+  it('stays away from code blocks', async () => {
+    const { view } = await mount()
+    const { schema } = view.state
+    const code = schema.nodes.code_block.create(null, schema.text('let x = 1'))
+    view.dispatch(view.state.tr.replaceWith(0, view.state.doc.content.size, code))
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1, 4)))
+    expect(toolbar().style.display).toBe('none')
+  })
+
+  it('opens the link field on Ctrl+K and links the selection', async () => {
+    const { view } = await mount()
+    setParagraph(view, 'read the docs')
+    selectWord(view, 'docs')
+    expect(keydown(view, 'k', { ctrlKey: true }).handled).toBe(true)
+    expect(toolbar().classList.contains('is-link')).toBe(true)
+    const input = toolbar().querySelector('input')
+    expect(input).toHaveFocus()
+    input.value = 'https://docs.example'
+    toolbar().querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    let href = null
+    view.state.doc.descendants((node) => {
+      const mark = node.marks?.find((m) => m.type.name === 'link')
+      if (mark && node.text === 'docs') href = mark.attrs.href
+    })
+    expect(href).toBe('https://docs.example')
+    expect(toolbar().classList.contains('is-link')).toBe(false)
+  })
+
+  it('Escape closes the link field without changing anything', async () => {
+    const { view } = await mount()
+    setParagraph(view, 'plain words')
+    selectWord(view, 'words')
+    keydown(view, 'k', { ctrlKey: true })
+    const input = toolbar().querySelector('input')
+    input.value = 'https://x.example'
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    expect(toolbar().classList.contains('is-link')).toBe(false)
+    expect(view.state.doc.rangeHasMark(1, view.state.doc.content.size, view.state.schema.marks.link)).toBe(false)
+  })
+})
+
+describe('Editor typing room', () => {
+  it('scrolls early and keeps room around the cursor near the screen edges', async () => {
+    const { view } = await mount()
+    expect(view.someProp('scrollMargin')).toEqual(expect.objectContaining({ bottom: 200 }))
+    expect(view.someProp('scrollThreshold')).toEqual(expect.objectContaining({ bottom: 120 }))
   })
 })
 

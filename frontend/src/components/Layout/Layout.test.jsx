@@ -129,11 +129,11 @@ describe('Layout', () => {
     expect(screen.getByTestId('loc')).toHaveTextContent('/new')
   })
 
-  it('asks before leaving unsaved edits for a new page', () => {
+  it('asks before leaving unsaved edits for a new page', async () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
     renderLayout({ dirty: true })
     fireEvent.click(screen.getByRole('button', { name: 'New page (Ctrl+N)' }))
-    expect(confirm).toHaveBeenCalledWith('Discard edits?')
+    await waitFor(() => expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Discard edits?')))
     expect(screen.getByTestId('loc')).toHaveTextContent('/page/abc')
   })
 

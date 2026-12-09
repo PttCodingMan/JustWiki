@@ -239,18 +239,25 @@ describe('tablePasteExpand plugin', () => {
 })
 
 describe('calloutDecorations plugin', () => {
-  it('decorates callout paragraphs and rebuilds on doc changes only', async () => {
-    const env = await makeEditor(':::info\nhello\n:::\n\nplain', [calloutDecorations])
+  it('shows callouts like the viewer, and the raw markers only where the cursor is', async () => {
+    const env = await makeEditor('plain\n\n:::info\nhello\n:::', [calloutDecorations])
     const dom = env.view.dom
     expect(dom.querySelector('p.callout-block.callout-info.callout-block-first.callout-block-last')).not.toBeNull()
-    expect(dom.querySelectorAll('.callout-marker')).toHaveLength(2)
-
-    // Selection-only transaction keeps the same decorations
+    // Cursor elsewhere: a label like the viewer's, markers tucked away
     env.view.dispatch(env.view.state.tr.setSelection(TextSelection.create(env.view.state.doc, 2)))
-    expect(dom.querySelector('.callout-info')).not.toBeNull()
+    expect(dom.querySelector('.callout-editor-title')?.textContent).toContain('Info')
+    expect([...dom.querySelectorAll('.callout-marker')].every((el) => el.classList.contains('callout-marker-hidden'))).toBe(true)
+
+    // Cursor on the opening marker: it shows as text again and the label steps aside
+    const open = env.view.state.doc.firstChild.nodeSize + 2
+    env.view.dispatch(env.view.state.tr.setSelection(TextSelection.create(env.view.state.doc, open)))
+    expect(dom.querySelector('.callout-editor-title')).toBeNull()
+    const shown = [...dom.querySelectorAll('.callout-marker:not(.callout-marker-hidden)')]
+    expect(shown.map((el) => el.textContent)).toEqual([':::info'])
 
     // Turning the opener into an unknown type drops the decoration
-    env.view.dispatch(env.view.state.tr.insertText('x', 4, 8))
+    const start = env.view.state.doc.firstChild.nodeSize + 1
+    env.view.dispatch(env.view.state.tr.insertText('x', start + 3, start + 7))
     expect(dom.querySelector('.callout-block')).toBeNull()
     await env.destroy()
   })

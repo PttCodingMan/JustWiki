@@ -7,7 +7,17 @@ JustWiki follows [Semantic Versioning](https://semver.org/). See "Versioning" in
 ### Added
 
 - New MCP tools for agents that maintain part of the wiki. `find_orphan_pages` lists pages nothing links to and `find_broken_links` lists links to missing or trashed pages, both optionally limited to the pages under one page. `set_page_tags` replaces a page's tags, `move_page` moves a page with its subpages, and `list_page_versions` and `read_page_version` read its history. `read_page` now also returns the page's tags. The MCP guide page explains how to give an AI its own account and how to run an LLM Wiki on JustWiki.
+- Selecting text in the editor shows a small format toolbar: bold, italic, strikethrough, inline code and link. `Ctrl+K` (`⌘K`) in the editor's text opens its link field, with or without a selection, and edits the link under the cursor; everywhere else it still opens search.
+- `/table` in the editor inserts a 3 × 3 table with the cursor in the first cell, inside lists too. Typing a Markdown table line by line never turned into a table, so pasting one was the only way before.
+- Callouts look in the editor the way they do on the page, with the same label in place of the `:::type` and `:::` markers. Moving the cursor onto a marker shows it as text again. Clicking the label switches the callout to info, warning, tip or danger, or removes the callout and keeps its text.
 - An API token can be limited to one page and its subpages with **Limited to** in Profile → API Tokens (`root_slug` in `POST /api/auth/tokens`). It can only edit inside that subtree, through REST and MCP alike: it can't create top-level pages or move pages out, and it reads other pages as its owner can. A limited token never acts as an admin, even when its owner is one. Purging the root page from the trash revokes the token. This keeps an AI agent inside its own part of the wiki without setting permissions on every other top-level page.
+
+### Changed
+
+- Questions that used the browser's own confirm box, such as leaving the editor with unsaved changes or deleting a user, now open JustWiki's dialog, and its buttons say what they do ("Discard and leave" / "Keep editing"). The browser box showed the site address as its title and labelled its buttons in the browser's language, so after pressing the editor's Cancel, its Cancel meant "stay". Closing the tab or reloading still gets the browser's own warning, which only the browser can show.
+- The 6-digit sign-in and setup code is typed into six boxes, sends itself once the sixth digit is in, and marks a wrong code before letting you type again. Autofill, pasting and recovery codes work as before; recovery codes are upper-cased and grouped as you type.
+- Writing at the end of a long page keeps some room under the cursor, so the `[[`, `@` and `/` menus no longer open below the bottom of the screen; those menus also open upward when there's no space below.
+- The `/` menu matches descriptions and aliases as well as names (`/表格`, `/grid`, `/blockquote`), says so when nothing matches instead of vanishing, and shows the code block's `</>` icon, which was blank.
 
 ## 1.3.0
 

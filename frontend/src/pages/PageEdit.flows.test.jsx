@@ -383,7 +383,7 @@ describe('PageEdit cancel and keyboard', () => {
     fireEvent.click(screen.getByText('edit-body'))
     confirmMock.mockReturnValue(false)
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-    expect(confirmMock).toHaveBeenCalledWith('You have unsaved changes. Leave without saving?')
+    await waitFor(() => expect(confirmMock).toHaveBeenCalledWith(expect.stringContaining('You have unsaved changes. Leave without saving?')))
     expect(screen.getByTestId('editor')).toBeInTheDocument()
     confirmMock.mockReturnValue(true)
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))

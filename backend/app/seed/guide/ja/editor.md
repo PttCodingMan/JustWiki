@@ -14,6 +14,7 @@ JustWiki のエディターは WYSIWYG エディターの Milkdown です。入�
 | `/quote` | 引用ブロック |
 | `/code` | コードブロック |
 | `/hr` | 区切り線 |
+| `/table` | 表（3 × 3。表の中にカーソルを置くと、行・列を追加・削除するツールバーが出ます） |
 | `/callout-info` | 情報コールアウト（`:::info`） |
 | `/callout-warning` | 警告コールアウト（`:::warning`） |
 | `/callout-tip` | ヒントコールアウト（`:::tip`） |

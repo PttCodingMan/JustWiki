@@ -1,6 +1,6 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 import { MemoryRouter, useNavigate, useLocation } from 'react-router-dom'
 import KeyboardShortcuts from './useKeyboard'
 
@@ -44,6 +44,21 @@ describe('KeyboardShortcuts Component', () => {
 
     fireEvent.keyDown(window, { key: 'k', ctrlKey: true })
     expect(onOpenSearch).toHaveBeenCalled()
+  })
+
+  it('leaves Ctrl+K to the page editor, where it inserts a link', () => {
+    render(
+      <MemoryRouter>
+        <KeyboardShortcuts onOpenSearch={onOpenSearch} />
+        <div className="ProseMirror" contentEditable suppressContentEditableWarning data-testid="pm"><p>text</p></div>
+        <input data-testid="title" />
+      </MemoryRouter>
+    )
+    fireEvent.keyDown(screen.getByText('text'), { key: 'k', ctrlKey: true })
+    expect(onOpenSearch).not.toHaveBeenCalled()
+    // Other fields, such as the title, still open search
+    fireEvent.keyDown(screen.getByTestId('title'), { key: 'k', ctrlKey: true })
+    expect(onOpenSearch).toHaveBeenCalledTimes(1)
   })
 
   it('navigates to edit page on Ctrl+E from view page', () => {

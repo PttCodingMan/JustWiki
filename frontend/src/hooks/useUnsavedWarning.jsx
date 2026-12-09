@@ -1,10 +1,28 @@
 import { useCallback, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
+import i18n from '../i18n'
+import { askConfirm } from '../lib/askConfirm'
 
 // Messages of the editors that currently hold unsaved changes. Lets global UI
 // (header "New page" button, keyboard shortcuts, search results, …) that
 // navigates via navigate() — not an <a> click — ask before discarding edits.
 const activeGuards = new Set()
+
+// Set while a link click the user already confirmed is replayed, so the guard
+// lets it through (and a full-page load it triggers isn't asked about again).
+let replaying = false
+let allowUnload = false
+
+/** Ask, in JustWiki's dialog, whether to drop unsaved edits. Resolves to a boolean. */
+export function askDiscard(message) {
+  return askConfirm({
+    title: i18n.t('confirm.leaveTitle'),
+    message,
+    confirmLabel: i18n.t('confirm.leave'),
+    cancelLabel: i18n.t('confirm.stay'),
+    variant: 'danger',
+  })
+}
 
 /**
  * Warn before losing unsaved edits.
@@ -35,11 +53,15 @@ export default function useUnsavedWarning(isDirty, message) {
     activeGuards.add(guard)
 
     const onBeforeUnload = (e) => {
+      // Closing the tab or reloading can only be asked about by the browser's
+      // own box; that one stays native.
+      if (allowUnload) return
       e.preventDefault()
       e.returnValue = ''
     }
 
     const onClickCapture = (e) => {
+      if (replaying) return
       // Let modified clicks (new tab/window), non-left buttons, and already
       // handled events through untouched.
       if (
@@ -79,10 +101,22 @@ export default function useUnsavedWarning(isDirty, message) {
       if (url.pathname === window.location.pathname && url.search === window.location.search) {
         return
       }
-      if (!window.confirm(message)) {
-        e.preventDefault()
-        e.stopPropagation()
-      }
+      // Hold the click, ask, and replay it on "leave" — the same link, so
+      // React Router (or a full load) handles it exactly as before.
+      e.preventDefault()
+      e.stopPropagation()
+      askDiscard(message).then((ok) => {
+        if (!ok || !anchor.isConnected) return
+        replaying = true
+        allowUnload = true
+        try {
+          anchor.click()
+        } finally {
+          replaying = false
+          // A same-origin non-SPA link unloads the page a moment later.
+          setTimeout(() => { allowUnload = false }, 1000)
+        }
+      })
     }
 
     window.addEventListener('beforeunload', onBeforeUnload)
@@ -96,21 +130,21 @@ export default function useUnsavedWarning(isDirty, message) {
 }
 
 /**
- * Imperative confirm for button-driven navigation (Cancel, etc.). Returns
- * true if it's safe to proceed (not dirty, or the user accepted the prompt).
+ * Confirm for button-driven navigation (Cancel, etc.). Resolves to true if
+ * it's safe to proceed (not dirty, or the user chose to leave).
  */
-export function confirmDiscard(isDirty, message) {
-  return !isDirty || window.confirm(message)
+export async function confirmDiscard(isDirty, message) {
+  return !isDirty || askDiscard(message)
 }
 
 /**
- * Confirm leaving while any editor has unsaved changes. Returns true if it's
- * safe to proceed (nothing dirty, or the user accepted the prompt).
+ * Confirm leaving while any editor has unsaved changes. Resolves to true if
+ * it's safe to proceed (nothing dirty, or the user chose to leave).
  */
-export function confirmLeave() {
+export async function confirmLeave() {
   if (activeGuards.size === 0) return true
   const last = [...activeGuards].pop()
-  return window.confirm(last.message)
+  return askDiscard(last.message)
 }
 
 function isCurrentLocation(to) {
@@ -127,17 +161,21 @@ function isCurrentLocation(to) {
  * navigate() that asks before discarding unsaved edits. Use it for
  * programmatic navigation outside the editor page itself. A target equal to
  * the current location is passed through without asking — the editor stays
- * mounted, so nothing is lost. Returns whether navigation happened.
+ * mounted, so nothing is lost. Resolves to whether navigation happened.
  */
 export function useGuardedNavigate() {
   const navigate = useNavigate()
   return useCallback(
     (to, ...rest) => {
-      if (isCurrentLocation(to) || confirmLeave()) {
+      // Nothing to lose: navigate right away, without waiting a tick.
+      if (isCurrentLocation(to) || activeGuards.size === 0) {
         navigate(to, ...rest)
-        return true
+        return Promise.resolve(true)
       }
-      return false
+      return confirmLeave().then((ok) => {
+        if (ok) navigate(to, ...rest)
+        return ok
+      })
     },
     [navigate]
   )

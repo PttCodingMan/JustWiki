@@ -83,7 +83,11 @@
   },
   "confirm": {
     "confirm": "確認",
-    "cancel": "取消"
+    "cancel": "取消",
+    "leaveTitle": "要放棄未儲存的變更嗎？",
+    "leave": "放棄變更並離開",
+    "stay": "繼續編輯",
+    "delete": "刪除"
   },
   "comments": {
     "title": "討論",
@@ -640,8 +644,23 @@
   "mention": {
     "empty": "沒有符合的對象"
   },
+  "calloutMenu": {
+    "remove": "移除提示框（保留內容）"
+  },
+  "formatToolbar": {
+    "toolbar": "文字格式",
+    "bold": "粗體（Ctrl+B）",
+    "italic": "斜體（Ctrl+I）",
+    "strike": "刪除線（Ctrl+Alt+X）",
+    "code": "行內程式碼（Ctrl+E）",
+    "link": "連結（Ctrl+K）",
+    "linkPlaceholder": "貼上或輸入網址",
+    "apply": "套用",
+    "removeLink": "移除連結"
+  },
   "slash": {
     "wikilinkEmpty": "找不到頁面",
+    "empty": "沒有符合的指令",
     "items": {
       "h1": { "label": "標題 1", "desc": "大型章節標題" },
       "h2": { "label": "標題 2", "desc": "中型章節標題" },
@@ -651,6 +670,7 @@
       "quote": { "label": "引用區塊", "desc": "Blockquote" },
       "code": { "label": "程式碼區塊", "desc": "程式碼片段" },
       "hr": { "label": "分隔線", "desc": "水平分隔" },
+      "table": { "label": "表格", "desc": "插入 3 × 3 表格" },
       "callout-info": { "label": "資訊提示", "desc": ":::info 區塊" },
       "callout-warning": { "label": "警告提示", "desc": ":::warning 區塊" },
       "callout-tip": { "label": "小提示", "desc": ":::tip 區塊" },
@@ -782,7 +802,7 @@
       "fetchLatestFailed": "無法取得最新版本，請重試。",
       "summarySame": "伺服器內容與你相同，僅會更新中繼資料（標題或結構）。",
       "summaryDiff": "你即將以 {{local}} 字元覆蓋伺服器上的 {{server}} 字元內容。",
-      "confirmOverwrite": "{{summary}}\n\n要繼續並覆蓋嗎？"
+      "overwriteTitle": "要用你的版本覆蓋伺服器上的內容嗎？"
     }
   },
   "pageView": {

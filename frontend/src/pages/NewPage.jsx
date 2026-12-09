@@ -65,8 +65,8 @@ export default function NewPage() {
 
   useUnsavedWarning(dirty, t('pageEdit.unsavedWarning'))
 
-  const handleCancel = useCallback(() => {
-    if (confirmDiscard(dirty, t('pageEdit.unsavedWarning'))) {
+  const handleCancel = useCallback(async () => {
+    if (await confirmDiscard(dirty, t('pageEdit.unsavedWarning'))) {
       navigate('/')
     }
   }, [dirty, t, navigate])

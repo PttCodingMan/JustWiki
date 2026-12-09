@@ -51,7 +51,7 @@ function ConfirmWithCode({ action, onConfirmed, onCancel }) {
           spellCheck={false}
           maxLength={24}
           value={code}
-          onChange={(e) => setCode(e.target.value)}
+          onChange={(e) => setCode(e.target.value.toUpperCase())}
           className={CODE_INPUT}
           autoFocus
           required

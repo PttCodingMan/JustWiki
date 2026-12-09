@@ -14,6 +14,7 @@ Type `/` in the editor to open the insert menu. Keep typing to filter, use ↑ �
 | `/quote` | Blockquote |
 | `/code` | Code block |
 | `/hr` | Horizontal rule |
+| `/table` | Table (3 × 3; with the cursor in the table, a toolbar adds or removes rows and columns) |
 | `/callout-info` | Info callout (`:::info`) |
 | `/callout-warning` | Warning callout (`:::warning`) |
 | `/callout-tip` | Tip callout (`:::tip`) |

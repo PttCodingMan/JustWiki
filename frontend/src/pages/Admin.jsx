@@ -19,6 +19,7 @@ import {
 } from '../lib/ui'
 import PasswordInput from '../components/PasswordInput'
 import ConfirmDialog from '../components/ConfirmDialog'
+import { askConfirm } from '../lib/askConfirm'
 import SectionRail from '../components/SectionRail'
 
 const list = (res) => (Array.isArray(res.data) ? res.data : [])
@@ -1355,7 +1356,7 @@ function BackupSection() {
   const handleRestore = async () => {
     const file = fileRef.current?.files?.[0]
     if (!file) return
-    if (!confirm(t('admin.backup.confirmReplace'))) return
+    if (!(await askConfirm({ title: t('admin.backup.confirmReplace'), confirmLabel: t('admin.backup.restoreBtn'), variant: 'danger' }))) return
 
     setRestoring(true)
     setMessage(null)
@@ -1566,8 +1567,8 @@ function WebhooksSection() {
     reload()
   }, t('admin.webhooks.updateFailed'))
 
-  const handleDelete = (h) => {
-    if (!confirm(t('admin.webhooks.confirmDelete', { name: h.name }))) return
+  const handleDelete = async (h) => {
+    if (!(await askConfirm({ title: t('admin.webhooks.confirmDelete', { name: h.name }), confirmLabel: t('confirm.delete'), variant: 'danger' }))) return
     return attempt(async () => {
       await api.delete(`/webhooks/${h.id}`)
       reload()
@@ -1730,8 +1731,9 @@ function UsersSection() {
     loadUsers()
   }, fallback)
 
-  const handleDelete = (u) => {
-    if (!confirm(t('admin.users.confirmDelete', { username: u.username }))) return
+  const handleDelete = async (u) => {
+    const [title, ...rest] = t('admin.users.confirmDelete', { username: u.username }).split('\n\n')
+    if (!(await askConfirm({ title, message: rest.join('\n\n'), confirmLabel: t('admin.users.delete'), variant: 'danger' }))) return
     return attempt(async () => {
       await api.delete(`/users/${u.id}`)
       loadUsers()
@@ -1741,25 +1743,25 @@ function UsersSection() {
     }, t('admin.users.deleteFailed'))
   }
 
-  const handleResetMfa = (u) => {
-    if (!confirm(t('admin.users.confirmResetMfa', { username: u.username }))) return
+  const handleResetMfa = async (u) => {
+    if (!(await askConfirm({ title: t('admin.users.confirmResetMfa', { username: u.username }), confirmLabel: t('admin.users.resetMfa'), variant: 'danger' }))) return
     return attempt(async () => {
       await api.delete(`/users/${u.id}/mfa`)
       loadUsers()
     }, t('admin.users.resetMfaFailed'))
   }
 
-  const handleToggleActive = (u) => {
+  const handleToggleActive = async (u) => {
     const nextActive = u.is_active === 0 || u.is_active === false
-    if (!nextActive && !confirm(t('admin.users.confirmDeactivate', { username: u.username }))) return
+    if (!nextActive && !(await askConfirm({ title: t('admin.users.confirmDeactivate', { username: u.username }), confirmLabel: t('admin.users.deactivate'), variant: 'danger' }))) return
     return update(u, { is_active: nextActive }, t('admin.users.statusUpdateFailed'))
   }
 
   // A self-edited profile email isn't trusted for SSO email linking (so
   // nobody can claim a colleague's address). Re-saving it as an admin marks
   // it trusted, letting that user's first SSO login link to this account.
-  const handleConfirmEmail = (u) => {
-    if (!confirm(t('admin.users.confirmEmailPrompt', { username: u.username, email: u.email }))) return
+  const handleConfirmEmail = async (u) => {
+    if (!(await askConfirm({ title: t('admin.users.confirmEmailPrompt', { username: u.username, email: u.email }), confirmLabel: t('admin.users.confirmEmail') }))) return
     return update(u, { email: u.email }, t('admin.users.confirmEmailFailed'))
   }
 
@@ -1974,8 +1976,8 @@ function GroupsSection() {
     }
   }
 
-  const handleDelete = (group) => {
-    if (!confirm(t('admin.groups.confirmDelete', { name: group.name }))) return
+  const handleDelete = async (group) => {
+    if (!(await askConfirm({ title: t('admin.groups.confirmDelete', { name: group.name }), confirmLabel: t('confirm.delete'), variant: 'danger' }))) return
     return attempt(() => deleteGroup(group.id), t('admin.groups.deleteFailed'))
   }
 
@@ -2201,9 +2203,9 @@ function LibraryPanel({ kind }) {
   const [copied, setCopied] = useState(null)
   const [unusedOnly, setUnusedOnly] = useState(false)
 
-  const handleDelete = (item) => {
+  const handleDelete = async (item) => {
     if (item.reference_count > 0) return
-    if (!confirm(t(k('confirmDelete'), { name: cfg.nameOf(item) }))) return
+    if (!(await askConfirm({ title: t(k('confirmDelete'), { name: cfg.nameOf(item) }), confirmLabel: t('confirm.delete'), variant: 'danger' }))) return
     return attempt(async () => {
       await api.delete(`${cfg.endpoint}/${item.id}`)
       setItems((prev) => prev.filter((m) => m.id !== item.id))
@@ -2364,8 +2366,8 @@ function TemplatesSection() {
     content_md: editing.content_md,
   }), () => setEditing(null), t('admin.templates.saveFailed'))
 
-  const handleDelete = (id) => {
-    if (!confirm(t('admin.templates.confirmDelete'))) return
+  const handleDelete = async (id) => {
+    if (!(await askConfirm({ title: t('admin.templates.confirmDelete'), confirmLabel: t('confirm.delete'), variant: 'danger' }))) return
     return attempt(async () => {
       await api.delete(`/templates/${id}`)
       reload()

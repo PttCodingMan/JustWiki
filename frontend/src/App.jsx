@@ -6,6 +6,7 @@ import useTheme from './store/useTheme'
 import useSettings from './store/useSettings'
 import useHomeSlug from './hooks/useHomeSlug'
 import Layout from './components/Layout/Layout'
+import ConfirmHost from './components/ConfirmHost'
 import Login from './pages/Login'
 import Home from './pages/Home'
 import PageView from './pages/PageView'
@@ -139,46 +140,49 @@ export default function App() {
   }, [siteName])
 
   return (
-    <Routes>
-      {/* The static demo has no sign-in, so login redirects land on the home page. */}
-      <Route path="/login" element={IS_DEMO ? <Navigate to="/" replace /> : <Login />} />
-      {/* Legacy alias — existing copied links still work. */}
-      <Route path="/public/page/:slug" element={<PublicPageView />} />
-      <Route path="/unsubscribe" element={<Unsubscribe />} />
-      <Route path="/setup-password" element={<SetupPassword />} />
+    <>
+      <Routes>
+        {/* The static demo has no sign-in, so login redirects land on the home page. */}
+        <Route path="/login" element={IS_DEMO ? <Navigate to="/" replace /> : <Login />} />
+        {/* Legacy alias — existing copied links still work. */}
+        <Route path="/public/page/:slug" element={<PublicPageView />} />
+        <Route path="/unsubscribe" element={<Unsubscribe />} />
+        <Route path="/setup-password" element={<SetupPassword />} />
 
-      <Route element={<AuthGate />}>
-        <Route path="/" element={<Home />} />
-        <Route path="/new" element={<NewPage />} />
-        <Route path="/search" element={<SearchResults />} />
-        <Route path="/activity" element={<Activity />} />
-        <Route
-          path="/graph"
-          element={
-            <Suspense fallback={<div className="text-text-secondary">{t('common.loadingGraph')}</div>}>
-              <GraphView />
-            </Suspense>
-          }
-        />
-        <Route element={<RoleRoute role="admin" />}>
+        <Route element={<AuthGate />}>
+          <Route path="/" element={<Home />} />
+          <Route path="/new" element={<NewPage />} />
+          <Route path="/search" element={<SearchResults />} />
+          <Route path="/activity" element={<Activity />} />
           <Route
-            path="/admin"
+            path="/graph"
             element={
-              <Suspense fallback={<div className="text-text-secondary">{t('common.loadingAdmin')}</div>}>
-                <Admin />
+              <Suspense fallback={<div className="text-text-secondary">{t('common.loadingGraph')}</div>}>
+                <GraphView />
               </Suspense>
             }
           />
-          <Route path="/dashboard" element={<Dashboard />} />
+          <Route element={<RoleRoute role="admin" />}>
+            <Route
+              path="/admin"
+              element={
+                <Suspense fallback={<div className="text-text-secondary">{t('common.loadingAdmin')}</div>}>
+                  <Admin />
+                </Suspense>
+              }
+            />
+            <Route path="/dashboard" element={<Dashboard />} />
+          </Route>
+          <Route path="/profile" element={<Profile />} />
+          <Route path="/u/:username" element={<UserProfile />} />
+          <Route path="/trash" element={<Trash />} />
+          <Route path="/reviews" element={<Reviews />} />
+          <Route path="/page/:slug" element={<PageOrPublicView />} />
+          <Route path="/page/:slug/edit" element={<PageEdit />} />
+          <Route path="/page/:slug/versions" element={<PageVersions />} />
         </Route>
-        <Route path="/profile" element={<Profile />} />
-        <Route path="/u/:username" element={<UserProfile />} />
-        <Route path="/trash" element={<Trash />} />
-        <Route path="/reviews" element={<Reviews />} />
-        <Route path="/page/:slug" element={<PageOrPublicView />} />
-        <Route path="/page/:slug/edit" element={<PageEdit />} />
-        <Route path="/page/:slug/versions" element={<PageVersions />} />
-      </Route>
-    </Routes>
+      </Routes>
+      <ConfirmHost />
+    </>
   )
 }

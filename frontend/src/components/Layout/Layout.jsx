@@ -117,7 +117,7 @@ export default function Layout({ children }) {
   }, [isGuest])
 
   const handleLogout = async () => {
-    if (!confirmLeave()) return
+    if (!(await confirmLeave())) return
     await logout()
     navigate('/login')
   }

@@ -581,18 +581,122 @@ kbd {
 }
 .login-note-compact .login-subtitle { font-size: 1.125rem; margin-top: 0.75rem; }
 /* ── Two-step verification ──
-   驗證碼輸入框用等寬數字和字距，讓 6 位數一眼看得出有沒有打完。復原碼印在
-   橫線便條上、蓋「只能用一次」的章：這張便條是整個流程唯一刻意顯眼的地方。 */
+   6 位數驗證碼畫成 3 + 3 個格子，打到哪一格、還差幾碼一眼就看得出來；底下仍是
+   一個透明的 <input>，自動填入、貼上和螢幕閱讀器都照常。復原碼用等寬字、自動大寫
+   分段，和便條上印的樣子一樣。復原碼印在橫線便條上、蓋「只能用一次」的章：這張
+   便條是整個流程唯一刻意顯眼的地方。 */
 .mfa-code-input {
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
+  font-size: 1rem;
   letter-spacing: 0.06em;
-  font-size: 15px;
-}
-.mfa-code-input-app {
-  font-size: 1.375rem;
-  letter-spacing: 0.3em;
 }
 .mfa-code-input::placeholder { letter-spacing: inherit; }
+
+.otp {
+  position: relative;
+  width: 100%;
+}
+.otp-input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  caret-color: transparent;
+  font-size: 16px; /* iOS 小於 16px 會在聚焦時放大頁面 */
+  letter-spacing: 0;
+  cursor: text;
+}
+.otp-input::selection { background: transparent; }
+.otp-input:-webkit-autofill,
+.otp-input:-webkit-autofill:focus {
+  -webkit-text-fill-color: transparent;
+  box-shadow: 0 0 0 100px transparent inset;
+  transition: background-color 9999s;
+}
+.otp-slots {
+  display: flex;
+  align-items: center;
+}
+.otp-group {
+  display: flex;
+  flex: 1 1 0;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.otp-sep {
+  flex: none;
+  width: 0.625rem;
+  height: 2px;
+  margin: 0 0.5rem;
+  border-radius: 1px;
+  background: var(--color-border);
+}
+.otp-slot {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  height: 3.25rem;
+  border: 1.5px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 1.5rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+.otp-slot.is-filled {
+  border-color: color-mix(in oklab, var(--color-text) 22%, var(--color-border));
+}
+.otp-slot.is-active {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--color-primary) 15%, transparent);
+}
+.otp-caret {
+  width: 2px;
+  height: 1.5rem;
+  border-radius: 1px;
+  background: var(--color-primary);
+  animation: otp-blink 1.1s steps(1, end) infinite;
+}
+.otp.is-invalid .otp-slot {
+  border-color: rgb(220 38 38 / 0.55);
+  background: color-mix(in oklab, rgb(239 68 68) 5%, var(--color-surface));
+}
+.otp.is-invalid .otp-slot.is-active {
+  border-color: rgb(220 38 38);
+  box-shadow: 0 0 0 4px rgb(239 68 68 / 0.15);
+}
+.otp.is-invalid .otp-slots { animation: otp-shake 0.36s ease-in-out; }
+.otp.is-invalid .otp-caret { background: rgb(220 38 38); }
+@keyframes otp-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+@keyframes otp-shake {
+  0%, 100% { transform: none; }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(5px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(2px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .otp-caret { animation: none; }
+  .otp.is-invalid .otp-slots { animation: none; }
+}
 
 .mfa-steps { display: grid; gap: 1.75rem; }
 .mfa-step {
@@ -762,6 +866,12 @@ code, samp, pre,
 }
 @media (max-width: 640px) {
   .milkdown .editor { padding: 1.25rem 1.25rem 2rem; font-size: 1rem; }
+}
+/* 編輯頁：最後一行下面留一段空白，寫到頁尾時游標和選單不會卡在螢幕最底邊。
+   點這段空白也會把游標放到最後。 */
+.edit-host .milkdown .editor { padding-bottom: max(3rem, 35vh); }
+@media (max-width: 640px) {
+  .edit-host .milkdown .editor { padding-bottom: max(2rem, 30vh); }
 }
 .milkdown .editor > :first-child { margin-top: 0; }
 
@@ -999,9 +1109,10 @@ code, samp, pre,
   color: color-mix(in oklab, var(--callout-hue) 35%, white);
 }
 
-/* Callouts while editing: the same ink line as the viewer, with the
-   `:::type` / `:::` markers shown as a small tape label and a faint tail so
-   the Markdown stays visible and editable. */
+/* Callouts while editing: the same ink line and tape label as the viewer.
+   The `:::type` / `:::` markers are tucked away; when the cursor lands on one
+   it shows again as a small mono label (and a faint tail for the closer) so
+   the Markdown stays editable. */
 .milkdown .editor .callout-block {
   border-left: 2px solid var(--callout-hue);
   padding-left: 1.2em;
@@ -1022,6 +1133,60 @@ code, samp, pre,
   background: none;
   color: var(--color-text-tertiary);
 }
+/* Zero-size instead of display:none, so the arrow keys can still walk into a
+   marker — once the cursor is in it, it shows again as text. */
+.milkdown .editor .callout-marker-hidden {
+  font-size: 0;
+  letter-spacing: 0;
+  padding: 0;
+  background: none;
+}
+/* A paragraph holding only the closing `:::` collapses to nothing, but stays
+   reachable with the arrow keys (it reappears once the cursor is in it). */
+.milkdown .editor p.callout-closer-hidden {
+  height: 0;
+  min-height: 0;
+  margin: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  overflow: hidden;
+  font-size: 0;
+  line-height: 0;
+}
+.milkdown .editor .callout-editor-title {
+  cursor: pointer;
+  user-select: none;
+  line-height: 1.5;
+}
+.milkdown .editor .callout-editor-title:hover { filter: brightness(0.97); }
+.callout-editor-caret { font-size: 0.8em; opacity: 0.55; margin-left: -2px; }
+.callout-type-menu {
+  background: var(--color-surface);
+  border: 1px solid var(--color-hairline);
+  border-radius: 12px;
+  box-shadow: var(--shadow-xl);
+  padding: 4px;
+  min-width: 160px;
+}
+.dark .callout-type-menu { border-color: var(--color-border); }
+.callout-type-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--color-text);
+  text-align: left;
+}
+.callout-type-item .callout-icon { color: var(--callout-hue); }
+.callout-type-item:hover,
+.callout-type-item:focus-visible { background: var(--color-surface-hover); outline: none; }
+.callout-type-item.is-current { font-weight: 600; }
+.callout-type-item.is-current::after { content: "\2713"; margin-left: auto; color: var(--callout-hue); }
+.callout-type-sep { height: 1px; margin: 4px 6px; background: var(--color-hairline); }
+.callout-type-remove { color: var(--color-text-secondary); }
 
 /* Slash command menu */
 .slash-menu {
@@ -1033,6 +1198,12 @@ code, samp, pre,
   overflow-y: auto;
   padding: 4px;
   min-width: 220px;
+}
+
+.slash-menu-empty {
+  padding: 8px 12px;
+  font-size: 13px;
+  color: var(--color-text-secondary);
 }
 
 .slash-menu[data-show="false"] {
@@ -1147,6 +1318,70 @@ code, samp, pre,
   cursor: default;
   user-select: all;
 }
+
+/* Format toolbar over a text selection (bold, italic, …, link) */
+.format-toolbar {
+  position: fixed;
+  z-index: 160;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-hairline);
+  border-radius: 12px;
+  box-shadow: var(--shadow-lg);
+  padding: 4px;
+}
+.dark .format-toolbar { border-color: var(--color-border); }
+.format-toolbar-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 7px;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 1;
+  color: var(--color-text);
+}
+.format-toolbar-btn:hover { background: var(--color-surface-hover); }
+.format-toolbar-btn.is-active {
+  background: color-mix(in oklab, var(--color-primary) 14%, transparent);
+  color: var(--color-primary);
+}
+.format-toolbar-btn.is-bold { font-weight: 800; }
+.format-toolbar-btn.is-italic { font-style: italic; font-family: Georgia, serif; }
+.format-toolbar-btn.is-strike { text-decoration: line-through; }
+.format-toolbar-btn.is-code { font-family: var(--font-mono); font-size: 12px; }
+.format-toolbar-sep { width: 1px; height: 18px; margin: 0 3px; background: var(--color-border); }
+.format-toolbar-link { display: none; align-items: center; gap: 4px; }
+.format-toolbar.is-link > :not(.format-toolbar-link) { display: none; }
+.format-toolbar.is-link .format-toolbar-link { display: flex; }
+.format-toolbar-link input {
+  width: min(18rem, 60vw);
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-size: 16px; /* iOS 小於 16px 會在聚焦時放大頁面 */
+}
+@media (pointer: fine) { .format-toolbar-link input { font-size: 13px; } }
+.format-toolbar-link input:focus { outline: 2px solid color-mix(in oklab, var(--color-primary) 40%, transparent); outline-offset: 0; }
+.format-toolbar-apply,
+.format-toolbar-unlink {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.format-toolbar-apply { background: var(--color-primary); color: white; }
+.format-toolbar-unlink { color: var(--color-text-secondary); }
+.format-toolbar-unlink:hover { background: var(--color-surface-hover); color: var(--color-text); }
 
 /* Table tooltip (in-editor row/column controls) */
 .table-tooltip {

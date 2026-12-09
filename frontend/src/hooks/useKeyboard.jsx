@@ -24,8 +24,10 @@ export default function KeyboardShortcuts({ onOpenSearch }) {
         target?.tagName === 'INPUT' ||
         target?.tagName === 'TEXTAREA'
 
-      // Ctrl+K — open search modal (works even from inside an input).
+      // Ctrl+K — open search modal (works even from inside an input). In the
+      // page editor it inserts a link instead, as in most writing tools.
       if (e.key === 'k') {
+        if (target?.closest?.('.ProseMirror')) return
         e.preventDefault()
         onOpenSearch?.()
         return
