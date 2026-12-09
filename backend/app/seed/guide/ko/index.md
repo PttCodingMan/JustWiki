@@ -63,6 +63,7 @@
 - [[quick-start|빠른 시작]]: 첫 페이지, 화면 구성, 단축키
 - [[editor|편집기]]: WYSIWYG, 슬래시 명령, 이미지, 초안
 - [[rich-content|리치 콘텐츠]]: 콜아웃, Mermaid, KaTeX, Draw.io, 코드
+- [[typesetting|조판과 방주]]: 노트 테마의 본문 조판, 여백에 적는 각주
 - [[mermaid|Mermaid 다이어그램]]: 플로차트, 시퀀스, 클래스, ER, 간트 등과 레이아웃
 - [[mindmap|마인드맵]]: 마인드맵, 조직도, 타임라인, 피시본 등
 - [[links|링크와 임베드]]: 위키링크, 백링크, 임베드, @멘션

@@ -74,7 +74,8 @@
     "plain-dark": "プレーン・ダーク",
     "font": "フォント",
     "fontMono": "等幅",
-    "fontDefault": "デフォルト"
+    "fontDefault": "デフォルト",
+    "fontByTheme": "テーマに合わせる"
   },
   "home": {
     "title": "すべてのページ",

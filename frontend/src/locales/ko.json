@@ -74,7 +74,8 @@
     "plain-dark": "플레인 다크",
     "font": "글꼴",
     "fontMono": "고정폭",
-    "fontDefault": "기본"
+    "fontDefault": "기본",
+    "fontByTheme": "테마 글꼴"
   },
   "home": {
     "title": "모든 페이지",

@@ -20,7 +20,7 @@ describe('ThemeSwitcher', () => {
     expect(trigger).toHaveAttribute('aria-expanded', 'false')
     openMenu()
     expect(trigger).toHaveAttribute('aria-expanded', 'true')
-    for (const name of ['Journal', 'Lamplight', 'Plain', 'Plain dark', 'System', 'JetBrains Mono', 'IBM Plex Mono']) {
+    for (const name of ['Journal', 'Lamplight', 'Plain', 'Plain dark', 'Theme font', 'JetBrains Mono', 'IBM Plex Mono']) {
       expect(screen.getByText(name)).toBeInTheDocument()
     }
     expect(screen.getAllByText('Monospace')).toHaveLength(2)

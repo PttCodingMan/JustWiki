@@ -75,7 +75,8 @@
     "plain-dark": "Plain dark",
     "font": "Font",
     "fontMono": "Monospace",
-    "fontDefault": "Default"
+    "fontDefault": "Default",
+    "fontByTheme": "Theme font"
   },
   "home": {
     "title": "All Pages",
