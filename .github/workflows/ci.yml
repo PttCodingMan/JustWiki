@@ -49,6 +49,7 @@ jobs:
     outputs:
       backend: ${{ github.event_name == 'push' || steps.filter.outputs.backend == 'true' }}
       frontend: ${{ github.event_name == 'push' || steps.filter.outputs.frontend == 'true' }}
+      bench: ${{ github.event_name == 'push' || steps.filter.outputs.bench == 'true' }}
     steps:
       - uses: actions/checkout@v7
       - uses: dorny/paths-filter@v4
@@ -72,6 +73,9 @@ jobs:
             frontend:
               - *shared
               - 'frontend/**'
+            # 流暢度基準的測試資料和環境記錄在 docs/bench，改了要跑瀏覽器測試裡的快速檢查
+            bench:
+              - 'docs/bench/**'
 
   backend-tests:
     needs: changes
@@ -135,7 +139,7 @@ jobs:
   # changing runs them.
   e2e-tests:
     needs: changes
-    if: ${{ needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true' }}
+    if: ${{ needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.bench == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -172,6 +176,18 @@ jobs:
           cd frontend
           npm run build
           npm run test:e2e
+
+      # 流暢度基準（frontend/e2e/bench）的九個情境還操作得了：每個跑一次、不降速、headless。
+      # CI 的機器每次不同又沒有 GPU，這裡的數字不能當基準，只確認改了 UI 之後情境沒壞。
+      - name: Smoke-run the smoothness benchmark
+        env:
+          BENCH_HEADLESS: '1'
+          BENCH_RUNS: '1'
+          BENCH_THROTTLES: '1'
+          BENCH_CHANNEL: chromium
+        run: |
+          cd frontend
+          npm run bench:smooth
 
   # The one check branch protection requires. Always runs, and fails unless
   # each suite passed or was skipped because the change didn't touch it.

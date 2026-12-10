@@ -121,7 +121,9 @@ backend/.venv/bin/python docs/bench/stress.py http://localhost:8790 "$PID" stres
 
 ## 流暢度
 
-在瀏覽器裡實際操作，錄 Chrome 的 performance trace，算動畫、捲動和打字時掉了幾幀。每個情境在幾種 CPU 降速倍數下各跑幾次，取中位數。測試在 `frontend/e2e/bench/`，和一般的瀏覽器測試分開，CI 不會跑。
+在瀏覽器裡實際操作，錄 Chrome 的 performance trace，算動畫、捲動和打字時掉了幾幀。每個情境在幾種 CPU 降速倍數下各跑幾次，取中位數。測試在 `frontend/e2e/bench/`，和一般的瀏覽器測試分開。
+
+CI 的瀏覽器測試 job 最後會快速跑一遍（每個情境一次、不降速、headless，約 1 分鐘），只確認改了 UI 之後情境還操作得了；CI 的機器每次不同又沒有 GPU，那裡的數字不能當基準。
 
 ```bash
 make bench-smooth
