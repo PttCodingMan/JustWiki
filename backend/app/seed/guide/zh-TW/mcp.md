@@ -30,7 +30,7 @@ claude mcp add --transport http justwiki https://wiki.example.com/mcp \
 
 ## 3. 安裝 JustWiki skill（Claude Code）
 
-repo 附了一個 agent skill，教 Claude Code 正確使用 wiki：用 slug 寫頁面連結、編輯前先讀版本、遇到衝突重新讀取，以及 MCP 做不到的事（刪除、還原版本、媒體）改用 REST API。
+repo 附了一個 agent skill，教 Claude Code 正確使用 wiki：用 slug 寫頁面連結、編輯前先讀版本、遇到衝突重新讀取，以及 MCP 做不到的事（上傳媒體、從垃圾桶還原）改用 REST API。
 
 安裝給所有專案使用：
 
@@ -61,19 +61,24 @@ export JW_TOKEN="jwk_xxxxxxxx"
 | `find_broken_links` | 列出指向不存在或已在垃圾桶頁面的連結，可用 `under` 只查某頁底下 |
 | `list_page_versions` | 列出頁面的舊版本 |
 | `read_page_version` | 讀取某個舊版本的標題與內容 |
+| `diff_page_versions` | 比較兩個版本的差異，可以包含目前版本 |
+| `list_tags` | 列出所有使用中的標籤和各自的頁面數 |
 | `create_page` | 建立頁面，可指定父頁面 |
 | `update_page` | 取代頁面的標題或整份內容 |
 | `edit_page` | 把頁面中唯一出現的一段文字換成新文字 |
 | `set_page_tags` | 以一組新的標籤取代頁面原本的標籤 |
 | `move_page` | 把頁面連同子頁面搬到另一個父頁面底下，或搬到最上層 |
+| `revert_page` | 還原到某個舊版本，還原後成為新版本 |
+| `delete_page` | 把頁面連同子頁面移到垃圾桶；只有建立者或管理員可以刪除 |
 
-最後五個寫入工具需要讀寫金鑰。
+最後七個寫入工具需要讀寫金鑰。
 
 ## 權限與版本
 
 - 工具以金鑰擁有者的身分執行，只看得到他有權閱讀的頁面。設了[[permissions|頁面權限]]而清單上沒有你的頁面，在任何工具裡都不會出現，`find_orphan_pages` 和 `find_broken_links` 也只依你看得到的頁面判斷。
 - `update_page` 與 `edit_page` 要帶讀取時的版本號 `base_version`，期間頁面被別人改過就會拒絕。AI 必須重新讀取再改一次，所以不會蓋掉別人的修改。
-- 每次修改都會留下版本歷史，也會照常通知訂閱者，AI 改錯了可以像平常一樣還原。AI 自己要回到舊版時，用 `read_page_version` 讀出舊內容，再用 `update_page` 寫回。
+- 每次修改都會留下版本歷史，也會照常通知訂閱者，AI 改錯了可以像平常一樣還原。AI 自己要回到舊版時用 `revert_page`，效果和版本歷史的還原按鈕相同；`diff_page_versions` 可以比較兩個版本改了什麼。
+- `delete_page` 和刪除按鈕一樣，把頁面連同子頁面移到垃圾桶：只有頁面建立者或管理員可以刪除，刪掉的頁面可以在網頁介面的垃圾桶還原。
 - 透過 MCP 讀取頁面不會計入瀏覽次數。
 
 ## 替 AI 開專用帳號
@@ -98,4 +103,4 @@ LLM Wiki 是讓 AI 持續整理一份 wiki 的做法：AI 讀新資料時更新�
 
 ## MCP 做不到的事
 
-刪除頁面、還原到舊版本（版本歷史的還原按鈕）、上傳媒體都沒有 MCP 工具。請在網頁介面操作，或用同一把金鑰呼叫 REST API（見 [[developer|開發者指南]]）；上面的 skill 會教 Claude 怎麼做。
+從垃圾桶還原頁面、上傳媒體都沒有 MCP 工具。請在網頁介面操作，或用同一把金鑰呼叫 REST API（見 [[developer|開發者指南]]）；上面的 skill 會教 Claude 怎麼做。

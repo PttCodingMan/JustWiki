@@ -134,6 +134,7 @@ async def test_tools_list_offers_read_tools(auth_client):
         "create_page", "update_page", "edit_page",
         "find_orphan_pages", "find_broken_links", "set_page_tags", "move_page",
         "list_page_versions", "read_page_version",
+        "delete_page", "revert_page", "diff_page_versions", "list_tags",
     } <= names
 
 
@@ -879,3 +880,169 @@ async def test_version_tools_report_an_unreadable_page_like_read_page(auth_clien
         version = await _call_tool(mc, "read_page_version", {"slug": hidden["slug"], "version": 1})
 
     assert _error_detail(listed) == _error_detail(version) == _error_detail(read)
+
+
+async def _root_token(client: AsyncClient, root_slug: str) -> str:
+    r = await client.post(
+        "/api/auth/tokens", json={"name": "agent", "scope": "write", "root_slug": root_slug}
+    )
+    assert r.status_code == 201, r.text
+    return r.json()["token"]
+
+
+@pytest.mark.asyncio
+async def test_delete_page_moves_the_page_and_its_subpages_to_the_trash(auth_client):
+    page = await _create_page(auth_client, "Old runbook")
+    child = await _create_page(auth_client, "Old step", parent_id=page["id"])
+    token = await _api_token(auth_client)
+    async with _mcp_client(token) as mc:
+        result = await _call_tool(mc, "delete_page", {"slug": page["slug"]})
+
+    assert not result.get("isError"), result
+    assert result["structuredContent"] == {"slug": page["slug"], "title": "Old runbook"}
+    assert (await auth_client.get(f"/api/pages/{page['slug']}")).status_code == 404
+    assert (await auth_client.get(f"/api/pages/{child['slug']}")).status_code == 404
+    trashed = [p["slug"] for p in (await auth_client.get("/api/trash")).json()["items"]]
+    assert page["slug"] in trashed
+
+
+@pytest.mark.asyncio
+async def test_delete_page_is_refused_for_a_page_someone_else_created(auth_client, db):
+    async with await _other_user_client(db, "mcp_delete_owner") as owner:
+        page = await _create_page(owner, "Shared page")
+    token = await _api_token(auth_client)
+    async with _mcp_client(token) as mc:
+        result = await _call_tool(mc, "delete_page", {"slug": page["slug"]})
+
+    assert "Only the page creator" in _error_text(result)
+    assert (await auth_client.get(f"/api/pages/{page['slug']}")).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_read_scoped_token_cannot_delete_or_revert(auth_client):
+    page = await _create_page(auth_client, "Keep me", "v1")
+    await auth_client.put(
+        f"/api/pages/{page['slug']}", json={"content_md": "v2", "base_version": page["version"]}
+    )
+    token = await _api_token(auth_client, scope="read")
+    async with _mcp_client(token) as mc:
+        deleted = await _call_tool(mc, "delete_page", {"slug": page["slug"]})
+        reverted = await _call_tool(
+            mc, "revert_page", {"slug": page["slug"], "version": 1, "base_version": 2}
+        )
+
+    assert "read-only" in _error_text(deleted)
+    assert "read-only" in _error_text(reverted)
+    got = (await auth_client.get(f"/api/pages/{page['slug']}")).json()
+    assert got["content_md"] == "v2"
+
+
+@pytest.mark.asyncio
+async def test_revert_page_restores_an_earlier_version_as_a_new_version(auth_client):
+    page = await _create_page(auth_client, "Policy", "first draft")
+    await auth_client.put(
+        f"/api/pages/{page['slug']}",
+        json={"title": "Policy v2", "content_md": "bad edit", "base_version": page["version"]},
+    )
+    token = await _api_token(auth_client)
+    async with _mcp_client(token) as mc:
+        result = await _call_tool(
+            mc, "revert_page",
+            {"slug": page["slug"], "version": 1, "base_version": page["version"] + 1},
+        )
+
+    assert not result.get("isError"), result
+    assert result["structuredContent"]["version"] == page["version"] + 2
+    got = (await auth_client.get(f"/api/pages/{page['slug']}")).json()
+    assert (got["title"], got["content_md"]) == ("Policy", "first draft")
+    replaced = (await auth_client.get(f"/api/pages/{page['slug']}/versions/2")).json()
+    assert replaced["content_md"] == "bad edit"
+
+
+@pytest.mark.asyncio
+async def test_revert_page_with_stale_version_is_rejected(auth_client):
+    page = await _create_page(auth_client, "Busy", "v1")
+    await auth_client.put(
+        f"/api/pages/{page['slug']}", json={"content_md": "v2", "base_version": page["version"]}
+    )
+    token = await _api_token(auth_client)
+    async with _mcp_client(token) as mc:
+        result = await _call_tool(
+            mc, "revert_page",
+            {"slug": page["slug"], "version": 1, "base_version": page["version"]},
+        )
+
+    assert f"current version is {page['version'] + 1}" in _error_text(result)
+    assert (await auth_client.get(f"/api/pages/{page['slug']}")).json()["content_md"] == "v2"
+
+
+@pytest.mark.asyncio
+async def test_diff_page_versions_compares_a_saved_version_with_the_current_one(auth_client):
+    page = await _create_page(auth_client, "Steps", "stop\ndeploy\n")
+    await auth_client.put(
+        f"/api/pages/{page['slug']}",
+        json={"content_md": "stop\nbuild\ndeploy\n", "base_version": page["version"]},
+    )
+    token = await _api_token(auth_client)
+    async with _mcp_client(token) as mc:
+        result = await _call_tool(
+            mc, "diff_page_versions",
+            {"slug": page["slug"], "from_version": 1, "to_version": 2},
+        )
+
+    assert not result.get("isError"), result
+    diff = result["structuredContent"]["diff"]
+    assert "+build" in diff
+    assert "-deploy" not in diff
+
+
+@pytest.mark.asyncio
+async def test_diff_page_versions_reports_a_missing_version(auth_client):
+    page = await _create_page(auth_client, "Fresh", "only")
+    token = await _api_token(auth_client)
+    async with _mcp_client(token) as mc:
+        result = await _call_tool(
+            mc, "diff_page_versions",
+            {"slug": page["slug"], "from_version": 5, "to_version": 1},
+        )
+    assert "Version not found" in _error_text(result)
+
+
+@pytest.mark.asyncio
+async def test_list_tags_counts_only_pages_the_caller_can_read(auth_client, db):
+    mine = await _create_page(auth_client, "Mine")
+    await auth_client.post(f"/api/pages/{mine['slug']}/tags", json={"name": "list-tags-shared"})
+    async with await _other_user_client(db, "mcp_tags_owner") as owner:
+        hidden = await _create_page(owner, "Hidden")
+        await owner.post(f"/api/pages/{hidden['slug']}/tags", json={"name": "list-tags-shared"})
+        await owner.post(f"/api/pages/{hidden['slug']}/tags", json={"name": "list-tags-secret"})
+    await _restrict_to(db, hidden["id"], await _user_id(db, "mcp_tags_owner"))
+
+    token = await _api_token(auth_client)
+    async with _mcp_client(token) as mc:
+        result = await _call_tool(mc, "list_tags", {})
+
+    assert not result.get("isError"), result
+    counts = {t["name"]: t["page_count"] for t in result["structuredContent"]["tags"]}
+    assert counts["list-tags-shared"] == 1
+    assert "list-tags-secret" not in counts
+
+
+@pytest.mark.asyncio
+async def test_subtree_token_cannot_delete_or_revert_outside_its_subtree(auth_client):
+    root = await _create_page(auth_client, "Agent space")
+    outside = await _create_page(auth_client, "Team handbook", "v1")
+    await auth_client.put(
+        f"/api/pages/{outside['slug']}", json={"content_md": "v2", "base_version": outside["version"]}
+    )
+    token = await _root_token(auth_client, root["slug"])
+    async with _mcp_client(token) as mc:
+        reverted = await _call_tool(
+            mc, "revert_page", {"slug": outside["slug"], "version": 1, "base_version": 2}
+        )
+        deleted = await _call_tool(mc, "delete_page", {"slug": outside["slug"]})
+
+    assert "write permission" in _error_text(reverted)
+    assert "write permission" in _error_text(deleted)
+    got = await auth_client.get(f"/api/pages/{outside['slug']}")
+    assert got.json()["content_md"] == "v2"

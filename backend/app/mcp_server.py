@@ -41,8 +41,9 @@ mcp = MCPServer(
         "list_child_pages / get_backlinks to navigate. To change a page, read it "
         "first and pass its version as base_version to update_page or edit_page; "
         "if someone else saved in between, read it again and reapply the change. "
-        "find_orphan_pages and find_broken_links check link health; set_page_tags, "
-        "move_page and the version tools cover tags, the page tree and history."
+        "find_orphan_pages and find_broken_links check link health; list_tags and "
+        "set_page_tags cover tags, move_page and delete_page the page tree, and the "
+        "version tools history, including revert_page to restore an earlier version."
     ),
 )
 
@@ -111,6 +112,22 @@ class PageVersionContent(BaseModel):
 
 class SavedPage(PageRef):
     version: int
+
+
+class VersionDiff(BaseModel):
+    slug: str
+    from_version: int
+    to_version: int
+    diff: str
+
+
+class TagCount(BaseModel):
+    name: str
+    page_count: int
+
+
+class TagList(BaseModel):
+    tags: list[TagCount]
 
 
 _READ_ONLY = ToolAnnotations(read_only_hint=True)
@@ -387,13 +404,61 @@ async def list_page_versions(
 @mcp.tool(annotations=_READ_ONLY)
 async def read_page_version(slug: str, version: int, ctx: Context) -> PageVersionContent:
     """Title and Markdown of an earlier version from list_page_versions. To
-    restore it, pass its content to update_page."""
+    restore it, use revert_page."""
     async with _tool_scope(ctx) as (db, user):
         page_id = (await load_page_access(db, user, slug, "read")).page["id"]
         saved = await page_queries.fetch_page_version(db, page_id, version)
     return PageVersionContent(
         slug=slug, version=version, title=saved["title"], content_md=saved["content_md"]
     )
+
+
+@mcp.tool()
+async def revert_page(slug: str, version: int, base_version: int, ctx: Context) -> SavedPage:
+    """Restore an earlier version from list_page_versions as the page's
+    content; the replaced content is kept as a version too. `base_version` is
+    the current version you read; the revert is rejected if the page changed
+    since."""
+    async with _tool_scope(ctx) as (db, user):
+        _require_write_scope(user)
+        access = await load_page_access(db, user, slug, "write")
+        page = await page_writes.revert_page(db, access, version, base_version)
+    return _saved(page)
+
+
+@mcp.tool(annotations=_READ_ONLY)
+async def diff_page_versions(
+    slug: str, from_version: int, to_version: int, ctx: Context
+) -> VersionDiff:
+    """Unified diff of a page's Markdown from `from_version` to `to_version`.
+    Either can be an earlier version from list_page_versions or the
+    current_version."""
+    async with _tool_scope(ctx) as (db, user):
+        access = await load_page_access(db, user, slug, "read")
+        result = await page_queries.diff_page_versions(db, access.page, from_version, to_version)
+    return VersionDiff(
+        slug=slug, from_version=from_version, to_version=to_version, diff=result["diff"]
+    )
+
+
+@mcp.tool(annotations=ToolAnnotations(read_only_hint=False, destructive_hint=True))
+async def delete_page(slug: str, ctx: Context) -> PageRef:
+    """Move a page and all its subpages to the trash, where a person can
+    restore them. Only the page's creator or an admin can delete it."""
+    async with _tool_scope(ctx) as (db, user):
+        _require_write_scope(user)
+        access = await load_page_access(db, user, slug, "write")
+        await page_writes.delete_page(db, access)
+    return PageRef(slug=access.page["slug"], title=access.page["title"])
+
+
+@mcp.tool(annotations=_READ_ONLY)
+async def list_tags(ctx: Context) -> TagList:
+    """Every tag in use, with how many pages carry it, so a new tag can reuse
+    an existing name instead of adding a variant."""
+    async with _tool_scope(ctx) as (db, user):
+        rows = await page_tags.list_tags(db, user)
+    return TagList(tags=[TagCount(name=r["name"], page_count=r["page_count"]) for r in rows])
 
 
 async def _unauthorized(scope: Scope, receive: Receive, send: Send) -> None:

@@ -1,14 +1,14 @@
 ---
 name: justwiki
-description: Read, search, create, edit, tag and move pages in a JustWiki team wiki through its MCP server (/mcp), read version history, and check for orphan pages and broken links; falls back to its REST API for delete, revert and media. Use whenever a task involves looking something up in, or writing to, JustWiki.
+description: Read, search, create, edit, tag, move and delete pages in a JustWiki team wiki through its MCP server (/mcp), read, compare and revert version history, and check for orphan pages and broken links; falls back to its REST API for media. Use whenever a task involves looking something up in, or writing to, JustWiki.
 ---
 
 # JustWiki
 
 JustWiki is a team wiki of Markdown pages arranged in a tree. Its MCP server
 (`<wiki>/mcp`, Streamable HTTP) covers page content, tags, the page tree,
-version history and link checks; delete, revert and media exist only in the
-REST API, which accepts the same API token.
+deleting, version history and link checks; media exists only in the REST API,
+which accepts the same API token.
 
 ## Setup
 
@@ -41,10 +41,14 @@ Use the URL exactly as `/mcp`; `/mcp/` answers with a redirect.
 | `create_page(title, content_md?, parent_slug?)` | New page; returns its `slug` and `version` |
 | `edit_page(slug, base_version, old_text, new_text)` | Replace one exact snippet; preferred for changes |
 | `update_page(slug, base_version, title?, content_md?)` | Rename, or replace the whole content |
+| `list_tags()` | Every tag in use with its `page_count`; check it before tagging so you reuse an existing name |
 | `set_page_tags(slug, tags)` | Replace all of the page's tags; `[]` removes them all. Returns the resulting tags |
 | `move_page(slug, parent_slug, sort_order?)` | Move the page with its subpages under `parent_slug`; `null` = top level. `parent_slug` is required, so pass the current parent to only re-order |
+| `delete_page(slug)` | Move the page and all its subpages to the trash; only its creator or an admin may delete it |
 | `list_page_versions(slug, page=1, per_page=20)` | Earlier versions, newest first, plus `current_version` |
 | `read_page_version(slug, version)` | Title and Markdown of one earlier version |
+| `diff_page_versions(slug, from_version, to_version)` | Unified diff between two versions; either may be `current_version` |
+| `revert_page(slug, version, base_version)` | Restore an earlier version as a new version; `base_version` is the current version |
 | `find_orphan_pages(under?)` | Pages no readable page links to |
 | `find_broken_links(under?)` | `[[slug]]`, `![[slug]]` and `/page/<slug>` links whose target is missing or trashed |
 
@@ -93,16 +97,17 @@ Use the URL exactly as `/mcp`; `/mcp/` answers with a redirect.
 6. An edit that changes nothing does not create a new version.
 
 Every write is versioned and notifies watchers, so mistakes are recoverable
-(see revert below), but they are visible to the team.
+(see History), but they are visible to the team.
 
 ## History
 
 `list_page_versions` lists only earlier versions; the current one is what
 `read_page` returns. Each entry is the page as it was before an edit
 replaced it, so `replaced_by` / `replaced_at` name that edit, not the
-version's author. To restore one, `read_page_version` it and pass its
-`content_md` (and `title`, if that changed) to `update_page` with the
-current version as `base_version`.
+version's author. `diff_page_versions` shows what changed between two
+versions, including the current one. To restore one, call `revert_page` with
+the current version as `base_version`; it restores title and content, and
+the content it replaces stays in the history.
 
 ## Checking links
 
@@ -135,7 +140,9 @@ create placeholder pages just to satisfy it.
 | `You do not have permission to create pages under this parent` | Parent is read-only for you, or outside the token's page subtree |
 | `This API token is limited to a page subtree…` | The token can't create top-level pages or move pages to the top level |
 | `This API token is read-only…` | Need a `write`-scope token |
-| `Version not found` | No such earlier version; the current one is not in the list |
+| `Version not found` | No such earlier version; the current one is not in the list (only `diff_page_versions` accepts it) |
+| `Only the page creator or an admin can delete this page` | `delete_page` on someone else's page; ask them or an admin |
+| `This page has subpages you cannot delete` | A subpage was created by someone else or is not writable for you; nothing was deleted |
 | `Tag name required` | A blank tag in `set_page_tags`; nothing was changed |
 | `Cannot set parent: would create a cycle…` | `move_page` target is the page itself or one of its subpages |
 | `You do not have permission to move pages under this parent` | Target parent is read-only for you, or outside the token's page subtree |
@@ -144,21 +151,15 @@ create placeholder pages just to satisfy it.
 
 ## Beyond MCP: REST with the same token
 
-MCP has no tools for delete or media. Do not fake these with content edits
-(e.g. emptying a page instead of deleting it); use the REST API with the same
-token, or tell the user it has to be done in the UI. Restoring a version with
-`update_page` (see History) is fine; the REST revert below does the same in
-one call.
+MCP has no tools for media or for restoring a page from the trash. Do not
+fake these with content edits (e.g. recreating a deleted page by hand); use
+the REST API with the same token, or tell the user it has to be done in the UI.
 
 ```bash
 AUTH=(-H "Authorization: Bearer $JW_TOKEN")   # JW_URL=https://wiki.example.com
 
-# Soft delete (to trash, with all subpages) and restore the tree; only the creator or an admin may delete
-curl -sS "${AUTH[@]}" -X DELETE "$JW_URL/api/pages/$SLUG"
+# Restore a deleted page with its subpages from the trash
 curl -sS "${AUTH[@]}" -X POST "$JW_URL/api/trash/$SLUG/restore"
-
-# Revert needs the page's current version as base_version
-curl -sS "${AUTH[@]}" -X POST "$JW_URL/api/pages/$SLUG/revert/1" -H 'Content-Type: application/json' -d '{"base_version":6}'
 
 # Media upload (20 MB; PNG, JPEG, GIF, WebP, SVG, PDF, text/plain, text/markdown)
 curl -sS "${AUTH[@]}" -X POST "$JW_URL/api/media/upload" -F "file=@diagram.png"

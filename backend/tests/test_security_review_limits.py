@@ -84,8 +84,8 @@ async def test_overlong_search_query_is_rejected(db):
 
 
 async def test_diff_of_huge_versions_is_refused(db, monkeypatch):
-    from app.routers import versions
-    monkeypatch.setattr(versions, "MAX_DIFF_LINES", 100)
+    from app.services import page_queries
+    monkeypatch.setattr(page_queries, "MAX_DIFF_LINES", 100)
     editor = await _user(db)
     async with _client(editor) as c:
         page = (await c.post("/api/pages", json={"title": "big diff", "content_md": "x"})).json()
