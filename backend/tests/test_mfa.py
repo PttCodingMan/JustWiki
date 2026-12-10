@@ -382,8 +382,14 @@ async def test_wrong_codes_across_sign_ins_lock_the_second_step(db, clock):
     assert res.status_code == 200
 
 
-async def test_concurrent_wrong_codes_cannot_outrun_the_account_lock(db, clock):
+async def test_concurrent_wrong_codes_cannot_outrun_the_account_lock(db, clock, monkeypatch):
     import asyncio
+
+    from app import database
+
+    # 寫入鎖是模組層級的 asyncio.Lock，第一次有人排隊時會綁定當下的 event loop；
+    # 每個測試各有自己的 loop，前面測試綁過的鎖在這裡一排隊就會出錯。
+    monkeypatch.setattr(database, "_writer_lock", asyncio.Lock())
 
     user, secret, _ = await mfa_user(db, clock)
     wrong = "000000" if code_at(secret, clock["t"]) != "000000" else "111111"
