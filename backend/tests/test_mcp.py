@@ -1,5 +1,6 @@
 """MCP endpoint (/mcp): API-token auth and the read-only page tools."""
 import asyncio
+import base64
 import itertools
 
 import pytest
@@ -137,6 +138,7 @@ async def test_tools_list_offers_read_tools(auth_client):
         "delete_page", "revert_page", "diff_page_versions", "list_tags",
         "list_comments", "add_comment", "resolve_comment",
         "list_due_reviews", "verify_page",
+        "upload_media", "read_media",
     } <= names
 
 
@@ -1271,3 +1273,152 @@ async def test_subtree_token_cannot_comment_or_verify_outside_its_subtree(auth_c
     assert not commented_inside.get("isError"), commented_inside
     assert "write permission" in _error_text(commented)
     assert "write permission" in _error_text(verified)
+
+
+_PNG = (
+    b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06"
+    b"\x00\x00\x00\x1f\x15\xc4\x89\x00\x00\x00\rIDATx\x9cc\xf8\xcf\xc0\xf0\x1f\x00"
+    b"\x05\x00\x01\xff\x89\x99=\x1d\x00\x00\x00\x00IEND\xaeB`\x82"
+)
+_SVG = b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="4"/></svg>'
+
+
+def _b64(data: bytes) -> str:
+    return base64.b64encode(data).decode()
+
+
+async def _upload(mc: AsyncClient, filename: str, data: bytes) -> dict:
+    return await _call_tool(mc, "upload_media", {"filename": filename, "content_base64": _b64(data)})
+
+
+@pytest.mark.asyncio
+async def test_upload_media_stores_an_image_and_returns_markdown_to_embed(auth_client):
+    token = await _api_token(auth_client)
+    async with _mcp_client(token) as mc:
+        result = await _upload(mc, "dot.png", _PNG)
+
+    assert not result.get("isError"), result
+    out = result["structuredContent"]
+    assert out["filename"].endswith(".png")
+    assert out["url"] == f"/api/media/{out['filename']}"
+    assert out["markdown"] == f"![dot.png]({out['url']})"
+    served = await auth_client.get(out["url"])
+    assert served.status_code == 200
+    assert served.content == _PNG
+
+
+@pytest.mark.asyncio
+async def test_upload_media_links_a_non_image_instead_of_embedding_it(auth_client):
+    token = await _api_token(auth_client)
+    async with _mcp_client(token) as mc:
+        result = await _upload(mc, "notes.md", b"# Raw notes\n")
+
+    out = result["structuredContent"]
+    assert out["filename"].endswith(".md")
+    assert out["markdown"] == f"[notes.md]({out['url']})"
+
+
+@pytest.mark.asyncio
+async def test_upload_media_rejects_bad_input(auth_client):
+    token = await _api_token(auth_client)
+    async with _mcp_client(token) as mc:
+        unknown = await _upload(mc, "tool.exe", b"MZ")
+        not_base64 = await _call_tool(
+            mc, "upload_media", {"filename": "a.png", "content_base64": "not base64!"}
+        )
+        mislabelled = await _upload(mc, "fake.png", b"%PDF-1.4 hello")
+        scripted = await _upload(mc, "x.svg", b'<svg onload="alert(1)"></svg>')
+        too_big = await _upload(mc, "big.txt", b"a" * (1024 * 1024 + 1))
+
+    assert "Unsupported file type" in _error_text(unknown)
+    assert "base64" in _error_text(not_base64)
+    assert "do not match" in _error_text(mislabelled)
+    assert "scripting" in _error_text(scripted)
+    assert "1 MB" in _error_text(too_big)
+
+
+@pytest.mark.asyncio
+async def test_read_scoped_token_cannot_upload_media(auth_client):
+    token = await _api_token(auth_client, scope="read")
+    async with _mcp_client(token) as mc:
+        result = await _upload(mc, "dot.png", _PNG)
+    assert "read-only" in _error_text(result)
+
+
+@pytest.mark.asyncio
+async def test_subtree_token_can_upload_media(auth_client):
+    root = await _create_page(auth_client, "Agent space")
+    token = await _root_token(auth_client, root["slug"])
+    async with _mcp_client(token) as mc:
+        result = await _upload(mc, "dot.png", _PNG)
+    assert not result.get("isError"), result
+
+
+@pytest.mark.asyncio
+async def test_read_media_returns_an_image_as_image_content(auth_client):
+    token = await _api_token(auth_client)
+    async with _mcp_client(token) as mc:
+        uploaded = (await _upload(mc, "dot.png", _PNG))["structuredContent"]
+        result = await _call_tool(mc, "read_media", {"filename": uploaded["filename"]})
+
+    assert not result.get("isError"), result
+    image = next(c for c in result["content"] if c["type"] == "image")
+    assert image["mimeType"] == "image/png"
+    assert base64.b64decode(image["data"]) == _PNG
+
+
+@pytest.mark.asyncio
+async def test_read_media_returns_svg_and_text_as_text(auth_client):
+    token = await _api_token(auth_client)
+    async with _mcp_client(token) as mc:
+        svg = (await _upload(mc, "diagram.svg", _SVG))["structuredContent"]
+        note = (await _upload(mc, "note.txt", "部署筆記".encode()))["structuredContent"]
+        svg_read = await _call_tool(mc, "read_media", {"filename": svg["filename"]})
+        note_read = await _call_tool(mc, "read_media", {"filename": note["filename"]})
+
+    assert svg_read["content"][-1] == {"type": "text", "text": _SVG.decode()}
+    assert note_read["content"][-1] == {"type": "text", "text": "部署筆記"}
+
+
+@pytest.mark.asyncio
+async def test_read_media_returns_a_pdf_as_an_embedded_file(auth_client):
+    pdf = b"%PDF-1.4\n%%EOF\n"
+    token = await _api_token(auth_client)
+    async with _mcp_client(token) as mc:
+        uploaded = (await _upload(mc, "spec.pdf", pdf))["structuredContent"]
+        result = await _call_tool(mc, "read_media", {"filename": uploaded["filename"]})
+
+    resource = next(c for c in result["content"] if c["type"] == "resource")["resource"]
+    assert resource["mimeType"] == "application/pdf"
+    assert base64.b64decode(resource["blob"]) == pdf
+
+
+@pytest.mark.asyncio
+async def test_read_media_follows_media_permissions(auth_client, db):
+    async with await _other_user_client(db, "mcp_media_owner") as owner:
+        up = await owner.post(
+            "/api/media/upload", files={"file": ("secret.png", _PNG, "image/png")}
+        )
+        assert up.status_code == 201, up.text
+    token = await _api_token(auth_client)
+    async with _mcp_client(token) as mc:
+        orphan = await _call_tool(mc, "read_media", {"filename": up.json()["filename"]})
+        missing = await _call_tool(mc, "read_media", {"filename": "nope.png"})
+        traversal = await _call_tool(mc, "read_media", {"filename": "../just-wiki.db"})
+
+    assert "File not found" in _error_text(orphan)
+    assert "File not found" in _error_text(missing)
+    _error_text(traversal)
+
+
+@pytest.mark.asyncio
+async def test_read_media_refuses_files_over_the_read_limit(auth_client, monkeypatch):
+    from app import mcp_server
+
+    monkeypatch.setattr(mcp_server, "MAX_READ_MEDIA_BYTES", 10)
+    token = await _api_token(auth_client)
+    async with _mcp_client(token) as mc:
+        uploaded = (await _upload(mc, "long.txt", b"a" * 11))["structuredContent"]
+        result = await _call_tool(mc, "read_media", {"filename": uploaded["filename"]})
+
+    assert "too large" in _error_text(result)

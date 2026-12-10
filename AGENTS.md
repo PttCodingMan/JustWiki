@@ -15,8 +15,8 @@ JWTs), and the write tools need a token with `write` scope. The tools are
 `read_page_version`, `diff_page_versions`, `list_tags`, `create_page`,
 `update_page`, `edit_page`, `set_page_tags`, `move_page`, `revert_page`,
 `delete_page`, `list_comments`, `add_comment`, `resolve_comment`,
-`list_due_reviews` and `verify_page`; reading through MCP does not bump view
-counts.
+`list_due_reviews`, `verify_page`, `upload_media` and `read_media`; reading
+through MCP does not bump view counts.
 
 ```bash
 claude mcp add --transport http justwiki http://localhost:8000/mcp \
@@ -25,7 +25,7 @@ claude mcp add --transport http justwiki http://localhost:8000/mcp \
 
 `skills/justwiki/SKILL.md` is an agent skill for this: search behaviour,
 the safe edit workflow, slug links, error meanings, and which REST calls
-below to fall back on for what MCP lacks (media, restoring from the trash). Install it by linking or copying `skills/justwiki/` into
+below to fall back on for what MCP lacks (restoring from the trash, files over 1 MB). Install it by linking or copying `skills/justwiki/` into
 `~/.claude/skills/`. The rest of this guide covers the REST API.
 
 ## Base URL and transport

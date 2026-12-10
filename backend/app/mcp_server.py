@@ -5,13 +5,23 @@ jwk_…`); every tool runs as the token's owner, through the same ACL, query
 and write services the REST API uses. Write tools also need a write-scoped
 token.
 """
+import base64
+import binascii
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import PurePath
 from typing import Annotated
 
 from fastapi import HTTPException
 from mcp.server.mcpserver import Context, MCPServer
-from mcp_types import ToolAnnotations
+from mcp_types import (
+    BlobResourceContents,
+    CallToolResult,
+    EmbeddedResource,
+    ImageContent,
+    TextContent,
+    ToolAnnotations,
+)
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
 from pydantic import BaseModel, Field
@@ -24,7 +34,7 @@ from app.auth import API_TOKEN_PREFIX, resolve_request_credentials
 from app.database import get_db, request_db_context
 from app.schemas import PageCreate, PageMoveRequest, PageTitle, PageUpdate
 from app.services.acl import load_page_access
-from app.services import page_comments, page_lint, page_queries, page_review, page_tags, page_writes
+from app.services import media_files, page_comments, page_lint, page_queries, page_review, page_tags, page_writes
 from app.services.search import search_readable_pages, snippet_text
 
 MCP_PATH = "/mcp"
@@ -45,7 +55,9 @@ mcp = MCPServer(
         "set_page_tags cover tags, move_page and delete_page the page tree, and the "
         "version tools history, including revert_page to restore an earlier version. "
         "list_comments, add_comment and resolve_comment cover a page's discussion; "
-        "list_due_reviews and verify_page cover pages due for a periodic review."
+        "list_due_reviews and verify_page cover pages due for a periodic review. "
+        "upload_media stores an image or file and returns the Markdown to embed it; "
+        "read_media reads one back."
     ),
 )
 
@@ -161,6 +173,12 @@ class DueReview(PageRef, ReviewState):
 
 class DueReviews(BaseModel):
     pages: list[DueReview]
+
+
+class UploadedMedia(BaseModel):
+    filename: str
+    url: str
+    markdown: str
 
 
 _READ_ONLY = ToolAnnotations(read_only_hint=True)
@@ -590,6 +608,88 @@ async def verify_page(slug: str, ctx: Context) -> ReviewState:
         due_at=review["due_at"],
         reviewed_at=review["reviewed_at"],
     )
+
+
+# A tool's arguments are written out by the model token by token, so base64
+# much past this is more than an agent can produce in one call anyway.
+MAX_UPLOAD_MEDIA_BYTES = 1024 * 1024
+# Read results go into the model's context.
+MAX_READ_MEDIA_BYTES = 5 * 1024 * 1024
+
+_UPLOAD_MIME_BY_EXT = {ext: mime for mime, ext in media_files.MIME_EXT.items()} | {
+    ".jpeg": "image/jpeg",
+    ".markdown": "text/markdown",
+}
+_IMAGE_TYPES = {"image/png", "image/jpeg", "image/gif", "image/webp"}
+_TEXT_TYPES = {"image/svg+xml", "text/plain", "text/markdown"}
+
+
+def _markdown_for(original_name: str, mime: str, url: str) -> str:
+    label = original_name.replace("[", "(").replace("]", ")")
+    if mime in _IMAGE_TYPES or mime == "image/svg+xml":
+        return f"![{label}]({url})"
+    return f"[{label}]({url})"
+
+
+@mcp.tool(annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False))
+async def upload_media(filename: str, content_base64: str, ctx: Context) -> UploadedMedia:
+    """Store a file (PNG, JPEG, GIF, WebP, SVG, PDF, .txt or .md, up to 1 MB)
+    and return its URL and the Markdown to put in a page. The type comes from
+    `filename`'s extension and must match the content. A file nothing links
+    to is visible only to you."""
+    ext = PurePath(filename).suffix.lower()
+    mime = _UPLOAD_MIME_BY_EXT.get(ext)
+    if mime is None:
+        allowed = ", ".join(sorted(_UPLOAD_MIME_BY_EXT))
+        raise ToolError(f"Unsupported file type {ext or '(no extension)'}; use one of {allowed}")
+    try:
+        content = base64.b64decode(content_base64, validate=True)
+    except binascii.Error as exc:
+        raise ToolError("content_base64 is not valid base64") from exc
+    if len(content) > MAX_UPLOAD_MEDIA_BYTES:
+        raise ToolError(
+            "File too large for MCP: the limit is 1 MB. Upload larger files in the web UI or through the REST API"
+        )
+    async with _tool_scope(ctx) as (db, user):
+        _require_write_scope(user)
+        stored = await media_files.store_upload(db, user, filename, content, mime)
+    return UploadedMedia(
+        filename=stored["filename"],
+        url=stored["url"],
+        markdown=_markdown_for(filename, mime, stored["url"]),
+    )
+
+
+@mcp.tool(annotations=_READ_ONLY)
+async def read_media(filename: str, ctx: Context) -> CallToolResult:
+    """Read a media file by its stored name, the last part of its
+    /api/media/<filename> URL. Images come back as images, SVG and text files
+    as text, PDFs as an embedded file."""
+    async with _tool_scope(ctx) as (db, user):
+        path = media_files.stored_media_path(filename)
+        row = await media_files.readable_media(db, user, filename)
+    size = path.stat().st_size
+    if size > MAX_READ_MEDIA_BYTES:
+        raise ToolError(f"{filename} is too large to read through MCP ({size} bytes, limit 5 MB)")
+    data = path.read_bytes()
+    mime = row["mime_type"]
+    summary = TextContent(
+        type="text", text=f"{row['original_name'] or filename} ({mime}, {size} bytes)"
+    )
+    if mime in _IMAGE_TYPES:
+        body = ImageContent(type="image", data=base64.b64encode(data).decode(), mime_type=mime)
+    elif mime in _TEXT_TYPES:
+        body = TextContent(type="text", text=data.decode("utf-8", errors="replace"))
+    else:
+        body = EmbeddedResource(
+            type="resource",
+            resource=BlobResourceContents(
+                uri=f"justwiki://media/{filename}",
+                mime_type=mime,
+                blob=base64.b64encode(data).decode(),
+            ),
+        )
+    return CallToolResult(content=[summary, body])
 
 
 async def _unauthorized(scope: Scope, receive: Receive, send: Send) -> None:

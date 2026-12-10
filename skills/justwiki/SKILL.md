@@ -1,13 +1,14 @@
 ---
 name: justwiki
-description: Read, search, create, edit, tag, move and delete pages in a JustWiki team wiki through its MCP server (/mcp), read, compare and revert version history, comment on pages, verify pages due for review, and check for orphan pages and broken links; falls back to its REST API for media. Use whenever a task involves looking something up in, or writing to, JustWiki.
+description: Read, search, create, edit, tag, move and delete pages in a JustWiki team wiki through its MCP server (/mcp), read, compare and revert version history, comment on pages, verify pages due for review, upload and read media, and check for orphan pages and broken links; falls back to its REST API for trash restores and large files. Use whenever a task involves looking something up in, or writing to, JustWiki.
 ---
 
 # JustWiki
 
 JustWiki is a team wiki of Markdown pages arranged in a tree. Its MCP server
 (`<wiki>/mcp`, Streamable HTTP) covers page content, tags, the page tree,
-deleting, version history, comments, periodic reviews and link checks; media exists only in the REST API,
+deleting, version history, comments, periodic reviews, media and link checks.
+Restoring from the trash and uploading files over 1 MB need the REST API,
 which accepts the same API token.
 
 ## Setup
@@ -56,6 +57,8 @@ Use the URL exactly as `/mcp`; `/mcp/` answers with a redirect.
 | `resolve_comment(slug, comment_id, resolved=true)` | Resolve a thread, or reopen it with `resolved: false` |
 | `list_due_reviews(mine=false)` | Pages whose periodic review is `overdue` or `due_soon`, most urgent first |
 | `verify_page(slug)` | Confirm a page under review is still accurate; starts its next cycle |
+| `upload_media(filename, content_base64)` | Store a file of up to 1 MB; returns `filename`, `url` and the `markdown` to embed it |
+| `read_media(filename)` | Read a stored file: images as images, SVG/txt/md as text, PDF as an embedded file (up to 5 MB) |
 
 ## Finding pages
 
@@ -145,7 +148,13 @@ create placeholder pages just to satisfy it.
   `:::info|tip|warning|danger … :::`, math `$…$` / `$$…$$`, ```` ```mermaid ````
   fences, and ```` ```mindmap [lr|rl|both|tree|org|brace|timeline|fishbone|radial] ```` fences (headings or bullets
   drawn as a mindmap inside the article). Raw HTML is stripped when rendered.
-- Media: upload through REST (below), then embed `![alt](/api/media/<filename>)`.
+- Media: `upload_media` takes the file's name and its bytes in base64; the
+  extension (`.png`, `.jpg`, `.gif`, `.webp`, `.svg`, `.pdf`, `.txt`, `.md`)
+  sets the type and must match the content. Put the returned `markdown` in the
+  page (`![name](/api/media/<filename>)` for images and SVG, a plain link
+  otherwise). Until a page links to it, only you can see the file. SVG with
+  scripts or event handlers is refused. A diagram is often better written as
+  a `mermaid` or `mindmap` fence than uploaded as an image.
 
 ## Errors
 
@@ -167,13 +176,18 @@ create placeholder pages just to satisfy it.
 | `Cannot set parent: would create a cycle…` | `move_page` target is the page itself or one of its subpages |
 | `You do not have permission to move pages under this parent` | Target parent is read-only for you, or outside the token's page subtree |
 | `Moving this page would change who can access it…` | The move crosses into different page permissions; needs manage permission |
+| `Unsupported file type …` | `upload_media` filename extension is not one of the allowed ones |
+| `File contents do not match declared type …` | The bytes are not what the extension says |
+| `File too large for MCP…` | Over 1 MB; upload it through REST (below) or the web UI |
+| `File not found` | `read_media`: no such file, **or** you cannot read any page that uses it |
 | Pydantic `validation error` | Argument out of range (`limit` 1–50, empty `title`, …) |
 
 ## Beyond MCP: REST with the same token
 
-MCP has no tools for media or for restoring a page from the trash. Do not
-fake these with content edits (e.g. recreating a deleted page by hand); use
-the REST API with the same token, or tell the user it has to be done in the UI.
+MCP has no tool for restoring a page from the trash, and `upload_media`
+takes files of up to 1 MB. Do not fake a restore with content edits (e.g.
+recreating a deleted page by hand); use the REST API with the same token, or
+tell the user it has to be done in the UI.
 
 ```bash
 AUTH=(-H "Authorization: Bearer $JW_TOKEN")   # JW_URL=https://wiki.example.com
@@ -181,7 +195,7 @@ AUTH=(-H "Authorization: Bearer $JW_TOKEN")   # JW_URL=https://wiki.example.com
 # Restore a deleted page with its subpages from the trash
 curl -sS "${AUTH[@]}" -X POST "$JW_URL/api/trash/$SLUG/restore"
 
-# Media upload (20 MB; PNG, JPEG, GIF, WebP, SVG, PDF, text/plain, text/markdown)
+# Media upload of a larger file (site limit, 20 MB by default; same types as upload_media)
 curl -sS "${AUTH[@]}" -X POST "$JW_URL/api/media/upload" -F "file=@diagram.png"
 ```
 

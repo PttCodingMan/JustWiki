@@ -30,7 +30,7 @@ For other clients, set the MCP server URL to `https://wiki.example.com/mcp` and 
 
 ## 3. Install the JustWiki skill (Claude Code)
 
-The repository ships an agent skill that teaches Claude Code how to use the wiki well: linking pages by slug, reading the version before an edit and re-reading on a conflict, and switching to the REST API for what MCP can't do (media, restoring from the trash).
+The repository ships an agent skill that teaches Claude Code how to use the wiki well: linking pages by slug, reading the version before an edit and re-reading on a conflict, and switching to the REST API for what MCP can't do (restoring from the trash, files over 1 MB).
 
 Install it for all your projects:
 
@@ -65,6 +65,7 @@ export JW_TOKEN="jwk_xxxxxxxx"
 | `list_tags` | Every tag in use and how many pages carry it |
 | `list_comments` | A page's comments and replies, with whether each thread is resolved |
 | `list_due_reviews` | Pages whose periodic review is overdue or due soon |
+| `read_media` | Read a media file: images as images, SVG and text as text, PDFs as a file |
 | `create_page` | Create a page, optionally under a parent |
 | `update_page` | Replace a page's title or its whole content |
 | `edit_page` | Replace one unique piece of text in a page |
@@ -75,8 +76,9 @@ export JW_TOKEN="jwk_xxxxxxxx"
 | `add_comment` | Comment on a page, or reply to a thread |
 | `resolve_comment` | Resolve a comment thread, or reopen it |
 | `verify_page` | Mark a page under periodic review as checked |
+| `upload_media` | Upload an image, PDF or text file of up to 1 MB and get the Markdown to embed it |
 
-The last ten need a read & write token.
+The last eleven need a read & write token.
 
 ## Permissions and versions
 
@@ -84,6 +86,7 @@ The last ten need a read & write token.
 - `update_page` and `edit_page` take the `base_version` that was read, and are rejected if someone changed the page since. The AI then has to read the page again and redo its change, so it never overwrites someone else's edit.
 - Every change is kept in the page history and notifies watchers as usual, so an AI edit can be reverted like any other. To go back to an earlier version itself, the AI uses `revert_page`, which works like the revert button in the history; `diff_page_versions` shows what changed between versions.
 - `delete_page` moves a page and its subpages to the trash, like the delete button: only the page's creator or an admin can do it, and the pages can be restored from the trash in the web UI.
+- A file uploaded with `upload_media` is visible only to the uploader until a page links to it; after that, everyone who can read that page can see it, as with files uploaded in the editor.
 - Reading a page through MCP does not count as a view.
 
 ## A separate account for the AI
@@ -108,4 +111,4 @@ Put these rules in the AI's instruction file (such as a project's `CLAUDE.md` or
 
 ## What MCP can't do
 
-Restoring pages from the trash and media uploads have no MCP tools. Do them in the web UI, or through the REST API with the same token (see the [[developer|Developer Guide]]); the skill above tells Claude how.
+Restoring pages from the trash has no MCP tool, and `upload_media` takes files of up to 1 MB. Do them in the web UI, or through the REST API with the same token (see the [[developer|Developer Guide]]); the skill above tells Claude how.

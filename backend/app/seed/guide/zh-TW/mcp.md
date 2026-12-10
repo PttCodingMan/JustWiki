@@ -30,7 +30,7 @@ claude mcp add --transport http justwiki https://wiki.example.com/mcp \
 
 ## 3. 安裝 JustWiki skill（Claude Code）
 
-repo 附了一個 agent skill，教 Claude Code 正確使用 wiki：用 slug 寫頁面連結、編輯前先讀版本、遇到衝突重新讀取，以及 MCP 做不到的事（上傳媒體、從垃圾桶還原）改用 REST API。
+repo 附了一個 agent skill，教 Claude Code 正確使用 wiki：用 slug 寫頁面連結、編輯前先讀版本、遇到衝突重新讀取，以及 MCP 做不到的事（從垃圾桶還原、上傳超過 1 MB 的檔案）改用 REST API。
 
 安裝給所有專案使用：
 
@@ -65,6 +65,7 @@ export JW_TOKEN="jwk_xxxxxxxx"
 | `list_tags` | 列出所有使用中的標籤和各自的頁面數 |
 | `list_comments` | 列出頁面的留言與回覆，以及各討論串是否已解決 |
 | `list_due_reviews` | 列出定期審閱已逾期或快到期的頁面 |
+| `read_media` | 讀取媒體檔：圖片以圖片回傳，SVG 和文字檔以文字回傳，PDF 以檔案回傳 |
 | `create_page` | 建立頁面，可指定父頁面 |
 | `update_page` | 取代頁面的標題或整份內容 |
 | `edit_page` | 把頁面中唯一出現的一段文字換成新文字 |
@@ -75,8 +76,9 @@ export JW_TOKEN="jwk_xxxxxxxx"
 | `add_comment` | 在頁面留言，或回覆某個討論串 |
 | `resolve_comment` | 把討論串標為已解決，或重新打開 |
 | `verify_page` | 把定期審閱的頁面標記為已確認 |
+| `upload_media` | 上傳 1 MB 以內的圖片、PDF 或文字檔，回傳可以貼進頁面的 Markdown |
 
-最後十個寫入工具需要讀寫金鑰。
+最後十一個寫入工具需要讀寫金鑰。
 
 ## 權限與版本
 
@@ -84,6 +86,7 @@ export JW_TOKEN="jwk_xxxxxxxx"
 - `update_page` 與 `edit_page` 要帶讀取時的版本號 `base_version`，期間頁面被別人改過就會拒絕。AI 必須重新讀取再改一次，所以不會蓋掉別人的修改。
 - 每次修改都會留下版本歷史，也會照常通知訂閱者，AI 改錯了可以像平常一樣還原。AI 自己要回到舊版時用 `revert_page`，效果和版本歷史的還原按鈕相同；`diff_page_versions` 可以比較兩個版本改了什麼。
 - `delete_page` 和刪除按鈕一樣，把頁面連同子頁面移到垃圾桶：只有頁面建立者或管理員可以刪除，刪掉的頁面可以在網頁介面的垃圾桶還原。
+- 用 `upload_media` 上傳的檔案，在有頁面連結到它之前只有上傳者看得到；之後和在編輯器上傳的檔案一樣，看得到該頁面的人就看得到。
 - 透過 MCP 讀取頁面不會計入瀏覽次數。
 
 ## 替 AI 開專用帳號
@@ -108,4 +111,4 @@ LLM Wiki 是讓 AI 持續整理一份 wiki 的做法：AI 讀新資料時更新�
 
 ## MCP 做不到的事
 
-從垃圾桶還原頁面、上傳媒體都沒有 MCP 工具。請在網頁介面操作，或用同一把金鑰呼叫 REST API（見 [[developer|開發者指南]]）；上面的 skill 會教 Claude 怎麼做。
+從垃圾桶還原頁面沒有 MCP 工具，`upload_media` 也只收 1 MB 以內的檔案。請在網頁介面操作，或用同一把金鑰呼叫 REST API（見 [[developer|開發者指南]]）；上面的 skill 會教 Claude 怎麼做。

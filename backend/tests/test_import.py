@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from app.config import settings
-from app.routers.media import ALLOWED_TYPES
+from app.services.media_files import ALLOWED_TYPES
 from app.services.md_import import (
     ASSET_TYPES,
     ImportFailed,
