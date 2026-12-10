@@ -16,6 +16,8 @@ import { holdScroll } from '../../lib/scrollPosition'
 
 // Stable default so non-publicMode callers don't retrigger effects every render.
 const EMPTY_ANNOTATIONS = Object.freeze([])
+// 會用到頁邊的內容：側注，和可能放不下正文寬度的區塊（見 lib/sidenotes.js）
+const MARGIN_CONTENT = '.sidenote, :scope > :is(.code-block, pre, .table-wrap, .mermaid-block, .mindmap-block), :scope > p img'
 // Let a drag-selection settle before offering to comment on it.
 const SELECTION_SETTLE_MS = 120
 const FLASH_MS = 1600
@@ -112,12 +114,14 @@ export default function MarkdownViewer({
     setMindmaps(claimMindmapBlocks(root))
   }, [html])
 
-  // Margin notes: place them again whenever the column's size or content
-  // height changes (images, diagrams and transclusions arrive late) and once
-  // the web fonts have loaded.
+  // Margin notes and wide blocks: lay them out again whenever the column's
+  // size or content height changes (images, diagrams and transclusions arrive
+  // late) and once the web fonts have loaded.
+  // 第一次也等畫面畫出來後才排：在畫出來之前排會逼瀏覽器先把整頁排一次，重頁面打開時最長的一幀多 30ms。
+  // 有寬區塊的頁面因此晚一幀才加上頁邊、整組往左移，那時頁面還在淡入（animate-enter），幾乎看不出來
   useEffect(() => {
     const root = containerRef.current
-    if (!root || !root.querySelector('.sidenote')) return
+    if (!root?.querySelector(MARGIN_CONTENT)) return
     let frame = 0
     const schedule = () => {
       cancelAnimationFrame(frame)

@@ -3483,11 +3483,24 @@ mark {
   /* The reading measure: about 35 characters a line, as in a bunkobon page */
   --reading-measure: calc(36 * var(--reading-text-size));
 }
+/* 寬螢幕上行寬不變、字放大：視窗從 1920 到 2560px，正文從 17px 長到 21px，再寬就停在 21px。
+   2560 寬的螢幕通常是 27 吋，21px 看起來和 1080p 螢幕上的 17px 差不多大。
+   頁邊照 17px 時的比例跟著放大；介面（側欄、頂欄、右欄）不變。
+   字級和頁邊都取整數 px：編輯器的正文寬是「欄寬減頁邊」算出來的，帶小數時會比閱讀頁窄零點零幾 px，
+   剛好排滿的一行在編輯器就會提早換行 */
+@media (min-width: 120rem) {
+  :is([data-theme="journal"], [data-theme="lamplight"]) {
+    --reading-text-size: round(clamp(1.0625rem, 1.0625rem + (100vw - 120rem) / 160, 1.3125rem), 1px);
+    --sidenote-gap: round(calc(var(--reading-text-size) * 36 / 17), 1px);
+    --sidenote-width: round(calc(var(--reading-text-size) * 184 / 17), 1px);
+    --sidenote-text-size: calc(var(--reading-text-size) * 13 / 17);
+  }
+}
 :is([data-theme="journal"], [data-theme="lamplight"]) .page-frame--reading {
   --page-text-column: var(--reading-measure);
 }
-/* 有側注的頁面，頁邊也算在正文欄裡，否則 reading 容器不到 48rem，側注放不到頁邊 */
-:is([data-theme="journal"], [data-theme="lamplight"]) .page-frame--reading:has(.markdown-viewer > :not(.transclusion) .sidenote) {
+/* 有側注或有延伸到頁邊的區塊時，頁邊也算在正文欄裡，否則 reading 容器不到 48rem，頁邊出不來 */
+:is([data-theme="journal"], [data-theme="lamplight"]) .page-frame--reading:has(.markdown-viewer > :not(.transclusion) .sidenote, .markdown-viewer > .is-wide) {
   --page-text-column: calc(var(--reading-measure) + var(--sidenote-gap) + var(--sidenote-width));
 }
 
@@ -3558,7 +3571,7 @@ mark {
 /* 編輯器以內容寬計算（box-sizing: content-box），頁邊的註要留在內距裡：
    文字欄和閱讀頁一樣是 min(36em, 欄寬 − 頁邊)，頁邊副本由 Editor/footnoteNotes.js 放上 */
 @container reading (min-width: 48rem) {
-  :is([data-theme="journal"], [data-theme="lamplight"]) .page-frame--rail.edit-frame .editor-paper .milkdown .editor:has(> :not(.transclusion) .sidenote) {
+  :is([data-theme="journal"], [data-theme="lamplight"]) .page-frame--rail.edit-frame .editor-paper .milkdown .editor:has(> :not(.transclusion) .sidenote, > .is-wide) {
     max-width: min(var(--reading-measure), 100cqw - var(--sidenote-gap) - var(--sidenote-width));
     padding-right: calc(var(--sidenote-gap) + var(--sidenote-width));
   }
@@ -3567,15 +3580,21 @@ mark {
 /* Marginalia. lib/sidenotes.js nudges notes down so they never overlap each
    other or a code block or table that reaches into the margin. */
 @container reading (min-width: 48rem) {
-  /* 只有頁面自己有側注時才留出頁邊（引用進來的頁面的註不算） */
-  :is([data-theme="journal"], [data-theme="lamplight"]) .markdown-viewer:has(> :not(.transclusion) .sidenote) {
+  /* 只有頁面自己有側注或寬區塊時才留出頁邊（引用進來的頁面的註不算） */
+  :is([data-theme="journal"], [data-theme="lamplight"]) .markdown-viewer:has(> :not(.transclusion) .sidenote, > .is-wide) {
     position: relative;
     max-width: calc(var(--reading-measure) + var(--sidenote-gap) + var(--sidenote-width));
     padding-right: calc(var(--sidenote-gap) + var(--sidenote-width));
   }
-  /* 程式碼和表格在正文寬度放不下時（lib/sidenotes.js 標上 .is-wide），延伸到頁邊 */
-  :is([data-theme="journal"], [data-theme="lamplight"]) .markdown-viewer > :is(.code-block, pre, .table-wrap).is-wide {
+  /* 程式碼、表格、圖片和圖表在正文寬度放不下時（lib/sidenotes.js、Editor/wideBlocks.js 標上 .is-wide），
+     延伸到頁邊。編輯器的 Mermaid 圖畫在收起來的程式碼後面，標記在程式碼上 */
+  :is([data-theme="journal"], [data-theme="lamplight"]) .markdown-viewer > :is(.is-wide, pre.is-wide + .mermaid-block) {
+    clear: both;
     margin-right: calc(-1 * (var(--sidenote-gap) + var(--sidenote-width)));
+  }
+  /* 編輯器的表格沒有外框，寬度 100% 是相對正文欄，要連頁邊一起算 */
+  :is([data-theme="journal"], [data-theme="lamplight"]) .markdown-viewer > table.is-wide {
+    width: calc(100% + var(--sidenote-gap) + var(--sidenote-width));
   }
   :is([data-theme="journal"], [data-theme="lamplight"]) .markdown-viewer .sidenote {
     /* inline + absolute: the note's static position is the line its mark is
@@ -3588,7 +3607,7 @@ mark {
     padding-left: 0.75em;
     border-left: 1.5px solid color-mix(in oklab, var(--stamp) 45%, transparent);
     font-family: var(--font-display);
-    font-size: 0.8125rem;
+    font-size: var(--sidenote-text-size, 0.8125rem);
     font-weight: 400;
     font-style: normal;
     line-height: 1.65;
@@ -3620,7 +3639,7 @@ mark {
   .markdown-viewer .footnote-item.has-sidenote { display: block !important; }
   .markdown-viewer .footnote-item.has-sidenote { display: list-item !important; }
   :is([data-theme="journal"], [data-theme="lamplight"]) .markdown-viewer { max-width: none; padding-right: 0; }
-  .markdown-viewer > :is(.code-block, pre, .table-wrap).is-wide { margin-right: 0 !important; }
+  .markdown-viewer > :is(.is-wide, pre.is-wide + .mermaid-block) { margin-right: 0 !important; }
 }
 
 /* Footnotes in the editor (Editor/footnoteNotes.js): marks are numbered and

@@ -221,8 +221,8 @@ describe('MarkdownViewer interactions', () => {
       const observed = []
       const instances = []
       vi.stubGlobal('ResizeObserver', class {
-        constructor(cb) { this.cb = cb; instances.push(this) }
-        observe(el) { observed.push(el) }
+        constructor(cb) { this.cb = cb; this.targets = []; instances.push(this) }
+        observe(el) { observed.push(el); this.targets.push(el) }
         unobserve() {}
         disconnect() {}
       })
@@ -239,7 +239,9 @@ describe('MarkdownViewer interactions', () => {
 
         Object.defineProperty(frame, 'offsetWidth', { value: 100, configurable: true })
         Object.defineProperty(frame, 'offsetHeight', { value: 50, configurable: true })
-        act(() => instances[0].cb([{ target: frame }]))
+        // 頁邊排版也有自己的 observer，這裡要的是看著相片的那一個
+        const watcher = instances.find((o) => o.targets.includes(frame))
+        act(() => watcher.cb([{ target: frame }]))
         expect(frame.style.getPropertyValue('--jw-img-dx')).toBe('5.8px')
       } finally {
         vi.unstubAllGlobals()
