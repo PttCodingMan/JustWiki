@@ -63,6 +63,8 @@ export JW_TOKEN="jwk_xxxxxxxx"
 | `read_page_version` | 이전 버전 하나의 제목과 내용 |
 | `diff_page_versions` | 두 버전의 차이(현재 버전도 지정 가능) |
 | `list_tags` | 사용 중인 모든 태그와 각 태그의 페이지 수 |
+| `list_comments` | 페이지의 댓글과 답글, 각 스레드의 해결 여부 |
+| `list_due_reviews` | 정기 검토 기한이 지났거나 다가온 페이지 |
 | `create_page` | 페이지 만들기. 상위 페이지 지정 가능 |
 | `update_page` | 페이지 제목 또는 전체 내용 교체 |
 | `edit_page` | 페이지에서 유일한 텍스트 한 부분을 교체 |
@@ -70,8 +72,11 @@ export JW_TOKEN="jwk_xxxxxxxx"
 | `move_page` | 페이지를 하위 페이지와 함께 다른 상위 페이지 아래나 최상위로 이동 |
 | `revert_page` | 이전 버전을 새 버전으로 복원 |
 | `delete_page` | 페이지를 하위 페이지와 함께 휴지통으로 이동(작성자와 관리자만 가능) |
+| `add_comment` | 페이지에 댓글을 달거나 스레드에 답글 달기 |
+| `resolve_comment` | 댓글 스레드를 해결됨으로 표시하거나 다시 열기 |
+| `verify_page` | 정기 검토 중인 페이지를 확인 완료로 표시 |
 
-마지막 일곱 개에는 읽기/쓰기 토큰이 필요합니다.
+마지막 열 개에는 읽기/쓰기 토큰이 필요합니다.
 
 ## 권한과 버전
 

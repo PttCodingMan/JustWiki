@@ -63,6 +63,8 @@ export JW_TOKEN="jwk_xxxxxxxx"
 | `read_page_version` | 讀取某個舊版本的標題與內容 |
 | `diff_page_versions` | 比較兩個版本的差異，可以包含目前版本 |
 | `list_tags` | 列出所有使用中的標籤和各自的頁面數 |
+| `list_comments` | 列出頁面的留言與回覆，以及各討論串是否已解決 |
+| `list_due_reviews` | 列出定期審閱已逾期或快到期的頁面 |
 | `create_page` | 建立頁面，可指定父頁面 |
 | `update_page` | 取代頁面的標題或整份內容 |
 | `edit_page` | 把頁面中唯一出現的一段文字換成新文字 |
@@ -70,8 +72,11 @@ export JW_TOKEN="jwk_xxxxxxxx"
 | `move_page` | 把頁面連同子頁面搬到另一個父頁面底下，或搬到最上層 |
 | `revert_page` | 還原到某個舊版本，還原後成為新版本 |
 | `delete_page` | 把頁面連同子頁面移到垃圾桶；只有建立者或管理員可以刪除 |
+| `add_comment` | 在頁面留言，或回覆某個討論串 |
+| `resolve_comment` | 把討論串標為已解決，或重新打開 |
+| `verify_page` | 把定期審閱的頁面標記為已確認 |
 
-最後七個寫入工具需要讀寫金鑰。
+最後十個寫入工具需要讀寫金鑰。
 
 ## 權限與版本
 
