@@ -481,7 +481,7 @@ function setupSidenotes(md) {
 // `:::sticky left` / `:::sticky right` (the default). The editor reads the
 // same words (components/Editor/callout.js), and so does the HTML export.
 export const STICKY_SIDES = ['left', 'right']
-const STICKY_TILTS = 4
+export const STICKY_TILTS = 4
 
 export function stickySide(info) {
   const word = String(info || '').trim().split(/\s+/)[1]

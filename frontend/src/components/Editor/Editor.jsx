@@ -16,6 +16,7 @@ import { linkInputRule } from './linkInputRule'
 import { mention } from './mention'
 import { math, mathBlockSchema } from './math'
 import { calloutDecorations } from './callout'
+import { stickyNotes } from './stickyNotes'
 import { tableTooltip } from './tableTooltip'
 import { tableKeys } from './tableKeys'
 import { imageLayout } from './imageLayout'
@@ -982,6 +983,7 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
         .use(math)
         .use(trailingParagraph)
         .use(calloutDecorations)
+        .use(stickyNotes)
         .use(blockHints)
         .use(footnoteNotes)
         .use(wideBlocks)
