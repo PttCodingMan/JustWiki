@@ -35,6 +35,8 @@ JustWiki follows [Semantic Versioning](https://semver.org/). See "Versioning" in
 
 ### Fixed
 
+- In the editor, the language field of a code block with no language was cut off by the block and couldn't be seen or clicked. Once it could be, clicking it lost focus straight away, so the language couldn't be typed. Both work again.
+- The editor redrew every code block about 60 times a second while the cursor was in a code block. On a page with a code block inside a callout, or with margin notes and a code block too wide for the text, it did so wherever the cursor was. The editor no longer redraws them, and such a wide code block now reaches into the margin in the editor as it does on the page.
 - The callout items in the editor's `/` menu inserted `:::tip :::` as one line of text, and whatever was typed next landed after the closing marker, so the page showed the raw markers. They now insert a callout with the cursor inside it.
 - `/mermaid` inserted its fence as paragraph text, which was saved with escaped backticks and never drawn. It now inserts a `mermaid` code block.
 - Tab in a table's last cell moved focus out of the editor to the table toolbar, and the next keystrokes were lost. It adds a row and continues there.

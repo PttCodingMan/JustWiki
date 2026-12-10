@@ -11,6 +11,7 @@ import { DOMSerializer } from '@milkdown/kit/prose/model'
 import { $prose } from '@milkdown/kit/utils'
 import { locateCallouts } from './callout'
 import { layoutSidenotes } from '../../lib/sidenotes'
+import { syncWideBlocks } from './wideBlocks'
 
 const key = new PluginKey('footnoteNotes')
 
@@ -203,7 +204,10 @@ export const footnoteNotes = $prose(() => new Plugin({
     let frame = 0
     const relayout = () => {
       cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(() => layoutSidenotes(view.dom))
+      frame = requestAnimationFrame(() => {
+        const wide = syncWideBlocks(view)
+        if (wide) layoutSidenotes(view.dom, { wide })
+      })
     }
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(relayout)
     observer?.observe(view.dom)

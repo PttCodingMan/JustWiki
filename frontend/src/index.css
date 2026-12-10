@@ -928,6 +928,13 @@ code, samp, pre,
   position: relative;
   /* 閱讀頁的上下外距在 .code-block 外框上，以內文字級算；pre 本身是 0.84em */
   margin-block: calc(1.5em / 0.84);
+  /* 沒語言的區塊，欄位在 pre 外面的上方；pre 若照閱讀頁 overflow-x: auto 會把它裁掉，
+     看不到也點不到，所以長行改在 code 裡捲動。欄位的定位框是 pre，不受 code 裁切 */
+  overflow: visible;
+}
+.milkdown .editor pre > code {
+  display: block;
+  overflow-x: auto;
 }
 .milkdown .editor pre[data-language]:not([data-language=""]) { padding-top: 2.4em; }
 .milkdown .editor pre .code-lang {

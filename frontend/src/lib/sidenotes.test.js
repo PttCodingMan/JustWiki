@@ -68,6 +68,24 @@ describe('layoutSidenotes', () => {
     expect(root.querySelector('#t').classList.contains('is-wide')).toBe(false)
   })
 
+  it('leaves block classes to a caller that marks the wide blocks itself, and keeps notes clear of them', () => {
+    const root = setup(
+      '<p><span class="sidenote" id="n"></span></p>' +
+        '<pre class="has-caret" id="marked"></pre>' +
+        '<div class="table-wrap" id="other"></div>',
+      {
+        boxes: { '#n': [100, 140], '#marked': [120, 300], '#other': [400, 500] },
+        overflowing: ['#other'],
+      },
+    )
+    // 編輯器裡任何一次 class 寫入（即使值沒變）都會讓 ProseMirror 重畫區塊
+    const classWrites = new MutationObserver(() => {})
+    classWrites.observe(root, { attributes: true, subtree: true, attributeFilter: ['class'] })
+    layoutSidenotes(root, { wide: [root.querySelector('#marked')] })
+    expect(classWrites.takeRecords()).toEqual([])
+    expect(shift(root.querySelector('#n'))).toBe('210px') // 300 + 10 - 100
+  })
+
   it('ignores notes inside transcluded pages', () => {
     const root = setup(
       '<p><span class="sidenote" id="a"></span></p>' +
