@@ -13,6 +13,7 @@ import { startTrace, stopTrace } from './lib/trace.js'
 import { frameStats, observerScript, pageStats } from './lib/metrics.js'
 
 const QUOTE = '第 1 節的開頭' // seed_ui.py 放在重頁面第一段的留言錨點
+const TYPED = ' The quick brown fox jumps over the lazy dog.'
 const fixture = () => JSON.parse(readFileSync(BENCH.fixture, 'utf8'))
 // 寫入要帶 Origin（CSRF 檢查）；page.request 共用瀏覽器的登入 cookie
 const writeHeaders = () => ({ Origin: test.info().project.use.baseURL })
@@ -48,6 +49,8 @@ async function homeReady(page) {
   await page.goto('/')
   await page.locator('.skeleton').first().waitFor({ state: 'detached', timeout: 20_000 })
   await settled(page)
+  // 首頁有導覽時 / 會轉去導覽頁，量到的就不是頁面清單
+  await expect(page, 'the home page redirected away from the page list').toHaveURL(new URL('/', page.url()).href)
 }
 
 const SCENARIOS = [
@@ -70,7 +73,7 @@ const SCENARIOS = [
         await route.continue()
       })
       await navigate(page, '/')
-      await page.locator('.skeleton').first().waitFor()
+      await page.locator('.skeleton').first().waitFor({ timeout: 20_000 })
       await page.locator('.skeleton').first().waitFor({ state: 'detached', timeout: 20_000 })
       await settled(page)
     },
@@ -156,6 +159,8 @@ const SCENARIOS = [
   {
     name: 'editor-typing',
     // 在重頁面的編輯器中段打字：頁面越長，每次更新越重
+    // 打字沒有動畫，Chrome 不把這些幀標成影響流暢度，錄到的動畫幀只是偶爾碰上的，不能拿來確認操作生效
+    animated: false,
     prepare: async (page, fx) => {
       await page.request.delete(`/api/pages/${fx.heavy}/draft`, { headers: writeHeaders() })
       await page.goto(`/page/${fx.heavy}/edit`)
@@ -167,8 +172,9 @@ const SCENARIOS = [
       await page.keyboard.press('End')
     },
     act: async (page) => {
-      await page.keyboard.type(' The quick brown fox jumps over the lazy dog.', { delay: 80 })
+      await page.keyboard.type(TYPED, { delay: 80 })
       await page.waitForTimeout(1000)
+      await expect(page.locator('.ProseMirror'), 'the typed text did not reach the editor').toContainText(TYPED)
     },
     cleanup: async (page, fx) => {
       // 自動存的草稿要刪掉，下一次打開編輯器才不會跳出「還原草稿」
@@ -221,8 +227,8 @@ async function measure(page, browser, scenario, throttle, run) {
     writeFileSync(resolve(dir, `${scenario.name}-${throttle}x.json.gz`), gzipSync(JSON.stringify({ traceEvents: events })))
   }
   test.info().annotations.push({ type: 'metrics', description: JSON.stringify(metrics) })
-  // 情境有沒有真的動起來：一幀都沒有，代表操作沒有觸發預期的畫面
-  expect(metrics.expected_frames, 'no animated frames were recorded').toBeGreaterThan(0)
+  // 情境有沒有真的動起來：一幀都沒有，代表操作沒有觸發預期的畫面。沒有動畫的情境在 act 裡自己確認
+  if (scenario.animated !== false) expect(metrics.expected_frames, 'no animated frames were recorded').toBeGreaterThan(0)
 }
 
 for (const scenario of SCENARIOS) {
