@@ -35,7 +35,7 @@ When you quote someone, the text switches to the handwritten face, as if copied 
 
 ## Code
 
-Code keeps its monospaced font. On a wide screen, a code block that doesn't fit the text column extends into the margin, so longer code doesn't need to scroll sideways.
+Code keeps its monospaced font. On a wide screen, a code block that doesn't fit the text column extends into the margin, so longer code doesn't need to scroll sideways. Tables, images and diagrams much wider than the text extend into the margin too.
 
 Write a language name after the opening backticks, such as `python`, and the code gets syntax highlighting and a language label in its top-left corner. The label stays faint so it doesn't get in the way of reading, and becomes clear, together with the copy button, when you hover over the block.
 

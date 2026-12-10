@@ -16,6 +16,8 @@ import { holdScroll } from '../../lib/scrollPosition'
 
 // Stable default so non-publicMode callers don't retrigger effects every render.
 const EMPTY_ANNOTATIONS = Object.freeze([])
+// 會用到頁邊的內容：側注，和可能放不下正文寬度的區塊（見 lib/sidenotes.js）
+const MARGIN_CONTENT = '.sidenote, :scope > :is(.code-block, pre, .table-wrap, .mermaid-block, .mindmap-block), :scope > p img'
 // Let a drag-selection settle before offering to comment on it.
 const SELECTION_SETTLE_MS = 120
 const FLASH_MS = 1600
@@ -112,18 +114,20 @@ export default function MarkdownViewer({
     setMindmaps(claimMindmapBlocks(root))
   }, [html])
 
-  // Margin notes: place them again whenever the column's size or content
-  // height changes (images, diagrams and transclusions arrive late) and once
-  // the web fonts have loaded.
-  useEffect(() => {
+  // Margin notes and wide blocks: lay them out again whenever the column's
+  // size or content height changes (images, diagrams and transclusions arrive
+  // late) and once the web fonts have loaded.
+  // 第一次在畫面畫出來之前就排：有寬區塊的頁面正文欄會加上頁邊、整組重新置中，
+  // 等到下一幀才排，讀者會先看到正文在別的位置閃一下
+  useLayoutEffect(() => {
     const root = containerRef.current
-    if (!root || !root.querySelector('.sidenote')) return
+    if (!root?.querySelector(MARGIN_CONTENT)) return
     let frame = 0
     const schedule = () => {
       cancelAnimationFrame(frame)
       frame = requestAnimationFrame(() => layoutSidenotes(root))
     }
-    schedule()
+    layoutSidenotes(root)
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedule)
     observer?.observe(root)
     document.fonts?.ready?.then(schedule)

@@ -1,15 +1,24 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import { makeEditor } from './__tests__/milkdownTestUtils'
+import { commonmark } from '@milkdown/kit/preset/commonmark'
+import { gfm } from '@milkdown/kit/preset/gfm'
 import { wideBlocks, syncWideBlocks } from './wideBlocks'
 
-const margin = vi.hoisted(() => ({ notes: true }))
-vi.mock('../../lib/sidenotes', () => ({ hasMarginNotes: () => margin.notes }))
+// jsdom 不排版也不載入圖片：頁邊有沒有、表格和圖要多寬都在測試裡指定
+const margin = vi.hoisted(() => ({ theme: true, natural: new Map() }))
+vi.mock('../../lib/blockWidth', async (importOriginal) => ({
+  ...(await importOriginal()),
+  themeHasMargin: () => margin.theme,
+  // 只有放圖的段落量得到寬度，和真的 naturalWidth 一樣
+  naturalWidth: (el) => (el.tagName === 'P' && !el.querySelector('img') ? 0 : margin.natural.get(el.tagName) ?? 0),
+}))
 
 let env
 afterEach(async () => {
   await env?.destroy()
   env = null
-  margin.notes = true
+  margin.theme = true
+  margin.natural.clear()
 })
 
 // jsdom 不排版：給正文欄 600px，再指定每個程式碼區塊內容的實際寬度
@@ -23,7 +32,7 @@ function layout(view, codeWidths) {
 const wideOnes = (view) => [...view.dom.querySelectorAll(':scope > pre')].map((pre) => pre.classList.contains('is-wide'))
 
 async function editor(markdown) {
-  env = await makeEditor(markdown, [wideBlocks])
+  env = await makeEditor(markdown, [wideBlocks], { preset: [commonmark, gfm] })
   return env.view
 }
 
@@ -53,19 +62,43 @@ describe('wide code blocks in the editor', () => {
     expect(wideOnes(view)).toEqual([true])
   })
 
-  it('drops the marks when the notes leave the margin', async () => {
+  it('drops the marks when the theme has no margin', async () => {
     const view = await editor('```\nlong\n```')
     layout(view, [900])
     syncWideBlocks(view)
-    margin.notes = false
+    margin.theme = false
     expect(syncWideBlocks(view)).toBeNull()
     expect(wideOnes(view)).toEqual([false])
   })
 
-  it('leaves Mermaid blocks out, as the page draws them as diagrams', async () => {
+  it('leaves Mermaid code out when no diagram is drawn after it', async () => {
     const view = await editor('```mermaid\ngraph LR; A-->B\n```')
     layout(view, [900])
     expect(syncWideBlocks(view)).toEqual([])
     expect(wideOnes(view)).toEqual([false])
+  })
+
+  it('marks a table and a lone image wider than the text', async () => {
+    const view = await editor('| a | b |\n|---|---|\n| 1 | 2 |\n\n![wide](/w.png)\n\ntext')
+    layout(view, [])
+    margin.natural.set('TABLE', 900).set('P', 1400)
+    expect(syncWideBlocks(view)).toBeNull()
+    const marked = [...view.dom.querySelectorAll(':scope > .is-wide')].map((el) => el.tagName)
+    expect(marked).toEqual(['TABLE', 'P'])
+    expect(syncWideBlocks(view).map((el) => el.tagName)).toEqual(['TABLE', 'P'])
+  })
+
+  it('leaves a table and an image that fit or nearly fit the text alone', async () => {
+    const view = await editor('| a | b |\n|---|---|\n| 1 | 2 |\n\n![small](/s.png)')
+    layout(view, [])
+    margin.natural.set('TABLE', 600).set('P', 680)
+    expect(syncWideBlocks(view)).toEqual([])
+  })
+
+  it('still marks a code block only a little too wide, since code scrolls instead of shrinking', async () => {
+    const view = await editor('```\nlong\n```')
+    layout(view, [620])
+    expect(syncWideBlocks(view)).toBeNull()
+    expect(wideOnes(view)).toEqual([true])
   })
 })

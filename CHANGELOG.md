@@ -23,6 +23,7 @@ JustWiki follows [Semantic Versioning](https://semver.org/). See "Versioning" in
 
 ### Changed
 
+- On wide screens the Journal and Lamplight themes set the text larger: from a 1920-pixel-wide window to 2560 the body grows from 17 to 21 px, still about 36 characters a line, and the margin and its notes grow with it. Tables, lone images, Mermaid diagrams and mindmaps well over the text's width now reach across the margin the way wide code blocks already did, on pages without margin notes too, in the editor as on the page. A block only a little too wide is scaled down to stay in the column.
 - Questions that used the browser's own confirm box, such as leaving the editor with unsaved changes or deleting a user, now open JustWiki's dialog, and its buttons say what they do ("Discard and leave" / "Keep editing"). The browser box showed the site address as its title and labelled its buttons in the browser's language, so after pressing the editor's Cancel, its Cancel meant "stay". Closing the tab or reloading still gets the browser's own warning, which only the browser can show.
 - The 6-digit sign-in and setup code is typed into six boxes, sends itself once the sixth digit is in, and marks a wrong code before letting you type again. Autofill, pasting and recovery codes work as before; recovery codes are upper-cased and grouped as you type.
 - Writing at the end of a long page keeps some room under the cursor, so the `[[`, `@` and `/` menus no longer open below the bottom of the screen; those menus also open upward when there's no space below.

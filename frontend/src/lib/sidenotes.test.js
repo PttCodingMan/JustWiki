@@ -1,12 +1,22 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import { layoutSidenotes } from './sidenotes'
 
+// 區塊不縮小時要多寬：在測試裡直接指定（jsdom 不載入圖片、不畫 SVG）
+const natural = vi.hoisted(() => new Map())
+vi.mock('./blockWidth', async (importOriginal) => ({
+  ...(await importOriginal()),
+  naturalWidth: (block) => natural.get(block.id) ?? 0,
+}))
+
 // jsdom has no layout: give each element a fixed box and say which notes are
 // in the margin (position: absolute), as index.css would on a wide screen.
-function setup(html, { boxes, absolute = true, overflowing = [] }) {
+function setup(html, { boxes, absolute = true, overflowing = [], margin = true }) {
   const root = document.createElement('div')
   root.innerHTML = html
   document.body.appendChild(root)
+  // 筆記本主題才有頁邊；正文欄 600px
+  if (margin) root.style.setProperty('--sidenote-width', '11.5rem')
+  Object.defineProperty(root, 'clientWidth', { value: 600 })
   root.getBoundingClientRect = () => ({ top: 0, bottom: 2000 })
   for (const [sel, [top, bottom]] of Object.entries(boxes)) {
     root.querySelector(sel).getBoundingClientRect = () => ({ top, bottom })
@@ -27,6 +37,7 @@ const shift = (el) => el.style.getPropertyValue('--sidenote-shift')
 
 afterEach(() => {
   vi.restoreAllMocks()
+  natural.clear()
   document.body.innerHTML = ''
 })
 
@@ -57,7 +68,7 @@ describe('layoutSidenotes', () => {
     expect(shift(root.querySelector('#n'))).toBe('210px') // 300 + 10 - 100
   })
 
-  it('clears earlier shifts and wide blocks when the notes leave the margin', () => {
+  it('clears earlier shifts when the notes leave the margin', () => {
     const root = setup(
       '<p><span class="sidenote" id="n" style="--sidenote-shift: 40px"></span></p>' +
         '<div class="table-wrap is-wide" id="t"></div>',
@@ -66,6 +77,46 @@ describe('layoutSidenotes', () => {
     layoutSidenotes(root)
     expect(shift(root.querySelector('#n'))).toBe('')
     expect(root.querySelector('#t').classList.contains('is-wide')).toBe(false)
+  })
+
+  it('marks wide blocks on a page without notes', () => {
+    const root = setup('<p>text</p><div class="code-block" id="code"><pre></pre></div>', {
+      boxes: { '#code': [0, 10] },
+      overflowing: ['#code > pre'],
+    })
+    layoutSidenotes(root)
+    expect(root.querySelector('#code').classList.contains('is-wide')).toBe(true)
+  })
+
+  it('marks images, diagrams and tables whose natural width is well over the column', () => {
+    const root = setup(
+      '<p id="img"><img></p><p id="small"><img></p>' +
+        '<div class="mermaid-block" id="mermaid"></div><div class="mindmap-block" id="mindmap"></div>' +
+        '<div class="table-wrap" id="table"></div><div class="table-wrap" id="fits"></div><p id="text">text</p>',
+      { boxes: {} },
+    )
+    natural.set('img', 1400).set('small', 300).set('mermaid', 1100).set('mindmap', 700).set('table', 900).set('fits', 600)
+    layoutSidenotes(root)
+    const wide = [...root.querySelectorAll('.is-wide')].map((el) => el.id)
+    expect(wide).toEqual(['img', 'mermaid', 'mindmap', 'table'])
+  })
+
+  it('keeps blocks only a little wider than the column in it, to be scaled down', () => {
+    const root = setup('<p id="img"><img></p><div class="mermaid-block" id="mermaid"></div>', { boxes: {} })
+    natural.set('img', 680).set('mermaid', 690)
+    layoutSidenotes(root)
+    expect(root.querySelectorAll('.is-wide')).toHaveLength(0)
+  })
+
+  it('marks nothing in a theme without a margin', () => {
+    const root = setup('<p id="img"><img></p><div class="code-block is-wide" id="code"><pre></pre></div>', {
+      boxes: {},
+      overflowing: ['#code > pre'],
+      margin: false,
+    })
+    natural.set('img', 1400)
+    layoutSidenotes(root)
+    expect(root.querySelectorAll('.is-wide')).toHaveLength(0)
   })
 
   it('leaves block classes to a caller that marks the wide blocks itself, and keeps notes clear of them', () => {
