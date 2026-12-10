@@ -4,11 +4,11 @@ import { commonmark } from '@milkdown/kit/preset/commonmark'
 import { gfm } from '@milkdown/kit/preset/gfm'
 import { wideBlocks, syncWideBlocks } from './wideBlocks'
 
-// jsdom 不排版也不載入圖片：頁邊有沒有、表格和圖要多寬都在測試裡指定
+// jsdom 不排版也不載入圖片：頁邊放不放得出來、表格和圖要多寬都在測試裡指定
 const margin = vi.hoisted(() => ({ theme: true, natural: new Map() }))
 vi.mock('../../lib/blockWidth', async (importOriginal) => ({
   ...(await importOriginal()),
-  themeHasMargin: () => margin.theme,
+  marginAvailable: () => margin.theme,
   // 只有放圖的段落量得到寬度，和真的 naturalWidth 一樣
   naturalWidth: (el) => (el.tagName === 'P' && !el.querySelector('img') ? 0 : margin.natural.get(el.tagName) ?? 0),
 }))
@@ -62,7 +62,7 @@ describe('wide code blocks in the editor', () => {
     expect(wideOnes(view)).toEqual([true])
   })
 
-  it('drops the marks when the theme has no margin', async () => {
+  it('drops the marks when the margin cannot appear', async () => {
     const view = await editor('```\nlong\n```')
     layout(view, [900])
     syncWideBlocks(view)

@@ -248,6 +248,38 @@ test.describe('wide blocks reach into the margin', () => {
     expect(Math.round(m.width)).toBe(756)
   })
 
+  // 1280 寬時正文欄加上頁邊也不到 48rem，頁邊出不來：寬區塊不該讓正文欄變寬、整組重新置中
+  test('where the margin cannot appear, wide blocks leave the column where it was (1280px)', async ({ page }) => {
+    const textBox = async (s) => {
+      await open(page, 1280, s)
+      await expect(page.locator(`${VIEWER} > p`).first()).toBeVisible()
+      return page.evaluate(() => {
+        const r = document.querySelector('[data-reading-body] .markdown-viewer > p').getBoundingClientRect()
+        return { left: r.left, width: r.width, wide: document.querySelectorAll('[data-reading-body] .is-wide').length }
+      })
+    }
+    await useTheme(page, 'journal')
+    const plain = await textBox(smallSlug)
+    const withWide = await textBox(slug)
+    await expect(page.locator(`${VIEWER} .mermaid-block svg`).last()).toBeVisible()
+    const settled = await page.evaluate(() => ({
+      left: document.querySelector('[data-reading-body] .markdown-viewer > p').getBoundingClientRect().left,
+      wide: document.querySelectorAll('[data-reading-body] .is-wide').length,
+    }))
+    expect(settled.wide).toBe(0)
+    expect(settled.left).toBe(plain.left)
+    expect(withWide.width).toBe(plain.width)
+  })
+
+  test('where the margin fits, wide blocks reach into it (1440px)', async ({ page }) => {
+    await useTheme(page, 'journal')
+    await open(page, 1440, slug)
+    await expect(page.locator(`${VIEWER} .mermaid-block svg`).last()).toBeVisible()
+    await expect(page.locator(`${VIEWER} > .table-wrap.is-wide`)).toHaveCount(1)
+    const reach = await page.locator(`${VIEWER} > .table-wrap.is-wide`).evaluate((t) => t.getBoundingClientRect().width - t.parentElement.querySelector(':scope > p').getBoundingClientRect().width)
+    expect(reach).toBeGreaterThan(100)
+  })
+
   for (const [theme, width] of [['journal', 900], ['plain', 2560]]) {
     test(`nothing reaches out of the column (${theme}, ${width}px)`, async ({ page }) => {
       await useTheme(page, theme)

@@ -5,7 +5,7 @@
 import { Plugin, PluginKey } from '@milkdown/kit/prose/state'
 import { Decoration, DecorationSet } from '@milkdown/kit/prose/view'
 import { $prose } from '@milkdown/kit/utils'
-import { naturalWidth, outgrowsColumn, themeHasMargin } from '../../lib/blockWidth'
+import { marginAvailable, naturalWidth, outgrowsColumn } from '../../lib/blockWidth'
 
 const key = new PluginKey('wideBlocks')
 const px = (value) => parseFloat(value) || 0
@@ -40,7 +40,7 @@ function measuredBlocks(view) {
 // 和正文欄寬比，而不是和區塊現在的寬度比：區塊標上 .is-wide 變寬之後，判斷結果仍然一樣，不會來回切換
 function measureWide(view) {
   const root = view.dom
-  if (!themeHasMargin(root)) return []
+  if (!marginAvailable(root)) return []
   const rs = getComputedStyle(root)
   const column = root.clientWidth - px(rs.paddingLeft) - px(rs.paddingRight)
   return measuredBlocks(view).filter(({ width, scales }) => (scales ? outgrowsColumn(width, column) : width > column + 1))

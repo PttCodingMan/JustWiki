@@ -117,9 +117,9 @@ export default function MarkdownViewer({
   // Margin notes and wide blocks: lay them out again whenever the column's
   // size or content height changes (images, diagrams and transclusions arrive
   // late) and once the web fonts have loaded.
-  // 第一次在畫面畫出來之前就排：有寬區塊的頁面正文欄會加上頁邊、整組重新置中，
-  // 等到下一幀才排，讀者會先看到正文在別的位置閃一下
-  useLayoutEffect(() => {
+  // 第一次也等畫面畫出來後才排：在畫出來之前排會逼瀏覽器先把整頁排一次，重頁面打開時最長的一幀多 30ms。
+  // 有寬區塊的頁面因此晚一幀才加上頁邊、整組往左移，那時頁面還在淡入（animate-enter），幾乎看不出來
+  useEffect(() => {
     const root = containerRef.current
     if (!root?.querySelector(MARGIN_CONTENT)) return
     let frame = 0
@@ -127,7 +127,7 @@ export default function MarkdownViewer({
       cancelAnimationFrame(frame)
       frame = requestAnimationFrame(() => layoutSidenotes(root))
     }
-    layoutSidenotes(root)
+    schedule()
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedule)
     observer?.observe(root)
     document.fonts?.ready?.then(schedule)

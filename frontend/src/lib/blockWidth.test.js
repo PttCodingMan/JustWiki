@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest'
-import { soleImage, naturalWidth, outgrowsColumn, themeHasMargin } from './blockWidth'
+import { soleImage, naturalWidth, outgrowsColumn, marginAvailable } from './blockWidth'
 
 afterEach(() => { document.body.innerHTML = '' })
 
@@ -69,12 +69,54 @@ describe('naturalWidth', () => {
   })
 })
 
-describe('themeHasMargin', () => {
-  it('is true only where the theme defines a margin', () => {
-    const root = el('<div></div>')
-    expect(themeHasMargin(root)).toBe(false)
-    root.style.setProperty('--sidenote-width', '11.5rem')
-    expect(themeHasMargin(root)).toBe(true)
+describe('table width', () => {
+  // 每量一次就在頁面上放一份複本、排一次版
+  const copiesAdded = (target, run) => {
+    const seen = new MutationObserver(() => {})
+    seen.observe(target, { childList: true })
+    run()
+    return seen.takeRecords().filter((r) => r.addedNodes.length).length
+  }
+
+  it('is measured once while its text and the font size stay the same', () => {
+    const wrap = el('<div class="table-wrap"><table><tr><td>cell</td></tr></table></div>')
+    const host = wrap.parentElement.parentElement
+    expect(copiesAdded(host, () => { naturalWidth(wrap); naturalWidth(wrap) })).toBe(1)
+    wrap.querySelector('td').textContent = 'changed'
+    expect(copiesAdded(host, () => naturalWidth(wrap))).toBe(1)
+  })
+})
+
+describe('marginAvailable', () => {
+  // 寬螢幕的頁框：格線第一欄是正文欄，第二欄是 224px 的右欄，欄距 80px
+  function framed(frameWidth, { grid = true, theme = true } = {}) {
+    document.documentElement.style.fontSize = '16px'
+    const frame = document.createElement('div')
+    frame.className = 'page-frame--reading'
+    if (grid) Object.assign(frame.style, { display: 'grid', gridTemplateColumns: '612px 224px', columnGap: '80px' })
+    Object.defineProperty(frame, 'clientWidth', { value: frameWidth })
+    const root = document.createElement('div')
+    if (theme) root.style.setProperty('--sidenote-width', '11.5rem')
+    frame.append(root)
+    document.body.append(frame)
+    return root
+  }
+
+  it('is true when the text column could take 48rem with the margin', () => {
+    expect(marginAvailable(framed(80 + 224 + 768))).toBe(true)
+  })
+
+  it('is false when the frame leaves the text column less than 48rem', () => {
+    expect(marginAvailable(framed(80 + 224 + 767))).toBe(false)
+  })
+
+  it('uses the whole frame when it is not a grid', () => {
+    expect(marginAvailable(framed(800, { grid: false }))).toBe(true)
+    expect(marginAvailable(framed(700, { grid: false }))).toBe(false)
+  })
+
+  it('is false in a theme without a margin', () => {
+    expect(marginAvailable(framed(2000, { theme: false }))).toBe(false)
   })
 })
 
