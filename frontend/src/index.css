@@ -1099,8 +1099,9 @@ main:has(.milkdown .editor .ProseMirror-selectednode:is(.jw-img, .jw-img-inline)
 .milkdown .editor pre.callout-block:not(.callout-block-first):not([data-language]) { padding-top: calc(1.5em / 0.84 + 1.15em); }
 .milkdown .editor pre.callout-block:not(.callout-block-first)::before { top: calc(1.5em / 0.84); }
 .milkdown .editor pre.callout-block:not(.callout-block-first) .code-lang { top: calc(1.5em / 0.84 / (0.75 / 0.84) + 0.85em); }
-.milkdown .editor pre.callout-block:not(.callout-block-last) { padding-bottom: calc(1.5em / 0.84 + 1.15em); }
-.milkdown .editor pre.callout-block:not(.callout-block-last)::before { bottom: calc(1.5em / 0.84); }
+/* 後面只剩收起來的 `:::` 時，程式碼就是提示框的最後一塊，閱讀頁在這裡沒有外距 */
+.milkdown .editor pre.callout-block:not(.callout-block-last):not(:has(+ .callout-closer-hidden)) { padding-bottom: calc(1.5em / 0.84 + 1.15em); }
+.milkdown .editor pre.callout-block:not(.callout-block-last):not(:has(+ .callout-closer-hidden))::before { bottom: calc(1.5em / 0.84); }
 /* 清單自己的縮排（1.4em）要加在提示框的內距之外 */
 .milkdown .editor :is(ul, ol).callout-block { padding-left: calc(1.2em / 0.95 + 1.4em); }
 .milkdown .editor .callout-block.callout-block-first { margin-top: calc(1.6em / 0.95); padding-top: calc(0.1em / 0.95); }
@@ -1109,9 +1110,20 @@ main:has(.milkdown .editor .ProseMirror-selectednode:is(.jw-img, .jw-img-inline)
 .milkdown .editor .callout-block:not(.callout-block-first) { margin-top: 0; }
 .milkdown .editor .callout-block:not(.callout-block-last) { margin-bottom: 0; }
 .milkdown .editor p.callout-block:not(.callout-opener-only) + p.callout-block:not(.callout-closer-hidden) { padding-top: 0.6em; }
-.milkdown .editor :is(ul, ol).callout-block:not(.callout-block-last) { padding-bottom: 1.1em; }
+.milkdown .editor :is(ul, ol).callout-block:not(.callout-block-last):not(:has(+ .callout-closer-hidden)) { padding-bottom: 1.1em; }
+/* 閱讀頁清單最後一項的外距會併進清單的下外距；編輯器改成內距，那段外距就要拿掉 */
+.milkdown .editor :is(ul, ol).callout-block:not(.callout-block-last):not(:has(+ .callout-closer-hidden)) > li:last-child { margin-bottom: 0; }
+/* 後面只剩收起來的 `:::` 時清單就是最後一塊；最後一項的外距留在清單裡，左側墨線才不會斷開 */
+.milkdown .editor :is(ul, ol).callout-block:has(+ .callout-closer-hidden) { display: flow-root; }
 /* 只有 `:::type` 的段落只顯示標籤；標籤自己有行高，段落不再多出一行 */
-.milkdown .editor p.callout-opener-only { line-height: 0; }
+/* flow-root 讓標籤下的外距留在段落裡，左側墨線才不會在標籤和下一段之間斷開 */
+.milkdown .editor p.callout-opener-only { line-height: 0; display: flow-root; }
+/* 藏起來的 `:::type` 仍會撐出一行（對齊基線），標籤下方會多出空白 */
+.milkdown .editor p.callout-opener-only > .callout-marker-hidden { position: absolute; }
+/* 閱讀頁標籤下的外距會和下一塊上方的外距合併，只留較大的一段。清單第一項的外距比標籤的小，直接拿掉；
+   程式碼的外距在編輯器改成了內距，標籤這邊就不再留 */
+.milkdown .editor p.callout-opener-only + :is(ul, ol).callout-block > li:first-child { margin-top: 0; }
+.milkdown .editor p.callout-opener-only:has(+ pre.callout-block) .callout-title { margin-bottom: 0; }
 .milkdown .editor .callout-block .callout-title { font-size: calc(0.85em / 0.95); }
 /* A sticky note while its text is being edited: the same yellow paper and
    hand, kept in the flow of the text. Otherwise the editor shows the page's
@@ -1164,7 +1176,8 @@ main:has(.milkdown .editor .ProseMirror-selectednode:is(.jw-img, .jw-img-inline)
 .milkdown .editor .callout-editor-title {
   cursor: pointer;
   user-select: none;
-  line-height: 1.5;
+  /* 和閱讀頁的標題同高，切換編輯與檢視時提示框以下的內容才不會跳動 */
+  line-height: var(--reading-line-height);
 }
 .milkdown .editor .callout-editor-title:hover { filter: brightness(0.97); }
 .callout-editor-caret { font-size: 0.8em; opacity: 0.55; margin-left: -2px; }
@@ -1789,8 +1802,10 @@ mark {
 /* 正文字級；筆記本主題的行寬（--reading-measure）也由它換算，閱讀頁的正文欄才能和正文同寬 */
 :root { --reading-text-size: 1.0625rem; }
 .markdown-viewer {
+  /* 提示框標題的行高沿用正文；編輯器的標題放在行高較小的段落裡，要直接讀這個值 */
+  --reading-line-height: 1.75;
   font-size: var(--reading-text-size);
-  line-height: 1.75;
+  line-height: var(--reading-line-height);
   color: var(--color-text);
   overflow-wrap: break-word;
 }
@@ -3505,7 +3520,7 @@ mark {
 }
 
 :is([data-theme="journal"], [data-theme="lamplight"]) .markdown-viewer {
-  line-height: 1.85;
+  --reading-line-height: 1.85;
   text-autospace: normal;
   text-spacing-trim: normal;
   line-break: strict;
