@@ -2541,6 +2541,23 @@ mark {
 .title-field:focus { border-bottom-style: solid; border-bottom-color: var(--color-primary); }
 .title-field:focus-visible { outline: none; }
 
+/* 編輯頁的標題就是檢視頁的 h1 換成可編輯，提示線用底線畫，不佔高度，標題才不會比檢視頁高 */
+.page-title-field {
+  outline: none;
+  text-decoration-line: underline;
+  text-decoration-style: dashed;
+  text-decoration-thickness: 1.5px;
+  text-decoration-color: transparent;
+  text-underline-offset: 0.12em;
+  transition: text-decoration-color 0.2s;
+}
+.page-title-field:hover { text-decoration-color: var(--color-border); }
+.page-title-field:focus { text-decoration-style: solid; text-decoration-color: var(--color-primary); }
+.page-title-field:empty::before {
+  content: attr(data-placeholder);
+  color: color-mix(in oklab, var(--color-text-tertiary) 70%, transparent);
+}
+
 /* 每個頁面共用閱讀頁的外框：置中、同一條左緣；有右欄的頁面在右欄放頁面工具或目錄 */
 .page-frame {
   width: 100%;
@@ -2616,7 +2633,55 @@ mark {
   .page-frame--rail .edit-hint { text-wrap: balance; }
 }
 /* 編輯區直接寫在頁面上（沒有卡片），文字從欄位左緣開始，和閱讀頁的文字對齊、同寬 */
-.page-frame--rail.edit-frame .editor-paper .milkdown .editor { padding-inline: 0; }
+.page-frame--rail .editor-paper .milkdown .editor { padding-inline: 0; }
+/* 編輯頁的正文緊接在和檢視頁相同的頁首下面，上方不再留編輯器自己的內距 */
+[data-reading-body] .milkdown .editor { padding-top: 0; }
+
+/* 編輯頁的取消佔檢視頁「收藏、更多」兩顆圖示按鈕的位置，儲存就和「編輯」一樣寬 */
+.page-actions-cancel { width: calc(2 * 2.25rem + 0.5rem); }
+.page-actions-dock .page-actions-cancel { width: calc(2 * 2.25rem + 0.375rem); }
+
+/* 手機上編輯頁沒有右欄：麵包屑和儲存、取消那一列黏在頂端，捲動時還按得到。
+   底色靠內距撐開、再用負外距抵掉，這一列佔的高度和檢視頁一樣 */
+@media (max-width: 1023.98px) {
+  .page-header-bar-editing {
+    position: sticky;
+    top: -1.5rem;
+    z-index: 30;
+    margin-top: -0.5rem;
+    margin-bottom: 0.75rem;
+    padding-block: 0.5rem;
+    background: color-mix(in oklab, var(--color-bg) 88%, transparent);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+  }
+}
+@media (min-width: 640px) and (max-width: 1023.98px) {
+  .page-header-bar-editing { top: -2.5rem; }
+}
+
+/* 編輯頁右欄目錄後面的說明：公開頁面的提醒和快捷鍵 */
+.edit-rail-notes {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+  text-wrap: balance;
+}
+.edit-public-note {
+  padding: 0.5rem 0.75rem;
+  border-radius: 10px;
+  background: color-mix(in oklab, var(--stamp) 8%, var(--color-surface));
+  color: color-mix(in oklab, var(--stamp) 70%, var(--color-text));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--stamp) 25%, transparent);
+}
+.edit-public-note-floating {
+  font-size: 0.8125rem;
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--stamp) 25%, transparent), var(--shadow-xl);
+}
 
 /* Right rail: sticky container for TOC + action dock */
 .page-right-rail {
@@ -3586,7 +3651,7 @@ mark {
 /* 編輯器以內容寬計算（box-sizing: content-box），頁邊的註要留在內距裡：
    文字欄和閱讀頁一樣是 min(36em, 欄寬 − 頁邊)，頁邊副本由 Editor/footnoteNotes.js 放上 */
 @container reading (min-width: 48rem) {
-  :is([data-theme="journal"], [data-theme="lamplight"]) .page-frame--rail.edit-frame .editor-paper .milkdown .editor:has(> :not(.transclusion) .sidenote, > .is-wide) {
+  :is([data-theme="journal"], [data-theme="lamplight"]) .page-frame--rail .editor-paper .milkdown .editor:has(> :not(.transclusion) .sidenote, > .is-wide) {
     max-width: min(var(--reading-measure), 100cqw - var(--sidenote-gap) - var(--sidenote-width));
     padding-right: calc(var(--sidenote-gap) + var(--sidenote-width));
   }

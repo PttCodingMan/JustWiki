@@ -71,7 +71,7 @@ describe('KeyboardShortcuts Component', () => {
     )
 
     fireEvent.keyDown(window, { key: 'e', ctrlKey: true })
-    expect(mockNavigate).toHaveBeenCalledWith('/page/test-page/edit', { state: { scrollRatio: 0 } })
+    expect(mockNavigate).toHaveBeenCalledWith('/page/test-page/edit', { state: { scrollAnchor: { offset: 0, blocks: [] } } })
   })
 
   it('navigates to view page at the reading position on Ctrl+E from edit page', () => {
@@ -84,7 +84,7 @@ describe('KeyboardShortcuts Component', () => {
     )
 
     fireEvent.keyDown(window, { key: 'e', ctrlKey: true })
-    expect(mockNavigate).toHaveBeenCalledWith('/page/test-page', { state: { scrollRatio: 0 } })
+    expect(mockNavigate).toHaveBeenCalledWith('/page/test-page', { state: { scrollAnchor: { offset: 0, blocks: [] } } })
   })
 
   it('hands the page on screen to the other side on Ctrl+E', () => {

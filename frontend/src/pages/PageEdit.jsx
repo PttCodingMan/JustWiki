@@ -2,12 +2,17 @@ import { useEffect, useEffectEvent, useState, useCallback, useRef } from 'react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import usePages from '../store/usePages'
+import useTags from '../store/useTags'
 import useAuth from '../store/useAuth'
 import { canEdit } from '../store/usePermissions'
 import Editor from '../components/Editor/Editor'
-import { EditorModals, TitleInput } from '../components/Editor/EditorChrome'
+import { EditorModals } from '../components/Editor/EditorChrome'
 import { Notice } from '../components/ui'
 import MarkdownViewer from '../components/Viewer/MarkdownViewer'
+import TableOfContents from '../components/Viewer/TableOfContents'
+import TocDrawer from '../components/Viewer/TocDrawer'
+import PageHeader, { EditableTitle, ReadingProgress } from '../components/PageHeader'
+import api from '../api/client'
 import useUnsavedWarning, { confirmDiscard } from '../hooks/useUnsavedWarning'
 import { useMediaPicker, useMindmapBlock, useSaveShortcut } from '../hooks/useEditorPage'
 import useDraftAutosave from '../hooks/useDraftAutosave'
@@ -17,7 +22,7 @@ import { EditorsNotice } from '../components/EditingPresence'
 import { clearDraft, loadDraft } from '../lib/drafts'
 import { migrateLegacyDrafts } from '../lib/legacyDrafts'
 import { stripBrTags } from '../lib/markdown'
-import { holdScroll, readReadingRatio, scrollToBodyRatio } from '../lib/scrollPosition'
+import { holdScroll, readReadingAnchor, scrollToReadingAnchor } from '../lib/scrollPosition'
 import { handOffPage, receivePage, showPage } from '../lib/pageHandoff'
 
 // Mirrors MAX_TITLE_LENGTH in backend/app/schemas.py.
@@ -29,18 +34,22 @@ const SYNC_NOTE = {
   failed: 'pageEdit.status.unsynced',
 }
 
+// 公開頁面的警告在手機上浮在底部（沒有右欄可放），看過一陣子就收起來，不一直擋住正文
+const PUBLIC_NOTE_MS = 6000
+
 export default function PageEdit() {
   const { t } = useTranslation()
   const { slug } = useParams()
   const navigate = useNavigate()
   const location = useLocation()
   // 從檢視頁按編輯進來時，接著停在剛才讀到的段落
-  const [returnTo] = useState(() => location.state?.scrollRatio)
+  const [returnTo] = useState(() => location.state?.scrollAnchor)
   // 檢視頁交過來的頁面直接開始編輯，背景再重新抓，不先閃一下骨架
   const [arrival] = useState(() => receivePage(location.state?.handoff, slug))
   const getPage = usePages((s) => s.getPage)
   const updatePage = usePages((s) => s.updatePage)
   const fetchTree = usePages((s) => s.fetchTree)
+  const { fetchPageTags } = useTags()
   const { user } = useAuth()
   const [page, setPage] = useState(arrival?.page ?? null)
   const [title, setTitle] = useState(arrival?.page.title ?? '')
@@ -63,10 +72,16 @@ export default function PageEdit() {
   const editorReady = readyEditor === editorKey
   const baseVersionRef = useRef(arrival?.page.version ?? null)
   const editorRef = useRef(null)
-  const toolbarRef = useRef(null)
+  const dockRef = useRef(null)
+  const inlineActionsRef = useRef(null)
   const paperRef = useRef(null)
+  const [headings, setHeadings] = useState([])
+  const [tocDrawerOpen, setTocDrawerOpen] = useState(false)
+  const [publicNoteShown, setPublicNoteShown] = useState(true)
+  // 跳出內文後接著到儲存按鈕；寬螢幕在右欄，窄螢幕在頁首那一列
   const handleEditorTabOut = useCallback(() => {
-    toolbarRef.current?.querySelector('button')?.focus()
+    const toolbar = [dockRef.current, inlineActionsRef.current].find((el) => el?.checkVisibility?.()) ?? dockRef.current
+    toolbar?.querySelector('button')?.focus()
   }, [])
 
   const dirty =
@@ -95,7 +110,7 @@ export default function PageEdit() {
     if (await confirmDiscard(dirty, t('pageEdit.unsavedWarning'))) {
       discardDraft()
       navigate(`/page/${slug}`, {
-        state: { scrollRatio: readReadingRatio(), handoff: handOffPage({ ...arrival, page }) },
+        state: { scrollAnchor: readReadingAnchor(), handoff: handOffPage({ ...arrival, page }) },
       })
     }
   }, [dirty, t, navigate, slug, discardDraft, arrival, page])
@@ -158,9 +173,28 @@ export default function PageEdit() {
   }, [slug])
 
   useEffect(() => {
+    fetchPageTags(slug)
+  }, [slug, fetchPageTags])
+
+  useEffect(() => {
+    const id = setTimeout(() => setPublicNoteShown(false), PUBLIC_NOTE_MS)
+    return () => clearTimeout(id)
+  }, [])
+
+  // 目錄跟著內文更新；Milkdown 建好前由頂替的靜態內文提供
+  useEffect(() => {
+    if (!editorReady) return
+    const seen = new Set()
+    const next = [...paperRef.current.querySelectorAll('.ProseMirror :is(h1, h2, h3)[id]')]
+      .filter((el) => !seen.has(el.id) && seen.add(el.id))
+      .map((el) => ({ id: el.id, level: Number(el.tagName.slice(1)), text: el.textContent.trim() }))
+    setHeadings((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next))
+  }, [editorReady, content])
+
+  useEffect(() => {
     if (!pageLoaded || returnTo == null) return
     const paper = paperRef.current
-    return holdScroll(paper, () => scrollToBodyRatio(paper, returnTo))
+    return holdScroll(paper, () => scrollToReadingAnchor(paper, returnTo))
   }, [pageLoaded, returnTo])
 
   const handleSave = useCallback(async () => {
@@ -198,7 +232,7 @@ export default function PageEdit() {
       }
       // 檢視頁靠 saved 提示已儲存，並回到剛才編輯的段落
       navigate(`/page/${slug}`, {
-        state: { scrollRatio: readReadingRatio(), saved: true, handoff: handOffPage({ ...arrival, page: saved }) },
+        state: { scrollAnchor: readReadingAnchor(), saved: true, handoff: handOffPage({ ...arrival, page: saved }) },
       })
     } catch (err) {
       console.error('Save failed:', err)
@@ -286,6 +320,11 @@ export default function PageEdit() {
 
   useSaveShortcut(handleSave)
 
+  const handleVerifyReview = useCallback(async () => {
+    const res = await api.post(`/pages/${slug}/review/verify`)
+    setPage((p) => ({ ...p, review: res.data }))
+  }, [slug])
+
   // Gate on the loaded page matching the current slug. React Router keeps
   // PageEdit mounted across slug transitions, so while navigating A→B the
   // still-loaded page is A (page.slug !== slug); showing the loader unmounts
@@ -303,113 +342,54 @@ export default function PageEdit() {
     )
   }
 
+  // 和檢視頁的按鈕同一個位置：儲存在「編輯」那裡，取消佔「收藏、更多」那兩顆的位置
+  const renderActions = (variant) => (
+    <div
+      ref={variant === 'dock' ? dockRef : inlineActionsRef}
+      role="toolbar"
+      aria-label={t('pageEdit.toolbar')}
+      className={`page-actions page-actions-${variant}`}
+    >
+      <button
+        type="button"
+        onClick={handleSave}
+        disabled={saving || !title.trim() || titleTooLong}
+        className="fab-btn fab-btn-primary"
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M20 6L9 17l-5-5" />
+        </svg>
+        {t('pageEdit.save')}
+      </button>
+      <button type="button" onClick={handleCancel} className="fab-btn fab-btn-secondary page-actions-cancel">
+        {t('pageEdit.cancel')}
+      </button>
+    </div>
+  )
+
   return (
     <div className="edit-host">
-      <div className="edit-frame page-frame page-frame--rail page-frame--reading">
-        <div className="edit-main">
-          <div className="mb-2">
-            <TitleInput
-              editorRef={editorRef}
+    <ReadingProgress />
+    <div className="page-frame page-frame--rail page-frame--reading">
+      <article className="edit-main min-w-0 w-full">
+        <PageHeader
+          page={page}
+          slug={slug}
+          isGuest={false}
+          editing
+          title={(
+            <EditableTitle
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              aria-label={t('pageEdit.titleLabel')}
-              className="w-full"
+              onChange={setTitle}
+              editorRef={editorRef}
+              label={t('pageEdit.titleLabel')}
               placeholder={t('pageEdit.titlePlaceholder')}
             />
-          </div>
-          {page?.is_public && (
-            <div className="mb-3 px-3 py-2 bg-yellow-500/10 dark:bg-yellow-900/30 border border-yellow-500/35 dark:border-yellow-700 text-yellow-800 dark:text-yellow-200 rounded-lg text-sm flex items-center gap-2">
-              <span role="img" aria-hidden="true">⚠</span>
-              <span>{t('pageEdit.publicWarning')}</span>
-            </div>
           )}
-          <EditorsNotice editors={otherEditors} />
-          {draftOffer && (
-            <div className="mb-3 px-3 py-3 bg-sky-500/10 text-sky-900 dark:text-sky-200 text-sm rounded-lg border border-sky-500/30">
-              <div className="font-semibold mb-1">{t('pageEdit.draft.title')}</div>
-              <div className="mb-2">
-                {t('pageEdit.draft.detail', { time: new Date(draftOffer.savedAt).toLocaleString() })}
-                {draftOffer.baseVersion != null && draftOffer.baseVersion !== page.version && (
-                  <> {t('pageEdit.draft.stale', { draftVersion: draftOffer.baseVersion, currentVersion: page.version })}</>
-                )}
-              </div>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={handleRestoreDraft}
-                  className="px-3 py-1 bg-sky-600 text-white rounded hover:bg-sky-700"
-                >
-                  {t('pageEdit.draft.restore')}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleDiscardDraft}
-                  className="px-3 py-1 bg-surface border border-sky-500/40 rounded hover:bg-surface-hover"
-                >
-                  {t('pageEdit.draft.discard')}
-                </button>
-              </div>
-            </div>
-          )}
-          {titleTooLong && <Notice className="mb-3 px-3 py-2">{t('pageEdit.titleTooLong', { max: MAX_TITLE_LENGTH })}</Notice>}
-          {error && <Notice className="mb-3 px-3 py-2">{error}</Notice>}
-          {conflict && (
-            <div className="mb-3 px-3 py-3 bg-amber-500/10 text-amber-900 dark:text-amber-300 text-sm rounded-lg border border-amber-500/35">
-              <div className="font-semibold mb-1">{t('pageEdit.conflict.title')}</div>
-              <div className="mb-2">
-                {t('pageEdit.conflict.detail', {
-                  message: conflict.message,
-                  currentVersion: conflict.currentVersion,
-                  yourVersion: conflict.yourVersion,
-                })}
-              </div>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={handleReloadLatest}
-                  className="px-3 py-1 bg-white border border-amber-400 text-amber-900 dark:text-amber-300 rounded hover:bg-amber-100"
-                >
-                  {t('pageEdit.conflict.discardMine')}
-                </button>
-                <button
-                  type="button"
-                  onClick={handleOverwrite}
-                  className="px-3 py-1 bg-amber-600 text-white rounded hover:bg-amber-700"
-                >
-                  {t('pageEdit.conflict.overwriteMine')}
-                </button>
-              </div>
-            </div>
-          )}
-          <div className="mt-5">
-            <div ref={paperRef} data-reading-body className="editor-paper relative min-h-[500px]">
-              {!editorReady && (
-                <div className="milkdown" inert>
-                  <div className="editor">
-                    <MarkdownViewer content={content} />
-                  </div>
-                </div>
-              )}
-              <div className={editorReady ? undefined : 'invisible absolute inset-x-0 top-0'}>
-                <Editor
-                  key={editorKey}
-                  ref={editorRef}
-                  defaultValue={content}
-                  onChange={setContent}
-                  onMediaPickerOpen={mediaPicker.onOpen}
-                  onMindmapOpen={mindmapBlock.onOpen}
-                  onMindmapEdit={mindmapBlock.edit}
-                  onTabOut={handleEditorTabOut}
-                  onReady={() => setReadyEditor(editorKey)}
-                  pageSlug={slug}
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-        <aside className="edit-rail">
-          <div ref={toolbarRef} role="toolbar" aria-label={t('pageEdit.toolbar')} className="edit-toolbar">
-            <p className="edit-status" aria-live="polite">
+          actions={renderActions('inline')}
+          review={{ writable: true, onVerify: handleVerifyReview }}
+          meta={(
+            <span className="edit-status" aria-live="polite">
               <span className={`edit-status-dot${dirty ? ' is-dirty' : ''}`} aria-hidden="true" />
               <span className="edit-status-text">
                 <span>{saving ? t('pageEdit.saving') : dirty ? t('pageEdit.status.unsaved') : t('pageEdit.status.clean')}</span>
@@ -419,24 +399,119 @@ export default function PageEdit() {
                   </span>
                 )}
               </span>
-            </p>
-            <span className="edit-hint max-lg:hidden text-xs text-text-secondary">{t('pageEdit.shortcutHint')}</span>
-            <div className="edit-actions ml-auto flex items-center gap-2">
-              <button type="button" onClick={handleCancel} className="btn-quiet">
-                {t('pageEdit.cancel')}
+            </span>
+          )}
+        />
+        <EditorsNotice editors={otherEditors} />
+        {draftOffer && (
+          <div className="mb-3 px-3 py-3 bg-sky-500/10 text-sky-900 dark:text-sky-200 text-sm rounded-lg border border-sky-500/30">
+            <div className="font-semibold mb-1">{t('pageEdit.draft.title')}</div>
+            <div className="mb-2">
+              {t('pageEdit.draft.detail', { time: new Date(draftOffer.savedAt).toLocaleString() })}
+              {draftOffer.baseVersion != null && draftOffer.baseVersion !== page.version && (
+                <> {t('pageEdit.draft.stale', { draftVersion: draftOffer.baseVersion, currentVersion: page.version })}</>
+              )}
+            </div>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={handleRestoreDraft}
+                className="px-3 py-1 bg-sky-600 text-white rounded hover:bg-sky-700"
+              >
+                {t('pageEdit.draft.restore')}
               </button>
               <button
                 type="button"
-                onClick={handleSave}
-                disabled={saving || !title.trim() || titleTooLong}
-                className="btn-primary"
+                onClick={handleDiscardDraft}
+                className="px-3 py-1 bg-surface border border-sky-500/40 rounded hover:bg-surface-hover"
               >
-                {t('pageEdit.save')}
+                {t('pageEdit.draft.discard')}
               </button>
             </div>
           </div>
-        </aside>
-      </div>
+        )}
+        {titleTooLong && <Notice className="mb-3 px-3 py-2">{t('pageEdit.titleTooLong', { max: MAX_TITLE_LENGTH })}</Notice>}
+        {error && <Notice className="mb-3 px-3 py-2">{error}</Notice>}
+        {conflict && (
+          <div className="mb-3 px-3 py-3 bg-amber-500/10 text-amber-900 dark:text-amber-300 text-sm rounded-lg border border-amber-500/35">
+            <div className="font-semibold mb-1">{t('pageEdit.conflict.title')}</div>
+            <div className="mb-2">
+              {t('pageEdit.conflict.detail', {
+                message: conflict.message,
+                currentVersion: conflict.currentVersion,
+                yourVersion: conflict.yourVersion,
+              })}
+            </div>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={handleReloadLatest}
+                className="px-3 py-1 bg-white border border-amber-400 text-amber-900 dark:text-amber-300 rounded hover:bg-amber-100"
+              >
+                {t('pageEdit.conflict.discardMine')}
+              </button>
+              <button
+                type="button"
+                onClick={handleOverwrite}
+                className="px-3 py-1 bg-amber-600 text-white rounded hover:bg-amber-700"
+              >
+                {t('pageEdit.conflict.overwriteMine')}
+              </button>
+            </div>
+          </div>
+        )}
+        <div ref={paperRef} data-reading-body className="editor-paper relative min-h-[500px]">
+          {!editorReady && (
+            <div className="milkdown" inert>
+              <div className="editor">
+                <MarkdownViewer content={content} onHeadings={setHeadings} />
+              </div>
+            </div>
+          )}
+          <div className={editorReady ? undefined : 'invisible absolute inset-x-0 top-0'}>
+            <Editor
+              key={editorKey}
+              ref={editorRef}
+              defaultValue={content}
+              onChange={setContent}
+              onMediaPickerOpen={mediaPicker.onOpen}
+              onMindmapOpen={mindmapBlock.onOpen}
+              onMindmapEdit={mindmapBlock.edit}
+              onTabOut={handleEditorTabOut}
+              onReady={() => setReadyEditor(editorKey)}
+              pageSlug={slug}
+            />
+          </div>
+        </div>
+      </article>
+
+      {/* 右欄和檢視頁同一套：按鈕在上、目錄在下；狀態以外的說明放在目錄後面，目錄才不會往下移 */}
+      <aside className="hidden lg:block no-print">
+        <div className="page-right-rail">
+          <div className="page-action-dock-wrap">
+            {renderActions('dock')}
+          </div>
+          <TableOfContents headings={headings} />
+          <div className="edit-rail-notes">
+            {page.is_public && <p className="edit-public-note">{t('pageEdit.publicWarning')}</p>}
+            <p>{t('pageEdit.shortcutHint')}</p>
+          </div>
+        </div>
+      </aside>
+
+      <TocDrawer
+        headings={headings}
+        open={tocDrawerOpen}
+        onOpen={() => setTocDrawerOpen(true)}
+        onClose={() => setTocDrawerOpen(false)}
+      />
+
+      {page.is_public && publicNoteShown && (
+        <div role="status" className="lg:hidden fixed bottom-6 left-4 right-20 z-[110] edit-public-note edit-public-note-floating animate-enter">
+          {t('pageEdit.publicWarning')}
+        </div>
+      )}
+    </div>
 
       <EditorModals mediaPicker={mediaPicker} mindmap={mindmapBlock} />
     </div>

@@ -479,7 +479,7 @@ describe('PageView — switching to and from the editor', () => {
   }
 
   it('confirms the save and forgets it so a reload does not repeat it', async () => {
-    renderFrom({ scrollRatio: 0.5, saved: true })
+    renderFrom({ scrollAnchor: { offset: 0, blocks: [] }, saved: true })
 
     expect(await screen.findByText('Saved')).toBeInTheDocument()
     // 清 history state 的導覽是 transition，可能比 toast 晚一個 render
@@ -487,7 +487,7 @@ describe('PageView — switching to and from the editor', () => {
   })
 
   it('says nothing about saving when the editor was left without saving', async () => {
-    renderFrom({ scrollRatio: 0.5 })
+    renderFrom({ scrollAnchor: { offset: 0, blocks: [] } })
     await screen.findByTestId('md-viewer')
     await waitFor(() => expect(screen.getByTestId('history-state')).toHaveTextContent('null'))
     expect(screen.queryByText('Saved')).toBeNull()
@@ -502,7 +502,7 @@ describe('PageView — switching to and from the editor', () => {
   it('opens the editor at the reading position', async () => {
     renderFrom(null)
     fireEvent.click((await screen.findAllByTitle('Edit (Ctrl+E)'))[0])
-    expect(await screen.findByText(/"scrollRatio":0/)).toBeInTheDocument()
+    expect(await screen.findByText(/"scrollAnchor":\{"offset":0,"blocks":\[\]\}/)).toBeInTheDocument()
   })
 
   it('hands the page it shows to the editor', async () => {
@@ -521,7 +521,7 @@ describe('PageView — switching to and from the editor', () => {
   it('shows the page the editor handed back at once, without a skeleton or fade-in', () => {
     pagesStore.getPage = () => new Promise(() => {})
     const handoff = handOffPage({ page: { ...currentPage, title: 'Saved title', content_md: 'saved body' }, bookmarked: true })
-    renderFrom({ scrollRatio: 0, saved: true, handoff })
+    renderFrom({ scrollAnchor: { offset: 0, blocks: [] }, saved: true, handoff })
     expect(screen.queryByLabelText('Loading...')).toBeNull()
     expect(screen.getByRole('heading', { level: 1, name: 'Saved title' })).toBeInTheDocument()
     expect(screen.getByTestId('md-viewer')).toHaveTextContent('saved body')
@@ -531,14 +531,14 @@ describe('PageView — switching to and from the editor', () => {
 
   it('replaces the handed-back page with the server copy once it arrives', async () => {
     const handoff = handOffPage({ page: { ...currentPage, title: 'Saved title' } })
-    renderFrom({ scrollRatio: 0, handoff })
+    renderFrom({ scrollAnchor: { offset: 0, blocks: [] }, handoff })
     expect(await screen.findByRole('heading', { level: 1, name: 'Hello' })).toBeInTheDocument()
   })
 
   it('loads with a skeleton when the handed-over page belongs to another page', () => {
     pagesStore.getPage = () => new Promise(() => {})
     const handoff = handOffPage({ page: { ...currentPage, slug: 'other' } })
-    renderFrom({ scrollRatio: 0, handoff })
+    renderFrom({ scrollAnchor: { offset: 0, blocks: [] }, handoff })
     expect(screen.getByLabelText('Loading...')).toHaveAttribute('aria-busy', 'true')
   })
 
@@ -546,7 +546,7 @@ describe('PageView — switching to and from the editor', () => {
     pagesStore.getPage = () => new Promise(() => {})
     const stale = handOffPage({ page: { ...currentPage } })
     handOffPage({ page: { ...currentPage } })
-    renderFrom({ scrollRatio: 0, handoff: stale })
+    renderFrom({ scrollAnchor: { offset: 0, blocks: [] }, handoff: stale })
     expect(screen.getByLabelText('Loading...')).toHaveAttribute('aria-busy', 'true')
   })
 })

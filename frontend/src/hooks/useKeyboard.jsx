@@ -4,7 +4,7 @@ import { useGuardedNavigate } from './useUnsavedWarning'
 import useAuth from '../store/useAuth'
 import usePages from '../store/usePages'
 import { isGuidePage } from '../lib/pageTree'
-import { readReadingRatio } from '../lib/scrollPosition'
+import { readReadingAnchor } from '../lib/scrollPosition'
 import { handOffShownPage } from '../lib/pageHandoff'
 
 export default function KeyboardShortcuts({ onOpenSearch }) {
@@ -53,7 +53,7 @@ export default function KeyboardShortcuts({ onOpenSearch }) {
         const match = location.pathname.match(/^\/page\/([^/]+)/)
         if (match) {
           const slug = match[1]
-          const state = { scrollRatio: readReadingRatio(), handoff: handOffShownPage(slug) }
+          const state = { scrollAnchor: readReadingAnchor(), handoff: handOffShownPage(slug) }
           if (location.pathname.endsWith('/edit')) {
             navigate(`/page/${slug}`, { state })
           } else if (!isGuidePage(usePages.getState().tree, slug)) {
