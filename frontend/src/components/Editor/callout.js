@@ -7,7 +7,7 @@
 // cursor onto a marker shows it again, so it can still be edited as text.
 // Clicking the label opens a menu that switches the callout's type or removes
 // the callout while keeping its text.
-import { Plugin, PluginKey } from '@milkdown/kit/prose/state'
+import { Plugin, PluginKey, TextSelection } from '@milkdown/kit/prose/state'
 import { Decoration, DecorationSet } from '@milkdown/kit/prose/view'
 import { $prose } from '@milkdown/kit/utils'
 import { CALLOUT_ICONS, CALLOUT_TITLES } from '../../lib/calloutTitles'
@@ -269,6 +269,49 @@ class TypeMenu {
 
 const key = new PluginKey('callout-decorations')
 
+// Home / End（Mac 的 ⌘← / ⌘→）移到「這一行」的頭尾。藏起來的 `:::type` 和 `:::` 沒有寬度，
+// 瀏覽器把它們算在同一行，游標會落到標記外，接著打的字就跑到 callout 外面
+function lineKeyEdge(event) {
+  if (event.altKey || event.ctrlKey) return null
+  if (event.key === 'End' || (event.metaKey && event.key === 'ArrowRight')) return 'end'
+  if (event.key === 'Home' || (event.metaKey && event.key === 'ArrowLeft')) return 'start'
+  return null
+}
+
+// 游標在 callout 文字的第一行按 Home、最後一行按 End 時自己移到文字邊緣；其他位置照瀏覽器原本的行為。
+// 游標已經在標記裡（方向鍵一格一格移進去的）就不攔，標記還是可以改
+function moveToTextEdge(view, event) {
+  const edge = lineKeyEdge(event)
+  if (!edge) return false
+  const { selection, doc } = view.state
+  if (!(selection instanceof TextSelection)) return false
+  const head = selection.head
+  const c = locateCallouts(doc).find((x) => x.markerFrom <= head && head <= x.contentEnd)
+  if (!c) return false
+  const first = c.blocks[0]
+  let target = null
+  // 和文字邊緣在同一行才攔，比兩個位置的垂直中點：標籤自己佔一行，用 endOfTextblock 判斷第一行會算錯，
+  // 行內元素又讓同一行的 top 相差幾 px。量的一律是看得到的字：文字開頭量後面的字，文字結尾量前面的字，
+  // 另一側是藏起來的標記，量不出位置
+  const middle = (pos, side) => {
+    const r = view.coordsAtPos(pos, side)
+    return { y: (r.top + r.bottom) / 2, h: r.bottom - r.top }
+  }
+  const sameLine = (a, b) => Math.abs(a.y - b.y) < Math.min(a.h, b.h) / 2
+  if (edge === 'start' && head >= c.openHideTo && head <= first.pos + 1 + first.node.content.size &&
+      sameLine(middle(head, head > c.openHideTo ? -1 : 1), middle(c.openHideTo, 1))) {
+    target = c.openHideTo
+  }
+  if (edge === 'end' && head >= c.closer.pos + 1 && head <= c.closeHideFrom &&
+      sameLine(middle(head, head < c.closeHideFrom ? 1 : -1), middle(c.closeHideFrom, -1))) {
+    target = c.closeHideFrom
+  }
+  if (target == null) return false
+  const anchor = event.shiftKey ? selection.anchor : target
+  view.dispatch(view.state.tr.setSelection(TextSelection.create(doc, anchor, target)).scrollIntoView())
+  return true
+}
+
 export const calloutDecorations = $prose(() => {
   const menu = new TypeMenu()
   return new Plugin({
@@ -280,6 +323,7 @@ export const calloutDecorations = $prose(() => {
     },
     props: {
       decorations: (state) => key.getState(state),
+      handleKeyDown: moveToTextEdge,
       handleDOMEvents: {
         mousedown: (view, event) => {
           const title = event.target.closest?.('.callout-editor-title')

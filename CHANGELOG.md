@@ -35,6 +35,7 @@ JustWiki follows [Semantic Versioning](https://semver.org/). See "Versioning" in
 
 ### Fixed
 
+- Home or End on the first or last line of a callout or sticky note put the cursor outside its hidden `:::` marker, so what was typed next ended up outside the callout and broke it. Shift+Home and Shift+End selected the marker too. They now stop at the edge of the text; the arrow keys still reach the marker.
 - In the editor, the language field of a code block with no language was cut off by the block and couldn't be seen or clicked. Once it could be, clicking it lost focus straight away, so the language couldn't be typed. Both work again.
 - The editor redrew every code block about 60 times a second while the cursor was in a code block. On a page with a code block inside a callout, or with margin notes and a code block too wide for the text, it did so wherever the cursor was. The editor no longer redraws them, and such a wide code block now reaches into the margin in the editor as it does on the page.
 - In the editor, sticky notes sat in the flow of the text, so the paragraphs beside them broke on different words than on the page. The editor now shows the page's note floated beside the text. Clicking it or moving into it with the arrow keys opens its text for editing, and moving the cursor out shows the note again.
