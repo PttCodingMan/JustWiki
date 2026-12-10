@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within, cleanup } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 
 vi.mock('../api/client', () => ({
@@ -71,6 +71,9 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  // 先卸載再還原 mock：Testing Library 自己的卸載排在這個 afterEach 之後，中間元件若還在跑
+  // effect（例如版本載入後才去取 diff），會呼叫到已還原、回傳 undefined 的 api.get
+  cleanup()
   vi.restoreAllMocks()
 })
 
