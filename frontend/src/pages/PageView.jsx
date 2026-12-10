@@ -1,4 +1,4 @@
-import React, { useEffect, useEffectEvent, useState, useRef, useCallback, useMemo } from 'react'
+import { useEffect, useEffectEvent, useState, useRef, useCallback, useMemo, useTransition } from 'react'
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import usePages from '../store/usePages'
@@ -7,7 +7,7 @@ import useBookmarks from '../store/useBookmarks'
 import useAuth from '../store/useAuth'
 import usePermissions, { canEdit, canManageAcl } from '../store/usePermissions'
 import useSettings from '../store/useSettings'
-import { AuthorChip, PageBody } from '../components/Viewer/PageParts'
+import { PageBody } from '../components/Viewer/PageParts'
 import TableOfContents from '../components/Viewer/TableOfContents'
 import TocDrawer from '../components/Viewer/TocDrawer'
 import Comments from '../components/Comments'
@@ -15,7 +15,7 @@ import InlineCommentComposer from '../components/InlineCommentComposer'
 import useComments from '../store/useComments'
 import ConfirmDialog from '../components/ConfirmDialog'
 import AclManager from '../components/AclManager'
-import { ReviewBanner, ReviewSettingsDialog } from '../components/PageReview'
+import { ReviewSettingsDialog } from '../components/PageReview'
 import PageThanks from '../components/PageThanks'
 import { stripBrTags } from '../lib/markdown'
 import api from '../api/client'
@@ -24,18 +24,10 @@ import { countDescendants } from '../lib/pageTree'
 import useDismiss from '../hooks/useDismiss'
 import { usePageEditors } from '../hooks/usePresence'
 import { EditorsInline } from '../components/EditingPresence'
-import { holdScroll, readReadingRatio, scrollToBodyRatio } from '../lib/scrollPosition'
-
-// Walk the sidebar tree to find the chain of ancestors for a slug so the
-// header can render breadcrumbs without an extra request.
-function findAncestors(nodes, slug, trail = []) {
-  for (const n of nodes || []) {
-    if (n.slug === slug) return trail
-    const hit = findAncestors(n.children, slug, [...trail, n])
-    if (hit) return hit
-  }
-  return null
-}
+import { holdScroll, readReadingAnchor, scrollToReadingAnchor } from '../lib/scrollPosition'
+import { handOffPage, receivePage, showPage } from '../lib/pageHandoff'
+import { loadPageEdit, provideEditorOpener } from '../lib/editorEntry'
+import PageHeader, { PageTitle, ReadingProgress } from '../components/PageHeader'
 
 // Rough reading-time estimate: ~230 wpm for space-delimited scripts and
 // ~450 chars/min for CJK, which has no word separators.
@@ -64,65 +56,34 @@ const MENU_ICONS = {
   trash: <path d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />,
 }
 
-function ReadingProgress() {
-  const barRef = useRef(null)
-  useEffect(() => {
-    const scroller = barRef.current?.closest('main')
-    if (!scroller) return
-    let frame = 0
-    const update = () => {
-      frame = 0
-      const max = scroller.scrollHeight - scroller.clientHeight
-      const ratio = max > 0 ? Math.min(1, scroller.scrollTop / max) : 0
-      if (barRef.current) barRef.current.style.transform = `scaleX(${ratio})`
-    }
-    const onScroll = () => { if (!frame) frame = requestAnimationFrame(update) }
-    update()
-    scroller.addEventListener('scroll', onScroll, { passive: true })
-    return () => {
-      scroller.removeEventListener('scroll', onScroll)
-      if (frame) cancelAnimationFrame(frame)
-    }
-  }, [])
-  return (
-    <div className="sticky -top-6 sm:-top-10 z-20 h-0 -mx-4 sm:-mx-8 no-print" aria-hidden="true">
-      <div
-        ref={barRef}
-        className="h-[2px] origin-left bg-primary"
-        style={{ transform: 'scaleX(0)', transition: 'transform 0.1s linear' }}
-      />
-    </div>
-  )
-}
-
 export default function PageView() {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const { slug } = useParams()
   const navigate = useNavigate()
   const location = useLocation()
   // 從編輯頁回來時接著停在剛才的段落；saved 表示是存檔回來的。
   // 存成 state 是因為下面會清掉 history state。
-  const [returnTo] = useState(() => location.state?.scrollRatio)
+  const [returnTo] = useState(() => location.state?.scrollAnchor)
   const [justSaved] = useState(() => !!location.state?.saved)
+  // 編輯頁交回來的頁面先畫出來，背景再重新抓，不先閃一下骨架和淡入
+  const [arrival] = useState(() => receivePage(location.state?.handoff, slug))
   const bodyRef = useRef(null)
   const getPage = usePages((s) => s.getPage)
   const deletePage = usePages((s) => s.deletePage)
   const fetchTree = usePages((s) => s.fetchTree)
   const createPage = usePages((s) => s.createPage)
   const tree = usePages((s) => s.tree)
-  const { pageTags, fetchPageTags, addTag, removeTag } = useTags()
+  const { fetchPageTags } = useTags()
   const { checkBookmark, addBookmark, removeBookmark, fetchBookmarks } = useBookmarks()
   const { user } = useAuth()
   const seedPermission = usePermissions((s) => s.seed)
   const siteName = useSettings((s) => s.site_name)
-  const [page, setPage] = useState(null)
-  const [loading, setLoading] = useState(true)
-  const [bookmarked, setBookmarked] = useState(false)
-  const [watching, setWatching] = useState(false)
-  const [watcherCount, setWatcherCount] = useState(0)
-  const [newTag, setNewTag] = useState('')
-  const [showTagInput, setShowTagInput] = useState(false)
-  const [backlinks, setBacklinks] = useState([])
+  const [page, setPage] = useState(arrival?.page ?? null)
+  const [loading, setLoading] = useState(!arrival)
+  const [bookmarked, setBookmarked] = useState(arrival?.bookmarked ?? false)
+  const [watching, setWatching] = useState(arrival?.watching ?? false)
+  const [watcherCount, setWatcherCount] = useState(arrival?.watcherCount ?? 0)
+  const [backlinks, setBacklinks] = useState(arrival?.backlinks ?? [])
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef(null)
   const [publicConfirmOpen, setPublicConfirmOpen] = useState(false)
@@ -133,6 +94,11 @@ export default function PageView() {
   const [copying, setCopying] = useState(false)
   const [headings, setHeadings] = useState([])
   const [tocDrawerOpen, setTocDrawerOpen] = useState(false)
+
+  // 手上已經是這一頁時，重新抓的期間照樣顯示，不換成骨架
+  const waiting = loading && page?.slug !== slug
+  const viewSnapshot = () => ({ page, bookmarked, watching, watcherCount, backlinks })
+  useEffect(() => showPage(viewSnapshot))
 
   const handleHeadings = useCallback((items) => setHeadings(items), [])
 
@@ -168,16 +134,26 @@ export default function PageView() {
     navigate(location.pathname, { replace: true, state: null })
   })
   useEffect(() => {
-    if (loading || returnTo == null) return
+    if (waiting || returnTo == null) return
     settleArrival()
     const body = bodyRef.current
-    return holdScroll(body, () => scrollToBodyRatio(body, returnTo))
-  }, [loading, returnTo])
+    return holdScroll(body, () => scrollToReadingAnchor(body, returnTo))
+  }, [waiting, returnTo])
 
   useDismiss(menuRef, menuOpen, () => setMenuOpen(false))
 
   const isGuest = !!user?.anonymous
   const editors = usePageEditors(slug, !isGuest)
+
+  // 編輯器第一次要下載才打得開；用 transition 換頁，下載期間頁面留著、編輯按鈕顯示正在開啟
+  const [openingEditor, startOpeningEditor] = useTransition()
+  const openEditorPage = () => startOpeningEditor(() => {
+    navigate(`/page/${slug}/edit`, {
+      state: { scrollAnchor: readReadingAnchor(), handoff: handOffPage(viewSnapshot()) },
+    })
+  })
+  const canOpenEditor = !waiting && !!page && canEdit(page.effective_permission, user?.role) && !page.is_guide
+  useEffect(() => (canOpenEditor ? provideEditorOpener(openEditorPage) : undefined))
 
   useEffect(() => {
     let cancelled = false
@@ -267,14 +243,6 @@ export default function PageView() {
     }
   }
 
-  const handleAddTag = async (e) => {
-    e.preventDefault()
-    if (!newTag.trim()) return
-    await addTag(slug, newTag.trim())
-    setNewTag('')
-    setShowTagInput(false)
-  }
-
   const setReview = useCallback((review) => {
     setPage((p) => (p ? { ...p, review } : p))
   }, [])
@@ -359,7 +327,7 @@ export default function PageView() {
     return () => { document.title = siteName }
   }, [page?.title, siteName])
 
-  if (loading) {
+  if (waiting) {
     return (
       <div className="page-frame page-frame--rail page-frame--reading" aria-busy="true" aria-label={t('common.loading')}>
         <div className="w-full">
@@ -379,10 +347,8 @@ export default function PageView() {
   }
   if (!page) return null
 
-  const ancestors = findAncestors(tree, slug) || []
   const descendantCount = countDescendants(tree, slug)
   const minutes = readingMinutes(page.content_md)
-  const updatedDate = new Date(page.updated_at)
 
   const permission = page.effective_permission
   const writable = canEdit(permission, user?.role)
@@ -408,14 +374,22 @@ export default function PageView() {
     <div className={`page-actions page-actions-${variant}`}>
       {editable && (
       <button
-        onClick={() => navigate(`/page/${slug}/edit`, { state: { scrollRatio: readReadingRatio() } })}
+        onClick={openEditorPage}
+        onPointerEnter={loadPageEdit}
+        onFocus={loadPageEdit}
+        disabled={openingEditor}
+        aria-busy={openingEditor}
         className="fab-btn fab-btn-primary"
         title={t('pageView.editTitle')}
       >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" />
-          <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
-        </svg>
+        {openingEditor ? (
+          <span className="w-4 h-4 rounded-full border-2 border-current/30 border-t-current animate-spin" aria-hidden="true" />
+        ) : (
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" />
+            <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
+          </svg>
+        )}
         {t('pageView.edit')}
       </button>
       )}
@@ -489,96 +463,23 @@ export default function PageView() {
     <>
     <ReadingProgress />
     <div className="page-frame page-frame--rail page-frame--reading">
-      <article className="min-w-0 w-full animate-enter">
-        <header className="mb-10 sm:mb-12">
-          {/* Breadcrumbs. 手機上把編輯、收藏、更多放在同一列，正文才能早一點出現 */}
-          <div className="flex items-start justify-between gap-3 mb-5">
-            <nav aria-label="Breadcrumb" className="flex items-center flex-wrap gap-x-1.5 gap-y-1 text-[13px] text-text-tertiary min-h-5 min-w-0 max-lg:pt-2">
-              <Link to="/" className="hover:text-text transition-colors" aria-label={siteName}>
-                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
-                  <path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z" />
-                </svg>
-              </Link>
-              {ancestors.map((a) => (
-                <React.Fragment key={a.id}>
-                  <span aria-hidden="true" className="opacity-60">/</span>
-                  <Link to={`/page/${a.slug}`} className="hover:text-text transition-colors truncate max-w-[14rem]">{a.title}</Link>
-                </React.Fragment>
-              ))}
-              {page.is_public && (
-                <span
-                  title={t('pageView.publicTitle')}
-                  className="stamp-label ml-1.5"
-                >
-                  {t('pageView.publicLabel').replace(/^\P{L}+/u, '')}
-                </span>
-              )}
-            </nav>
-            <div className="lg:hidden no-print shrink-0">
-              {renderActions('inline')}
-            </div>
-          </div>
-
-          <h1 className="font-display text-[2.6rem] sm:text-[3.6rem] leading-[1.02] tracking-[-0.025em] text-text text-balance break-words">
-            {page.title}
-          </h1>
-
-          {/* Meta */}
-          <div className="mt-6 flex items-center flex-wrap gap-x-5 gap-y-2 text-[13px] text-text-secondary">
-            {page.author_name && <AuthorChip name={page.author_name} username={page.author_username} />}
-            <time dateTime={page.updated_at} title={updatedDate.toLocaleString()}>
-              {t('pageView.updated', { date: updatedDate.toLocaleDateString(i18n.resolvedLanguage || undefined, { year: 'numeric', month: 'short', day: 'numeric' }) })}
-            </time>
+      <article className={`min-w-0 w-full${arrival?.page.slug === slug ? '' : ' animate-enter'}`}>
+        <PageHeader
+          page={page}
+          slug={slug}
+          isGuest={isGuest}
+          title={<PageTitle>{page.title}</PageTitle>}
+          actions={renderActions('inline')}
+          review={{ writable, onVerify: handleVerify }}
+          meta={<>
             <span>{t('pageView.readingTime', { count: minutes })}</span>
             <span className="max-sm:hidden">{t('common.views', { count: page.view_count })}</span>
             {watcherCount > 0 && (
               <span>{t('pageView.watchingCount', { count: watcherCount })}</span>
             )}
             <EditorsInline editors={editors} />
-          </div>
-
-          <ReviewBanner review={page.review} writable={writable} onVerify={handleVerify} />
-
-          {/* Tags */}
-          {(pageTags.length > 0 || !isGuest) && (
-            <div className="flex flex-wrap items-center gap-1.5 mt-5">
-              {pageTags.map((tag) => (
-                <span key={tag.id} className="group/tag inline-flex items-center gap-1 h-7 pl-2.5 pr-2 text-xs font-medium bg-primary-soft text-sidebar-active-text rounded-full ring-1 ring-inset ring-primary/15">
-                  <span className="opacity-50">#</span>{tag.name}
-                  {!isGuest && (
-                    <button
-                      onClick={() => removeTag(slug, tag.name)}
-                      className="w-4 h-4 -mr-0.5 flex items-center justify-center rounded-full opacity-40 group-hover/tag:opacity-100 hover:bg-primary/15 transition-opacity"
-                      title={t('pageView.removeTag')}
-                      aria-label={t('pageView.removeTag')}
-                    >
-                      <svg className="w-2.5 h-2.5" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>
-                    </button>
-                  )}
-                </span>
-              ))}
-              {!isGuest && (showTagInput ? (
-                <form onSubmit={handleAddTag} className="inline-flex">
-                  <input
-                    autoFocus
-                    value={newTag}
-                    onChange={(e) => setNewTag(e.target.value)}
-                    onBlur={() => { if (!newTag.trim()) setShowTagInput(false) }}
-                    placeholder={t('pageView.tagPlaceholder')}
-                    className="h-7 text-xs px-3 border border-primary/50 rounded-full w-28 outline-none ring-2 ring-primary/15 bg-surface text-text"
-                  />
-                </form>
-              ) : (
-                <button
-                  onClick={() => setShowTagInput(true)}
-                  className="h-7 text-xs px-2.5 text-text-tertiary hover:text-text border border-dashed border-border rounded-full hover:border-text-tertiary transition-colors"
-                >
-                  {t('pageView.addTag')}
-                </button>
-              ))}
-            </div>
-          )}
-        </header>
+          </>}
+        />
 
         <div ref={bodyRef} data-reading-body>
           <PageBody

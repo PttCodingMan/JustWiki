@@ -18,8 +18,10 @@ function hintDecorations(state) {
   const { selection } = state
   const decorations = []
   const { $head } = selection
+  // 沒有焦點時（例如剛打開頁面，選取停在文件開頭）不算在打字：版面要和閱讀頁一樣，切換時才不會多冒出提示
+  const focused = key.getState(state).focused
   // 游標所在的標題、程式碼區塊：編輯提示（標題層級、程式語言欄）只在這時出現
-  for (let depth = $head.depth; depth > 0; depth--) {
+  for (let depth = focused ? $head.depth : 0; depth > 0; depth--) {
     const node = $head.node(depth)
     if (node.type.name === 'heading' || node.type.spec.code) {
       const pos = $head.before(depth)
@@ -29,8 +31,7 @@ function hintDecorations(state) {
   }
   // 只放圖片或嵌入頁面的段落：編輯器在後面替游標留了一行，閱讀頁沒有。收起那一行，
   // 下方（繞排時是旁邊）的文字位置才和閱讀頁一樣；文字游標停在段落裡時再放回來，游標才看得到
-  // 沒有焦點時（例如剛打開頁面，選取停在文件開頭）不算在打字
-  const typingIn = key.getState(state).focused && selection instanceof TextSelection ? selection.$from.parent : null
+  const typingIn = focused && selection instanceof TextSelection ? selection.$from.parent : null
   state.doc.descendants((node, pos) => {
     if (!node.isTextblock) return true
     if (node !== typingIn && isObjectOnly(node)) {
@@ -67,7 +68,11 @@ function enterImageParagraph(view, event) {
   return true
 }
 
-const setFocused = (focused) => (view) => {
+// 焦點移到編輯器裡的欄位（例如程式碼區塊的語言欄）還算在編輯：提示要留著，欄位才不會被拿掉
+export const leavesEditor = (view, event) => !view.dom.contains(event.relatedTarget)
+
+const setFocused = (focused) => (view, event) => {
+  if (!focused && !leavesEditor(view, event)) return false
   view.dispatch(view.state.tr.setMeta(key, { focused }))
   return false
 }

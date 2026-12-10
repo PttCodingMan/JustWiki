@@ -751,6 +751,7 @@
       "unsynced": "Draft not synced"
     },
     "publicWarning": "This page is publicly accessible. Any edit will be visible to the world.",
+    "dismissPublicWarning": "Dismiss",
     "shortcutHint": "Press Ctrl+S to save · Type / for commands",
     "draft": {
       "title": "Unsaved draft found",
@@ -761,7 +762,7 @@
     },
     "cancel": "Cancel",
     "save": "Save",
-    "saving": "Saving...",
+    "saving": "Saving…",
     "saveFailed": "Save failed",
     "unsavedWarning": "You have unsaved changes. Leave without saving?",
     "conflict": {

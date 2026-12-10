@@ -4,6 +4,7 @@ import { render, screen, fireEvent } from '@testing-library/react'
 import { MemoryRouter, useNavigate, useLocation } from 'react-router-dom'
 import KeyboardShortcuts from './useKeyboard'
 import usePages from '../store/usePages'
+import { receivePage, showPage } from '../lib/pageHandoff'
 
 // Mock react-router-dom
 vi.mock('react-router-dom', async () => {
@@ -70,7 +71,7 @@ describe('KeyboardShortcuts Component', () => {
     )
 
     fireEvent.keyDown(window, { key: 'e', ctrlKey: true })
-    expect(mockNavigate).toHaveBeenCalledWith('/page/test-page/edit', { state: { scrollRatio: 0 } })
+    expect(mockNavigate).toHaveBeenCalledWith('/page/test-page/edit', { state: { scrollAnchor: { offset: 0, blocks: [] } } })
   })
 
   it('navigates to view page at the reading position on Ctrl+E from edit page', () => {
@@ -83,7 +84,23 @@ describe('KeyboardShortcuts Component', () => {
     )
 
     fireEvent.keyDown(window, { key: 'e', ctrlKey: true })
-    expect(mockNavigate).toHaveBeenCalledWith('/page/test-page', { state: { scrollRatio: 0 } })
+    expect(mockNavigate).toHaveBeenCalledWith('/page/test-page', { state: { scrollAnchor: { offset: 0, blocks: [] } } })
+  })
+
+  it('hands the page on screen to the other side on Ctrl+E', () => {
+    const stop = showPage(() => ({ page: { slug: 'test-page', title: 'Shown' } }))
+    try {
+      render(
+        <MemoryRouter>
+          <KeyboardShortcuts onOpenSearch={onOpenSearch} />
+        </MemoryRouter>
+      )
+      fireEvent.keyDown(window, { key: 'e', ctrlKey: true })
+      const [, { state }] = mockNavigate.mock.calls[0]
+      expect(receivePage(state.handoff, 'test-page').page.title).toBe('Shown')
+    } finally {
+      stop()
+    }
   })
 
   it('does not open the editor on a built-in guide page', () => {
