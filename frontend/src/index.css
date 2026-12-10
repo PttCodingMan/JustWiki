@@ -928,6 +928,13 @@ code, samp, pre,
   position: relative;
   /* 閱讀頁的上下外距在 .code-block 外框上，以內文字級算；pre 本身是 0.84em */
   margin-block: calc(1.5em / 0.84);
+  /* 沒語言的區塊，欄位在 pre 外面的上方；pre 若照閱讀頁 overflow-x: auto 會把它裁掉，
+     看不到也點不到，所以長行改在 code 裡捲動。欄位的定位框是 pre，不受 code 裁切 */
+  overflow: visible;
+}
+.milkdown .editor pre > code {
+  display: block;
+  overflow-x: auto;
 }
 .milkdown .editor pre[data-language]:not([data-language=""]) { padding-top: 2.4em; }
 .milkdown .editor pre .code-lang {
@@ -1106,8 +1113,9 @@ main:has(.milkdown .editor .ProseMirror-selectednode:is(.jw-img, .jw-img-inline)
 /* 只有 `:::type` 的段落只顯示標籤；標籤自己有行高，段落不再多出一行 */
 .milkdown .editor p.callout-opener-only { line-height: 0; }
 .milkdown .editor .callout-block .callout-title { font-size: calc(0.85em / 0.95); }
-/* A sticky note while editing: the same yellow paper and hand, kept in the
-   flow of the text (the viewer floats it beside the text). */
+/* A sticky note while its text is being edited: the same yellow paper and
+   hand, kept in the flow of the text. Otherwise the editor shows the page's
+   floated note (Editor/stickyNotes.js). */
 .milkdown .editor .callout-block.callout-sticky {
   --sticky-paper: #fbeea0;
   max-width: 22rem;
@@ -1121,6 +1129,8 @@ main:has(.milkdown .editor .ProseMirror-selectednode:is(.jw-img, .jw-img-inline)
 .milkdown .editor .callout-block.callout-sticky.callout-block-last { padding-bottom: 0.9em; box-shadow: 0 10px 18px -12px rgb(0 0 0 / 0.35); }
 .dark .milkdown .editor .callout-block.callout-sticky { --sticky-paper: #e6d77f; color: #2b2618; }
 .milkdown .editor .callout-sticky .callout-editor-title { font-family: var(--font-sans); }
+/* 游標不在便利貼裡時，段落收起來，只看到 stickyNotes.js 畫的浮動便利貼 */
+.milkdown .editor .sticky-folded { display: none; }
 .milkdown .editor .callout-marker {
   font-family: var(--font-mono);
   font-size: 0.78em;

@@ -16,6 +16,7 @@ import { linkInputRule } from './linkInputRule'
 import { mention } from './mention'
 import { math, mathBlockSchema } from './math'
 import { calloutDecorations } from './callout'
+import { stickyNotes } from './stickyNotes'
 import { tableTooltip } from './tableTooltip'
 import { tableKeys } from './tableKeys'
 import { imageLayout } from './imageLayout'
@@ -37,6 +38,7 @@ import { blockHints } from './blockHints'
 import { taskCheckboxes } from './taskList'
 import { codeColors } from './codeColors'
 import { footnoteNotes } from './footnoteNotes'
+import { wideBlocks } from './wideBlocks'
 import { mermaidPreview } from './mermaidPreview'
 import { transclusionView } from './transclusionView'
 import MindmapView from '../MindmapView'
@@ -981,8 +983,10 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
         .use(math)
         .use(trailingParagraph)
         .use(calloutDecorations)
+        .use(stickyNotes)
         .use(blockHints)
         .use(footnoteNotes)
+        .use(wideBlocks)
         .use(changePlugin)
         // 排在 clipboard 之前：貼上的若是圖檔就上傳，不讓它被當成 HTML 裡的外部圖片貼進來
         .use(imageUpload({ upload: uploadImage, labels: imageUploadLabelsRef.current }))

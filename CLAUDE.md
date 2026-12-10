@@ -17,6 +17,7 @@ make build          # Build frontend for production (vite build)
 make test           # Run all backend and frontend tests
 make test-backend   # Run backend tests with pytest
 make test-frontend  # Run frontend tests with vitest
+make test-e2e       # Build the frontend and run the browser tests (Playwright)
 make coverage       # Backend (pytest-cov) + frontend (vitest v8) coverage reports
 make lint           # Run frontend linting
 make backup         # Copy SQLite DB to backup/ with timestamp
@@ -25,6 +26,7 @@ make backup         # Copy SQLite DB to backup/ with timestamp
 Frontend linting: `cd frontend && npm run lint`
 Backend tests location: `backend/tests/`
 Frontend tests location: `frontend/src/**/*.test.{js,jsx}`
+Browser tests location: `frontend/e2e/*.spec.js`, for layout, focus and redraws that jsdom can't check. They start the backend on a fresh database and serve the built `frontend/dist`. Run `npx playwright install chromium` once.
 
 Single-test commands:
 ```bash

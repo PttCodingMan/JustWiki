@@ -50,7 +50,7 @@ def _build_parser() -> MarkdownIt:
         .enable(["table", "strikethrough", "linkify"])
         .use(tasklists_plugin)
     )
-    for kind in ("info", "warning", "tip", "danger"):
+    for kind in ("info", "warning", "tip", "danger", "sticky"):
         md.use(container_plugin, name=kind)
     md.inline.ruler.before("link", "wikilink", wikilink_rule)
     md.core.ruler.after("text_join", "image_layout", image_layout_rule)

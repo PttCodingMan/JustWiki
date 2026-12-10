@@ -1,7 +1,7 @@
 # Recipes use `source`, which dash (/bin/sh on Debian/Ubuntu) lacks.
 SHELL := /bin/bash
 
-.PHONY: dev dev-backend dev-frontend build backup clean test test-backend test-frontend coverage coverage-backend coverage-frontend lint
+.PHONY: dev dev-backend dev-frontend build backup clean test test-backend test-frontend test-e2e coverage coverage-backend coverage-frontend lint
 
 dev:
 	@echo "Starting backend and frontend..."
@@ -45,6 +45,10 @@ test-backend:
 
 test-frontend:
 	cd frontend && npm test
+
+# 瀏覽器測試跑在建置好的前端上（後端直接提供 dist/），要先 build
+test-e2e:
+	cd frontend && npm run build && npm run test:e2e
 
 coverage: coverage-backend coverage-frontend
 

@@ -314,6 +314,20 @@ async def test_search_snippet_shows_readable_text_not_markdown_syntax(auth_clien
 
 
 @pytest.mark.asyncio
+async def test_search_snippet_leaves_out_sticky_note_markers(auth_client):
+    await auth_client.post("/api/pages", json={
+        "title": "Sticky Source",
+        "content_md": (
+            "Before\n\n:::sticky\nRight-hand note\n:::\n\n"
+            ":::sticky left\nLeft-hand note\n:::\n\nAfter\n"
+        ),
+    })
+    response = await auth_client.get("/api/search", params={"q": "note"})
+    snippet = next(r["snippet"] for r in response.json()["results"] if r["title"] == "Sticky Source")
+    assert snippet == "Before Right-hand <mark>note</mark> Left-hand <mark>note</mark> After"
+
+
+@pytest.mark.asyncio
 async def test_search_snippet_separates_list_items(auth_client):
     await auth_client.post("/api/pages", json={
         "title": "Feature map",
