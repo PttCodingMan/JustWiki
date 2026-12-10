@@ -53,6 +53,19 @@ describe('block hints', () => {
     expect(block(view, 1).dom.classList.contains('has-caret')).toBe(true)
   })
 
+  it('keeps the code block marked while focus moves to its language field', async () => {
+    const { view } = await editorWith('Intro\n\n```\nx = 1\n```')
+    view.dom.dispatchEvent(new FocusEvent('focus'))
+    putCursorIn(view, 1)
+    const field = document.createElement('input')
+    block(view, 1).dom.appendChild(field)
+    view.dom.dispatchEvent(new FocusEvent('blur', { relatedTarget: field }))
+    expect(block(view, 1).dom.classList.contains('has-caret')).toBe(true)
+
+    view.dom.dispatchEvent(new FocusEvent('blur', { relatedTarget: null }))
+    expect(block(view, 1).dom.classList.contains('has-caret')).toBe(false)
+  })
+
   it.each([
     ['a centred image', '![a](/x.png){.center width=50%}'],
     ['a plain image', '![a](/x.png)'],

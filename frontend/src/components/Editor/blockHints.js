@@ -68,7 +68,11 @@ function enterImageParagraph(view, event) {
   return true
 }
 
-const setFocused = (focused) => (view) => {
+// 焦點移到編輯器裡的欄位（例如程式碼區塊的語言欄）還算在編輯：提示要留著，欄位才不會被拿掉
+export const leavesEditor = (view, event) => !view.dom.contains(event.relatedTarget)
+
+const setFocused = (focused) => (view, event) => {
+  if (!focused && !leavesEditor(view, event)) return false
   view.dispatch(view.state.tr.setMeta(key, { focused }))
   return false
 }

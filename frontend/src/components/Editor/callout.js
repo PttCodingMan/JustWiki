@@ -12,6 +12,7 @@ import { Decoration, DecorationSet } from '@milkdown/kit/prose/view'
 import { $prose } from '@milkdown/kit/utils'
 import { CALLOUT_ICONS, CALLOUT_TITLES } from '../../lib/calloutTitles'
 import i18n from '../../i18n'
+import { leavesEditor } from './blockHints'
 
 // 與 lib/markdown.js 註冊的 container 種類一致；其他名稱閱讀模式不會畫成 callout
 export const CALLOUT_TYPES = ['info', 'warning', 'tip', 'danger', 'sticky']
@@ -330,7 +331,10 @@ export const calloutDecorations = $prose(() => {
       handleKeyDown: moveToTextEdge,
       handleDOMEvents: {
         focus: (view) => { view.dispatch(view.state.tr.setMeta(key, { focused: true })); return false },
-        blur: (view) => { view.dispatch(view.state.tr.setMeta(key, { focused: false })); return false },
+        blur: (view, event) => {
+          if (leavesEditor(view, event)) view.dispatch(view.state.tr.setMeta(key, { focused: false }))
+          return false
+        },
         mousedown: (view, event) => {
           const title = event.target.closest?.('.callout-editor-title')
           if (!title || !view.dom.contains(title)) return false
