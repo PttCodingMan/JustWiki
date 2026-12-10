@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useState, useRef, useCallback, useMemo } from 'react'
+import { useEffect, useEffectEvent, useState, useRef, useCallback, useMemo, useTransition } from 'react'
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import usePages from '../store/usePages'
@@ -26,6 +26,7 @@ import { usePageEditors } from '../hooks/usePresence'
 import { EditorsInline } from '../components/EditingPresence'
 import { holdScroll, readReadingAnchor, scrollToReadingAnchor } from '../lib/scrollPosition'
 import { handOffPage, receivePage, showPage } from '../lib/pageHandoff'
+import { loadPageEdit, provideEditorOpener } from '../lib/editorEntry'
 import PageHeader, { PageTitle, ReadingProgress } from '../components/PageHeader'
 
 // Rough reading-time estimate: ~230 wpm for space-delimited scripts and
@@ -143,6 +144,16 @@ export default function PageView() {
 
   const isGuest = !!user?.anonymous
   const editors = usePageEditors(slug, !isGuest)
+
+  // 編輯器第一次要下載才打得開；用 transition 換頁，下載期間頁面留著、編輯按鈕顯示正在開啟
+  const [openingEditor, startOpeningEditor] = useTransition()
+  const openEditorPage = () => startOpeningEditor(() => {
+    navigate(`/page/${slug}/edit`, {
+      state: { scrollAnchor: readReadingAnchor(), handoff: handOffPage(viewSnapshot()) },
+    })
+  })
+  const canOpenEditor = !waiting && !!page && canEdit(page.effective_permission, user?.role) && !page.is_guide
+  useEffect(() => (canOpenEditor ? provideEditorOpener(openEditorPage) : undefined))
 
   useEffect(() => {
     let cancelled = false
@@ -363,19 +374,22 @@ export default function PageView() {
     <div className={`page-actions page-actions-${variant}`}>
       {editable && (
       <button
-        onClick={() => navigate(`/page/${slug}/edit`, {
-          state: {
-            scrollAnchor: readReadingAnchor(),
-            handoff: handOffPage(viewSnapshot()),
-          },
-        })}
+        onClick={openEditorPage}
+        onPointerEnter={loadPageEdit}
+        onFocus={loadPageEdit}
+        disabled={openingEditor}
+        aria-busy={openingEditor}
         className="fab-btn fab-btn-primary"
         title={t('pageView.editTitle')}
       >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" />
-          <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
-        </svg>
+        {openingEditor ? (
+          <span className="w-4 h-4 rounded-full border-2 border-current/30 border-t-current animate-spin" aria-hidden="true" />
+        ) : (
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" />
+            <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
+          </svg>
+        )}
         {t('pageView.edit')}
       </button>
       )}

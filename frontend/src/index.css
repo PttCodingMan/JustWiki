@@ -2906,6 +2906,11 @@ mark {
   opacity: 0.5;
   cursor: not-allowed;
 }
+/* 正在開啟（例如編輯器還在下載）不是不能按，按鈕保持原色，只換成轉圈 */
+.fab-btn[aria-busy="true"]:disabled {
+  opacity: 1;
+  cursor: progress;
+}
 
 .fab-btn-primary {
   background: var(--color-primary);

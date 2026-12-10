@@ -19,9 +19,7 @@ const GraphView = lazy(() => import('./pages/GraphView'))
 // Admin.jsx is large (~50 KB) and only usable by admins; lazy-load so viewers
 // and editors never pull it down.
 const Admin = lazy(() => import('./pages/Admin'))
-// 編輯器（Milkdown / ProseMirror）很大，只有編輯與新增頁面才需要
-const loadPageEdit = () => import('./pages/PageEdit')
-const loadNewPage = () => import('./pages/NewPage')
+import { loadNewPage, loadPageEdit } from './lib/editorEntry'
 const PageEdit = lazy(loadPageEdit)
 const NewPage = lazy(loadNewPage)
 import Dashboard from './pages/Dashboard'

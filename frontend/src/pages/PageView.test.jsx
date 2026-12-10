@@ -1,6 +1,6 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, useParams, useLocation } from 'react-router-dom'
 
 // Capture the page object that the store hands back so each test can
@@ -82,10 +82,18 @@ vi.mock('../api/client', () => ({
   },
 }))
 
+// 下載編輯器的檔案是網路邊界；測試只確認何時開始下載
+vi.mock('../lib/editorEntry', async (importOriginal) => ({
+  ...(await importOriginal()),
+  loadPageEdit: vi.fn(() => new Promise(() => {})),
+}))
+
 import api from '../api/client'
 import PageView from './PageView'
 import useComments from '../store/useComments'
 import { handOffPage, handOffShownPage, receivePage } from '../lib/pageHandoff'
+import KeyboardShortcuts from '../hooks/useKeyboard'
+import * as editorEntry from '../lib/editorEntry'
 
 function renderAt(slug) {
   return render(
@@ -548,5 +556,73 @@ describe('PageView — switching to and from the editor', () => {
     handOffPage({ page: { ...currentPage } })
     renderFrom({ scrollAnchor: { offset: 0, blocks: [] }, handoff: stale })
     expect(screen.getByLabelText('Loading...')).toHaveAttribute('aria-busy', 'true')
+  })
+})
+
+// 第一次按編輯時編輯器的檔案還沒下載完：頁面留在原地，編輯按鈕顯示正在開啟
+describe('PageView — opening the editor before it has downloaded', () => {
+  beforeEach(() => {
+    currentPage = {
+      id: 1, slug: 'hello', title: 'Hello', content_md: 'world', view_count: 0,
+      updated_at: '2026-04-01T00:00:00Z', author_name: 'Alice', version: 4,
+      is_public: false, effective_permission: 'admin',
+    }
+    perms.editable = true
+    editorEntry.loadPageEdit.mockClear()
+    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
+  function renderWithDownloadingEditor() {
+    let finish
+    const Editor = React.lazy(() => new Promise((resolve) => {
+      finish = () => resolve({ default: () => <p>editor page</p> })
+    }))
+    render(
+      <MemoryRouter initialEntries={['/page/hello']}>
+        <KeyboardShortcuts />
+        <React.Suspense fallback={<p>Loading...</p>}>
+          <Routes>
+            <Route path="/page/:slug" element={<PageView />} />
+            <Route path="/page/:slug/edit" element={<Editor />} />
+          </Routes>
+        </React.Suspense>
+      </MemoryRouter>,
+    )
+    return { finishDownload: () => finish() }
+  }
+
+  const editButtons = () => screen.getAllByRole('button', { name: /Edit/ })
+
+  it('marks the Edit button as opening while the editor downloads, and keeps the page', async () => {
+    const { finishDownload } = renderWithDownloadingEditor()
+    await screen.findByTestId('md-viewer')
+    await act(async () => fireEvent.click(editButtons()[0]))
+    expect(screen.getByTestId('md-viewer')).toBeInTheDocument()
+    for (const button of editButtons()) {
+      expect(button).toHaveAttribute('aria-busy', 'true')
+      expect(button).toBeDisabled()
+    }
+    await act(async () => finishDownload())
+    expect(await screen.findByText('editor page')).toBeInTheDocument()
+  })
+
+  it('shows the same while Ctrl+E is opening the editor', async () => {
+    renderWithDownloadingEditor()
+    await screen.findByTestId('md-viewer')
+    await act(async () => fireEvent.keyDown(window, { key: 'e', ctrlKey: true }))
+    expect(screen.getByTestId('md-viewer')).toBeInTheDocument()
+    expect(editButtons()[0]).toHaveAttribute('aria-busy', 'true')
+  })
+
+  it('starts downloading the editor as soon as the pointer or focus reaches Edit', async () => {
+    renderWithDownloadingEditor()
+    await screen.findByTestId('md-viewer')
+    fireEvent.pointerEnter(editButtons()[0])
+    expect(editorEntry.loadPageEdit).toHaveBeenCalledTimes(1)
+    fireEvent.focus(editButtons()[1])
+    expect(editorEntry.loadPageEdit).toHaveBeenCalledTimes(2)
   })
 })
