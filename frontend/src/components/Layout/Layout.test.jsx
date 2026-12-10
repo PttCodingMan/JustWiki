@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
-import { MemoryRouter, useLocation } from 'react-router-dom'
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
 import Layout from './Layout'
 import api from '../../api/client'
 import useAuth from '../../store/useAuth'
@@ -81,6 +81,46 @@ describe('Layout', () => {
     unmount()
     act(() => { vi.advanceTimersByTime(120000) })
     expect(fetchNotifications).toHaveBeenCalledTimes(2)
+  })
+
+  // 換頁時頁面那一層會重新掛上、重播淡入；同一頁在檢視和編輯之間切換時要沿用同一層，畫面才不會暗一下
+  describe('page fade-in', () => {
+    function Go({ to }) {
+      const navigate = useNavigate()
+      return <button type="button" onClick={() => navigate(to)}>go {to}</button>
+    }
+
+    function renderAt(path, targets) {
+      return render(
+        <MemoryRouter initialEntries={[path]}>
+          <Layout>
+            <p>child content</p>
+          </Layout>
+          {targets.map((to) => <Go key={to} to={to} />)}
+        </MemoryRouter>,
+      )
+    }
+
+    const fadingLayer = () => screen.getByText('child content').closest('.animate-fade')
+
+    it('does not replay when a page switches between viewing and editing', () => {
+      renderAt('/page/abc', ['/page/abc/edit', '/page/abc'])
+      const layer = fadingLayer()
+      fireEvent.click(screen.getByText('go /page/abc/edit'))
+      expect(fadingLayer()).toBe(layer)
+      fireEvent.click(screen.getByText('go /page/abc'))
+      expect(fadingLayer()).toBe(layer)
+    })
+
+    it('plays again when going to another page', () => {
+      renderAt('/page/abc', ['/page/xyz', '/page/abc/versions'])
+      const layer = fadingLayer()
+      fireEvent.click(screen.getByText('go /page/xyz'))
+      const next = fadingLayer()
+      expect(next).not.toBe(layer)
+      fireEvent.click(screen.getByText('go /page/abc/versions'))
+      expect(fadingLayer()).not.toBe(next)
+    })
   })
 
   it('gives guests a sign-in button and skips personal endpoints', () => {
