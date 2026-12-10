@@ -1,7 +1,7 @@
 # Recipes use `source`, which dash (/bin/sh on Debian/Ubuntu) lacks.
 SHELL := /bin/bash
 
-.PHONY: dev dev-backend dev-frontend build backup clean test test-backend test-frontend test-e2e coverage coverage-backend coverage-frontend lint
+.PHONY: dev dev-backend dev-frontend build backup clean test test-backend test-frontend test-e2e bench-smooth bench-compare coverage coverage-backend coverage-frontend lint
 
 dev:
 	@echo "Starting backend and frontend..."
@@ -49,6 +49,15 @@ test-frontend:
 # 瀏覽器測試跑在建置好的前端上（後端直接提供 dist/），要先 build
 test-e2e:
 	cd frontend && npm run build && npm run test:e2e
+
+# 流暢度基準（frontend/e2e/bench）：開視窗跑系統的 Chrome，結果在 frontend/test-results/bench/
+# 沒有螢幕的機器加 BENCH_HEADLESS=1；BENCH_RUNS、BENCH_THROTTLES 可以調次數和降速倍數
+bench-smooth:
+	cd frontend && npm run build && npm run bench:smooth
+
+# 比對兩次基準：make bench-compare BASE=docs/bench/baselines/<名稱> NEW=frontend/test-results/bench/smoothness.json
+bench-compare:
+	python3 docs/bench/compare.py "$(BASE)" "$(NEW)"
 
 coverage: coverage-backend coverage-frontend
 

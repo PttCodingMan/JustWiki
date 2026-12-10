@@ -18,6 +18,8 @@ make test           # Run all backend and frontend tests
 make test-backend   # Run backend tests with pytest
 make test-frontend  # Run frontend tests with vitest
 make test-e2e       # Build the frontend and run the browser tests (Playwright)
+make bench-smooth   # Smoothness benchmark (frontend/e2e/bench, headed system Chrome; see docs/bench/README.md)
+make bench-compare BASE=… NEW=…  # Compare two benchmark results (docs/bench/compare.py)
 make coverage       # Backend (pytest-cov) + frontend (vitest v8) coverage reports
 make lint           # Run frontend linting
 make backup         # Copy SQLite DB to backup/ with timestamp
