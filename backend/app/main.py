@@ -556,6 +556,10 @@ class SecurityHeadersMiddleware:
                 # subdomains included, which SameSite=Lax cookies don't stop) can't pull
                 # a response into their page as an <img>/<script>.
                 h.setdefault("Cross-Origin-Resource-Policy", "same-origin")
+                # API 回應依登入身分而不同。CDN 照副檔名快取 /api/media/*（Cloudflare 預設如此），
+                # 會把登入者看過的私人圖片轉給沒登入的人，或把先快取到的 404 給登入者
+                if scope["path"].startswith("/api/"):
+                    h.setdefault("Cache-Control", "private")
                 if h.get("content-type", "").startswith("text/html"):
                     h.setdefault("X-Frame-Options", "DENY")
                     if not Request(scope).url.path.startswith(_CSP_EXEMPT_PREFIXES):

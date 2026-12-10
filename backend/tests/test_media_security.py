@@ -78,3 +78,34 @@ async def test_upload_accepts_clean_svg_but_serves_as_attachment(auth_client):
     # would execute any script embedded via a future bypass.
     assert got.headers.get("x-content-type-options", "").lower() == "nosniff"
     assert "attachment" in got.headers.get("content-disposition", "").lower()
+
+
+# 圖片能不能看要看是誰在要，CDN 若照副檔名快取 /api/media/*，登入者看過的私人圖片
+# 會被轉給沒登入的人，刪掉的圖片也還拿得到；先被快取的 404 則讓登入者看不到圖
+def _private(res):
+    return "private" in res.headers.get("cache-control", "").lower()
+
+
+@pytest.mark.asyncio
+async def test_media_is_never_left_to_shared_caches(auth_client, client):
+    files = {"file": ("cache.png", _PNG_BYTES, "image/png")}
+    filename = (await auth_client.post("/api/media/upload", files=files)).json()["filename"]
+
+    served = await auth_client.get(f"/api/media/{filename}")
+    assert served.status_code == 200
+    assert _private(served), served.headers
+
+    refused = await client.get(f"/api/media/{filename}")
+    assert refused.status_code in (401, 403, 404)
+    assert _private(refused), refused.headers
+
+    missing = await auth_client.get("/api/media/no-such-file.png")
+    assert missing.status_code == 404
+    assert _private(missing), missing.headers
+
+
+@pytest.mark.asyncio
+async def test_api_responses_are_private_unless_a_route_says_otherwise(auth_client):
+    res = await auth_client.get("/api/auth/me")
+    assert res.status_code == 200
+    assert _private(res), res.headers
