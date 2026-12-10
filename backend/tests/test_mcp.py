@@ -135,6 +135,8 @@ async def test_tools_list_offers_read_tools(auth_client):
         "find_orphan_pages", "find_broken_links", "set_page_tags", "move_page",
         "list_page_versions", "read_page_version",
         "delete_page", "revert_page", "diff_page_versions", "list_tags",
+        "list_comments", "add_comment", "resolve_comment",
+        "list_due_reviews", "verify_page",
     } <= names
 
 
@@ -1046,3 +1048,226 @@ async def test_subtree_token_cannot_delete_or_revert_outside_its_subtree(auth_cl
     assert "write permission" in _error_text(deleted)
     got = await auth_client.get(f"/api/pages/{outside['slug']}")
     assert got.json()["content_md"] == "v2"
+
+
+@pytest.mark.asyncio
+async def test_list_comments_returns_threads_with_their_replies(auth_client):
+    page = await _create_page(auth_client, "Discussed")
+    root = (await auth_client.post(
+        f"/api/pages/{page['slug']}/comments",
+        json={"content": "Is step 3 still right?", "anchor": {"quote": "step 3"}},
+    )).json()
+    await auth_client.post(
+        f"/api/pages/{page['slug']}/comments", json={"content": "Yes", "parent_id": root["id"]}
+    )
+    await auth_client.post(f"/api/pages/{page['slug']}/comments/{root['id']}/resolve")
+    token = await _api_token(auth_client)
+    async with _mcp_client(token) as mc:
+        result = await _call_tool(mc, "list_comments", {"slug": page["slug"]})
+
+    assert not result.get("isError"), result
+    listing = result["structuredContent"]
+    assert listing["total"] == 2
+    first, reply = listing["comments"]
+    assert (first["id"], first["content"], first["quote"], first["parent_id"]) == (
+        root["id"], "Is step 3 still right?", "step 3", None
+    )
+    assert first["resolved"] is True
+    assert first["author"] == "testuser"
+    assert (reply["content"], reply["parent_id"], reply["resolved"]) == ("Yes", root["id"], False)
+
+
+@pytest.mark.asyncio
+async def test_add_comment_posts_a_comment_and_a_reply(auth_client):
+    page = await _create_page(auth_client, "Needs review")
+    token = await _api_token(auth_client)
+    async with _mcp_client(token) as mc:
+        root = await _call_tool(mc, "add_comment", {"slug": page["slug"], "content": "  Outdated?  "})
+        reply = await _call_tool(
+            mc, "add_comment",
+            {"slug": page["slug"], "content": "Fixed", "parent_id": root["structuredContent"]["id"]},
+        )
+
+    assert not root.get("isError"), root
+    assert not reply.get("isError"), reply
+    comments = (await auth_client.get(f"/api/pages/{page['slug']}/comments")).json()["comments"]
+    assert [(c["content"], c["parent_id"]) for c in comments] == [
+        ("Outdated?", None), ("Fixed", root["structuredContent"]["id"]),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_add_comment_rejects_empty_content_and_replies_to_replies(auth_client):
+    page = await _create_page(auth_client, "Quiet")
+    root = (await auth_client.post(
+        f"/api/pages/{page['slug']}/comments", json={"content": "Root"})).json()
+    reply = (await auth_client.post(
+        f"/api/pages/{page['slug']}/comments", json={"content": "Reply", "parent_id": root["id"]})).json()
+    token = await _api_token(auth_client)
+    async with _mcp_client(token) as mc:
+        empty = await _call_tool(mc, "add_comment", {"slug": page["slug"], "content": "   "})
+        nested = await _call_tool(
+            mc, "add_comment", {"slug": page["slug"], "content": "x", "parent_id": reply["id"]}
+        )
+
+    assert "cannot be empty" in _error_text(empty)
+    assert "use its first comment" in _error_text(nested)
+
+
+@pytest.mark.asyncio
+async def test_resolve_comment_resolves_and_reopens_a_thread(auth_client):
+    page = await _create_page(auth_client, "Open question")
+    root = (await auth_client.post(
+        f"/api/pages/{page['slug']}/comments", json={"content": "Root"})).json()
+    token = await _api_token(auth_client)
+    async with _mcp_client(token) as mc:
+        resolved = await _call_tool(
+            mc, "resolve_comment", {"slug": page["slug"], "comment_id": root["id"]}
+        )
+        listed = (await auth_client.get(f"/api/pages/{page['slug']}/comments")).json()["comments"]
+        reopened = await _call_tool(
+            mc, "resolve_comment",
+            {"slug": page["slug"], "comment_id": root["id"], "resolved": False},
+        )
+
+    assert resolved["structuredContent"]["resolved"] is True
+    assert listed[0]["resolved_at"] is not None
+    assert reopened["structuredContent"]["resolved"] is False
+    after = (await auth_client.get(f"/api/pages/{page['slug']}/comments")).json()["comments"]
+    assert after[0]["resolved_at"] is None
+
+
+@pytest.mark.asyncio
+async def test_comment_tools_follow_page_permissions_and_token_scope(auth_client, db):
+    async with await _other_user_client(db, "mcp_comment_owner") as owner:
+        page = await _create_page(owner, "Read only discussion")
+        root = (await owner.post(
+            f"/api/pages/{page['slug']}/comments", json={"content": "Root"})).json()
+    await _read_only_grant(db, page, "mcp_comment_owner")
+    hidden = await _hidden_page(db, "mcp_comment_owner", "Secret discussion")
+    mine = await _create_page(auth_client, "Mine to discuss")
+
+    write_token = await _api_token(auth_client)
+    read_token = await _api_token(auth_client, scope="read")
+    async with _mcp_client(write_token) as mc:
+        listed = await _call_tool(mc, "list_comments", {"slug": page["slug"]})
+        added = await _call_tool(mc, "add_comment", {"slug": page["slug"], "content": "hi"})
+        resolved = await _call_tool(
+            mc, "resolve_comment", {"slug": page["slug"], "comment_id": root["id"]}
+        )
+        unreadable = await _call_tool(mc, "list_comments", {"slug": hidden["slug"]})
+    async with _mcp_client(read_token) as mc:
+        read_only = await _call_tool(mc, "add_comment", {"slug": mine["slug"], "content": "hi"})
+
+    assert not listed.get("isError"), listed
+    assert "write permission" in _error_text(added)
+    assert "write permission" in _error_text(resolved)
+    assert "Page not found" in _error_text(unreadable)
+    assert "read-only" in _error_text(read_only)
+
+
+async def _enable_review(client: AsyncClient, db, page: dict, overdue_days: int | None = None):
+    r = await client.put(f"/api/pages/{page['slug']}/review", json={"interval_days": 5})
+    assert r.status_code == 200, r.text
+    if overdue_days is not None:
+        await db.execute(
+            "UPDATE page_reviews SET reviewed_at = datetime('now', ?) WHERE page_id = ?",
+            (f"-{5 + overdue_days} days", page["id"]),
+        )
+        await db.commit()
+
+
+@pytest.mark.asyncio
+async def test_list_due_reviews_lists_only_pages_that_are_due(auth_client, db):
+    due = await _create_page(auth_client, "Stale runbook")
+    fresh = await _create_page(auth_client, "Fresh runbook")
+    await _enable_review(auth_client, db, due, overdue_days=2)
+    await _enable_review(auth_client, db, fresh)
+    hidden = await _hidden_page(db, "mcp_review_owner", "Secret runbook")
+    async with await _other_user_client(db, "mcp_review_owner") as owner:
+        await _enable_review(owner, db, hidden, overdue_days=2)
+
+    token = await _api_token(auth_client)
+    async with _mcp_client(token) as mc:
+        result = await _call_tool(mc, "list_due_reviews", {})
+
+    assert not result.get("isError"), result
+    items = {i["slug"]: i for i in result["structuredContent"]["pages"]}
+    assert due["slug"] in items
+    assert items[due["slug"]]["status"] == "overdue"
+    assert items[due["slug"]]["days_left"] <= -2
+    assert fresh["slug"] not in items
+    assert hidden["slug"] not in items
+
+
+@pytest.mark.asyncio
+async def test_list_due_reviews_mine_keeps_pages_the_caller_owns(auth_client, db):
+    me = await _user_id(db, "testuser")
+    owned = await _create_page(auth_client, "Owned review")
+    other = await _create_page(auth_client, "Someone else's review")
+    for page, owner_id in ((owned, me), (other, None)):
+        r = await auth_client.put(
+            f"/api/pages/{page['slug']}/review", json={"owner_id": owner_id, "interval_days": 5}
+        )
+        assert r.status_code == 200, r.text
+        await db.execute(
+            "UPDATE page_reviews SET reviewed_at = datetime('now', '-9 days') WHERE page_id = ?",
+            (page["id"],),
+        )
+    await db.commit()
+
+    token = await _api_token(auth_client)
+    async with _mcp_client(token) as mc:
+        result = await _call_tool(mc, "list_due_reviews", {"mine": True})
+
+    slugs = [i["slug"] for i in result["structuredContent"]["pages"]]
+    assert owned["slug"] in slugs
+    assert other["slug"] not in slugs
+
+
+@pytest.mark.asyncio
+async def test_verify_page_starts_a_new_review_cycle(auth_client, db):
+    page = await _create_page(auth_client, "Checked runbook")
+    await _enable_review(auth_client, db, page, overdue_days=3)
+    token = await _api_token(auth_client)
+    async with _mcp_client(token) as mc:
+        result = await _call_tool(mc, "verify_page", {"slug": page["slug"]})
+        due = await _call_tool(mc, "list_due_reviews", {})
+
+    assert not result.get("isError"), result
+    assert result["structuredContent"]["status"] == "ok"
+    assert result["structuredContent"]["days_left"] == 5
+    assert page["slug"] not in [i["slug"] for i in due["structuredContent"]["pages"]]
+
+
+@pytest.mark.asyncio
+async def test_verify_page_needs_review_enabled_and_write_access(auth_client, db):
+    plain = await _create_page(auth_client, "No review")
+    async with await _other_user_client(db, "mcp_verify_owner") as owner:
+        locked = await _create_page(owner, "Their review")
+        await _enable_review(owner, db, locked, overdue_days=1)
+    await _read_only_grant(db, locked, "mcp_verify_owner")
+    token = await _api_token(auth_client)
+    async with _mcp_client(token) as mc:
+        not_enabled = await _call_tool(mc, "verify_page", {"slug": plain["slug"]})
+        no_write = await _call_tool(mc, "verify_page", {"slug": locked["slug"]})
+
+    assert "Review is not enabled" in _error_text(not_enabled)
+    assert "write permission" in _error_text(no_write)
+
+
+@pytest.mark.asyncio
+async def test_subtree_token_cannot_comment_or_verify_outside_its_subtree(auth_client, db):
+    root = await _create_page(auth_client, "Agent space")
+    inside = await _create_page(auth_client, "Agent notes", parent_id=root["id"])
+    outside = await _create_page(auth_client, "Team handbook")
+    await _enable_review(auth_client, db, outside, overdue_days=1)
+    token = await _root_token(auth_client, root["slug"])
+    async with _mcp_client(token) as mc:
+        commented_inside = await _call_tool(mc, "add_comment", {"slug": inside["slug"], "content": "ok"})
+        commented = await _call_tool(mc, "add_comment", {"slug": outside["slug"], "content": "hi"})
+        verified = await _call_tool(mc, "verify_page", {"slug": outside["slug"]})
+
+    assert not commented_inside.get("isError"), commented_inside
+    assert "write permission" in _error_text(commented)
+    assert "write permission" in _error_text(verified)

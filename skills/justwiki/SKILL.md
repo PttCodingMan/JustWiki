@@ -1,13 +1,13 @@
 ---
 name: justwiki
-description: Read, search, create, edit, tag, move and delete pages in a JustWiki team wiki through its MCP server (/mcp), read, compare and revert version history, and check for orphan pages and broken links; falls back to its REST API for media. Use whenever a task involves looking something up in, or writing to, JustWiki.
+description: Read, search, create, edit, tag, move and delete pages in a JustWiki team wiki through its MCP server (/mcp), read, compare and revert version history, comment on pages, verify pages due for review, and check for orphan pages and broken links; falls back to its REST API for media. Use whenever a task involves looking something up in, or writing to, JustWiki.
 ---
 
 # JustWiki
 
 JustWiki is a team wiki of Markdown pages arranged in a tree. Its MCP server
 (`<wiki>/mcp`, Streamable HTTP) covers page content, tags, the page tree,
-deleting, version history and link checks; media exists only in the REST API,
+deleting, version history, comments, periodic reviews and link checks; media exists only in the REST API,
 which accepts the same API token.
 
 ## Setup
@@ -51,6 +51,11 @@ Use the URL exactly as `/mcp`; `/mcp/` answers with a redirect.
 | `revert_page(slug, version, base_version)` | Restore an earlier version as a new version; `base_version` is the current version |
 | `find_orphan_pages(under?)` | Pages no readable page links to |
 | `find_broken_links(under?)` | `[[slug]]`, `![[slug]]` and `/page/<slug>` links whose target is missing or trashed |
+| `list_comments(slug, page=1, per_page=50)` | The page's comments, oldest first, with `parent_id`, `quote` and `resolved` |
+| `add_comment(slug, content, parent_id?)` | Comment, or reply to a thread by its first comment's `id` |
+| `resolve_comment(slug, comment_id, resolved=true)` | Resolve a thread, or reopen it with `resolved: false` |
+| `list_due_reviews(mine=false)` | Pages whose periodic review is `overdue` or `due_soon`, most urgent first |
+| `verify_page(slug)` | Confirm a page under review is still accurate; starts its next cycle |
 
 ## Finding pages
 
@@ -119,6 +124,17 @@ a link to such a page is reported as broken. Links inside code spans and
 fences are ignored. Fix a broken link by editing the source page; do not
 create placeholder pages just to satisfy it.
 
+## Comments and reviews
+
+- Comments are for talking to people about a page; put facts in the page
+  itself. A thread is its first comment plus the replies whose `parent_id`
+  points to it; replies do not nest. `quote` is the page text an inline
+  comment was made on. Resolve a thread once its point is handled in the page.
+- `@username` in a comment notifies that user, as in the web UI.
+- A page with periodic review falls due `interval_days` after its last
+  verification. For each page from `list_due_reviews`, read it, fix what is
+  out of date, then `verify_page`. Do not verify a page you did not check.
+
 ## Writing Markdown
 
 - Link pages as `[[slug|display text]]`. A link by title (`[[部署流程]]`)
@@ -143,6 +159,10 @@ create placeholder pages just to satisfy it.
 | `Version not found` | No such earlier version; the current one is not in the list (only `diff_page_versions` accepts it) |
 | `Only the page creator or an admin can delete this page` | `delete_page` on someone else's page; ask them or an admin |
 | `This page has subpages you cannot delete` | A subpage was created by someone else or is not writable for you; nothing was deleted |
+| `Comment content cannot be empty` | Blank `content` in `add_comment` |
+| `Replies belong to a thread; use its first comment` | `parent_id` or `comment_id` is a reply; use the thread's first comment |
+| `Comment not found…` | No such comment on this page |
+| `Review is not enabled for this page` | `verify_page` on a page without periodic review; turning it on is done in the web UI |
 | `Tag name required` | A blank tag in `set_page_tags`; nothing was changed |
 | `Cannot set parent: would create a cycle…` | `move_page` target is the page itself or one of its subpages |
 | `You do not have permission to move pages under this parent` | Target parent is read-only for you, or outside the token's page subtree |

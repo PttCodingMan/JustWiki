@@ -10,22 +10,9 @@ from pydantic import BaseModel, Field
 
 from app.auth import require_real_user
 from app.database import get_db, write_transaction
-from app.routers.activity import log_activity
-from app.services.acl import (
-    PageAccess,
-    build_id_clause,
-    list_readable_page_ids,
-    page_dep,
-    resolve_page_permission,
-)
-from app.services.page_review import (
-    MAX_INTERVAL_DAYS,
-    MIN_INTERVAL_DAYS,
-    REVIEW_COLUMNS,
-    REVIEW_JOINS,
-    get_page_review,
-    serialize_review,
-)
+from app.services import page_review
+from app.services.acl import PageAccess, page_dep, resolve_page_permission
+from app.services.page_review import MAX_INTERVAL_DAYS, MIN_INTERVAL_DAYS, get_page_review
 
 router = APIRouter(tags=["reviews"])
 
@@ -81,22 +68,7 @@ async def clear_review(ctx: PageAccess = Depends(page_dep("write"))):
 
 @router.post("/api/pages/{slug}/review/verify")
 async def verify_page(ctx: PageAccess = Depends(page_dep("write"))):
-    db = await get_db()
-    page = ctx.page
-    async with write_transaction(db):
-        cursor = await db.execute(
-            """UPDATE page_reviews
-               SET reviewed_at = CURRENT_TIMESTAMP, reviewed_by = ?, notified_at = NULL
-               WHERE page_id = ?""",
-            (ctx.user["id"], page["id"]),
-        )
-        if cursor.rowcount == 0:
-            raise HTTPException(status_code=400, detail="Review is not enabled for this page")
-        await log_activity(
-            db, ctx.user["id"], "verified", "page", page["id"],
-            {"title": page["title"], "slug": page["slug"]},
-        )
-    return await get_page_review(db, page["id"])
+    return await page_review.verify_page(await get_db(), ctx)
 
 
 @router.get("/api/reviews")
@@ -105,21 +77,4 @@ async def list_reviews(
     user=Depends(require_real_user),
 ):
     """Pages with review enabled that the caller can read, most urgent first."""
-    db = await get_db()
-    readable = await list_readable_page_ids(db, user)
-    clause, params = build_id_clause(readable, "r.page_id")
-    sql = f"""SELECT p.slug, p.title, {REVIEW_COLUMNS}
-              FROM page_reviews r
-              JOIN pages p ON p.id = r.page_id
-              {REVIEW_JOINS}
-              WHERE p.deleted_at IS NULL AND {clause}"""
-    if scope == "mine":
-        sql += " AND r.owner_id = ?"
-        params.append(user["id"])
-    sql += " ORDER BY datetime(r.reviewed_at, '+' || r.interval_days || ' days') ASC"
-    rows = await db.execute_fetchall(sql, params)
-    return {
-        "items": [
-            {"slug": r["slug"], "title": r["title"], **serialize_review(r)} for r in rows
-        ]
-    }
+    return {"items": await page_review.list_reviews(await get_db(), user, scope == "mine")}

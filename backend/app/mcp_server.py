@@ -24,7 +24,7 @@ from app.auth import API_TOKEN_PREFIX, resolve_request_credentials
 from app.database import get_db, request_db_context
 from app.schemas import PageCreate, PageMoveRequest, PageTitle, PageUpdate
 from app.services.acl import load_page_access
-from app.services import page_lint, page_queries, page_tags, page_writes
+from app.services import page_comments, page_lint, page_queries, page_review, page_tags, page_writes
 from app.services.search import search_readable_pages, snippet_text
 
 MCP_PATH = "/mcp"
@@ -43,7 +43,9 @@ mcp = MCPServer(
         "if someone else saved in between, read it again and reapply the change. "
         "find_orphan_pages and find_broken_links check link health; list_tags and "
         "set_page_tags cover tags, move_page and delete_page the page tree, and the "
-        "version tools history, including revert_page to restore an earlier version."
+        "version tools history, including revert_page to restore an earlier version. "
+        "list_comments, add_comment and resolve_comment cover a page's discussion; "
+        "list_due_reviews and verify_page cover pages due for a periodic review."
     ),
 )
 
@@ -128,6 +130,37 @@ class TagCount(BaseModel):
 
 class TagList(BaseModel):
     tags: list[TagCount]
+
+
+class Comment(BaseModel):
+    id: int
+    parent_id: int | None
+    author: str | None
+    content: str
+    quote: str | None
+    created_at: str | None
+    resolved: bool
+    resolved_by: str | None
+
+
+class CommentList(BaseModel):
+    comments: list[Comment]
+    total: int
+
+
+class ReviewState(BaseModel):
+    status: str
+    days_left: int
+    due_at: str
+    reviewed_at: str
+
+
+class DueReview(PageRef, ReviewState):
+    owner: str | None
+
+
+class DueReviews(BaseModel):
+    pages: list[DueReview]
 
 
 _READ_ONLY = ToolAnnotations(read_only_hint=True)
@@ -459,6 +492,104 @@ async def list_tags(ctx: Context) -> TagList:
     async with _tool_scope(ctx) as (db, user):
         rows = await page_tags.list_tags(db, user)
     return TagList(tags=[TagCount(name=r["name"], page_count=r["page_count"]) for r in rows])
+
+
+def _comment(row: dict) -> Comment:
+    return Comment(
+        id=row["id"],
+        parent_id=row["parent_id"],
+        author=row["display_name"] or row["username"],
+        content=row["content"],
+        quote=row["anchor"]["quote"] if row["anchor"] else None,
+        created_at=row["created_at"],
+        resolved=row["resolved_at"] is not None,
+        resolved_by=row["resolved_by_name"],
+    )
+
+
+@mcp.tool(annotations=_READ_ONLY)
+async def list_comments(
+    slug: str,
+    ctx: Context,
+    page: Annotated[int, Field(ge=1)] = 1,
+    per_page: Annotated[int, Field(ge=1, le=200)] = 50,
+) -> CommentList:
+    """A page's comments, oldest first. A comment with a `parent_id` is a
+    reply in that thread; `quote` is the page text an inline comment is
+    about. `resolved` is set on a thread's first comment."""
+    async with _tool_scope(ctx) as (db, user):
+        access = await load_page_access(db, user, slug, "read")
+        listing = await page_comments.list_comments(db, access.page["id"], page, per_page)
+    return CommentList(
+        comments=[_comment(c) for c in listing["comments"]], total=listing["total"]
+    )
+
+
+@mcp.tool(annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False))
+async def add_comment(
+    slug: str, content: str, ctx: Context, parent_id: int | None = None
+) -> Comment:
+    """Comment on a page, or reply to a thread with `parent_id` set to the
+    thread's first comment. @username mentions notify that user."""
+    async with _tool_scope(ctx) as (db, user):
+        _require_write_scope(user)
+        access = await load_page_access(db, user, slug, "write")
+        row = await page_comments.create_comment(db, access, content, parent_id)
+    return _comment(row)
+
+
+@mcp.tool(annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False))
+async def resolve_comment(
+    slug: str, comment_id: int, ctx: Context, resolved: bool = True
+) -> Comment:
+    """Mark the thread that starts with `comment_id` resolved, or reopen it
+    with `resolved` false."""
+    async with _tool_scope(ctx) as (db, user):
+        _require_write_scope(user)
+        access = await load_page_access(db, user, slug, "write")
+        row = await page_comments.set_thread_resolved(db, access, comment_id, resolved)
+    return _comment(row)
+
+
+_DUE_STATUSES = ("overdue", "due_soon")
+
+
+@mcp.tool(annotations=_READ_ONLY)
+async def list_due_reviews(ctx: Context, mine: bool = False) -> DueReviews:
+    """Pages whose periodic review is overdue or due soon, most urgent first;
+    `mine` keeps only those you own. Check each page is still accurate, fix
+    it if not, then call verify_page."""
+    async with _tool_scope(ctx) as (db, user):
+        rows = await page_review.list_reviews(db, user, mine)
+    return DueReviews(pages=[
+        DueReview(
+            slug=r["slug"],
+            title=r["title"],
+            owner=r["owner_name"],
+            status=r["status"],
+            days_left=r["days_left"],
+            due_at=r["due_at"],
+            reviewed_at=r["reviewed_at"],
+        )
+        for r in rows
+        if r["status"] in _DUE_STATUSES
+    ])
+
+
+@mcp.tool(annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False))
+async def verify_page(slug: str, ctx: Context) -> ReviewState:
+    """Confirm a page with periodic review is still accurate, which starts
+    its next review cycle."""
+    async with _tool_scope(ctx) as (db, user):
+        _require_write_scope(user)
+        access = await load_page_access(db, user, slug, "write")
+        review = await page_review.verify_page(db, access)
+    return ReviewState(
+        status=review["status"],
+        days_left=review["days_left"],
+        due_at=review["due_at"],
+        reviewed_at=review["reviewed_at"],
+    )
 
 
 async def _unauthorized(scope: Scope, receive: Receive, send: Send) -> None:

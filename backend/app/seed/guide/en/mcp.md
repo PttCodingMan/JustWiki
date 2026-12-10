@@ -63,6 +63,8 @@ export JW_TOKEN="jwk_xxxxxxxx"
 | `read_page_version` | The title and content of one earlier version |
 | `diff_page_versions` | What changed between two versions, the current one included |
 | `list_tags` | Every tag in use and how many pages carry it |
+| `list_comments` | A page's comments and replies, with whether each thread is resolved |
+| `list_due_reviews` | Pages whose periodic review is overdue or due soon |
 | `create_page` | Create a page, optionally under a parent |
 | `update_page` | Replace a page's title or its whole content |
 | `edit_page` | Replace one unique piece of text in a page |
@@ -70,8 +72,11 @@ export JW_TOKEN="jwk_xxxxxxxx"
 | `move_page` | Move a page and its subpages under another parent, or to the top level |
 | `revert_page` | Restore an earlier version, saved as a new version |
 | `delete_page` | Move a page and its subpages to the trash; only its creator or an admin can |
+| `add_comment` | Comment on a page, or reply to a thread |
+| `resolve_comment` | Resolve a comment thread, or reopen it |
+| `verify_page` | Mark a page under periodic review as checked |
 
-The last seven need a read & write token.
+The last ten need a read & write token.
 
 ## Permissions and versions
 

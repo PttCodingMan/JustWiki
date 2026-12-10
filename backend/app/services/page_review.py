@@ -13,8 +13,11 @@ import logging
 import math
 from datetime import datetime, timedelta, timezone
 
+from fastapi import HTTPException
+
 from app.database import get_db, request_db_context, write_transaction
-from app.services.acl import resolve_page_permission
+from app.routers.activity import log_activity
+from app.services.acl import PageAccess, build_id_clause, list_readable_page_ids, resolve_page_permission
 from app.services.notifications import notify_review_due
 
 logger = logging.getLogger("justwiki.review")
@@ -103,6 +106,44 @@ async def get_page_review(db, page_id: int) -> dict | None:
         (page_id,),
     )
     return serialize_review(rows[0]) if rows else None
+
+
+async def verify_page(db, ctx: PageAccess) -> dict:
+    """Stamp the page in ``ctx`` (from a write check) as verified now, which
+    starts a new review cycle."""
+    page = ctx.page
+    async with write_transaction(db):
+        cursor = await db.execute(
+            """UPDATE page_reviews
+               SET reviewed_at = CURRENT_TIMESTAMP, reviewed_by = ?, notified_at = NULL
+               WHERE page_id = ?""",
+            (ctx.user["id"], page["id"]),
+        )
+        if cursor.rowcount == 0:
+            raise HTTPException(status_code=400, detail="Review is not enabled for this page")
+        await log_activity(
+            db, ctx.user["id"], "verified", "page", page["id"],
+            {"title": page["title"], "slug": page["slug"]},
+        )
+    return await get_page_review(db, page["id"])
+
+
+async def list_reviews(db, user: dict, mine: bool) -> list[dict]:
+    """Pages with review enabled that ``user`` can read, most urgent first;
+    ``mine`` keeps only those ``user`` owns."""
+    readable = await list_readable_page_ids(db, user)
+    clause, params = build_id_clause(readable, "r.page_id")
+    sql = f"""SELECT p.slug, p.title, {REVIEW_COLUMNS}
+              FROM page_reviews r
+              JOIN pages p ON p.id = r.page_id
+              {REVIEW_JOINS}
+              WHERE p.deleted_at IS NULL AND {clause}"""
+    if mine:
+        sql += " AND r.owner_id = ?"
+        params.append(user["id"])
+    sql += " ORDER BY datetime(r.reviewed_at, '+' || r.interval_days || ' days') ASC"
+    rows = await db.execute_fetchall(sql, params)
+    return [{"slug": r["slug"], "title": r["title"], **serialize_review(r)} for r in rows]
 
 
 async def _usable_recipient(db, user_id: int | None, page_id: int) -> int | None:

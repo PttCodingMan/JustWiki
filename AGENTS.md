@@ -13,8 +13,10 @@ JWTs), and the write tools need a token with `write` scope. The tools are
 `search_pages`, `read_page`, `list_child_pages`, `get_backlinks`,
 `find_orphan_pages`, `find_broken_links`, `list_page_versions`,
 `read_page_version`, `diff_page_versions`, `list_tags`, `create_page`,
-`update_page`, `edit_page`, `set_page_tags`, `move_page`, `revert_page` and
-`delete_page`; reading through MCP does not bump view counts.
+`update_page`, `edit_page`, `set_page_tags`, `move_page`, `revert_page`,
+`delete_page`, `list_comments`, `add_comment`, `resolve_comment`,
+`list_due_reviews` and `verify_page`; reading through MCP does not bump view
+counts.
 
 ```bash
 claude mcp add --transport http justwiki http://localhost:8000/mcp \
