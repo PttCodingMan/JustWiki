@@ -282,8 +282,21 @@ describe('tablePasteExpand plugin', () => {
 })
 
 describe('calloutDecorations plugin', () => {
+  it('opens a page that starts with a callout looking like the page until someone types', async () => {
+    const env = await makeEditor(':::info\nhello\n:::', [calloutDecorations])
+    const dom = env.view.dom
+    env.view.dispatch(env.view.state.tr.setSelection(TextSelection.create(env.view.state.doc, 1)))
+    expect(dom.querySelector('.callout-editor-title')?.textContent).toContain('Info')
+    expect([...dom.querySelectorAll('.callout-marker')].every((el) => el.classList.contains('callout-marker-hidden'))).toBe(true)
+
+    env.view.dom.dispatchEvent(new FocusEvent('focus'))
+    expect(dom.querySelector('.callout-editor-title')).toBeNull()
+    await env.destroy()
+  })
+
   it('shows callouts like the viewer, and the raw markers only where the cursor is', async () => {
     const env = await makeEditor('plain\n\n:::info\nhello\n:::', [calloutDecorations])
+    env.view.dom.dispatchEvent(new FocusEvent('focus'))
     const dom = env.view.dom
     expect(dom.querySelector('p.callout-block.callout-info.callout-block-first.callout-block-last')).not.toBeNull()
     // Cursor elsewhere: a label like the viewer's, markers tucked away

@@ -48,8 +48,14 @@ export function EditableTitle({ value, onChange, editorRef, label, placeholder }
       suppressContentEditableWarning
       spellCheck={false}
       data-placeholder={placeholder}
+      onInput={(e) => {
+        const el = e.currentTarget
+        // 刪光文字後瀏覽器常留下一個 <br>，:empty 就不成立、占位字出不來
+        if (!el.textContent && el.firstChild) el.replaceChildren()
+        onChange(el.textContent)
+      }}
       className={`${PAGE_TITLE_CLASS} page-title-field`}
-      onInput={(e) => onChange(e.currentTarget.textContent)}
+      // 標題只有一行：貼上的換行改成空格（plaintext-only 本身會保留換行）
       onPaste={(e) => {
         e.preventDefault()
         insertPlainText(e.clipboardData.getData('text/plain'))

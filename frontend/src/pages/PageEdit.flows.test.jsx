@@ -222,12 +222,12 @@ describe('PageEdit saving', () => {
     expect(await screen.findByText('viewing page')).toBeInTheDocument()
   })
 
-  it('shows "Saving..." and ignores repeated saves while in flight', async () => {
+  it('shows "Saving…" and ignores repeated saves while in flight', async () => {
     let resolve
     h.pagesStore.updatePage.mockReturnValue(new Promise((r) => { resolve = r }))
     await ready()
     fireEvent.click(saveBtn())
-    expect(screen.getByText('Saving...')).toBeInTheDocument()
+    expect(screen.getByText('Saving…')).toBeInTheDocument()
     fireEvent.keyDown(window, { key: 's', ctrlKey: true })
     expect(h.pagesStore.updatePage).toHaveBeenCalledTimes(1)
     await act(async () => resolve({ ...basePage, version: 4 }))
@@ -702,6 +702,22 @@ describe('PageEdit page header matches the page view', () => {
     for (const warning of screen.getAllByText(/publicly accessible/)) {
       expect(follows(paper, warning)).toBe(true)
     }
+  })
+
+  it('empties the title field completely when its text is deleted, so the placeholder shows', async () => {
+    await ready()
+    const title = titleBox()
+    title.innerHTML = '<br>'
+    fireEvent.input(title)
+    expect(title).toBeEmptyDOMElement()
+    expect(saveBtn()).toBeDisabled()
+  })
+
+  it('lets the reader close the floating public-page warning', async () => {
+    h.pagesStore.getPage.mockResolvedValue({ ...basePage, is_public: true })
+    await ready()
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+    expect(screen.getAllByText(/publicly accessible/)).toHaveLength(1)
   })
 
   it('puts the floating public-page warning away after a few seconds', async () => {

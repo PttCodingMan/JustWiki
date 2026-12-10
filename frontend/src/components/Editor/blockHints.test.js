@@ -31,6 +31,7 @@ function putCursorIn(view, index, offset = 1) {
 describe('block hints', () => {
   it('marks the heading the cursor is in, and only that one', async () => {
     const { view } = await editorWith('## First\n\nText\n\n### Second')
+    view.dom.dispatchEvent(new FocusEvent('focus'))
     putCursorIn(view, 0)
     expect(block(view, 0).dom.classList.contains('has-caret')).toBe(true)
     expect(block(view, 2).dom.classList.contains('has-caret')).toBe(false)
@@ -39,8 +40,15 @@ describe('block hints', () => {
     expect(block(view, 0).dom.classList.contains('has-caret')).toBe(false)
   })
 
+  it('leaves the heading the page opens on as the page shows it until someone types', async () => {
+    const { view } = await editorWith('## First\n\nText')
+    putCursorIn(view, 0)
+    expect(block(view, 0).dom.classList.contains('has-caret')).toBe(false)
+  })
+
   it('marks the code block the cursor is in', async () => {
     const { view } = await editorWith('Intro\n\n```\nx = 1\n```')
+    view.dom.dispatchEvent(new FocusEvent('focus'))
     putCursorIn(view, 1)
     expect(block(view, 1).dom.classList.contains('has-caret')).toBe(true)
   })

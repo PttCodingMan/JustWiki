@@ -354,7 +354,7 @@ export default function PageEdit() {
         type="button"
         onClick={handleSave}
         disabled={saving || !title.trim() || titleTooLong}
-        className="fab-btn fab-btn-primary"
+        className={`fab-btn fab-btn-primary${dirty ? ' has-unsaved' : ''}`}
       >
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M20 6L9 17l-5-5" />
@@ -389,7 +389,9 @@ export default function PageEdit() {
           actions={renderActions('inline')}
           review={{ writable: true, onVerify: handleVerifyReview }}
           meta={(
-            <span className="edit-status" aria-live="polite">
+            // 手機上作者、日期那一行放不下狀態文字，換行會讓正文往下跳；改由儲存按鈕上的紅點表示，
+            // 文字留給螢幕閱讀器。草稿同步失敗時一定要讓人看到，才照常顯示
+            <span className={`edit-status${dirty && syncState === 'failed' ? '' : ' max-sm:sr-only'}`} aria-live="polite">
               <span className={`edit-status-dot${dirty ? ' is-dirty' : ''}`} aria-hidden="true" />
               <span className="edit-status-text">
                 <span>{saving ? t('pageEdit.saving') : dirty ? t('pageEdit.status.unsaved') : t('pageEdit.status.clean')}</span>
@@ -507,8 +509,18 @@ export default function PageEdit() {
       />
 
       {page.is_public && publicNoteShown && (
-        <div role="status" className="lg:hidden fixed bottom-6 left-4 right-20 z-[110] edit-public-note edit-public-note-floating animate-enter">
-          {t('pageEdit.publicWarning')}
+        <div role="status" className="flex lg:hidden fixed bottom-6 left-4 right-20 z-[110] edit-public-note edit-public-note-floating animate-enter">
+          <span>{t('pageEdit.publicWarning')}</span>
+          <button
+            type="button"
+            onClick={() => setPublicNoteShown(false)}
+            className="edit-public-note-dismiss"
+            aria-label={t('pageEdit.dismissPublicWarning')}
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" aria-hidden="true">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
         </div>
       )}
     </div>
