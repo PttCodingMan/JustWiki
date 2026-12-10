@@ -85,6 +85,7 @@ vi.mock('../api/client', () => ({
 import api from '../api/client'
 import PageView from './PageView'
 import useComments from '../store/useComments'
+import { handOffPage, handOffShownPage, receivePage } from '../lib/pageHandoff'
 
 function renderAt(slug) {
   return render(
@@ -457,6 +458,7 @@ describe('PageView — switching to and from the editor', () => {
     vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
   })
   afterEach(() => {
+    pagesStore.getPage = async () => currentPage
     vi.unstubAllGlobals()
   })
 
@@ -500,6 +502,51 @@ describe('PageView — switching to and from the editor', () => {
   it('opens the editor at the reading position', async () => {
     renderFrom(null)
     fireEvent.click((await screen.findAllByTitle('Edit (Ctrl+E)'))[0])
-    expect(await screen.findByText('{"scrollRatio":0}')).toBeInTheDocument()
+    expect(await screen.findByText(/"scrollRatio":0/)).toBeInTheDocument()
+  })
+
+  it('hands the page it shows to the editor', async () => {
+    renderFrom(null)
+    fireEvent.click((await screen.findAllByTitle('Edit (Ctrl+E)'))[0])
+    const state = JSON.parse((await screen.findByText(/"handoff"/)).textContent)
+    expect(receivePage(state.handoff, 'hello').page).toMatchObject({ title: 'Hello', content_md: 'world', version: 4 })
+  })
+
+  it('offers the page it shows to the Ctrl+E shortcut', async () => {
+    renderFrom(null)
+    await screen.findByTestId('md-viewer')
+    expect(receivePage(handOffShownPage('hello'), 'hello').page.title).toBe('Hello')
+  })
+
+  it('shows the page the editor handed back at once, without a skeleton or fade-in', () => {
+    pagesStore.getPage = () => new Promise(() => {})
+    const handoff = handOffPage({ page: { ...currentPage, title: 'Saved title', content_md: 'saved body' }, bookmarked: true })
+    renderFrom({ scrollRatio: 0, saved: true, handoff })
+    expect(screen.queryByLabelText('Loading...')).toBeNull()
+    expect(screen.getByRole('heading', { level: 1, name: 'Saved title' })).toBeInTheDocument()
+    expect(screen.getByTestId('md-viewer')).toHaveTextContent('saved body')
+    expect(screen.getAllByRole('button', { name: 'Remove bookmark' })[0]).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('article')).not.toHaveClass('animate-enter')
+  })
+
+  it('replaces the handed-back page with the server copy once it arrives', async () => {
+    const handoff = handOffPage({ page: { ...currentPage, title: 'Saved title' } })
+    renderFrom({ scrollRatio: 0, handoff })
+    expect(await screen.findByRole('heading', { level: 1, name: 'Hello' })).toBeInTheDocument()
+  })
+
+  it('loads with a skeleton when the handed-over page belongs to another page', () => {
+    pagesStore.getPage = () => new Promise(() => {})
+    const handoff = handOffPage({ page: { ...currentPage, slug: 'other' } })
+    renderFrom({ scrollRatio: 0, handoff })
+    expect(screen.getByLabelText('Loading...')).toHaveAttribute('aria-busy', 'true')
+  })
+
+  it('loads with a skeleton when the handed-over page is no longer held', () => {
+    pagesStore.getPage = () => new Promise(() => {})
+    const stale = handOffPage({ page: { ...currentPage } })
+    handOffPage({ page: { ...currentPage } })
+    renderFrom({ scrollRatio: 0, handoff: stale })
+    expect(screen.getByLabelText('Loading...')).toHaveAttribute('aria-busy', 'true')
   })
 })

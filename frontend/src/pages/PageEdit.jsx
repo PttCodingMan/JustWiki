@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useRef } from 'react'
+import { useEffect, useEffectEvent, useState, useCallback, useRef } from 'react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import usePages from '../store/usePages'
@@ -7,6 +7,7 @@ import { canEdit } from '../store/usePermissions'
 import Editor from '../components/Editor/Editor'
 import { EditorModals, TitleInput } from '../components/Editor/EditorChrome'
 import { Notice } from '../components/ui'
+import MarkdownViewer from '../components/Viewer/MarkdownViewer'
 import useUnsavedWarning, { confirmDiscard } from '../hooks/useUnsavedWarning'
 import { useMediaPicker, useMindmapBlock, useSaveShortcut } from '../hooks/useEditorPage'
 import useDraftAutosave from '../hooks/useDraftAutosave'
@@ -17,6 +18,7 @@ import { clearDraft, loadDraft } from '../lib/drafts'
 import { migrateLegacyDrafts } from '../lib/legacyDrafts'
 import { stripBrTags } from '../lib/markdown'
 import { holdScroll, readReadingRatio, scrollToBodyRatio } from '../lib/scrollPosition'
+import { handOffPage, receivePage, showPage } from '../lib/pageHandoff'
 
 // Mirrors MAX_TITLE_LENGTH in backend/app/schemas.py.
 const MAX_TITLE_LENGTH = 500
@@ -34,17 +36,19 @@ export default function PageEdit() {
   const location = useLocation()
   // 從檢視頁按編輯進來時，接著停在剛才讀到的段落
   const [returnTo] = useState(() => location.state?.scrollRatio)
+  // 檢視頁交過來的頁面直接開始編輯，背景再重新抓，不先閃一下骨架
+  const [arrival] = useState(() => receivePage(location.state?.handoff, slug))
   const getPage = usePages((s) => s.getPage)
   const updatePage = usePages((s) => s.updatePage)
   const fetchTree = usePages((s) => s.fetchTree)
   const { user } = useAuth()
-  const [page, setPage] = useState(null)
-  const [title, setTitle] = useState('')
-  const [content, setContent] = useState('')
+  const [page, setPage] = useState(arrival?.page ?? null)
+  const [title, setTitle] = useState(arrival?.page.title ?? '')
+  const [content, setContent] = useState(arrival?.page.content_md ?? '')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [conflict, setConflict] = useState(null)  // { currentVersion } on 409
-  const [original, setOriginal] = useState({ title: '', content: '' })
+  const [original, setOriginal] = useState({ title: arrival?.page.title ?? '', content: arrival?.page.content_md ?? '' })
   // Local draft found on load that differs from the server copy; the user
   // chooses to restore or discard it. Autosave pauses until they do.
   const [draftOffer, setDraftOffer] = useState(null)
@@ -53,7 +57,11 @@ export default function PageEdit() {
   const [draftCheckedFor, setDraftCheckedFor] = useState(null)
   // Bumped to remount the (uncontrolled) editor with restored content.
   const [editorEpoch, setEditorEpoch] = useState(0)
-  const baseVersionRef = useRef(null)
+  const editorKey = `${slug}:${editorEpoch}`
+  // Milkdown 是非同步建立的；建好前在同一個位置顯示同樣的內文，文字才不會消失一下
+  const [readyEditor, setReadyEditor] = useState(null)
+  const editorReady = readyEditor === editorKey
+  const baseVersionRef = useRef(arrival?.page.version ?? null)
   const editorRef = useRef(null)
   const toolbarRef = useRef(null)
   const paperRef = useRef(null)
@@ -86,9 +94,12 @@ export default function PageEdit() {
   const handleCancel = useCallback(async () => {
     if (await confirmDiscard(dirty, t('pageEdit.unsavedWarning'))) {
       discardDraft()
-      navigate(`/page/${slug}`, { state: { scrollRatio: readReadingRatio() } })
+      navigate(`/page/${slug}`, {
+        state: { scrollRatio: readReadingRatio(), handoff: handOffPage({ ...arrival, page }) },
+      })
     }
-  }, [dirty, t, navigate, slug, discardDraft])
+  }, [dirty, t, navigate, slug, discardDraft, arrival, page])
+  useEffect(() => showPage(() => ({ ...arrival, page })))
 
   const handleRestoreDraft = useCallback(() => {
     if (!draftOffer) return
@@ -107,6 +118,19 @@ export default function PageEdit() {
     setDraftOffer(null)
   }, [slug])
 
+  // 畫面上已經是這一頁（檢視頁交過來的）時，版本沒變就不必換。已經開始打字也不換：
+  // 存檔照舊帶打字時的版本，伺服器上較新的版本會走 409 衝突流程，不會蓋掉。
+  const applyLoaded = useEffectEvent((p) => {
+    const shown = page?.slug === p.slug
+    setPage(p)
+    if (shown && (page.version === p.version || dirty)) return
+    setTitle(p.title)
+    setContent(p.content_md)
+    setOriginal({ title: p.title, content: p.content_md })
+    baseVersionRef.current = p.version
+    if (shown) setEditorEpoch((n) => n + 1)
+  })
+
   useEffect(() => {
     let current = true
     getPage(slug).then(async (p) => {
@@ -116,11 +140,7 @@ export default function PageEdit() {
         navigate(`/page/${slug}`)
         return
       }
-      setPage(p)
-      setTitle(p.title)
-      setContent(p.content_md)
-      setOriginal({ title: p.title, content: p.content_md })
-      baseVersionRef.current = p.version
+      applyLoaded(p)
       setDraftOffer(null)
       await migrateLegacyDrafts(user?.id)
       // Without the server copy we can't offer it; editing still works and
@@ -168,8 +188,18 @@ export default function PageEdit() {
       setOriginal({ title, content: cleanContent })
       setSaving(false)
       discardDraft()
+      // PUT 只回 pages 那一列，作者、權限、審閱、道謝要沿用 GET 拿到的
+      const saved = {
+        ...page,
+        title: updated.title,
+        content_md: updated.content_md,
+        version: updated.version,
+        updated_at: updated.updated_at,
+      }
       // 檢視頁靠 saved 提示已儲存，並回到剛才編輯的段落
-      navigate(`/page/${slug}`, { state: { scrollRatio: readReadingRatio(), saved: true } })
+      navigate(`/page/${slug}`, {
+        state: { scrollRatio: readReadingRatio(), saved: true, handoff: handOffPage({ ...arrival, page: saved }) },
+      })
     } catch (err) {
       console.error('Save failed:', err)
       if (err?.response?.status === 409) {
@@ -191,7 +221,7 @@ export default function PageEdit() {
       }
       setSaving(false)
     }
-  }, [slug, title, content, saving, navigate, fetchTree, updatePage, t, discardDraft])
+  }, [slug, title, content, saving, navigate, fetchTree, updatePage, t, discardDraft, arrival, page])
 
   const handleReloadLatest = useCallback(async () => {
     try {
@@ -352,18 +382,28 @@ export default function PageEdit() {
             </div>
           )}
           <div className="mt-5">
-            <div ref={paperRef} data-reading-body className="editor-paper min-h-[500px]">
-              <Editor
-                key={`${slug}:${editorEpoch}`}
-                ref={editorRef}
-                defaultValue={content}
-                onChange={setContent}
-                onMediaPickerOpen={mediaPicker.onOpen}
-                onMindmapOpen={mindmapBlock.onOpen}
-                onMindmapEdit={mindmapBlock.edit}
-                onTabOut={handleEditorTabOut}
-                pageSlug={slug}
-              />
+            <div ref={paperRef} data-reading-body className="editor-paper relative min-h-[500px]">
+              {!editorReady && (
+                <div className="milkdown" inert>
+                  <div className="editor">
+                    <MarkdownViewer content={content} />
+                  </div>
+                </div>
+              )}
+              <div className={editorReady ? undefined : 'invisible absolute inset-x-0 top-0'}>
+                <Editor
+                  key={editorKey}
+                  ref={editorRef}
+                  defaultValue={content}
+                  onChange={setContent}
+                  onMediaPickerOpen={mediaPicker.onOpen}
+                  onMindmapOpen={mindmapBlock.onOpen}
+                  onMindmapEdit={mindmapBlock.edit}
+                  onTabOut={handleEditorTabOut}
+                  onReady={() => setReadyEditor(editorKey)}
+                  pageSlug={slug}
+                />
+              </div>
             </div>
           </div>
         </div>

@@ -25,6 +25,7 @@ import useDismiss from '../hooks/useDismiss'
 import { usePageEditors } from '../hooks/usePresence'
 import { EditorsInline } from '../components/EditingPresence'
 import { holdScroll, readReadingRatio, scrollToBodyRatio } from '../lib/scrollPosition'
+import { handOffPage, receivePage, showPage } from '../lib/pageHandoff'
 
 // Walk the sidebar tree to find the chain of ancestors for a slug so the
 // header can render breadcrumbs without an extra request.
@@ -104,6 +105,8 @@ export default function PageView() {
   // 存成 state 是因為下面會清掉 history state。
   const [returnTo] = useState(() => location.state?.scrollRatio)
   const [justSaved] = useState(() => !!location.state?.saved)
+  // 編輯頁交回來的頁面先畫出來，背景再重新抓，不先閃一下骨架和淡入
+  const [arrival] = useState(() => receivePage(location.state?.handoff, slug))
   const bodyRef = useRef(null)
   const getPage = usePages((s) => s.getPage)
   const deletePage = usePages((s) => s.deletePage)
@@ -115,14 +118,14 @@ export default function PageView() {
   const { user } = useAuth()
   const seedPermission = usePermissions((s) => s.seed)
   const siteName = useSettings((s) => s.site_name)
-  const [page, setPage] = useState(null)
-  const [loading, setLoading] = useState(true)
-  const [bookmarked, setBookmarked] = useState(false)
-  const [watching, setWatching] = useState(false)
-  const [watcherCount, setWatcherCount] = useState(0)
+  const [page, setPage] = useState(arrival?.page ?? null)
+  const [loading, setLoading] = useState(!arrival)
+  const [bookmarked, setBookmarked] = useState(arrival?.bookmarked ?? false)
+  const [watching, setWatching] = useState(arrival?.watching ?? false)
+  const [watcherCount, setWatcherCount] = useState(arrival?.watcherCount ?? 0)
   const [newTag, setNewTag] = useState('')
   const [showTagInput, setShowTagInput] = useState(false)
-  const [backlinks, setBacklinks] = useState([])
+  const [backlinks, setBacklinks] = useState(arrival?.backlinks ?? [])
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef(null)
   const [publicConfirmOpen, setPublicConfirmOpen] = useState(false)
@@ -133,6 +136,11 @@ export default function PageView() {
   const [copying, setCopying] = useState(false)
   const [headings, setHeadings] = useState([])
   const [tocDrawerOpen, setTocDrawerOpen] = useState(false)
+
+  // 手上已經是這一頁時，重新抓的期間照樣顯示，不換成骨架
+  const waiting = loading && page?.slug !== slug
+  const viewSnapshot = () => ({ page, bookmarked, watching, watcherCount, backlinks })
+  useEffect(() => showPage(viewSnapshot))
 
   const handleHeadings = useCallback((items) => setHeadings(items), [])
 
@@ -168,11 +176,11 @@ export default function PageView() {
     navigate(location.pathname, { replace: true, state: null })
   })
   useEffect(() => {
-    if (loading || returnTo == null) return
+    if (waiting || returnTo == null) return
     settleArrival()
     const body = bodyRef.current
     return holdScroll(body, () => scrollToBodyRatio(body, returnTo))
-  }, [loading, returnTo])
+  }, [waiting, returnTo])
 
   useDismiss(menuRef, menuOpen, () => setMenuOpen(false))
 
@@ -359,7 +367,7 @@ export default function PageView() {
     return () => { document.title = siteName }
   }, [page?.title, siteName])
 
-  if (loading) {
+  if (waiting) {
     return (
       <div className="page-frame page-frame--rail page-frame--reading" aria-busy="true" aria-label={t('common.loading')}>
         <div className="w-full">
@@ -408,7 +416,12 @@ export default function PageView() {
     <div className={`page-actions page-actions-${variant}`}>
       {editable && (
       <button
-        onClick={() => navigate(`/page/${slug}/edit`, { state: { scrollRatio: readReadingRatio() } })}
+        onClick={() => navigate(`/page/${slug}/edit`, {
+          state: {
+            scrollRatio: readReadingRatio(),
+            handoff: handOffPage(viewSnapshot()),
+          },
+        })}
         className="fab-btn fab-btn-primary"
         title={t('pageView.editTitle')}
       >
@@ -489,7 +502,7 @@ export default function PageView() {
     <>
     <ReadingProgress />
     <div className="page-frame page-frame--rail page-frame--reading">
-      <article className="min-w-0 w-full animate-enter">
+      <article className={`min-w-0 w-full${arrival?.page.slug === slug ? '' : ' animate-enter'}`}>
         <header className="mb-10 sm:mb-12">
           {/* Breadcrumbs. 手機上把編輯、收藏、更多放在同一列，正文才能早一點出現 */}
           <div className="flex items-start justify-between gap-3 mb-5">

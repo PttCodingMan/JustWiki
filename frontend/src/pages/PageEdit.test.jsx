@@ -122,7 +122,7 @@ describe('PageEdit leaving for the page view', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Save' }))
     })
 
-    expect(await screen.findByText('viewing {"scrollRatio":0,"saved":true}')).toBeInTheDocument()
+    expect(await screen.findByText(/^viewing \{"scrollRatio":0,"saved":true,"handoff":\d+\}$/)).toBeInTheDocument()
   })
 
   it('cancels back to the reading position without claiming a save', async () => {
@@ -132,6 +132,6 @@ describe('PageEdit leaving for the page view', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     })
 
-    expect(await screen.findByText('viewing {"scrollRatio":0}')).toBeInTheDocument()
+    expect(await screen.findByText(/^viewing \{"scrollRatio":0,"handoff":\d+\}$/)).toBeInTheDocument()
   })
 })

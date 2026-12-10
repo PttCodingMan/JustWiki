@@ -4,7 +4,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { forwardRef, useImperativeHandle, useEffect } from 'react'
 import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react'
-import { MemoryRouter, Routes, Route } from 'react-router-dom'
+import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 
 const h = vi.hoisted(() => ({
   pagesStore: null,
@@ -12,6 +12,8 @@ const h = vi.hoisted(() => ({
   editorApi: null,
   editorProps: null,
   editorMounts: 0,
+  // 模擬的編輯器預設一掛上就建好；設成 false 時要按 editor-ready 才算建好
+  editorAutoReady: true,
 }))
 
 vi.mock('../store/usePages', () => ({ default: (sel) => (sel ? sel(h.pagesStore) : h.pagesStore) }))
@@ -21,6 +23,9 @@ vi.mock('../components/Editor/Editor', () => ({
     useImperativeHandle(ref, () => h.editorApi)
     useEffect(() => {
       h.editorMounts += 1
+      if (h.editorAutoReady) props.onReady?.()
+      // 和 Milkdown 一樣只在掛上時建立一次
+      // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [])
     useEffect(() => {
       h.editorProps = props
@@ -34,6 +39,7 @@ vi.mock('../components/Editor/Editor', () => ({
           click-drawn-mindmap
         </button>
         <button type="button" onClick={() => props.onTabOut()}>tab-out</button>
+        <button type="button" onClick={() => props.onReady?.()}>editor-ready</button>
       </div>
     )
   }),
@@ -75,6 +81,7 @@ import api from '../api/client'
 import { loadDraft, clearDraft, saveDraft } from '../lib/drafts'
 import { migrateLegacyDrafts } from '../lib/legacyDrafts'
 import PageEdit from './PageEdit'
+import { handOffPage, handOffShownPage, receivePage } from '../lib/pageHandoff'
 
 const SLUG = 'Xk3p9QaZ'
 const basePage = {
@@ -91,6 +98,7 @@ let confirmMock
 beforeEach(() => {
   vi.clearAllMocks()
   h.editorMounts = 0
+  h.editorAutoReady = true
   h.editorApi = {
     getMarkdown: vi.fn(() => null),
     insertText: vi.fn(),
@@ -529,5 +537,124 @@ describe('PageEdit mindmap blocks', () => {
     expect(h.editorApi.focus).toHaveBeenCalled()
     expect(h.editorApi.insertMindmap).not.toHaveBeenCalled()
     expect(h.editorApi.updateMindmap).not.toHaveBeenCalled()
+  })
+})
+
+describe('PageEdit switching from and to the view page', () => {
+  beforeEach(() => {
+    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
+  })
+
+  function ViewState() {
+    const { state } = useLocation()
+    return <output data-testid="view-state">{JSON.stringify(state)}</output>
+  }
+
+  function renderHandedOver(handoff) {
+    return render(
+      <MemoryRouter initialEntries={[{ pathname: `/page/${SLUG}/edit`, state: { scrollRatio: 0, handoff } }]}>
+        <Routes>
+          <Route path="/page/:slug/edit" element={<PageEdit />} />
+          <Route path="/page/:slug" element={<ViewState />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+  }
+
+  async function handedBack() {
+    const state = JSON.parse((await screen.findByTestId('view-state')).textContent)
+    return { state, snapshot: receivePage(state.handoff, SLUG) }
+  }
+
+  it('opens with the page the view handed over, without a loading skeleton', () => {
+    h.pagesStore.getPage = vi.fn(() => new Promise(() => {}))
+    renderHandedOver(handOffPage({ page: { ...basePage } }))
+    expect(screen.queryByLabelText('Loading...')).toBeNull()
+    expect(screen.getByLabelText('Title')).toHaveValue('Deploy guide')
+    expect(screen.getByTestId('editor')).toHaveAttribute('data-default', 'body')
+  })
+
+  it('shows the page body as text until the editor is ready', () => {
+    h.editorAutoReady = false
+    h.pagesStore.getPage = vi.fn(() => new Promise(() => {}))
+    renderHandedOver(handOffPage({ page: { ...basePage, content_md: 'Hello **world**' } }))
+    expect(screen.getByText('world', { selector: 'strong' })).toBeInTheDocument()
+    fireEvent.click(screen.getByText('editor-ready'))
+    expect(screen.queryByText('world', { selector: 'strong' })).toBeNull()
+  })
+
+  it('loads with a skeleton when the handed-over page belongs to another page', () => {
+    h.pagesStore.getPage = vi.fn(() => new Promise(() => {}))
+    renderHandedOver(handOffPage({ page: { ...basePage, slug: 'Other123' } }))
+    expect(screen.getByLabelText('Loading...')).toHaveAttribute('aria-busy', 'true')
+  })
+
+  it('switches to the server copy when it is newer and nothing was typed', async () => {
+    h.pagesStore.getPage.mockResolvedValue({ ...basePage, version: 4, content_md: 'newer body' })
+    renderHandedOver(handOffPage({ page: { ...basePage } }))
+    await waitFor(() => expect(screen.getByTestId('editor')).toHaveAttribute('data-default', 'newer body'))
+    fireEvent.click(saveBtn())
+    await handedBack()
+    expect(h.pagesStore.updatePage.mock.calls[0][1]).toMatchObject({ content_md: 'newer body', base_version: 4 })
+  })
+
+  it('keeps what was typed when a newer server copy arrives, saving against the version it was typed on', async () => {
+    let resolve
+    h.pagesStore.getPage = vi.fn(() => new Promise((r) => { resolve = r }))
+    renderHandedOver(handOffPage({ page: { ...basePage } }))
+    fireEvent.click(screen.getByText('edit-body'))
+    const mounts = h.editorMounts
+    await act(async () => resolve({ ...basePage, version: 4, content_md: 'newer body' }))
+    expect(h.editorMounts).toBe(mounts)
+    fireEvent.click(saveBtn())
+    await handedBack()
+    expect(h.pagesStore.updatePage.mock.calls[0][1]).toMatchObject({ content_md: 'changed body', base_version: 3 })
+  })
+
+  it('still sends read-only users to the view page', async () => {
+    h.pagesStore.getPage.mockResolvedValue({ ...basePage, effective_permission: 'read' })
+    renderHandedOver(handOffPage({ page: { ...basePage } }))
+    expect(await screen.findByTestId('view-state')).toHaveTextContent('null')
+  })
+
+  it('offers the page to the Ctrl+E shortcut', () => {
+    h.pagesStore.getPage = vi.fn(() => new Promise(() => {}))
+    renderHandedOver(handOffPage({ page: { ...basePage }, bookmarked: true }))
+    expect(receivePage(handOffShownPage(SLUG), SLUG)).toMatchObject({ bookmarked: true, page: { content_md: 'body' } })
+  })
+
+  it('still offers a saved draft', async () => {
+    loadDraft.mockResolvedValue({ title: 'Draft title', content: 'draft body', baseVersion: 3, savedAt: Date.now() })
+    renderHandedOver(handOffPage({ page: { ...basePage } }))
+    expect(await screen.findByText('Unsaved draft found')).toBeInTheDocument()
+  })
+
+  it('hands the saved page back to the view along with what the view had', async () => {
+    const viewed = { ...basePage, review: { status: 'ok' } }
+    h.pagesStore.getPage.mockResolvedValue(viewed)
+    // PUT 回的是 pages 那一列，沒有作者、權限、審閱這些只有 GET 才帶的欄位
+    h.pagesStore.updatePage.mockResolvedValue({
+      id: 1, slug: SLUG, title: 'Deploy guide', content_md: 'changed body', version: 4, updated_at: '2026-12-10 08:00:00',
+    })
+    renderHandedOver(handOffPage({ page: viewed, bookmarked: true }))
+    fireEvent.click(screen.getByText('edit-body'))
+    fireEvent.click(saveBtn())
+    const { state, snapshot } = await handedBack()
+    expect(state.saved).toBe(true)
+    expect(snapshot.bookmarked).toBe(true)
+    expect(snapshot.page).toMatchObject({
+      content_md: 'changed body',
+      version: 4,
+      updated_at: '2026-12-10 08:00:00',
+      effective_permission: 'write',
+      review: { status: 'ok' },
+    })
+  })
+
+  it('hands the page back unchanged on cancel', async () => {
+    renderHandedOver(handOffPage({ page: { ...basePage } }))
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    const { snapshot } = await handedBack()
+    expect(snapshot.page).toMatchObject({ title: 'Deploy guide', content_md: 'body', version: 3 })
   })
 })
