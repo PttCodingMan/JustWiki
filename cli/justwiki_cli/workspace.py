@@ -4,6 +4,7 @@
 """
 import hashlib
 import json
+import re
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
@@ -12,6 +13,7 @@ from justwiki_cli.page_file import PageFile, parse
 STATE_PATH = Path(".jw") / "state.json"
 STATE_FORMAT = 1
 CONFLICT_MARKERS = ("<<<<<<< ", ">>>>>>> ")
+SLUG_PATTERN = re.compile(r"[A-Za-z0-9]+")
 
 
 class WorkspaceError(Exception):
@@ -68,6 +70,10 @@ def save_state(root: Path, state: State) -> None:
 
 
 def page_path(root: Path, slug: str) -> Path:
+    # slug 來自伺服器回應或 state.json，可能是惡意值（../、絕對路徑）；
+    # 所有頁面檔路徑都從這裡產生，所以在這裡擋掉才不會寫出或刪除工作區外的檔案
+    if not SLUG_PATTERN.fullmatch(slug):
+        raise WorkspaceError(f"invalid page slug {slug!r}: only letters and digits are allowed")
     return root / f"{slug}.md"
 
 

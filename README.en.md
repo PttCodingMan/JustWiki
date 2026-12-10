@@ -124,6 +124,7 @@ Everything is configured in `.env`; run `docker compose up -d` after a change to
 | `PUBLIC_BASE_URL_DOCKER` | Public URL (Compose) | `http://localhost:3000` |
 | `ALLOWED_ORIGINS` | Origins allowed to send writes, comma-separated | localhost only |
 | `TRUST_PROXY` | Set to `true` behind a reverse proxy | `false` |
+| `TRUST_PROXY_HEADER` | Header the client IP is read from when `TRUST_PROXY` is on: `x-forwarded-for` or `x-real-ip`. Only that header is read, so your proxy must overwrite or append to it (nginx: `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` or `proxy_set_header X-Real-IP $remote_addr;`) | `x-forwarded-for` |
 | `CSP_EXTRA_SCRIPT_SRC` | Extra script sources, space-separated `https://` hosts, for a script your proxy injects into pages; Cloudflare Web Analytics needs `https://static.cloudflareinsights.com` | none |
 | `EXPOSE_API_DOCS` | Serve the API docs (`/docs`, `/redoc`) and `/openapi.json`; set to `false` on an exposed site that doesn't need them | `true` |
 | `COOKIE_SECURE` | Force secure cookies (automatic with an https public URL) | `false` |

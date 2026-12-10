@@ -81,7 +81,7 @@ export default function SearchResults() {
           </button>
           {allTags.map((t) => (
             <button
-              key={t.id}
+              key={t.name}
               onClick={() => setSelectedTag(t.name)}
               className={`h-7 text-xs font-medium px-3 rounded-full border transition-colors ${
                 selectedTag === t.name ? 'bg-text text-bg border-text' : 'bg-surface text-text-secondary border-border hover:border-text-tertiary hover:text-text'

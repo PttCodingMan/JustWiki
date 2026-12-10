@@ -63,6 +63,11 @@ class Settings(BaseSettings):
     # so the default of 1 is correct. Increase only if you chain more proxies.
     TRUST_PROXY_HOPS: int = 1
 
+    # 必須明確指定標頭：只設 X-Real-IP 的 proxy 通常會把客戶端自帶的
+    # X-Forwarded-For 原樣放行，若讀 XFF（或優先於 X-Real-IP），攻擊者每次
+    # 換一個 XFF 就能得到新的限流桶。只信任 proxy 會覆寫或附加的那個標頭。
+    TRUST_PROXY_HEADER: Literal["x-forwarded-for", "x-real-ip"] = "x-forwarded-for"
+
     # Public base URL the browser can reach. Used to build OIDC redirect_uri
     # and SSO-error redirects. In dev leave as localhost:8000; in prod set to
     # e.g. "https://wiki.example.com".

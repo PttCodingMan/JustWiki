@@ -17,6 +17,7 @@ from app.auth import require_admin
 from app.config import settings
 from app.database import boot_db_context, close_db, get_db, init_db
 from app.services import auto_backup, git_backup
+from app.services.acl import invalidate_readable_cache
 from app.services.git_remote import RemoteConfigError
 
 router = APIRouter(prefix="/api/backup", tags=["backup"])
@@ -264,5 +265,8 @@ async def restore_backup(
     # otherwise init_db (migrations, FTS rebuild) would not reach the new DB.
     async with boot_db_context():
         await init_db()
+
+    # 還原後頁面 id 與權限都換了，舊資料庫算出的可讀頁面快取必須清掉
+    invalidate_readable_cache()
 
     return {"status": "ok", "message": "Backup restored successfully"}

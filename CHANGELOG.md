@@ -4,6 +4,11 @@ JustWiki follows [Semantic Versioning](https://semver.org/). See "Versioning" in
 
 ## Unreleased
 
+### Upgrading
+
+- Behind a reverse proxy that sets only `X-Real-IP`, set `TRUST_PROXY_HEADER=x-real-ip`. With `TRUST_PROXY` on, JustWiki now reads only the header that setting names, `X-Forwarded-For` by default; otherwise every visitor shares the proxy's sign-in rate limit.
+- Tag responses no longer include `id`. A client that used it should use the tag's name.
+
 ### Added
 
 - More MCP tools: `delete_page` moves a page and its subpages to the trash, `revert_page` restores an earlier version the way the history's revert button does, `diff_page_versions` compares two versions, and `list_tags` lists the tags in use with how many pages carry each. They check permissions the way the web UI does, including a token's page subtree limit. `GET /api/pages/{slug}/diff` now also takes the current version number.
@@ -58,7 +63,12 @@ JustWiki follows [Semantic Versioning](https://semver.org/). See "Versioning" in
 
 - An editor could hide someone else's page and take control of it: moving the page under a page of their own needed only edit access, and restricting that page, or moving it into a restricted area, then decided who could see the moved page. Setting a page's first permissions, and any move that changes the permissions a page inherits, now need Manage on every page they affect, down to sub-pages with permissions of their own. Pages in the trash count too, and admins are not limited. The error names the pages that stop the change.
 - A login link with `?redirect=/\example.com`, or a tab after the slash, sent the user to another site after a password or two-step sign-in. Only paths on this wiki are accepted now.
-- Someone who knew a password could keep guessing the 6-digit code by signing in again from other IP addresses, since each sign-in allowed 5 wrong codes and the rate limit counts per address. After 10 wrong codes in 15 minutes, the account's second step is refused until the oldest of them is 15 minutes old, and the sign-in page asks the user to wait.
+- Someone who knew a password could keep guessing the 6-digit code by signing in again from other IP addresses, since each sign-in allowed 5 wrong codes and the rate limit counts per address. Turning off two-step verification and making new recovery codes had no limit at all. Wrong codes now count per account across all three: after 10 in 15 minutes, a code is refused until the oldest of them is 15 minutes old, and the page asks the user to wait.
+- With `TRUST_PROXY` on, a client behind a proxy that sets only `X-Real-IP` could send its own `X-Forwarded-For` and get a fresh rate-limit bucket on every request. The new `TRUST_PROXY_HEADER` names the one header to read (`x-forwarded-for` by default, or `x-real-ip`), and the other is ignored.
+- An LDAP login reset the account's role to `LDAP_DEFAULT_ROLE` when group sync was off, undoing an admin who had demoted the user. The role now follows LDAP groups only when the group search runs (`LDAP_SYNC_GROUPS` on and `LDAP_GROUP_BASE` set); otherwise the role set in JustWiki stays.
+- For up to 30 seconds after a backup restore, page lists, the tree, the graph and search filtered the restored pages with access worked out from the old database, so a reader could see a page the restored database restricts. Restoring now clears that cache.
+- Removing a tag from a page answered differently depending on whether some other page, possibly one the editor can't read, carried the tag, and adding a tag returned its id, which showed whether the tag was new. Removing now looks only at the page's own tags, and tag responses no longer include ids.
+- `jw` wrote page files wherever the server's slug pointed, so a compromised server or a crafted backup could make `clone`, `pull` or `push` write or delete `.md` files outside the workspace. A slug with anything but letters and digits now stops the command with an error.
 
 ## 1.3.0
 

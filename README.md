@@ -120,6 +120,7 @@ server {
 | `PUBLIC_BASE_URL_DOCKER` | 對外網址（Compose） | `http://localhost:3000` |
 | `ALLOWED_ORIGINS` | 允許送出寫入請求的來源，逗號分隔 | 只有 localhost |
 | `TRUST_PROXY` | 前面有 reverse proxy 時設 `true` | `false` |
+| `TRUST_PROXY_HEADER` | 開啟 `TRUST_PROXY` 時從哪個標頭讀客戶端 IP：`x-forwarded-for` 或 `x-real-ip`。只讀這一個標頭，proxy 必須覆寫或附加它（nginx：`proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;` 或 `proxy_set_header X-Real-IP $remote_addr;`） | `x-forwarded-for` |
 | `CSP_EXTRA_SCRIPT_SRC` | 額外允許載入的腳本來源，空白分隔，只接受 `https://` 主機；用在代理伺服器會注入腳本的情況，例如 Cloudflare Web Analytics 要設 `https://static.cloudflareinsights.com` | 不加 |
 | `EXPOSE_API_DOCS` | 公開 API 文件（`/docs`、`/redoc`）與 `/openapi.json`；對外的站台不需要時可設 `false` | `true` |
 | `COOKIE_SECURE` | 強制安全 cookie（對外網址為 https 時自動開啟） | `false` |

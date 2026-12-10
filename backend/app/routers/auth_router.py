@@ -56,12 +56,6 @@ MFA_MAX_FAILURES = 5
 MFA_CHALLENGE_COOKIE = "mfa_pending"
 _MFA_CHALLENGE_COOKIE_PATH = "/api/auth/login"
 _MFA_CHALLENGE_EXPIRED = "MFA challenge expired"
-_MFA_TOO_MANY_FAILURES = "Too many wrong codes. Please wait before trying again."
-# 每次密碼正確都會發新的 challenge，只靠單一 challenge 的上限和每 IP 限流，
-# 換 IP 重新登入就能無限猜下去，所以第二步的失敗以帳號跨 challenge 累計。
-MFA_USER_MAX_FAILURES = 10
-MFA_USER_LOCKOUT_WINDOW = 900  # seconds
-_mfa_user_failures: dict[int, list[float]] = {}
 
 
 @dataclass
@@ -84,14 +78,6 @@ def _start_mfa_challenge(user_id: int) -> str:
     nonce = secrets.token_urlsafe(32)
     _mfa_challenges[nonce] = _MfaChallenge(user_id=user_id, expires_at=now + MFA_CHALLENGE_TTL)
     return nonce
-
-
-def _recent_mfa_failures(user_id: int) -> list[float]:
-    now = mfa.now()
-    recent = [t for t in _mfa_user_failures.pop(user_id, []) if now - t < MFA_USER_LOCKOUT_WINDOW]
-    if recent:
-        _mfa_user_failures[user_id] = recent
-    return recent
 
 
 async def _login_response(db, user: dict) -> dict:
@@ -231,21 +217,7 @@ async def login_mfa(body: MfaCodeRequest, request: Request, response: Response):
     user = dict(rows[0])
 
     async with write_transaction(db):
-        # 檢查、驗證、記錄失敗都在寫入鎖內：同時送出的猜測若在鎖外檢查，
-        # 會全部趕在任何一次失敗被記下之前通過。
-        failures = _recent_mfa_failures(user["id"])
-        locked = len(failures) >= MFA_USER_MAX_FAILURES
-        passed = not locked and await mfa.verify_second_factor(db, user["id"], body.code)
-        if not locked and not passed:
-            _mfa_user_failures.setdefault(user["id"], []).append(mfa.now())
-    if locked:
-        logger.warning("MFA locked user=%s ip=%s", user["username"], client_ip(request))
-        retry_after = math.ceil(MFA_USER_LOCKOUT_WINDOW - (mfa.now() - failures[0]))
-        raise HTTPException(
-            status_code=429,
-            detail=_MFA_TOO_MANY_FAILURES,
-            headers={"Retry-After": str(max(retry_after, 1))},
-        )
+        passed = await mfa.verify_second_factor(db, user["id"], body.code)
     if not passed:
         challenge.failures += 1
         logger.warning(
@@ -257,7 +229,6 @@ async def login_mfa(body: MfaCodeRequest, request: Request, response: Response):
             raise HTTPException(status_code=401, detail=_MFA_CHALLENGE_EXPIRED)
         raise HTTPException(status_code=401, detail="Invalid code")
 
-    _mfa_user_failures.pop(user["id"], None)
     _mfa_challenges.pop(nonce, None)
     response.delete_cookie(MFA_CHALLENGE_COOKIE, path=_MFA_CHALLENGE_COOKIE_PATH)
     logger.info("login ok (MFA) user=%s role=%s", user["username"], user["role"])

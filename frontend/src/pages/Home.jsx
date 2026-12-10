@@ -52,7 +52,7 @@ export default function Home() {
         <div className="flex flex-wrap gap-1.5 mb-8">
           {allTags.map((t) => (
             <Link
-              key={t.id}
+              key={t.name}
               to={`/search?q=&tag=${encodeURIComponent(t.name)}`}
               className="h-7 inline-flex items-center gap-1 text-xs font-medium px-3 bg-surface text-text-secondary rounded-full border border-border hover:border-text-tertiary hover:text-text transition-colors"
             >

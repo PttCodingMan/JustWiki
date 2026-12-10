@@ -1224,6 +1224,7 @@
     "invalidApp": "驗證碼不對。驗證碼每 30 秒更新一次，請輸入現在顯示的那組。",
     "invalidEither": "驗證碼不對。請輸入驗證器 App 現在顯示的驗證碼，或一組還沒用過的復原碼。",
     "actionFailed": "儲存失敗，請再試一次。",
+    "tooManyAttempts": "驗證碼輸錯太多次。請等幾分鐘再試。",
     "signedOutElsewhere": "已儲存。你在其他裝置上的登入已經登出，需要重新登入。",
     "setup": {
       "start": "設定兩步驟驗證",

@@ -131,7 +131,8 @@ async def test_admin_group_promotes_role(db, monkeypatch):
 async def test_admin_role_revoked_on_next_login(db, monkeypatch):
     monkeypatch.setattr(settings, "LDAP_DEFAULT_ROLE", "editor")
     monkeypatch.setattr(settings, "LDAP_ADMIN_GROUPS", "wiki-admins")
-    monkeypatch.setattr(settings, "LDAP_SYNC_GROUPS", False)
+    monkeypatch.setattr(settings, "LDAP_SYNC_GROUPS", True)
+    monkeypatch.setattr(settings, "LDAP_GROUP_BASE", "ou=groups,dc=ex,dc=com")
 
     dn = "uid=rev-admin,ou=people,dc=ex,dc=com"
     promoted = await provision_ldap_user(
@@ -156,6 +157,7 @@ async def test_admin_not_demoted_when_group_search_failed(db, monkeypatch):
     monkeypatch.setattr(settings, "LDAP_DEFAULT_ROLE", "editor")
     monkeypatch.setattr(settings, "LDAP_ADMIN_GROUPS", "wiki-admins")
     monkeypatch.setattr(settings, "LDAP_SYNC_GROUPS", True)
+    monkeypatch.setattr(settings, "LDAP_GROUP_BASE", "ou=groups,dc=ex,dc=com")
 
     dn = "uid=flaky-admin,ou=people,dc=ex,dc=com"
     promoted = await provision_ldap_user(
@@ -183,6 +185,7 @@ async def test_group_membership_preserved_when_search_failed(db, monkeypatch):
     monkeypatch.setattr(settings, "LDAP_DEFAULT_ROLE", "editor")
     monkeypatch.setattr(settings, "LDAP_ADMIN_GROUPS", "")
     monkeypatch.setattr(settings, "LDAP_SYNC_GROUPS", True)
+    monkeypatch.setattr(settings, "LDAP_GROUP_BASE", "ou=groups,dc=ex,dc=com")
 
     dn = "uid=flaky-gs,ou=people,dc=ex,dc=com"
     user = await provision_ldap_user(
@@ -216,6 +219,7 @@ async def test_group_sync_upserts_and_removes(db, monkeypatch):
     monkeypatch.setattr(settings, "LDAP_DEFAULT_ROLE", "editor")
     monkeypatch.setattr(settings, "LDAP_ADMIN_GROUPS", "")
     monkeypatch.setattr(settings, "LDAP_SYNC_GROUPS", True)
+    monkeypatch.setattr(settings, "LDAP_GROUP_BASE", "ou=groups,dc=ex,dc=com")
 
     dev_dn = "cn=dev,ou=groups,dc=ex,dc=com"
     qa_dn = "cn=qa,ou=groups,dc=ex,dc=com"
@@ -260,6 +264,7 @@ async def test_group_sync_upserts_and_removes(db, monkeypatch):
 async def test_group_sync_preserves_manual_memberships(db, monkeypatch):
     """A manually-created group (ldap_dn IS NULL) must survive LDAP reconcile."""
     monkeypatch.setattr(settings, "LDAP_SYNC_GROUPS", True)
+    monkeypatch.setattr(settings, "LDAP_GROUP_BASE", "ou=groups,dc=ex,dc=com")
     monkeypatch.setattr(settings, "LDAP_ADMIN_GROUPS", "")
     monkeypatch.setattr(settings, "LDAP_DEFAULT_ROLE", "editor")
 
@@ -295,3 +300,64 @@ async def test_group_sync_preserves_manual_memberships(db, monkeypatch):
     )
     gids = {r["group_id"] for r in rows}
     assert manual_gid in gids
+
+
+# ── Role is only LDAP-managed when the group search ran ────────────────────
+
+
+async def _local_demote(db, user_id, role="viewer"):
+    await db.execute("UPDATE users SET role = ? WHERE id = ?", (role, user_id))
+    await db.commit()
+
+
+@pytest.mark.asyncio
+async def test_admin_demotion_survives_login_when_group_sync_off(db, monkeypatch):
+    monkeypatch.setattr(settings, "LDAP_DEFAULT_ROLE", "editor")
+    monkeypatch.setattr(settings, "LDAP_ADMIN_GROUPS", "")
+    monkeypatch.setattr(settings, "LDAP_SYNC_GROUPS", False)
+
+    dn = "uid=demoted,ou=people,dc=ex,dc=com"
+    first = await provision_ldap_user(db, _lu(username="demoted", dn=dn))
+    assert first["role"] == "editor"
+    await _local_demote(db, first["id"])
+
+    again = await provision_ldap_user(
+        db,
+        _lu(username="demoted", dn=dn, email="new@example.com", display_name="New Name"),
+    )
+    assert again["role"] == "viewer"
+    assert again["email"] == "new@example.com"
+    assert again["display_name"] == "New Name"
+
+
+@pytest.mark.asyncio
+async def test_role_kept_when_group_sync_on_but_group_base_empty(db, monkeypatch):
+    monkeypatch.setattr(settings, "LDAP_DEFAULT_ROLE", "editor")
+    monkeypatch.setattr(settings, "LDAP_ADMIN_GROUPS", "")
+    monkeypatch.setattr(settings, "LDAP_SYNC_GROUPS", True)
+    monkeypatch.setattr(settings, "LDAP_GROUP_BASE", "")
+
+    dn = "uid=nobase,ou=people,dc=ex,dc=com"
+    first = await provision_ldap_user(db, _lu(username="nobase", dn=dn))
+    await _local_demote(db, first["id"])
+
+    again = await provision_ldap_user(db, _lu(username="nobase", dn=dn))
+    assert again["role"] == "viewer"
+
+
+@pytest.mark.asyncio
+async def test_role_follows_groups_when_group_sync_ran(db, monkeypatch):
+    monkeypatch.setattr(settings, "LDAP_DEFAULT_ROLE", "editor")
+    monkeypatch.setattr(settings, "LDAP_ADMIN_GROUPS", "wiki-admins")
+    monkeypatch.setattr(settings, "LDAP_SYNC_GROUPS", True)
+    monkeypatch.setattr(settings, "LDAP_GROUP_BASE", "ou=groups,dc=ex,dc=com")
+
+    dn = "uid=follow,ou=people,dc=ex,dc=com"
+    first = await provision_ldap_user(db, _lu(username="follow", dn=dn))
+    await _local_demote(db, first["id"])
+
+    again = await provision_ldap_user(
+        db,
+        _lu(username="follow", dn=dn, groups=["cn=wiki-admins,ou=groups,dc=ex,dc=com"]),
+    )
+    assert again["role"] == "admin"

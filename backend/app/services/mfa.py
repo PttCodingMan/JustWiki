@@ -7,6 +7,7 @@ import base64
 import hashlib
 import hmac
 import logging
+import math
 import secrets
 import time
 from urllib.parse import urlsplit
@@ -15,6 +16,7 @@ import pyotp
 from cryptography.fernet import Fernet, InvalidToken
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+from fastapi import HTTPException
 
 from app.config import settings
 from app.services import site_settings
@@ -27,6 +29,13 @@ _RECOVERY_GROUPS = 4
 _RECOVERY_GROUP_LEN = 4
 # 驗證器時鐘可能差一點，前後各容許一個 30 秒區間。
 _ALLOWED_DRIFT_STEPS = 1
+# 第二步的錯誤次數以帳號計算，登入、停用、重新產生復原碼共用同一份：每次密碼正確都會
+# 發新的 challenge，限流又只看 IP，只靠這兩者，換 IP 重新登入或拿著別人的 session
+# 就能一直猜。只放記憶體，和登入 challenge 一樣依賴單一 worker。
+SECOND_FACTOR_MAX_FAILURES = 10
+SECOND_FACTOR_LOCKOUT_WINDOW = 900  # seconds
+SECOND_FACTOR_LOCKED = "Too many wrong codes. Please wait before trying again."
+_second_factor_failures: dict[int, list[float]] = {}
 
 
 def now() -> float:
@@ -153,13 +162,41 @@ async def _consume_recovery_code(db, user_id: int, code: str) -> bool:
     return cursor.rowcount == 1
 
 
+def _recent_second_factor_failures(user_id: int) -> list[float]:
+    current = now()
+    recent = [
+        t for t in _second_factor_failures.pop(user_id, [])
+        if current - t < SECOND_FACTOR_LOCKOUT_WINDOW
+    ]
+    if recent:
+        _second_factor_failures[user_id] = recent
+    return recent
+
+
 async def verify_second_factor(db, user_id: int, code: str) -> bool:
     """檢查已啟用 MFA 的使用者輸入的驗證碼或復原碼，通過就把它用掉。
-    呼叫端要包在 write_transaction 裡。"""
+
+    時間窗內錯太多次就回 429，正確碼也拒絕。呼叫端要包在 write_transaction 裡：
+    寫入鎖讓同時送出的猜測依序檢查與記錄，否則會全部趕在第一次失敗被記下前通過。"""
+    failures = _recent_second_factor_failures(user_id)
+    if len(failures) >= SECOND_FACTOR_MAX_FAILURES:
+        logger.warning("second factor locked user_id=%s", user_id)
+        retry_after = math.ceil(SECOND_FACTOR_LOCKOUT_WINDOW - (now() - failures[0]))
+        raise HTTPException(
+            status_code=429,
+            detail=SECOND_FACTOR_LOCKED,
+            headers={"Retry-After": str(max(retry_after, 1))},
+        )
     code = code.strip().replace(" ", "")
     if _is_totp_code(code):
-        return await _consume_totp(db, user_id, code, enabled=True)
-    return await _consume_recovery_code(db, user_id, code)
+        passed = await _consume_totp(db, user_id, code, enabled=True)
+    else:
+        passed = await _consume_recovery_code(db, user_id, code)
+    if passed:
+        _second_factor_failures.pop(user_id, None)
+    else:
+        _second_factor_failures.setdefault(user_id, []).append(now())
+    return passed
 
 
 async def replace_recovery_codes(db, user_id: int) -> list[str]:

@@ -1239,6 +1239,7 @@
     "invalidApp": "That code didn't work. Codes change every 30 seconds, so enter the one showing now.",
     "invalidEither": "That code didn't work. Enter the code showing in your authenticator app, or an unused recovery code.",
     "actionFailed": "Couldn't save the change. Try again.",
+    "tooManyAttempts": "Too many wrong codes. Wait a few minutes, then try again.",
     "signedOutElsewhere": "Saved. Your other devices were signed out and need to sign in again.",
     "setup": {
       "start": "Set up two-step verification",

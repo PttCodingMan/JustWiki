@@ -30,7 +30,10 @@ function ConfirmWithCode({ action, onConfirmed, onCancel }) {
       onConfirmed(res.data)
     } catch (err) {
       setCode('')
-      setError(err?.response?.status === 400 ? t('mfa.invalidEither') : errDetail(err, t('mfa.actionFailed')))
+      const status = err?.response?.status
+      if (status === 400) setError(t('mfa.invalidEither'))
+      else if (status === 429) setError(t('mfa.tooManyAttempts'))
+      else setError(errDetail(err, t('mfa.actionFailed')))
       setBusy(false)
     }
   }

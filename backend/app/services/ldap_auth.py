@@ -344,21 +344,24 @@ async def provision_ldap_user(db, lu: LdapUser) -> dict:
             await link_identity(db, user_id, "ldap", lu.dn, lu.email)
 
         # Refresh email + display_name every login (cheap and harmless).
-        # Role + group sync only when we have a trustworthy group answer —
-        # otherwise a flaky LDAP would demote admins / drop memberships.
-        if lu.groups_known:
+        # Role + group sync only when the group search actually ran and gave a
+        # trustworthy answer — otherwise a flaky LDAP would demote admins / drop
+        # memberships, and with sync off the groups list is a hollow [] that
+        # would overwrite roles an admin changed locally.
+        group_search_ran = bool(settings.LDAP_SYNC_GROUPS and settings.LDAP_GROUP_BASE)
+        if group_search_ran and lu.groups_known:
             role = _derive_role([cn_of(dn) for dn in lu.groups])
             await db.execute(
                 "UPDATE users SET role = ?, email = ?, email_trusted = 1, display_name = ? WHERE id = ?",
                 (role, lu.email, lu.display_name, user_id),
             )
-            if settings.LDAP_SYNC_GROUPS:
-                await _sync_groups(db, user_id, lu.groups)
+            await _sync_groups(db, user_id, lu.groups)
         else:
-            logger.warning(
-                "LDAP group info unavailable for user_id=%s; role and group membership preserved from previous login.",
-                user_id,
-            )
+            if group_search_ran:
+                logger.warning(
+                    "LDAP group info unavailable for user_id=%s; role and group membership preserved from previous login.",
+                    user_id,
+                )
             await db.execute(
                 "UPDATE users SET email = ?, email_trusted = 1, display_name = ? WHERE id = ?",
                 (lu.email, lu.display_name, user_id),

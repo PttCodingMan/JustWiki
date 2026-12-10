@@ -18,7 +18,7 @@ def clean_tag_name(name: str) -> str:
 
 async def list_page_tags(db, page_id: int) -> list[dict]:
     rows = await db.execute_fetchall(
-        """SELECT t.id, t.name FROM tags t
+        """SELECT t.name FROM tags t
            JOIN page_tags pt ON pt.tag_id = t.id
            WHERE pt.page_id = ?
            ORDER BY t.name""",
@@ -51,12 +51,19 @@ async def _drop_unused_tag(db, tag_id: int) -> None:
 async def add_page_tag(db, page_id: int, name: str) -> dict:
     name = clean_tag_name(name)
     async with write_transaction(db):
-        tag_id = await _link_tag(db, page_id, name)
-    return {"id": tag_id, "name": name}
+        await _link_tag(db, page_id, name)
+    return {"name": name}
 
 
 async def remove_page_tag(db, page_id: int, name: str) -> None:
-    tag = await db.execute_fetchall("SELECT id FROM tags WHERE name = ?", (name,))
+    # 只在這個頁面的標籤中找：全域查詢會讓有寫入權的人用 404 與否探測
+    # 他看不到的頁面上有哪些標籤。
+    tag = await db.execute_fetchall(
+        """SELECT t.id FROM tags t
+           JOIN page_tags pt ON pt.tag_id = t.id
+           WHERE pt.page_id = ? AND t.name = ?""",
+        (page_id, name),
+    )
     if not tag:
         raise HTTPException(status_code=404, detail="Tag not found")
     tag_id = tag[0]["id"]
@@ -76,12 +83,14 @@ async def set_page_tags(db, page_id: int, names: list[str]) -> list[str]:
     names in display order."""
     wanted = {clean_tag_name(n) for n in names}
     async with write_transaction(db):
-        previous = await list_page_tags(db, page_id)
+        previous = await db.execute_fetchall(
+            "SELECT tag_id FROM page_tags WHERE page_id = ?", (page_id,)
+        )
         await db.execute("DELETE FROM page_tags WHERE page_id = ?", (page_id,))
         for name in wanted:
             await _link_tag(db, page_id, name)
         for tag in previous:
-            await _drop_unused_tag(db, tag["id"])
+            await _drop_unused_tag(db, tag["tag_id"])
     return [t["name"] for t in await list_page_tags(db, page_id)]
 
 
@@ -100,7 +109,7 @@ async def list_tags(db, user: dict) -> list[dict]:
 
     placeholders = ",".join("?" * len(readable))
     rows = await db.execute_fetchall(
-        f"""SELECT t.id, t.name, COUNT(p.id) as page_count
+        f"""SELECT t.name, COUNT(p.id) as page_count
            FROM tags t
            LEFT JOIN page_tags pt ON pt.tag_id = t.id
            LEFT JOIN pages p

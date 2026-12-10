@@ -3,10 +3,16 @@
 When JustWiki sits behind a reverse proxy, `request.client.host` is the
 proxy's address — all real clients collapse into a single bucket and the
 rate limiter either no-ops or denies everyone. Enabling TRUST_PROXY
-tells us to read the client IP from `X-Forwarded-For` instead.
+tells us to read the client IP from the header named by
+TRUST_PROXY_HEADER (`x-forwarded-for` by default, or `x-real-ip`).
 
-Critically, we take the entry `TRUST_PROXY_HOPS` from the RIGHT, not the
-left. `X-Forwarded-For` is `client, proxy1, proxy2, …` and each hop only
+Only that one header is read. A proxy that sets X-Real-IP typically passes
+a client-supplied X-Forwarded-For through untouched, so consulting the
+other header (or falling back to it) would let a client forge its bucket.
+When the configured header is missing or empty we use the socket peer.
+
+For `x-forwarded-for` we take the entry `TRUST_PROXY_HOPS` from the RIGHT,
+not the left. The header is `client, proxy1, proxy2, …` and each hop only
 appends the address it directly saw, so the trustworthy value is the one
 your own proxy appended (rightmost). The left-most entries are supplied by
 the client and can be forged — trusting them lets an attacker rotate a
@@ -22,9 +28,13 @@ from app.config import settings
 
 def client_ip(request: Request) -> str:
     if settings.TRUST_PROXY:
-        fwd = request.headers.get("X-Forwarded-For", "")
-        if fwd:
-            chain = [p.strip() for p in fwd.split(",") if p.strip()]
+        value = request.headers.get(settings.TRUST_PROXY_HEADER, "")
+        if settings.TRUST_PROXY_HEADER == "x-real-ip":
+            value = value.strip()
+            if value:
+                return value
+        else:
+            chain = [p.strip() for p in value.split(",") if p.strip()]
             if chain:
                 # Take the entry `hops` from the right: index -hops. The
                 # rightmost is what our closest trusted proxy observed; going
@@ -33,9 +43,6 @@ def client_ip(request: Request) -> str:
                 hops = max(1, settings.TRUST_PROXY_HOPS)
                 idx = max(0, len(chain) - hops)
                 return chain[idx]
-        real = request.headers.get("X-Real-IP")
-        if real:
-            return real.strip()
     if request.client:
         return request.client.host
     return "unknown"

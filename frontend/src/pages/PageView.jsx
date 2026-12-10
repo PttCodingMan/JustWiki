@@ -543,7 +543,7 @@ export default function PageView() {
           {(pageTags.length > 0 || !isGuest) && (
             <div className="flex flex-wrap items-center gap-1.5 mt-5">
               {pageTags.map((tag) => (
-                <span key={tag.id} className="group/tag inline-flex items-center gap-1 h-7 pl-2.5 pr-2 text-xs font-medium bg-primary-soft text-sidebar-active-text rounded-full ring-1 ring-inset ring-primary/15">
+                <span key={tag.name} className="group/tag inline-flex items-center gap-1 h-7 pl-2.5 pr-2 text-xs font-medium bg-primary-soft text-sidebar-active-text rounded-full ring-1 ring-inset ring-primary/15">
                   <span className="opacity-50">#</span>{tag.name}
                   {!isGuest && (
                     <button
