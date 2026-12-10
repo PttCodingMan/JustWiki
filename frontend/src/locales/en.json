@@ -1121,7 +1121,8 @@
       "startOver": "Use a different account",
       "invalidApp": "That code didn't work. Codes change every 30 seconds, so enter the one showing now.",
       "invalidRecovery": "That code didn't work. It may be mistyped or already used.",
-      "expired": "This sign-in timed out or had too many wrong codes. Enter your password again."
+      "expired": "This sign-in timed out or had too many wrong codes. Enter your password again.",
+      "tooManyAttempts": "Too many wrong codes. Wait a few minutes, then try again."
     }
   },
   "appFooter": {

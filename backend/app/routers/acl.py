@@ -26,7 +26,13 @@ from pydantic import BaseModel
 from app.auth import get_current_user
 from app.database import fetch_one_or_404, get_db, write_transaction
 from app.routers.activity import log_activity
-from app.services.acl import has_permission, invalidate_readable_cache, require_readable, resolve_page_permission
+from app.services.acl import (
+    has_permission,
+    invalidate_readable_cache,
+    require_manage_on_rescoped_pages,
+    require_readable,
+    resolve_page_permission,
+)
 
 router = APIRouter(prefix="/api/pages", tags=["acl"])
 
@@ -236,6 +242,9 @@ async def put_page_acl(slug: str, body: AclPutBody, user=Depends(get_current_use
 
     # Atomically replace.
     async with write_transaction(db):
+        # 沒有任何列等同清除規則，和 DELETE 一樣不改變誰能管理子樹。
+        if body.rows:
+            await require_manage_on_rescoped_pages(db, user, page["id"], "Restricting this page")
         await db.execute("DELETE FROM page_acl WHERE page_id = ?", (page["id"],))
         for r in body.rows:
             await db.execute(
