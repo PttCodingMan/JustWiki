@@ -18,6 +18,7 @@ import httpx
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from corpus import QUERIES, build  # noqa: E402
+from env import collect as collect_env  # noqa: E402
 
 ADMIN_PASS = "Stress-Admin-Pass-123"
 USER_PASS = "Stress-User-Pass-123"
@@ -283,10 +284,11 @@ async def main():
         "server_cpu_mean": {st: round(statistics.mean(c for s2, c in cpu if s2 == st), 2)
                             for st in dict.fromkeys(s for s, _ in cpu)},
         "failures": rec.failures[:200],
+        "env": collect_env(server_pid=args.pid, levels=levels),
     }
     with open(args.out, "w") as f:
         json.dump(result, f, ensure_ascii=False, indent=1)
-    print(json.dumps({k: v for k, v in result.items() if k not in ("stages", "failures", "contention")},
+    print(json.dumps({k: v for k, v in result.items() if k not in ("stages", "failures", "contention", "env")},
                      ensure_ascii=False, indent=1))
 
 

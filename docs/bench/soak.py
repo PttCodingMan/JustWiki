@@ -25,6 +25,7 @@ import requests
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from corpus import QUERIES, build  # noqa: E402
+from env import collect as collect_env  # noqa: E402
 
 IMG = os.environ.get("JW_IMG", "ghcr.io/pttcodingman/justwiki:beta")
 NAME = "jw-soak"
@@ -272,11 +273,12 @@ def main():
         state = container_state()
         backups = admin.get(f"{BASE}/api/backup/auto").json().get("backups", [])
         result = summarize(rec, memory, state, [b["name"] for b in backups], args.minutes, args.users)
+        result["env"] = collect_env(image=IMG)
     finally:
         stop_container()
     with open(args.out, "w") as f:
         json.dump(result, f, ensure_ascii=False, indent=1)
-    print(json.dumps({k: v for k, v in result.items() if k not in ("by_kind", "memory_samples")},
+    print(json.dumps({k: v for k, v in result.items() if k not in ("by_kind", "memory_samples", "env")},
                      ensure_ascii=False, indent=1))
 
 

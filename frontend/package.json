@@ -9,7 +9,8 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "bench:smooth": "playwright test -c playwright.bench.config.js"
   },
   "dependencies": {
     "@mermaid-js/layout-elk": "^0.2.3",
