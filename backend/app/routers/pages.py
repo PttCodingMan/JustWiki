@@ -1,7 +1,7 @@
 import hashlib
 import random
 import time
-from fastapi import APIRouter, HTTPException, Depends, Query
+from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse
 from app.config import settings
 from app.schemas import PageCreate, PageUpdate, PageResponse, PageListResponse, PageMoveRequest
@@ -10,22 +10,13 @@ from app.database import get_db, write_transaction
 from app.services.acl import (
     PageAccess,
     build_id_clause,
-    has_permission,
-    invalidate_readable_cache,
     list_readable_page_ids,
     page_dep,
-    resolve_page_permission,
 )
-from app.services.page_trash import list_live_descendants
-from app.services.search import remove_from_search_index
 from app.services.page_review import get_page_review
 from app.services.page_thanks import get_page_thanks
 from app.services.page_queries import fetch_page_detail, list_backlinks, list_child_pages
 from app.services import page_writes
-from app.routers.activity import log_activity
-from app.services.notifications import (
-    notify_page_deleted,
-)
 
 router = APIRouter(prefix="/api/pages", tags=["pages"])
 
@@ -279,53 +270,5 @@ async def delete_page(slug: str, ctx: PageAccess = Depends(page_dep("write"))):
 
     Hard-deleting (purging) happens via DELETE /api/trash/{slug}, admin only.
     """
-    db = await get_db()
-    user = ctx.user
-    page_id = ctx.page["id"]
-    page_title = ctx.page["title"]
-
-    # Only admin or page creator can delete (the ACL write check above is
-    # necessary but not sufficient — content-collab editors with write don't
-    # automatically inherit deletion rights).
-    if user["role"] != "admin" and ctx.page["created_by"] != user["id"]:
-        raise HTTPException(status_code=403, detail="Only the page creator or an admin can delete this page")
-
-    descendants = await list_live_descendants(db, page_id)
-    if user["role"] != "admin":
-        for page in descendants:
-            perm = await resolve_page_permission(db, user, page["id"])
-            if page["created_by"] != user["id"] or not has_permission(perm, "write"):
-                raise HTTPException(
-                    status_code=403,
-                    detail="This page has subpages you cannot delete",
-                )
-
-    async with write_transaction(db):
-        # Soft delete: mark as deleted but keep the rows, versions, and backlinks intact.
-        await db.execute(
-            "UPDATE pages SET deleted_at = CURRENT_TIMESTAMP, deleted_with_id = NULL WHERE id = ?",
-            (page_id,),
-        )
-        # Remove from search index so deleted pages don't appear in search
-        await remove_from_search_index(db, page_id)
-        for page in descendants:
-            await db.execute(
-                "UPDATE pages SET deleted_at = CURRENT_TIMESTAMP, deleted_with_id = ? WHERE id = ?",
-                (page_id, page["id"]),
-            )
-            await remove_from_search_index(db, page["id"])
-        # A draft for a page in the trash could never be opened again.
-        deleted_ids = [page_id, *(page["id"] for page in descendants)]
-        await db.execute(
-            f"DELETE FROM page_drafts WHERE page_id IN ({','.join('?' * len(deleted_ids))})",
-            deleted_ids,
-        )
-        # Log activity
-        await log_activity(db, user["id"], "deleted", "page", page_id, {"title": page_title, "slug": slug})
-
-    invalidate_readable_cache()
-
-    # Fire notification
-    await notify_page_deleted(db, {"id": page_id, "title": page_title, "slug": slug}, user)
-
+    await page_writes.delete_page(await get_db(), ctx)
     return {"ok": True}

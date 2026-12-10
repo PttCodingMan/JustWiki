@@ -1,4 +1,4 @@
-"""Page creation and updates, shared by the pages router and MCP tools.
+"""Page creation, updates, reverts and deletes, shared by the routers and MCP tools.
 
 Raises HTTPException for permission, validation and conflict errors so the
 REST routes can pass them straight through.
@@ -9,7 +9,6 @@ from fastapi import HTTPException
 from app.database import write_transaction
 from app.guide import require_editable
 from app.routers.activity import log_activity
-from app.routers.versions import save_version
 from app.schemas import PageCreate, PageMoveRequest, PageUpdate
 from app.services.acl import (
     MAX_PAGE_ANCESTORS,
@@ -28,11 +27,29 @@ from app.services.media_ref import parse_and_update_media_refs
 from app.services.mention import notify_mentions
 from app.services.notifications import (
     notify_page_created,
+    notify_page_deleted,
     notify_page_updated,
 )
+from app.services.page_queries import fetch_page_version
 from app.services.page_slug import new_page_slug
-from app.services.search import rebuild_search_index
+from app.services.page_trash import list_live_descendants
+from app.services.search import rebuild_search_index, remove_from_search_index
 from app.services.wikilink import parse_and_update_backlinks
+
+
+async def save_version(db, page_id: int, title: str, content_md: str, user_id: int):
+    """Save the current page state as a new version. Call before updating."""
+    # Atomic version numbering via INSERT...SELECT to prevent race conditions
+    cursor = await db.execute(
+        """INSERT INTO page_versions (page_id, title, content_md, edited_by, version_num)
+           SELECT ?, ?, ?, ?, COALESCE(MAX(version_num), 0) + 1
+           FROM page_versions WHERE page_id = ?""",
+        (page_id, title, content_md, user_id, page_id),
+    )
+    row = await db.execute_fetchall(
+        "SELECT version_num FROM page_versions WHERE id = ?", (cursor.lastrowid,)
+    )
+    return row[0]["version_num"]
 
 
 async def would_create_parent_cycle(db, page_id: int, new_parent_id: int | None) -> bool:
@@ -380,3 +397,143 @@ async def move_page(db, ctx: PageAccess, body: PageMoveRequest) -> None:
         await db.execute(f"UPDATE pages SET {', '.join(updates)} WHERE id = ?", params)
     if "parent_id" in body.model_fields_set:
         invalidate_readable_cache()  # parent change alters inherited ACL
+
+
+async def revert_page(db, ctx: PageAccess, num: int, base_version: int | None) -> dict:
+    """Make saved version ``num`` the page's content again, as a new version.
+
+    ``ctx`` comes from a write check; ``base_version`` is the version the
+    caller last saw, as for an update.
+    """
+    user = ctx.user
+    current = ctx.page
+    slug = current["slug"]
+    require_editable(current)
+
+    # Optimistic lock — same contract as PUT /pages/{slug}. Reverting always
+    # changes content, so the client MUST pin to a known base_version (no
+    # silent fallback, matching update_page). If someone else edited the page
+    # between the user opening the versions list and clicking revert, we 409
+    # instead of clobbering.
+    if base_version is None:
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "error": "base_version_required",
+                "message": "base_version is required to revert.",
+                "current_version": current["version"],
+            },
+        )
+
+    version = await fetch_page_version(db, current["id"], num)
+
+    old_content = current["content_md"]
+    async with write_transaction(db):
+        # Save current state as a new version before reverting
+        await save_version(db, current["id"], current["title"], current["content_md"], user["id"])
+
+        # Revert with an ATOMIC optimistic lock: guard the write with
+        # `AND version = base_version` so the check and the write are a single
+        # statement. A concurrent writer that already bumped the version makes
+        # this match 0 rows → 409, closing the TOCTOU the pre-read check had.
+        new_version = current["version"] + 1
+        cursor = await db.execute(
+            """UPDATE pages SET title = ?, content_md = ?, version = ?,
+               updated_at = CURRENT_TIMESTAMP WHERE slug = ? AND version = ?""",
+            (version["title"], version["content_md"], new_version, slug, base_version),
+        )
+        if cursor.rowcount == 0:
+            latest = await db.execute_fetchall(
+                "SELECT version FROM pages WHERE slug = ?", (slug,)
+            )
+            raise HTTPException(
+                status_code=409,
+                detail={
+                    "error": "conflict",
+                    "message": "This page was modified by someone else. Reload the versions list and try again.",
+                    "current_version": latest[0]["version"] if latest else None,
+                    "your_version": base_version,
+                },
+            )
+        await rebuild_search_index(db, current["id"], version["title"], version["content_md"])
+        await parse_and_update_backlinks(db, current["id"], version["content_md"])
+        await parse_and_update_media_refs(db, current["id"], version["content_md"], author=user)
+        await log_activity(
+            db, user["id"], "reverted", "page", current["id"],
+            {"title": version["title"], "slug": slug, "to_version": num},
+        )
+
+    rows = await db.execute_fetchall("SELECT * FROM pages WHERE slug = ?", (slug,))
+    updated = dict(rows[0])
+
+    # A revert changes content like any edit, so watchers and @mentions in the
+    # reverted-to content must be notified (previously skipped).
+    await notify_page_updated(
+        db, updated, user, {"title_changed": True, "content_changed": True}
+    )
+    await notify_mentions(
+        db,
+        content_md=version["content_md"],
+        page_id=current["id"],
+        actor=user,
+        old_content_md=old_content,
+    )
+
+    return updated
+
+
+async def delete_page(db, ctx: PageAccess) -> None:
+    """Soft-delete the page in ``ctx`` (from a write check) and its whole
+    subtree. They go to the trash as one item, which restores or purges
+    together.
+
+    Hard-deleting (purging) happens via DELETE /api/trash/{slug}, admin only.
+    """
+    user = ctx.user
+    page_id = ctx.page["id"]
+    page_title = ctx.page["title"]
+    slug = ctx.page["slug"]
+
+    # Only admin or page creator can delete (the ACL write check above is
+    # necessary but not sufficient — content-collab editors with write don't
+    # automatically inherit deletion rights).
+    if user["role"] != "admin" and ctx.page["created_by"] != user["id"]:
+        raise HTTPException(status_code=403, detail="Only the page creator or an admin can delete this page")
+
+    descendants = await list_live_descendants(db, page_id)
+    if user["role"] != "admin":
+        for page in descendants:
+            perm = await resolve_page_permission(db, user, page["id"])
+            if page["created_by"] != user["id"] or not has_permission(perm, "write"):
+                raise HTTPException(
+                    status_code=403,
+                    detail="This page has subpages you cannot delete",
+                )
+
+    async with write_transaction(db):
+        # Soft delete: mark as deleted but keep the rows, versions, and backlinks intact.
+        await db.execute(
+            "UPDATE pages SET deleted_at = CURRENT_TIMESTAMP, deleted_with_id = NULL WHERE id = ?",
+            (page_id,),
+        )
+        # Remove from search index so deleted pages don't appear in search
+        await remove_from_search_index(db, page_id)
+        for page in descendants:
+            await db.execute(
+                "UPDATE pages SET deleted_at = CURRENT_TIMESTAMP, deleted_with_id = ? WHERE id = ?",
+                (page_id, page["id"]),
+            )
+            await remove_from_search_index(db, page["id"])
+        # A draft for a page in the trash could never be opened again.
+        deleted_ids = [page_id, *(page["id"] for page in descendants)]
+        await db.execute(
+            f"DELETE FROM page_drafts WHERE page_id IN ({','.join('?' * len(deleted_ids))})",
+            deleted_ids,
+        )
+        # Log activity
+        await log_activity(db, user["id"], "deleted", "page", page_id, {"title": page_title, "slug": slug})
+
+    invalidate_readable_cache()
+
+    # Fire notification
+    await notify_page_deleted(db, {"id": page_id, "title": page_title, "slug": slug}, user)

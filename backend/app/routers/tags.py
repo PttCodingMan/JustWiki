@@ -1,11 +1,8 @@
 from fastapi import APIRouter, Depends
 from app.auth import get_current_user, require_real_user
 from app.database import get_db
-from app.services.acl import (
-    PageAccess,
-    list_readable_page_ids,
-    page_dep,
-)
+from app.services.acl import PageAccess, page_dep
+from app.services import page_tags
 from app.services.page_tags import add_page_tag, list_page_tags, remove_page_tag
 
 router = APIRouter(prefix="/api", tags=["tags"])
@@ -13,32 +10,7 @@ router = APIRouter(prefix="/api", tags=["tags"])
 
 @router.get("/tags")
 async def list_tags(user=Depends(get_current_user)):
-    db = await get_db()
-    # Filter tag counts by readability so the global tag list doesn't leak
-    # how many private pages carry each tag (e.g. `confidential`, `legal`).
-    # Admins (and admin-bypass) read everything.
-    readable = await list_readable_page_ids(db, user)
-    if not readable:
-        # No readable pages → every count would be 0; still return tag names
-        # if any have at least one live page (admin only path is above, so
-        # for a viewer with no readable pages we just return an empty list).
-        return []
-
-    placeholders = ",".join("?" * len(readable))
-    rows = await db.execute_fetchall(
-        f"""SELECT t.id, t.name, COUNT(p.id) as page_count
-           FROM tags t
-           LEFT JOIN page_tags pt ON pt.tag_id = t.id
-           LEFT JOIN pages p
-                  ON p.id = pt.page_id
-                 AND p.deleted_at IS NULL
-                 AND p.id IN ({placeholders})
-           GROUP BY t.id, t.name
-           HAVING COUNT(p.id) > 0
-           ORDER BY t.name""",
-        list(readable),
-    )
-    return [dict(r) for r in rows]
+    return await page_tags.list_tags(await get_db(), user)
 
 
 @router.get("/pages/{slug}/tags")

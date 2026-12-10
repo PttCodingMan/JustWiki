@@ -30,7 +30,7 @@ For other clients, set the MCP server URL to `https://wiki.example.com/mcp` and 
 
 ## 3. Install the JustWiki skill (Claude Code)
 
-The repository ships an agent skill that teaches Claude Code how to use the wiki well: linking pages by slug, reading the version before an edit and re-reading on a conflict, and switching to the REST API for what MCP can't do (delete, revert, media).
+The repository ships an agent skill that teaches Claude Code how to use the wiki well: linking pages by slug, reading the version before an edit and re-reading on a conflict, and switching to the REST API for what MCP can't do (media, restoring from the trash).
 
 Install it for all your projects:
 
@@ -61,19 +61,24 @@ export JW_TOKEN="jwk_xxxxxxxx"
 | `find_broken_links` | Links to pages that don't exist or are in the trash; `under` limits it to one page's subpages |
 | `list_page_versions` | A page's earlier versions |
 | `read_page_version` | The title and content of one earlier version |
+| `diff_page_versions` | What changed between two versions, the current one included |
+| `list_tags` | Every tag in use and how many pages carry it |
 | `create_page` | Create a page, optionally under a parent |
 | `update_page` | Replace a page's title or its whole content |
 | `edit_page` | Replace one unique piece of text in a page |
 | `set_page_tags` | Replace a page's tags with a new set |
 | `move_page` | Move a page and its subpages under another parent, or to the top level |
+| `revert_page` | Restore an earlier version, saved as a new version |
+| `delete_page` | Move a page and its subpages to the trash; only its creator or an admin can |
 
-The last five need a read & write token.
+The last seven need a read & write token.
 
 ## Permissions and versions
 
 - Tools run as the token's owner and only see pages that user can read. A page with [[permissions|page permissions]] that doesn't list you doesn't show up in any tool, and `find_orphan_pages` and `find_broken_links` only judge by the pages you can see.
 - `update_page` and `edit_page` take the `base_version` that was read, and are rejected if someone changed the page since. The AI then has to read the page again and redo its change, so it never overwrites someone else's edit.
-- Every change is kept in the page history and notifies watchers as usual, so an AI edit can be reverted like any other. To go back to an earlier version itself, the AI reads it with `read_page_version` and writes it back with `update_page`.
+- Every change is kept in the page history and notifies watchers as usual, so an AI edit can be reverted like any other. To go back to an earlier version itself, the AI uses `revert_page`, which works like the revert button in the history; `diff_page_versions` shows what changed between versions.
+- `delete_page` moves a page and its subpages to the trash, like the delete button: only the page's creator or an admin can do it, and the pages can be restored from the trash in the web UI.
 - Reading a page through MCP does not count as a view.
 
 ## A separate account for the AI
@@ -98,4 +103,4 @@ Put these rules in the AI's instruction file (such as a project's `CLAUDE.md` or
 
 ## What MCP can't do
 
-Deleting pages, restoring an earlier version with the history's revert button, and media uploads have no MCP tools. Do them in the web UI, or through the REST API with the same token (see the [[developer|Developer Guide]]); the skill above tells Claude how.
+Restoring pages from the trash and media uploads have no MCP tools. Do them in the web UI, or through the REST API with the same token (see the [[developer|Developer Guide]]); the skill above tells Claude how.
