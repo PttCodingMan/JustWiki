@@ -132,7 +132,7 @@ make bench-smooth
 - 預設開視窗跑系統裝的 Chrome（`channel: 'chrome'`），畫面 1280×800、2 倍像素（MacBook Air 的螢幕），CPU 降速 1×、4×、6×，每種跑 5 次，九個情境共 135 次，大約半小時。量的時候接電源、關掉其他程式。
 - headless 的 Chrome 沒有 GPU，blur、filter 這類效果會被放大很多，所以基準要在有螢幕的實體機器上量。沒有螢幕的機器（容器、CI）加 `BENCH_HEADLESS=1`，量到的數字只能證明測試跑得動。
 - 環境變數：`BENCH_RUNS`（次數）、`BENCH_THROTTLES`（例如 `1,4`）、`BENCH_DPR`（像素倍數）、`BENCH_CHANNEL`（`chrome`、`chrome-beta` 或 `chromium`）。
-- 資料：`seed_ui.py` 用和 `stress.py` 一樣的語料建 300 頁，再由另一個使用者建一頁重頁面（12 節、約 200 段、10 段程式碼、18 個 KaTeX 公式、3 張 mermaid 圖、5 張圖片），第一段上有一則行內留言。
+- 資料：`seed_ui.py` 用和 `stress.py` 一樣的語料建 300 頁，再由另一個使用者建一頁重頁面（12 節、約 200 段、10 段程式碼、18 個 KaTeX 公式、3 張 mermaid 圖、5 張圖片），第一段上有一則行內留言。內建導覽會先刪掉，不然 `/` 會轉去導覽頁，看不到頁面清單。
 
 | 情境 | 量的是 |
 |---|---|

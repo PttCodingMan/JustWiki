@@ -6,6 +6,7 @@
 - 一頁「重頁面」：12 節、約 200 段文字、10 段程式碼、18 個 KaTeX 公式、3 張 mermaid 圖、5 張圖片，
   用來量渲染、捲動和打字。由另一個使用者 writer 建立，這樣 admin 看這頁時才有「感謝」可以按
 - 重頁面第一段上有一則行內留言，用來觸發留言錨點和留言串的閃爍動畫
+- 刪掉內建導覽：有導覽時 / 會轉去導覽頁，從首頁出發的情境量的是頁面清單
 - 每次內容都一樣：同一個種子、同一份文字，結果才能跨次比較
 """
 import json
@@ -107,6 +108,10 @@ def main(base, admin_pass, out):
     admin = login(base, "admin", admin_pass)
     admin.post("/api/users", json={**WRITER, "role": "editor"}).raise_for_status()
     writer = login(base, WRITER["username"], WRITER["password"])
+
+    guides = admin.get("/api/settings").raise_for_status().json()["guide_home_slugs"]
+    for slug in guides.values():
+        admin.delete(f"/api/pages/{slug}").raise_for_status()
 
     corpus = build(PAGES_PER_LANG)
     slugs = []
