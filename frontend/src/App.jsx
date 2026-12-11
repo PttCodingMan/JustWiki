@@ -1,4 +1,4 @@
-import { Routes, Route, Navigate, Outlet, useLocation } from 'react-router-dom'
+import { Routes, Route, Navigate, Outlet, useLocation, useParams } from 'react-router-dom'
 import { lazy, Suspense, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import useAuth from './store/useAuth'
@@ -48,6 +48,16 @@ const GUEST_BLOCKED_ROUTES = [
   /^\/u\//,
   /^\/page\/[^/]+\/(edit|versions)$/,
 ]
+
+// 頁面 slug 只會是英數字（backend/app/services/page_slug.py）。路由參數是解碼過的，
+// 各頁面又把 slug 直接接進 API 路徑，%23、%3F、%2F 解碼後會把請求導向別支 API，
+// 例如編輯頁清草稿變成 DELETE /api/pages/<slug>，所以在進頁面前就擋掉。
+const PAGE_SLUG_RE = /^[A-Za-z0-9]+$/
+
+function PageSlugRoute() {
+  const { slug } = useParams()
+  return PAGE_SLUG_RE.test(slug) ? <Outlet /> : <Navigate to="/" replace />
+}
 
 /**
  * Layout-route element that gates every in-app route. The tree split:
@@ -164,7 +174,9 @@ export default function App() {
         {/* The static demo has no sign-in, so login redirects land on the home page. */}
         <Route path="/login" element={IS_DEMO ? <Navigate to="/" replace /> : <Login />} />
         {/* Legacy alias — existing copied links still work. */}
-        <Route path="/public/page/:slug" element={<PublicPageView />} />
+        <Route element={<PageSlugRoute />}>
+          <Route path="/public/page/:slug" element={<PublicPageView />} />
+        </Route>
         <Route path="/unsubscribe" element={<Unsubscribe />} />
         <Route path="/setup-password" element={<SetupPassword />} />
 
@@ -200,9 +212,11 @@ export default function App() {
           <Route path="/u/:username" element={<UserProfile />} />
           <Route path="/trash" element={<Trash />} />
           <Route path="/reviews" element={<Reviews />} />
-          <Route path="/page/:slug" element={<PageOrPublicView />} />
-          <Route path="/page/:slug/edit" element={<PageEdit />} />
-          <Route path="/page/:slug/versions" element={<PageVersions />} />
+          <Route element={<PageSlugRoute />}>
+            <Route path="/page/:slug" element={<PageOrPublicView />} />
+            <Route path="/page/:slug/edit" element={<PageEdit />} />
+            <Route path="/page/:slug/versions" element={<PageVersions />} />
+          </Route>
         </Route>
       </Routes>
       <ConfirmHost />
