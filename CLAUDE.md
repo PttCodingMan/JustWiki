@@ -31,6 +31,7 @@ Frontend linting: `cd frontend && npm run lint`
 Backend tests location: `backend/tests/`
 Frontend tests location: `frontend/src/**/*.test.{js,jsx}`
 Browser tests location: `frontend/e2e/*.spec.js`, for layout, focus and redraws that jsdom can't check. They start the backend on a fresh database and serve the built `frontend/dist`. Run `npx playwright install chromium` once.
+End-to-end API tests: `frontend/e2e/api/*.spec.js`, plain HTTP against the same server (helpers in `frontend/e2e/api.js`; each login gets its own `X-Forwarded-For`, so the login rate limit doesn't apply). Tests that change site-wide settings go in `frontend/e2e/global/`, which runs one test at a time after everything else and must put the setting back.
 
 Single-test commands:
 ```bash
