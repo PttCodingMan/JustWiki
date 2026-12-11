@@ -15,6 +15,11 @@ page text for the client-side search.
 
 Each guide page's slug is derived from its language and name, so page URLs
 stay the same from one build to the next even as pages are added.
+
+demo 的讀者是還在評估的人，跟新安裝的 wiki 不同：每種語言的導覽頁最前面會接上
+``app/seed/demo/<lang>.md`` 的 demo 開場（比較表、截圖、賣點），開場用到的截圖從
+``docs/images/`` 複製過去，``/settings`` 快照另外帶 ``demo_home_slugs``（語言 → 導覽頁
+slug），讓 demo 的首頁打開導覽頁。新安裝的 wiki 不會讀這些檔案。
 """
 import asyncio
 import hashlib
@@ -25,6 +30,11 @@ import sys
 import tempfile
 from pathlib import Path
 from urllib.parse import quote
+
+BACKEND_DIR = Path(__file__).resolve().parents[1]
+DEMO_INTRO_DIR = BACKEND_DIR / "app" / "seed" / "demo"
+DOCS_IMAGES_DIR = BACKEND_DIR.parent / "docs" / "images"
+DEMO_HOME_PAGE = "tour"
 
 
 def _configure_env(tmp: Path) -> None:
@@ -61,6 +71,39 @@ async def _seed_guide(db) -> None:
     ))[0]["id"]
     await insert_guide(db, admin_id, _guide_slug)
     await db.commit()
+
+
+async def _add_demo_intros(db) -> dict[str, str]:
+    """Put each language's demo intro at the top of its tour page; returns {language: tour slug}."""
+    from app.config import settings
+    from app.guide import GUIDE_LANGUAGES, GUIDE_PAGES
+    from app.services.media_ref import extract_media_filenames
+    from app.services.page_slug import rewrite_page_slugs
+    from app.services.search import rebuild_search_index
+    from app.services.wikilink import parse_and_update_backlinks
+
+    media_dir = Path(settings.MEDIA_DIR)
+    media_dir.mkdir(parents=True, exist_ok=True)
+    homes: dict[str, str] = {}
+    for lang in GUIDE_LANGUAGES:
+        slugs = {name: _guide_slug(lang, name) for name, _ in GUIDE_PAGES}
+        intro = rewrite_page_slugs((DEMO_INTRO_DIR / f"{lang}.md").read_text(encoding="utf-8"), slugs)
+        for name in extract_media_filenames(intro):
+            shutil.copyfile(DOCS_IMAGES_DIR / name, media_dir / name)
+
+        slug = slugs[DEMO_HOME_PAGE]
+        page = (await db.execute_fetchall(
+            "SELECT id, title, content_md FROM pages WHERE slug = ?", (slug,)
+        ))[0]
+        content = intro.rstrip("\n") + "\n\n" + page["content_md"]
+        await db.execute("UPDATE pages SET content_md = ? WHERE id = ?", (content, page["id"]))
+        # 只有一個版本，跟著改才不會讓歷史裡的內容和頁面對不上
+        await db.execute("UPDATE page_versions SET content_md = ? WHERE page_id = ?", (content, page["id"]))
+        await rebuild_search_index(db, page["id"], page["title"], content)
+        await parse_and_update_backlinks(db, page["id"], content)
+        homes[lang] = slug
+    await db.commit()
+    return homes
 
 
 # Endpoints the guest UI calls that don't depend on a page. Query params are
@@ -118,6 +161,7 @@ async def _snapshot(out_dir: Path) -> None:
         await init_db()
         await ensure_admin_exists()
         await _seed_guide(db)
+        demo_homes = await _add_demo_intros(db)
         # Pages now exist, so this only copies the logo into media/ and
         # skips the first-launch guide.
         await seed_welcome_page(db)
@@ -144,6 +188,8 @@ async def _snapshot(out_dir: Path) -> None:
                 data = res.json()
             except ValueError:
                 data = None
+            if ep == "/settings":
+                data = {**res.json(), "demo_home_slugs": demo_homes}
             target = _out_path(api_root, ep)
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(

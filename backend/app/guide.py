@@ -3,6 +3,7 @@
 Shared by first-launch seeding (database.seed_welcome_page) and the static
 demo (scripts/build_static_demo.py), so both show the same content. Each tree
 is self-contained, so a team can move it or delete it as a whole.
+demo 另外在導覽頁最前面接上寫給評估者的開場（app/seed/demo/），只有 demo 有。
 
 Guide pages are read-only (pages.is_guide): on every start update_guide writes
 the guide this release ships into each guide page still in the wiki, wherever

@@ -59,3 +59,11 @@ That's all. I hope everything goes well for you.
 Next coffee's on me. The press-twice kind.
 
 *— The one who sat here before you*
+
+---
+
+:::info
+This letter is a sample that ships with JustWiki, to show what a team wiki can read like. The coffee machine, the meeting room and the deploy script are made up.
+
+To write your team's own version, anyone who can create pages can open **⋯ More actions** and choose **Copy to a new page**, or start a new page from scratch. The formatting you'll use most is in [[tour|JustWiki Guide]], and [[quick-start|Quick Start]] walks you through your first page.
+:::

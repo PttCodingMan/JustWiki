@@ -187,4 +187,4 @@ jobs:
 
 이 가이드는 JustWiki와 함께 제공됩니다. 새 위키에는 저장소의 `backend/app/seed/guide/`에 있는 Markdown으로 UI 언어마다 가이드 트리가 하나씩 만들어집니다. 가이드 페이지는 편집할 수 없습니다. JustWiki는 시작할 때마다 위키에 남아 있는 가이드 페이지(다른 곳으로 옮긴 페이지 포함)를 실행 중인 버전의 가이드로 다시 쓰고, 새 가이드에 추가된 페이지를 만듭니다. 더 이상 필요 없으면 그 언어의 가이드 홈 페이지를 삭제하세요. 트리 전체가 함께 휴지통으로 이동합니다.
 
-[온라인 데모](https://codingman.cc/JustWiki/)에도 같은 가이드가 있습니다. 데모는 실제 프런트엔드를 데모 모드(`VITE_DEMO=true`)로 빌드한 것입니다. `backend/scripts/build_static_demo.py`가 임시 JustWiki를 띄워 가이드를 써 넣고, UI가 호출하는 모든 읽기 API의 응답을 JSON으로 저장합니다. 프런트엔드는 서버 대신 이 파일들을 읽으므로 GitHub Pages 같은 정적 호스팅에서 돌아가며, main에 push할 때마다 다시 배포됩니다.
+[온라인 데모](https://codingman.cc/JustWiki/)에도 같은 가이드가 있습니다. 다만 첫 화면은 JustWiki 가이드이고, 그 앞부분에 JustWiki를 검토 중인 사람을 위한 소개(`backend/app/seed/demo/`)가 붙습니다. 데모는 실제 프런트엔드를 데모 모드(`VITE_DEMO=true`)로 빌드한 것입니다. `backend/scripts/build_static_demo.py`가 임시 JustWiki를 띄워 가이드를 써 넣고, UI가 호출하는 모든 읽기 API의 응답을 JSON으로 저장합니다. 프런트엔드는 서버 대신 이 파일들을 읽으므로 GitHub Pages 같은 정적 호스팅에서 돌아가며, main에 push할 때마다 다시 배포됩니다.

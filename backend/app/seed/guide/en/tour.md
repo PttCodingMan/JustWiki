@@ -4,18 +4,7 @@
 
 JustWiki is a **lightweight, self-hosted** wiki for teams. All of its data is *one SQLite file* plus a media folder, so a 1 vCPU / 512 MB machine or a Raspberry Pi runs it comfortably.
 
-Deployment checklist: ~~PostgreSQL~~ ~~Redis~~ ~~MinIO~~. One Docker container is enough.
-
-This page uses every kind of formatting JustWiki supports, once each, and every section links to a page that covers it in detail. To see this page's Markdown, open **⋯ More actions** and choose **Copy Markdown**.
-
-## Why JustWiki
-
-| Compared with | What JustWiki does differently |
-|---------------|--------------------------------|
-| Outline | No PostgreSQL, Redis or MinIO, and no 4 CPU / 8 GB machine |
-| Wiki.js | No PostgreSQL: one container and about a sixth of the memory. Chinese and Japanese keywords inside unspaced sentences, and Korean words with particles attached, are found; Wiki.js v3's default search misses them |
-| BookStack | Pages nest as deep as you like instead of stopping at Book → Chapter → Page |
-| Notion, Obsidian | Self-hosted, your data stays on your machine, with full multi-user collaboration |
+This page shows the formatting and features you'll use most, and every section links to a page that covers it in detail, including the formatting this page leaves out. To see this page's Markdown, open **⋯ More actions** and choose **Copy Markdown**.
 
 ## Text, lists and quotes
 
@@ -27,11 +16,13 @@ Your first page takes three steps:
 2. Type, or press `/` for the insert menu
 3. Press **Save**, and the page appears in the page tree on the left
 
-A pre-launch checklist:
+A checklist to run before you save:
 
-- [x] Replace `SECRET_KEY` and the admin password
-- [x] Put an HTTPS reverse proxy in front
-- [ ] Add the public URL to `ALLOWED_ORIGINS`
+- [x] The title says what the page is about
+- [x] It links to related pages
+- [ ] It has tags, so people can find it later
+
+Strike through information that changed, so readers can see it did: the weekly meeting moved from ~~Wednesday~~ Thursday at 2 pm.
 
 > Docs get read when they live in the wiki, link to each other and show up in search.
 
@@ -46,6 +37,26 @@ Put an exclamation mark before a link to embed the whole page. The table below i
 ![[shortcuts|Keyboard Shortcuts]]
 
 Links, backlinks and @mentions: [[links|Links & Embeds]]
+
+## Version history
+
+Every save keeps a version. Click **History** on a page to see who changed each version, tick two versions to compare them, or restore an old one. Restoring saves the current content as a new version first, so you can undo a restore too.
+
+When two people edit the same page at once, whoever saves second sees a conflict notice with the differences, so neither edit silently overwrites the other.
+
+Version history, comments and watching pages: [[collaboration|Collaboration]]
+
+## Page permissions
+
+A page with no permissions set is visible to everyone signed in, and every editor can change it. To keep a branch to certain people or groups, open **⋯ More actions** on its top page and choose **Manage permissions**; the pages under it follow the same rules. People who aren't on the list won't find those pages in search or see them in the page tree.
+
+Roles, groups and sign-in options: [[permissions|Permissions & Accounts]]
+
+## Let AI read and write the wiki
+
+JustWiki has a built-in MCP server. Create a token under **Profile → API Tokens**, connect it to an AI tool such as Claude Code or Cursor, and you can ask it to "look up how we deploy" or "turn today's meeting notes into a page". The AI can never reach pages you can't, and a read-only token is enough if it only needs to look things up.
+
+Setup steps and the available tools: [[mcp|AI Tools (MCP)]]
 
 ## Callouts
 
@@ -75,12 +86,11 @@ To leave the reader a line beside a paragraph, stick on a note. It sits at a sli
 
 ## Code
 
-Add a language name after the three backticks for syntax highlighting:
+Add a language name after the three backticks for syntax highlighting. Runbooks are full of snippets like this:
 
 ```bash
-docker run -d --name justwiki -p 3000:8000 -v ./data:/app/data \
-  -e SECRET_KEY="<random string>" -e ADMIN_PASS="<strong password>" \
-  ghcr.io/pttcodingman/justwiki:latest
+# Remove build scratch files older than 30 days
+find /var/tmp/build -type f -mtime +30 -delete
 ```
 
 ## Math
@@ -126,57 +136,6 @@ Write a Markdown outline in a `mindmap` block and it is drawn as a mindmap:
 ### Trash it when it goes stale
 ```
 
-## Timelines
+Change the layout name and the same outline becomes a timeline, a fishbone or an org chart, nine layouts in all: [[mindmap|Mindmaps]]
 
-Change the layout name and the same kind of outline becomes a timeline:
-
-```mindmap timeline
-# Your first week
-## Day 1: Deploy
-### docker compose up -d
-## Day 2: Move in
-### Import Obsidian and HackMD notes
-## Day 3: Accounts
-### Sign in with Google
-### Set up group permissions
-## Day 4: Organize
-### Build the page tree and templates
-## Day 5: Connect AI
-### Let Claude read and write the wiki over MCP
-```
-
-## Fishbones
-
-Sort out the causes of a problem:
-
-```mindmap fishbone
-# Can't find that page
-## Title
-### Too vague
-### Only an acronym
-## Structure
-### In the wrong branch
-### Nothing links to it
-## Access
-### No read permission
-## Freshness
-### Long out of date
-```
-
-## Org charts
-
-The page tree nests as deep as you like. A common layout is broad areas at the top with topics underneath:
-
-```mindmap org
-# Team wiki
-## Product
-### Specs
-### Decision records
-## Engineering
-### Architecture
-### Runbooks
-## Operations
-### Support FAQ
-```
-
-All nine layouts and the full syntax: [[mindmap|Mindmaps]]; the page tree, tags and templates: [[organize|Organizing Pages]]
+For the page tree, tags and templates, see [[organize|Organizing Pages]].

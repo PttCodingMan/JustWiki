@@ -187,4 +187,4 @@ jobs:
 
 このガイドは JustWiki に同梱されています。新しい Wiki には、リポジトリの `backend/app/seed/guide/` にある Markdown から、UI の言語ごとに 1 つずつガイドのツリーが作られます。ガイドのページは編集できません。JustWiki は起動するたびに、Wiki に残っているガイドのページ（別の場所へ移動したものも含む）を実行中のバージョンのガイドで書き換え、新しいガイドで増えたページを追加します。不要になったら、その言語のガイドのトップページを削除すれば、ツリー全体が一緒にゴミ箱へ移動します。
 
-[オンラインデモ](https://codingman.cc/JustWiki/) でも同じガイドが表示されます。デモは本物のフロントエンドをデモモード（`VITE_DEMO=true`）でビルドしたものです。`backend/scripts/build_static_demo.py` が使い捨ての JustWiki を起動してガイドを書き込み、UI が呼び出す読み取り系 API のレスポンスをすべて JSON として保存します。フロントエンドはサーバーの代わりにそれらのファイルを読むので、GitHub Pages のような静的ホスティングで動作し、main へ push するたびに再デプロイされます。
+[オンラインデモ](https://codingman.cc/JustWiki/) でも同じガイドが表示されます。ただしトップページは JustWiki ガイドで、その冒頭に JustWiki を検討中の人向けの紹介（`backend/app/seed/demo/`）が加わります。デモは本物のフロントエンドをデモモード（`VITE_DEMO=true`）でビルドしたものです。`backend/scripts/build_static_demo.py` が使い捨ての JustWiki を起動してガイドを書き込み、UI が呼び出す読み取り系 API のレスポンスをすべて JSON として保存します。フロントエンドはサーバーの代わりにそれらのファイルを読むので、GitHub Pages のような静的ホスティングで動作し、main へ push するたびに再デプロイされます。
