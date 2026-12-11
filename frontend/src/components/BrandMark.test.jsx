@@ -13,7 +13,9 @@ describe('BrandMark', () => {
     expect(svg).toHaveClass('h-7', 'w-7')
     expect(svg.innerHTML).toContain('var(--color-primary)')
     expect(svg.innerHTML).toContain('var(--stamp)')
-    expect(svg.innerHTML).toContain('var(--marker)')
+    // 頂欄的標誌只留本子和書籤；小尺寸下點點和螢光筆會糊成一團
+    expect(svg.innerHTML).not.toContain('var(--marker)')
+    expect(svg.querySelectorAll('circle')).toHaveLength(0)
   })
 
   it('forwards custom props such as inline style', () => {
