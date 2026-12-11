@@ -174,7 +174,7 @@
   },
   "admin": {
     "email": {
-      "title": "Email",
+      "title": "電子郵件",
       "intro": "把還沒讀的通知整理成每日或每週摘要信，由每個人在個人設定中自行開啟。",
       "disabledBefore": "Email 尚未啟用。在 .env 設定",
       "disabledAfter": "等 SMTP_* 變數後重新啟動即可開啟。",
@@ -195,9 +195,9 @@
       "siteName": "網站名稱",
       "siteNamePlaceholder": "JustWiki",
       "siteNameHint": "顯示於左上方品牌與瀏覽器分頁。",
-      "homeSlug": "首頁 slug",
-      "homeSlugPlaceholder": "welcome",
-      "homeSlugHintBefore": "造訪",
+      "homeSlug": "首頁",
+      "homeSlugPlaceholder": "頁面代碼，例如 AbCd1234",
+      "homeSlugHintBefore": "填入頁面網址中 /page/ 後面的代碼。造訪",
       "homeSlugHintAfter": "會導向此頁面。留空時開啟訪客語言的內建導覽，導覽刪除後則顯示頁面列表。",
       "loginTitle": "登入頁標題",
       "loginSubtitle": "登入頁副標題",
@@ -233,7 +233,7 @@
       "sources": {
         "auto": "自動偵測",
         "markdown": "Markdown 資料夾（GitHub、MkDocs、Docusaurus…）",
-        "obsidian": "Obsidian vault",
+        "obsidian": "Obsidian 儲存庫",
         "hackmd": "HackMD / HedgeDoc",
         "wikijs": "Wiki.js（儲存資料夾）",
         "notion": "Notion（Markdown & CSV 匯出）"
@@ -636,7 +636,7 @@
       "h3": { "label": "標題 3", "desc": "小型章節標題" },
       "bullet": { "label": "項目清單", "desc": "未排序清單" },
       "ordered": { "label": "編號清單", "desc": "有序清單" },
-      "quote": { "label": "引用區塊", "desc": "Blockquote" },
+      "quote": { "label": "引用區塊", "desc": "引用別人的話或資料" },
       "code": { "label": "程式碼區塊", "desc": "程式碼片段" },
       "hr": { "label": "分隔線", "desc": "水平分隔" },
       "table": { "label": "表格", "desc": "插入 3 × 3 表格" },
@@ -712,7 +712,7 @@
     "open": "開啟"
   },
   "graph": {
-    "title": "知識圖譜",
+    "title": "關係圖",
     "stats": "{{pages}} 個頁面 · {{links}} 條連結",
     "emptyTitle": "目前沒有可視化的頁面",
     "emptyHint": "在頁面中加入 [[wikilink]] 即可建立知識圖譜",
@@ -770,6 +770,14 @@
     }
   },
   "pageView": {
+    "unavailable": {
+      "notFoundTitle": "找不到頁面",
+      "notFoundBody": "這個網址沒有頁面，或你沒有閱讀權限。連結可能已經過時，或頁面已移到回收桶。",
+      "goHome": "回到首頁",
+      "failedTitle": "頁面載入失敗",
+      "failedBody": "伺服器沒有正常回應。確認網路連線後再試一次。",
+      "retry": "重試"
+    },
     "edit": "編輯",
     "editTitle": "編輯 (Ctrl+E)",
     "moreActions": "更多操作",
@@ -821,8 +829,8 @@
     }
   },
   "versions": {
+    "intro": "<page>{{title}}</page> 的舊版本。選兩個版本比較差異，或還原其中一個。",
     "title": "版本歷史",
-    "back": "回到頁面",
     "empty": "尚未有版本歷史",
     "emptyHint": "每次編輯頁面時都會建立新版本",
     "list": "版本（共 {{count}} 筆）",
@@ -1013,7 +1021,6 @@
   },
   "trash": {
     "title": "回收桶",
-    "back": "← 返回",
     "intro": "已刪除的頁面會保留在這裡，需要時可還原。",
     "introAdmin": "身為管理員，你可以永久刪除任何在回收桶的頁面。",
     "introOthers": "只有原作者（或管理員）才能還原回收桶內的頁面。",
@@ -1054,20 +1061,16 @@
     "failedLoad": "讀取統計資料失敗",
     "loading": "載入中…",
     "na": "無",
+    "wikiDataLabel": "wiki 資料：資料庫與媒體",
+    "diskLine": "這顆磁碟還有 {{free}} 可用，共 {{total}}（已使用 {{percent}}）",
+    "system": "系統",
     "storage": "儲存空間",
-    "usedSuffix": "已使用 {{percent}}",
-    "wikiData": "{{size}} 的 wiki 資料",
-    "diskTotalUnavailable": "無法取得磁碟總容量",
     "noData": "無資料",
     "legend": {
       "db": "資料庫 {{size}}",
       "media": "媒體 {{size}}",
-      "other": "其他 {{size}}",
-      "free": "可用 {{size}}",
       "dbTitle": "資料庫：{{size}}",
-      "mediaTitle": "媒體：{{size}}",
-      "otherTitle": "其他已使用：{{size}}",
-      "freeTitle": "可用：{{size}}"
+      "mediaTitle": "媒體：{{size}}"
     },
     "card": {
       "pages": "頁面",

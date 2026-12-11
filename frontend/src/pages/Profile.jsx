@@ -12,6 +12,8 @@ import ConfirmDialog from '../components/ConfirmDialog'
 import PasswordInput from '../components/PasswordInput'
 import MfaCard from '../components/mfa/MfaCard'
 import SectionRail from '../components/SectionRail'
+import { parseServerTime } from '../lib/format'
+import PageHeading from '../components/PageHeading'
 
 export default function Profile() {
   const { t } = useTranslation()
@@ -107,12 +109,12 @@ export default function Profile() {
 
   return (
     <div className="page-frame page-frame--rail">
-      <div className="min-w-0 space-y-6">
-        <h1 className="page-title">{t('profile.title')}</h1>
+      <div className="min-w-0 sheet-stack">
+        <PageHeading title={t('profile.title')} />
 
         {/* Account Info */}
         <div id="profile-account" className="scroll-mt-6">
-          <div className="bg-surface rounded-2xl shadow-sm border border-hairline p-6">
+          <div className="sheet">
             <div className="flex items-center justify-between mb-4">
               <h2 className="section-title">{t('profile.account.title')}</h2>
               <Link
@@ -129,12 +131,12 @@ export default function Profile() {
               </div>
               <div>
                 <span className="text-text-secondary">{t('profile.account.role')}</span>
-                <p className="font-medium text-text capitalize">{profile.role}</p>
+                <p className="font-medium text-text">{t(`admin.users.role.${profile.role}`)}</p>
               </div>
               <div>
                 <span className="text-text-secondary">{t('profile.account.created')}</span>
                 <p className="font-medium text-text">
-                  {profile.created_at ? new Date(profile.created_at).toLocaleDateString() : '-'}
+                  {parseServerTime(profile.created_at)?.toLocaleDateString() ?? '-'}
                 </p>
               </div>
             </div>
@@ -143,7 +145,7 @@ export default function Profile() {
 
         {/* Edit Profile */}
         <div id="profile-edit" className="scroll-mt-6">
-          <div className="bg-surface rounded-2xl shadow-sm border border-hairline p-6">
+          <div className="sheet">
             <h2 className="section-title mb-4">{t('profile.edit.title')}</h2>
             <form onSubmit={handleSave} className="space-y-4">
               <div>
@@ -219,7 +221,7 @@ export default function Profile() {
 
         {/* Change Password */}
         <div id="profile-password" className="scroll-mt-6">
-          <div className="bg-surface rounded-2xl shadow-sm border border-hairline p-6">
+          <div className="sheet">
             <h2 className="section-title mb-4">{t('profile.password.title')}</h2>
             <form onSubmit={handlePasswordChange} className="space-y-4">
               <div>
@@ -310,7 +312,7 @@ export function DigestCard({ profile, onSaved }) {
   }
 
   return (
-    <div className="bg-surface rounded-2xl shadow-sm border border-hairline p-6">
+    <div className="sheet">
       <h2 className="section-title mb-1">{t('profile.digest.title')}</h2>
       <p className="text-sm text-text-secondary mb-4">
         {t('profile.digest.intro', { hour: String(digestHour).padStart(2, '0') })}
@@ -417,10 +419,10 @@ export function ApiTokensCard({ role }) {
     }
   }
 
-  const fmt = (ts) => (ts ? new Date(ts.replace(' ', 'T') + 'Z').toLocaleString() : '—')
+  const fmt = (ts) => parseServerTime(ts)?.toLocaleString() ?? '—'
 
   return (
-    <div className="bg-surface rounded-2xl shadow-sm border border-hairline p-6">
+    <div className="sheet">
       <div className="flex items-start justify-between mb-1">
         <h2 className="section-title">{t('tokens.title')}</h2>
       </div>

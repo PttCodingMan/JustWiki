@@ -47,4 +47,9 @@ describe('GraphView', () => {
     await screen.findByTestId('graph-2d')
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
+
+  it('is titled the way the sidebar names it', async () => {
+    renderGraph()
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Graph View')
+  })
 })

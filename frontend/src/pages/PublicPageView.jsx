@@ -8,6 +8,7 @@ import ThemeSwitcher from '../components/ThemeSwitcher'
 import BrandMark from '../components/BrandMark'
 import TocDrawer from '../components/Viewer/TocDrawer'
 import useSettings from '../store/useSettings'
+import { parseServerTime } from '../lib/format'
 
 /**
  * Anonymous read-only viewer for pages that have been marked is_public.
@@ -117,7 +118,7 @@ export default function PublicPageView({ notFound }) {
               <div className="mt-6 flex items-center flex-wrap gap-x-5 gap-y-2 text-[13px] text-text-secondary">
                 {page.author_name && <AuthorChip name={page.author_name} />}
                 <time dateTime={page.updated_at}>
-                  {t('publicView.updated', { date: new Date(page.updated_at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) })}
+                  {t('publicView.updated', { date: parseServerTime(page.updated_at)?.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) })}
                 </time>
               </div>
             </header>

@@ -87,10 +87,11 @@ async def list_page_versions(db, page_id: int, page: int, per_page: int) -> dict
     # Carry the page's current version number so the revert UI can pass
     # base_version back without an extra round-trip.
     page_rows = await db.execute_fetchall(
-        "SELECT version, is_guide FROM pages WHERE id = ?", (page_id,)
+        "SELECT title, version, is_guide FROM pages WHERE id = ?", (page_id,)
     )
     return {
         "versions": [dict(v) for v in versions],
+        "page_title": page_rows[0]["title"] if page_rows else None,
         "page_version": page_rows[0]["version"] if page_rows else None,
         "is_guide": bool(page_rows[0]["is_guide"]) if page_rows else False,
         "total": total,

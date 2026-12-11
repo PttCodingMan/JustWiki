@@ -572,6 +572,14 @@ function EditorMindmap({ block, onEdit }) {
   )
 }
 
+// 和 prosemirror-history 的判斷一樣：appendTransaction 補上的變動跟著觸發它的那筆。
+// 載入時 Milkdown 補標題 id（不進歷史），結尾在程式碼後補的空段落就不該算成使用者的編輯
+function isUserEdit(tr) {
+  if (tr.getMeta('addToHistory') === false) return false
+  const root = tr.getMeta('appendedTransaction')
+  return !root || root.getMeta('addToHistory') !== false
+}
+
 const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeDelay, onMediaPickerOpen, onMindmapOpen, onMindmapEdit, onTabOut, onReady, pageSlug = null }, ref) {
   const { t } = useTranslation()
   const editorRef = useRef(null)
@@ -940,7 +948,7 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
             return null
           },
           apply: (tr) => {
-            if (!tr.docChanged || tr.getMeta('addToHistory') === false) return null
+            if (!tr.docChanged || !isUserEdit(tr)) return null
             pendingDoc = tr.doc
             emitter.schedule()
             return null

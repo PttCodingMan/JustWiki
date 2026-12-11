@@ -29,19 +29,6 @@ export default function BrandMark({ className = 'h-7 w-7', ...props }) {
         d="M18.5 3.2 L23.5 3.2 L23.5 14 L21 11.8 L18.5 14 Z"
         fill="var(--stamp)"
       />
-      <circle cx="14" cy="11" r="1.05" fill="var(--color-primary)" opacity="0.45" />
-      <circle cx="14" cy="15.5" r="1.05" fill="var(--color-primary)" opacity="0.45" />
-      <circle cx="18.5" cy="15.5" r="1.05" fill="var(--color-primary)" opacity="0.45" />
-      <rect x="13" y="19.5" width="9.5" height="3.2" rx="1.2" fill="var(--marker)" />
-      <line
-        x1="13"
-        y1="22.8"
-        x2="22.5"
-        y2="22.8"
-        stroke="var(--marker-ink)"
-        strokeWidth="1.1"
-        strokeLinecap="round"
-      />
     </svg>
   )
 }

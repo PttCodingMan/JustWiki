@@ -39,3 +39,11 @@ async def test_versions(auth_client):
     response = await auth_client.get(f"/api/pages/{slug}")
     assert response.json()["title"] == "Version Page"
     assert response.json()["content_md"] == "Original content"
+
+
+@pytest.mark.asyncio
+async def test_version_list_names_the_page(auth_client):
+    created = await auth_client.post("/api/pages", json={"title": "History Owner", "content_md": "x"})
+    slug = created.json()["slug"]
+    response = await auth_client.get(f"/api/pages/{slug}/versions")
+    assert response.json()["page_title"] == "History Owner"

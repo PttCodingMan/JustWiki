@@ -195,9 +195,9 @@
       "siteName": "사이트 이름",
       "siteNamePlaceholder": "JustWiki",
       "siteNameHint": "왼쪽 상단 브랜드와 브라우저 탭에 표시됩니다.",
-      "homeSlug": "홈페이지 slug",
-      "homeSlugPlaceholder": "welcome",
-      "homeSlugHintBefore": "다음 경로 방문 시",
+      "homeSlug": "홈페이지",
+      "homeSlugPlaceholder": "페이지 코드(예: AbCd1234)",
+      "homeSlugHintBefore": "페이지 주소에서 /page/ 뒤에 오는 코드를 입력하세요. 다음 경로 방문 시",
       "homeSlugHintAfter": "이 페이지로 이동합니다. 비워두면 방문자 언어의 기본 가이드를 열고, 가이드를 삭제한 뒤에는 페이지 목록을 표시합니다.",
       "loginTitle": "로그인 제목",
       "loginSubtitle": "로그인 부제목",
@@ -516,9 +516,9 @@
       "restoreSuggestion": "{{username}}-restored",
       "userNumber": "사용자 #{{id}}",
       "role": {
-        "editor": "Editor",
-        "viewer": "Viewer",
-        "admin": "Admin"
+        "editor": "편집자",
+        "viewer": "열람자",
+        "admin": "관리자"
       },
       "mfa": {
         "on": "켜짐",
@@ -636,7 +636,7 @@
       "h3": { "label": "제목 3", "desc": "작은 섹션 제목" },
       "bullet": { "label": "글머리 목록", "desc": "순서 없는 목록" },
       "ordered": { "label": "번호 매기기 목록", "desc": "번호 있는 목록" },
-      "quote": { "label": "인용 블록", "desc": "Blockquote" },
+      "quote": { "label": "인용 블록", "desc": "다른 사람의 말이나 자료 인용" },
       "code": { "label": "코드 블록", "desc": "코드 스니펫" },
       "hr": { "label": "구분선", "desc": "가로선" },
       "table": { "label": "표", "desc": "3 × 3 표 삽입" },
@@ -712,7 +712,7 @@
     "open": "열기"
   },
   "graph": {
-    "title": "지식 그래프",
+    "title": "그래프 뷰",
     "stats": "페이지 {{pages}}개 · 링크 {{links}}개",
     "emptyTitle": "시각화할 페이지가 없습니다",
     "emptyHint": "[[wikilink]]가 포함된 페이지를 만들어 지식 그래프를 구성하세요",
@@ -770,6 +770,14 @@
     }
   },
   "pageView": {
+    "unavailable": {
+      "notFoundTitle": "페이지를 찾을 수 없습니다",
+      "notFoundBody": "이 주소에 페이지가 없거나 읽을 권한이 없습니다. 링크가 오래되었거나 페이지가 휴지통으로 옮겨졌을 수 있습니다.",
+      "goHome": "홈으로 가기",
+      "failedTitle": "페이지를 불러오지 못했습니다",
+      "failedBody": "서버가 정상적으로 응답하지 않았습니다. 연결을 확인한 뒤 다시 시도하세요.",
+      "retry": "다시 시도"
+    },
     "edit": "편집",
     "editTitle": "편집 (Ctrl+E)",
     "moreActions": "추가 작업",
@@ -821,8 +829,8 @@
     }
   },
   "versions": {
+    "intro": "<page>{{title}}</page>의 이전 버전입니다. 두 버전을 골라 비교하거나 하나를 복원하세요.",
     "title": "버전 기록",
-    "back": "페이지로 돌아가기",
     "empty": "아직 버전 기록이 없습니다",
     "emptyHint": "페이지를 수정할 때마다 버전이 생성됩니다",
     "list": "버전 ({{count}}개)",
@@ -1013,7 +1021,6 @@
   },
   "trash": {
     "title": "휴지통",
-    "back": "← 뒤로",
     "intro": "삭제된 페이지는 여기에 보관되어 필요할 때 복원할 수 있습니다.",
     "introAdmin": "관리자는 휴지통의 어떤 페이지든 영구 삭제할 수 있습니다.",
     "introOthers": "원래 작성자(또는 관리자)만 휴지통의 페이지를 복원할 수 있습니다.",
@@ -1054,20 +1061,16 @@
     "failedLoad": "통계를 불러오지 못했습니다",
     "loading": "불러오는 중…",
     "na": "해당 없음",
+    "wikiDataLabel": "위키 데이터: 데이터베이스와 미디어",
+    "diskLine": "이 디스크의 여유 공간 {{free}} / 전체 {{total}} ({{percent}} 사용)",
+    "system": "시스템",
     "storage": "저장소",
-    "usedSuffix": "{{percent}} 사용 중",
-    "wikiData": "{{size}}의 위키 데이터",
-    "diskTotalUnavailable": "디스크 총량을 가져올 수 없습니다",
     "noData": "데이터 없음",
     "legend": {
       "db": "DB {{size}}",
       "media": "미디어 {{size}}",
-      "other": "기타 {{size}}",
-      "free": "여유 {{size}}",
       "dbTitle": "DB: {{size}}",
-      "mediaTitle": "미디어: {{size}}",
-      "otherTitle": "기타 사용: {{size}}",
-      "freeTitle": "여유: {{size}}"
+      "mediaTitle": "미디어: {{size}}"
     },
     "card": {
       "pages": "페이지",

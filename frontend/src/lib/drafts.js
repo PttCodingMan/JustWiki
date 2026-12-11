@@ -1,11 +1,9 @@
 // Unsaved-edit drafts, stored on the server per user and page so they follow
 // the user to another device. Only the author can read their own draft.
 import api from '../api/client'
+import { parseServerTime } from './format'
 
 const draftUrl = (slug) => `/pages/${slug}/draft`
-
-// SQLite CURRENT_TIMESTAMP is UTC without a zone marker.
-const parseServerTime = (s) => Date.parse(`${s.replace(' ', 'T')}Z`)
 
 /** @returns {Promise<{title, content, baseVersion, savedAt} | null>} */
 export async function loadDraft(slug) {
@@ -15,7 +13,7 @@ export async function loadDraft(slug) {
       title: data.title,
       content: data.content_md,
       baseVersion: data.base_version,
-      savedAt: parseServerTime(data.updated_at),
+      savedAt: parseServerTime(data.updated_at)?.getTime() ?? null,
     }
   } catch (err) {
     if (err?.response?.status === 404) return null

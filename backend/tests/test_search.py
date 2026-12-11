@@ -339,6 +339,44 @@ async def test_search_snippet_separates_list_items(auth_client):
 
 
 @pytest.mark.asyncio
+async def test_search_snippet_prefers_prose_over_diagram_source(auth_client):
+    await auth_client.post("/api/pages", json={
+        "title": "Edit flow",
+        "content_md": (
+            "```mermaid\nsequenceDiagram\n  User->>Wiki: edit page\n  Wiki->>DB: save\n```\n\n"
+            "You can edit any page from the toolbar.\n"
+        ),
+    })
+    response = await auth_client.get("/api/search", params={"q": "edit"})
+    snippet = next(r["snippet"] for r in response.json()["results"] if r["title"] == "Edit flow")
+    assert snippet == "You can <mark>edit</mark> any page from the toolbar."
+
+
+@pytest.mark.asyncio
+async def test_search_snippet_shows_code_when_only_code_matches(auth_client):
+    await auth_client.post("/api/pages", json={
+        "title": "Diagram only",
+        "content_md": "Intro text.\n\n```mermaid\nsequenceDiagram\n  User->>Wiki: hello\n```\n",
+    })
+    response = await auth_client.get("/api/search", params={"q": "sequenceDiagram"})
+    snippet = next(r["snippet"] for r in response.json()["results"] if r["title"] == "Diagram only")
+    assert "<mark>sequenceDiagram</mark>" in snippet
+
+
+@pytest.mark.asyncio
+async def test_search_snippet_does_not_start_or_end_inside_a_word(auth_client):
+    words = [f"word{i:02d}" for i in range(80)]
+    words[25] = "needle"
+    content = " ".join(words)
+    await auth_client.post("/api/pages", json={"title": "Long words", "content_md": content})
+    response = await auth_client.get("/api/search", params={"q": "needle"})
+    snippet = next(r["snippet"] for r in response.json()["results"] if r["title"] == "Long words")
+    assert snippet.startswith("...") and snippet.endswith("...")
+    inner = snippet[3:-3].replace("<mark>needle</mark>", "needle").split()
+    assert all(w in words for w in inner)
+
+
+@pytest.mark.asyncio
 async def test_search_by_tag_alone(auth_client):
     """Home's tag chips link to /search?q=&tag=… — a tag with no query lists
     every readable page carrying that tag."""

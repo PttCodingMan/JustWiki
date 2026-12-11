@@ -80,6 +80,9 @@ export default function PageView() {
   const siteName = useSettings((s) => s.site_name)
   const [page, setPage] = useState(arrival?.page ?? null)
   const [loading, setLoading] = useState(!arrival)
+  // 載入失敗時記下是哪一頁、是不是找不到；換頁或重試時清掉
+  const [loadFailure, setLoadFailure] = useState(null)
+  const [loadAttempt, setLoadAttempt] = useState(0)
   const [bookmarked, setBookmarked] = useState(arrival?.bookmarked ?? false)
   const [watching, setWatching] = useState(arrival?.watching ?? false)
   const [watcherCount, setWatcherCount] = useState(arrival?.watcherCount ?? 0)
@@ -178,6 +181,7 @@ export default function PageView() {
           personalPromises[1],
         ])
         if (!cancelled) {
+          setLoadFailure(null)
           setPage(pageData)
           seedPermission(slug, pageData?.effective_permission)
           setBookmarked(isBookmarked)
@@ -185,15 +189,17 @@ export default function PageView() {
           setWatcherCount(watchRes.data.watcher_count || 0)
           setBacklinks(Array.isArray(backlinksRes.data) ? backlinksRes.data : (backlinksRes.data?.items || []))
         }
-      } catch {
-        if (!cancelled) navigate('/')
+      } catch (err) {
+        // 403 和 404 對讀者是同一件事：這個網址沒有他能看的頁面，不透露頁面是否存在
+        const status = err?.response?.status
+        if (!cancelled) setLoadFailure({ slug, missing: status === 404 || status === 403 })
       } finally {
         if (!cancelled) setLoading(false)
       }
     }
     load()
     return () => { cancelled = true }
-  }, [slug, getPage, fetchPageTags, checkBookmark, navigate, isGuest])
+  }, [slug, getPage, fetchPageTags, checkBookmark, isGuest, loadAttempt])
 
   const watchBusy = useRef(false)
   const bookmarkBusy = useRef(false)
@@ -326,6 +332,18 @@ export default function PageView() {
     }
     return () => { document.title = siteName }
   }, [page?.title, siteName])
+
+  if (loadFailure?.slug === slug) {
+    return (
+      <PageUnavailable
+        missing={loadFailure.missing}
+        onRetry={() => {
+          setLoadFailure(null)
+          setLoadAttempt((n) => n + 1)
+        }}
+      />
+    )
+  }
 
   if (waiting) {
     return (
@@ -601,5 +619,22 @@ export default function PageView() {
       )}
     </div>
     </>
+  )
+}
+
+function PageUnavailable({ missing, onRetry }) {
+  const { t } = useTranslation()
+  return (
+    <div className="page-frame page-frame--rail page-frame--reading">
+      <div className="page-unavailable">
+        <h1 className="page-title">{t(missing ? 'pageView.unavailable.notFoundTitle' : 'pageView.unavailable.failedTitle')}</h1>
+        <p className="page-unavailable-body">{t(missing ? 'pageView.unavailable.notFoundBody' : 'pageView.unavailable.failedBody')}</p>
+        {missing ? (
+          <Link to="/" className="btn-primary">{t('pageView.unavailable.goHome')}</Link>
+        ) : (
+          <button type="button" className="btn-primary" onClick={onRetry}>{t('pageView.unavailable.retry')}</button>
+        )}
+      </div>
+    </div>
   )
 }

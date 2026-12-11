@@ -187,11 +187,11 @@ describe('Trash', () => {
     expect(await screen.findByText(/As an admin you can permanently purge/)).toBeInTheDocument()
   })
 
-  it('goes back to the previous page', async () => {
+  // 回收桶是側欄的一站，不是從某一頁點進來的子頁面，離開靠側欄
+  it('has no back button of its own', async () => {
     renderTrash()
     await screen.findByText('Old plan')
-    fireEvent.click(screen.getByRole('button', { name: '← Back' }))
-    expect(await screen.findByText('previous page')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Back/ })).not.toBeInTheDocument()
   })
 
   describe('preview', () => {

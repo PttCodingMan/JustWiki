@@ -170,6 +170,9 @@ def build_strict_fts_query(terms: list[str]) -> str | None:
 # ── Querying ───────────────────────────────────────────────────────────────
 
 
+_WORD_CHAR = re.compile(r"[A-Za-z0-9_]")
+
+
 def snippet_text(text: str, query: str, max_len: int = 200) -> str:
     """Plain-text window of ``text`` around the first query-word match."""
     query_words = [w for w in query.split() if w]
@@ -189,7 +192,16 @@ def snippet_text(text: str, query: str, max_len: int = 200) -> str:
 
     start = max(0, best_pos - 60)
     end = min(len(text), start + max_len)
-    snippet = text[start:end]
+    # 英數字的單字不從中間切：起點往後挪到單字開頭，終點往前收到單字結尾（中日韓文沒有這個問題）
+    if 0 < start and _WORD_CHAR.match(text[start - 1]) and _WORD_CHAR.match(text[start]):
+        boundary = text.find(" ", start, best_pos)
+        if boundary != -1:
+            start = boundary + 1
+    if end < len(text) and _WORD_CHAR.match(text[end - 1]) and _WORD_CHAR.match(text[end]):
+        boundary = text.rfind(" ", best_pos + max(len(w) for w in query_words), end)
+        if boundary != -1:
+            end = boundary
+    snippet = text[start:end].strip()
     if start > 0:
         snippet = "..." + snippet
     if end < len(text):

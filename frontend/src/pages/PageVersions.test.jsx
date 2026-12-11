@@ -23,10 +23,10 @@ function version(num, overrides = {}) {
 }
 
 let diffs = {}
-function serve({ versions = [], page_version = 5, is_guide = false, fail = false } = {}) {
+function serve({ versions = [], page_version = 5, is_guide = false, fail = false, page_title = 'Deploy guide' } = {}) {
   api.get.mockImplementation((url, opts) => {
     if (url === `/pages/${SLUG}/versions`) {
-      return fail ? Promise.reject(new Error('nope')) : Promise.resolve({ data: { versions, page_version, is_guide } })
+      return fail ? Promise.reject(new Error('nope')) : Promise.resolve({ data: { versions, page_version, is_guide, page_title } })
     }
     if (url === `/pages/${SLUG}/diff`) {
       const { v1, v2 } = opts.params
@@ -226,7 +226,18 @@ describe('PageVersions', () => {
   it('navigates back to the page from the header', async () => {
     serve({ versions: [] })
     renderVersions()
-    fireEvent.click(await screen.findByRole('button', { name: '←' }))
+    fireEvent.click(await screen.findByRole('link', { name: 'Deploy guide' }))
     expect(screen.getByTestId('where')).toHaveTextContent(`/page/${SLUG}`)
+  })
+})
+
+describe('PageVersions heading', () => {
+  it('names the page whose history this is, with one way back to it', async () => {
+    serve({ versions: [version(2), version(1)], page_title: 'Deploy guide' })
+    renderVersions()
+    const link = await screen.findByRole('link', { name: 'Deploy guide' })
+    expect(link).toHaveAttribute('href', `/page/${SLUG}`)
+    expect(screen.queryByRole('link', { name: 'Back to page' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '←' })).not.toBeInTheDocument()
   })
 })

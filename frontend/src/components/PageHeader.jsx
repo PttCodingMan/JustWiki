@@ -6,6 +6,7 @@ import useTags from '../store/useTags'
 import useSettings from '../store/useSettings'
 import { AuthorChip } from './Viewer/PageParts'
 import { ReviewBanner } from './PageReview'
+import { parseServerTime } from '../lib/format'
 
 // 檢視頁的標題和編輯頁的標題欄位共用同一組字級與行高，切換時標題才不會跳
 const PAGE_TITLE_CLASS = 'font-display text-[2.6rem] sm:text-[3.6rem] leading-[1.02] tracking-[-0.025em] text-text text-balance break-words'
@@ -166,7 +167,7 @@ function PageTags({ slug, isGuest }) {
  */
 export default function PageHeader({ page, slug, title, actions, meta, isGuest, review, editing = false }) {
   const { t, i18n } = useTranslation()
-  const updatedDate = new Date(page.updated_at)
+  const updatedDate = parseServerTime(page.updated_at)
   return (
     <>
     <div className={`flex items-start justify-between gap-3 mb-5${editing ? ' page-header-bar-editing' : ''}`}>
@@ -180,9 +181,11 @@ export default function PageHeader({ page, slug, title, actions, meta, isGuest, 
 
       <div className="mt-6 flex items-center flex-wrap gap-x-5 gap-y-2 text-[13px] text-text-secondary">
         {page.author_name && <AuthorChip name={page.author_name} username={page.author_username} />}
-        <time dateTime={page.updated_at} title={updatedDate.toLocaleString()}>
-          {t('pageView.updated', { date: updatedDate.toLocaleDateString(i18n.resolvedLanguage || undefined, { year: 'numeric', month: 'short', day: 'numeric' }) })}
-        </time>
+        {updatedDate && (
+          <time dateTime={page.updated_at} title={updatedDate.toLocaleString()}>
+            {t('pageView.updated', { date: updatedDate.toLocaleDateString(i18n.resolvedLanguage || undefined, { year: 'numeric', month: 'short', day: 'numeric' }) })}
+          </time>
+        )}
         {meta}
       </div>
 

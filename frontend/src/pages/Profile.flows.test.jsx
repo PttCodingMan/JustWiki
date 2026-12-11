@@ -58,7 +58,7 @@ describe('Profile page', () => {
     expect(screen.getByText('common.loading')).toBeInTheDocument()
     expect(await screen.findByText('profile.title')).toBeInTheDocument()
     expect(screen.getByText('al ice')).toBeInTheDocument()
-    expect(screen.getByText('editor')).toBeInTheDocument()
+    expect(screen.getByText('admin.users.role.editor')).toBeInTheDocument()
     expect(screen.getByText(new Date(PROFILE.created_at).toLocaleDateString())).toBeInTheDocument()
     expect(screen.getByText('profile.account.viewPublic').closest('a')).toHaveAttribute('href', '/u/al%20ice')
     expect(screen.getByDisplayValue('Alice')).toBeInTheDocument()

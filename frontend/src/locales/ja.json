@@ -195,9 +195,9 @@
       "siteName": "サイト名",
       "siteNamePlaceholder": "JustWiki",
       "siteNameHint": "左上のブランドとブラウザタブに表示されます。",
-      "homeSlug": "ホームページの slug",
-      "homeSlugPlaceholder": "welcome",
-      "homeSlugHintBefore": "アクセスすると",
+      "homeSlug": "ホームページ",
+      "homeSlugPlaceholder": "ページコード（例：AbCd1234）",
+      "homeSlugHintBefore": "ページのアドレスで /page/ の後に続くコードを入力します。アクセスすると",
       "homeSlugHintAfter": "がこのページへリダイレクトされます。空欄なら訪問者の言語の組み込みガイドを開き、ガイドを削除した後はページ一覧を表示します。",
       "loginTitle": "ログインタイトル",
       "loginSubtitle": "ログインサブタイトル",
@@ -516,9 +516,9 @@
       "restoreSuggestion": "{{username}}-restored",
       "userNumber": "ユーザー #{{id}}",
       "role": {
-        "editor": "Editor",
-        "viewer": "Viewer",
-        "admin": "Admin"
+        "editor": "編集者",
+        "viewer": "閲覧者",
+        "admin": "管理者"
       },
       "mfa": {
         "on": "オン",
@@ -636,7 +636,7 @@
       "h3": { "label": "見出し 3", "desc": "小さい見出し" },
       "bullet": { "label": "箇条書き", "desc": "順序なしリスト" },
       "ordered": { "label": "番号付きリスト", "desc": "順序付きリスト" },
-      "quote": { "label": "引用ブロック", "desc": "Blockquote" },
+      "quote": { "label": "引用ブロック", "desc": "人の言葉や資料を引用" },
       "code": { "label": "コードブロック", "desc": "コードスニペット" },
       "hr": { "label": "区切り線", "desc": "水平線" },
       "table": { "label": "表", "desc": "3 × 3 の表を挿入" },
@@ -712,7 +712,7 @@
     "open": "開く"
   },
   "graph": {
-    "title": "ナレッジグラフ",
+    "title": "グラフビュー",
     "stats": "{{pages}} ページ · {{links}} リンク",
     "emptyTitle": "可視化できるページがありません",
     "emptyHint": "[[wikilink]] を含むページを作成してナレッジグラフを構築しましょう",
@@ -770,6 +770,14 @@
     }
   },
   "pageView": {
+    "unavailable": {
+      "notFoundTitle": "ページが見つかりません",
+      "notFoundBody": "このアドレスにはページがないか、閲覧する権限がありません。リンクが古いか、ページがゴミ箱に移動された可能性があります。",
+      "goHome": "ホームに戻る",
+      "failedTitle": "ページを読み込めませんでした",
+      "failedBody": "サーバーから正常な応答がありませんでした。接続を確認して、もう一度お試しください。",
+      "retry": "再試行"
+    },
     "edit": "編集",
     "editTitle": "編集 (Ctrl+E)",
     "moreActions": "その他の操作",
@@ -821,8 +829,8 @@
     }
   },
   "versions": {
+    "intro": "<page>{{title}}</page> の過去のバージョンです。2 つ選んで比較するか、1 つを復元できます。",
     "title": "バージョン履歴",
-    "back": "ページに戻る",
     "empty": "バージョン履歴はまだありません",
     "emptyHint": "ページを編集するたびに新しいバージョンが作成されます",
     "list": "バージョン（{{count}} 件）",
@@ -1013,7 +1021,6 @@
   },
   "trash": {
     "title": "ゴミ箱",
-    "back": "← 戻る",
     "intro": "削除されたページはここに保持され、必要に応じて復元できます。",
     "introAdmin": "管理者として、ゴミ箱内の任意のページを完全に削除できます。",
     "introOthers": "復元できるのは元の作成者（または管理者）のみです。",
@@ -1054,20 +1061,16 @@
     "failedLoad": "統計の読み込みに失敗しました",
     "loading": "読み込み中…",
     "na": "N/A",
+    "wikiDataLabel": "Wiki のデータ：データベースとメディア",
+    "diskLine": "このディスクの空き {{free}}／全体 {{total}}（使用率 {{percent}}）",
+    "system": "システム",
     "storage": "ストレージ",
-    "usedSuffix": "{{percent}} 使用",
-    "wikiData": "{{size}} の wiki データ",
-    "diskTotalUnavailable": "ディスク合計が取得できません",
     "noData": "データなし",
     "legend": {
       "db": "DB {{size}}",
       "media": "メディア {{size}}",
-      "other": "その他 {{size}}",
-      "free": "空き {{size}}",
       "dbTitle": "DB: {{size}}",
-      "mediaTitle": "メディア: {{size}}",
-      "otherTitle": "その他使用: {{size}}",
-      "freeTitle": "空き: {{size}}"
+      "mediaTitle": "メディア: {{size}}"
     },
     "card": {
       "pages": "ページ",

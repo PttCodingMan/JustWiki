@@ -1,3 +1,4 @@
+import { parseServerTime } from './format'
 // Shared Tailwind class strings and small helpers for forms and admin panels.
 export const INPUT = 'px-3 py-2 border border-border rounded-lg text-sm focus:outline-none focus:border-primary bg-surface text-text'
 export const BTN = 'px-4 py-2 bg-primary text-primary-text rounded-lg text-sm hover:bg-primary-hover disabled:opacity-50'
@@ -16,4 +17,4 @@ export const errDetail = (err, fallback) => err?.response?.data?.detail || fallb
 /** SQLite booleans arrive as 0/1; normalise them. */
 export const isTrue = (v) => v === 1 || v === true
 
-export const fmtDate = (s, empty = '-') => (s ? new Date(s).toLocaleDateString() : empty)
+export const fmtDate = (s, empty = '-') => (parseServerTime(s)?.toLocaleDateString() ?? empty)

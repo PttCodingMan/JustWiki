@@ -36,6 +36,16 @@ JustWiki follows [Semantic Versioning](https://semver.org/). See "Versioning" in
 - The image and table toolbars stay inside the editor's column. They used to slide over the top bar's search box or the side rail when the image was tilted, wrapped to the right or scrolled partly out of view. Escape closes either toolbar and returns to the text.
 - On a phone-width screen, where images always show full width and upright, the image toolbar's wrap and tilt controls are switched off and a line says so. They used to look active and change nothing.
 - The `/` menu matches descriptions and aliases as well as names (`/表格`, `/grid`, `/blockquote`), says so when nothing matches instead of vanishing, and shows the code block's `</>` icon, which was blank.
+- In the Journal and Lamplight themes the text column always leaves room for the margin, so every page starts on the same left edge. The title used to move about 100 px sideways between pages with and without margin notes. Pages without notes leave the margin empty; the text stays 36 characters wide.
+- Recent changes, the graph, reviews, the trash, the dashboard, admin, the profile, the new-page screen and version history share one heading: title, a line about the screen, and its actions on the right. The trash no longer has a back button, version history names the page it belongs to and links to it once, and the graph has the name the sidebar gives it.
+- Settings sections in admin and the profile open with a rule instead of sitting in rounded cards, and the review list, the trash and version history are ruled lists, like the tables on a page.
+- The new-page screen lists templates one per row, with each template's sections beside its name, so templates with similar names can be told apart.
+- The dashboard leads with the wiki's own data, split into database and media. The disk's free space is one line underneath; it used to be the headline, and on a shared server it was mostly other programs' files. Pages, version and runtime are a list instead of three cards.
+- The default templates are all named in Chinese: "Troubleshooting" is now 問題排除 and ADR is described as 架構決策紀錄. Upgrading renames them where the name and description are still the shipped ones. The version list (`GET /api/pages/{slug}/versions`) also returns `page_title`.
+- Search snippets come from the page text and leave out code blocks unless the words are only in code, and they no longer start or end in the middle of a word. When the word appeared in a Mermaid diagram above the text, the snippet used to show the diagram's source.
+- The notebook mark in the top bar is just the notebook and its red ribbon; its dots and highlighter blurred together at that size.
+- Leftover English is translated: role names in Japanese and Korean, the role on the profile, the description of `/quote`, and the home page setting, which now asks for the page's code from its address.
+- The offer to restore an unsaved draft uses the theme's colours instead of bright blue.
 
 ### Removed
 
@@ -58,6 +68,10 @@ JustWiki follows [Semantic Versioning](https://semver.org/). See "Versioning" in
 - On a narrow screen the editor's Cancel and Save buttons broke onto two lines each when the save status took two lines.
 - Tilting an image turns it about its own centre. The photo used to slide sideways and down as it tilted; now its corners reach a little into the margin, and in the editor the page scrolls so the photo stays under the slider.
 - Dragging an image in the editor moves it. Chrome hands the dragged image over as a file, so the drop uploaded a copy and left the original where it was.
+- Most dates and times were off by the reader's time zone: in Taiwan, a page created at 16:19 showed 08:19 in recent changes. Comments, notifications, version history, the trash, search results and times like "3 hours ago" were off the same way.
+- Opening the editor on a page with a heading that ended in a code block, formula or table showed "Unsaved changes" before anything was typed, saved a draft, and offered that draft on the next visit.
+- A link to a page that doesn't exist, or that the reader can't open, went to the home page without a word. It now says the page isn't there and links home; other loading errors offer a retry.
+- On a phone, version history squeezed the comparison into a sliver beside a fixed-width list.
 
 ### Security
 

@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { parseServerTime } from '../lib/format'
 
 const displayName = (e) => e.display_name || e.username
 
@@ -34,7 +35,7 @@ export function EditorsInline({ editors }) {
 export function EditorsNotice({ editors }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
-  const earliest = editors.length > 0 ? new Date(editors[0].since) : null
+  const earliest = editors.length > 0 ? parseServerTime(editors[0].since) : null
   return (
     // 容器一直存在，有人加入時螢幕閱讀器才會唸出來
     <div role="status" aria-label={t('presence.otherEditors')}>

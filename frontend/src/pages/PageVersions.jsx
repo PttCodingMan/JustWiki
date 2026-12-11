@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
-import { useTranslation } from 'react-i18next'
+import { Trans, useTranslation } from 'react-i18next'
 import api from '../api/client'
 import ConfirmDialog from '../components/ConfirmDialog'
+import { parseServerTime } from '../lib/format'
+import PageHeading from '../components/PageHeading'
 
 function DiffViewer({ oldText, newText, v1, v2 }) {
   const { t } = useTranslation()
@@ -111,12 +113,14 @@ export default function PageVersions() {
   const [confirmRevert, setConfirmRevert] = useState(null)
   const [pageVersion, setPageVersion] = useState(null)
   const [isGuide, setIsGuide] = useState(false)
+  const [pageTitle, setPageTitle] = useState('')
 
   useEffect(() => {
     api.get(`/pages/${slug}/versions`).then((res) => {
       setVersions(res.data.versions)
       setPageVersion(res.data.page_version)
       setIsGuide(res.data.is_guide)
+      setPageTitle(res.data.page_title || '')
       setLoading(false)
       // Auto-select latest two for diff
       if (res.data.versions.length >= 2) {
@@ -165,23 +169,16 @@ export default function PageVersions() {
 
   return (
     <div className="page-frame">
-      <div className="flex items-center justify-between mb-6">
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => navigate(`/page/${slug}`)}
-            className="text-text-secondary hover:text-text"
-          >
-            &larr;
-          </button>
-          <h1 className="page-title">{t('versions.title')}</h1>
-        </div>
-        <Link
-          to={`/page/${slug}`}
-          className="px-3 py-1.5 text-sm text-text-secondary rounded-lg hover:bg-surface-hover"
-        >
-          {t('versions.back')}
-        </Link>
-      </div>
+      <PageHeading
+        title={t('versions.title')}
+        intro={(
+          <Trans
+            i18nKey="versions.intro"
+            values={{ title: pageTitle }}
+            components={{ page: <Link to={`/page/${slug}`} className="text-text underline decoration-text-tertiary underline-offset-4 hover:decoration-primary" /> }}
+          />
+        )}
+      />
 
       {versions.length === 0 ? (
         <div className="text-center py-16 text-text-secondary">
@@ -189,19 +186,18 @@ export default function PageVersions() {
           <p className="text-sm">{t('versions.emptyHint')}</p>
         </div>
       ) : (
-        <div className="grid grid-cols-[280px_1fr] gap-6">
+        <div className="grid gap-x-6 gap-y-10 md:grid-cols-[280px_minmax(0,1fr)]">
           {/* Timeline */}
-          <div className="space-y-1">
+          <div>
             <div className="text-xs font-semibold text-text-secondary mb-3">
               {t('versions.list', { count: versions.length })}
             </div>
+            <div className="ruled-list divide-y divide-border">
             {versions.map((v) => (
               <div
                 key={v.version_num}
-                className={`relative p-3 rounded-lg border cursor-pointer transition-colors ${
-                  selectedV1 === v.version_num || selectedV2 === v.version_num
-                    ? 'border-primary bg-primary-soft'
-                    : 'border-border hover:border-text-secondary bg-surface'
+                className={`version-row cursor-pointer${
+                  selectedV1 === v.version_num || selectedV2 === v.version_num ? ' is-selected' : ''
                 }`}
                 onClick={() => {
                   if (selectedV1 === v.version_num) {
@@ -246,15 +242,16 @@ export default function PageVersions() {
                     t('versions.unknownAuthor')
                   )}
                   {' '}&middot;{' '}
-                  {new Date(v.edited_at).toLocaleString()}
+                  {parseServerTime(v.edited_at)?.toLocaleString()}
                 </div>
                 <div className="text-xs text-text-secondary mt-0.5 truncate">{v.title}</div>
               </div>
             ))}
+            </div>
           </div>
 
-          {/* Diff panel */}
-          <div>
+          {/* Diff panel：寬螢幕和左欄的線對齊，左欄的線在「版本（共 n 筆）」那行下面 */}
+          <div className="min-w-0 md:mt-7">
             {diffData ? (
               <DiffViewer
                 oldText={diffData.v1.content_md}
@@ -263,7 +260,7 @@ export default function PageVersions() {
                 v2={diffData.v2.num}
               />
             ) : (
-              <div className="text-center py-16 text-text-secondary border border-dashed border-border rounded-lg">
+              <div className="ruled-empty text-center">
                 {diffTooLarge ? t('versions.tooLarge') : t('versions.selectTwo')}
               </div>
             )}

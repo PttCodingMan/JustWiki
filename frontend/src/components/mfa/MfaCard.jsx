@@ -138,7 +138,7 @@ export default function MfaCard({ username }) {
   }
 
   return (
-    <section className="bg-surface rounded-2xl shadow-sm border border-hairline p-6" aria-labelledby="mfa-card-title">
+    <section className="sheet" aria-labelledby="mfa-card-title">
       <div className="flex items-center justify-between gap-3 mb-3">
         <h2 id="mfa-card-title" className="section-title">{t('mfa.title')}</h2>
         {status && (

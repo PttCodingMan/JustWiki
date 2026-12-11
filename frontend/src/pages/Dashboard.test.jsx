@@ -68,21 +68,19 @@ describe('Dashboard', () => {
     expect(screen.queryByText('Loading…')).not.toBeInTheDocument()
   })
 
-  it('renders disk usage, the stacked legend and the stat cards', async () => {
+  it('leads with the wiki\'s own data, split into database and media, with the disk as a side note', async () => {
     api.get.mockResolvedValue({ data: makeStats() })
     render(<Dashboard />)
 
-    expect(await screen.findByText('25.00 GB / 100.00 GB')).toBeInTheDocument()
+    expect(await screen.findByText('3.0 MB')).toBeInTheDocument()
     expect(api.get).toHaveBeenCalledWith('/dashboard/stats')
-    expect(screen.getByText('25.0% used')).toBeInTheDocument()
-
+    expect(screen.getByText('Wiki data: database and media')).toBeInTheDocument()
     expect(screen.getByText('DB 2.0 KB')).toBeInTheDocument()
     expect(screen.getByText('Media 3.0 MB')).toBeInTheDocument()
-    // Other = used - db - media; Free = total - used.
-    const other = 25 * GB - 2 * KB - 3 * MB
-    expect(screen.getByText(`Other ${(other / GB).toFixed(2)} GB`)).toBeInTheDocument()
-    expect(screen.getByText('Free 75.00 GB')).toBeInTheDocument()
-    expect(screen.getByTitle('Free: 75.00 GB')).toBeInTheDocument()
+    const dbShare = (2 * KB) / (2 * KB + 3 * MB) * 100
+    expect(parseFloat(screen.getByTitle('DB: 2.0 KB').style.width)).toBeCloseTo(dbShare, 3)
+    expect(screen.getByText('75.00 GB free of 100.00 GB on this disk (25.0% used)')).toBeInTheDocument()
+    expect(screen.queryByText(/^Other /)).not.toBeInTheDocument()
 
     expect(screen.getByText('42')).toBeInTheDocument()
     expect(screen.getByText('7 users')).toBeInTheDocument()
@@ -92,7 +90,7 @@ describe('Dashboard', () => {
     expect(screen.getByText('SQLite 3.45.0')).toBeInTheDocument()
   })
 
-  it('falls back to DB + media totals when disk size is unavailable', async () => {
+  it('leaves the disk out when its size is unavailable', async () => {
     api.get.mockResolvedValue({
       data: makeStats({
         storage: {
@@ -105,15 +103,14 @@ describe('Dashboard', () => {
     })
     render(<Dashboard />)
 
-    expect(await screen.findByText('2.0 KB wiki data')).toBeInTheDocument()
-    expect(screen.queryByText(/used$/)).not.toBeInTheDocument()
+    expect(await screen.findByText('2.0 KB')).toBeInTheDocument()
+    expect(screen.queryByText(/on this disk/)).not.toBeInTheDocument()
     expect(screen.getByText('DB 512 B')).toBeInTheDocument()
     expect(screen.getByText('Media 1.5 KB')).toBeInTheDocument()
-    expect(screen.getByText('disk total unavailable')).toBeInTheDocument()
     expect(screen.getByTitle('DB: 512 B')).toHaveStyle({ width: '25%' })
   })
 
-  it('labels a missing size as N/A in the fallback legend', async () => {
+  it('labels a missing size as N/A in the legend', async () => {
     api.get.mockResolvedValue({
       data: makeStats({
         storage: { db_size_bytes: null, media_size_bytes: 10 },
@@ -121,7 +118,7 @@ describe('Dashboard', () => {
     })
     render(<Dashboard />)
 
-    expect(await screen.findByText('10 B wiki data')).toBeInTheDocument()
+    expect(await screen.findByText('10 B')).toBeInTheDocument()
     expect(screen.getByText('DB N/A')).toBeInTheDocument()
     expect(screen.getByText('Media 10 B')).toBeInTheDocument()
   })
@@ -133,7 +130,7 @@ describe('Dashboard', () => {
     render(<Dashboard />)
 
     expect(await screen.findByText('No data')).toBeInTheDocument()
-    expect(screen.getByText('0 B wiki data')).toBeInTheDocument()
+    expect(screen.getByText('0 B')).toBeInTheDocument()
   })
 
   it('shows N/A when the response carries no storage block', async () => {
@@ -144,7 +141,7 @@ describe('Dashboard', () => {
     expect(screen.queryByText(/^DB /)).not.toBeInTheDocument()
   })
 
-  it('hides the used percentage when disk total is zero', async () => {
+  it('leaves the disk out when its total is zero', async () => {
     api.get.mockResolvedValue({
       data: makeStats({
         storage: { disk_total_bytes: 0, disk_used_bytes: 0, db_size_bytes: 0, media_size_bytes: 0 },
@@ -152,8 +149,8 @@ describe('Dashboard', () => {
     })
     render(<Dashboard />)
 
-    expect(await screen.findByText('0 B / 0 B')).toBeInTheDocument()
-    expect(screen.queryByText(/% used/)).not.toBeInTheDocument()
+    expect(await screen.findByText('0 B')).toBeInTheDocument()
+    expect(screen.queryByText(/on this disk/)).not.toBeInTheDocument()
   })
 
   it.each([

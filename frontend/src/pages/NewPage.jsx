@@ -10,6 +10,7 @@ import { Notice } from '../components/ui'
 import useUnsavedWarning, { confirmDiscard } from '../hooks/useUnsavedWarning'
 import { useMediaPicker, useMindmapBlock, useSaveShortcut } from '../hooks/useEditorPage'
 import { stripBrTags } from '../lib/markdown'
+import PageHeading from '../components/PageHeading'
 
 function findNodeById(nodes, id) {
   for (const node of nodes) {
@@ -20,6 +21,18 @@ function findNodeById(nodes, id) {
     }
   }
   return null
+}
+
+// 範本的第二層標題就是它的章節；列出來，看名稱分不出的範本（ADR 和技術文件）一眼就分得出
+const MAX_OUTLINE = 6
+
+function templateSections(markdown = '') {
+  return markdown
+    .split('\n')
+    .filter((line) => line.startsWith('## '))
+    .map((line) => line.slice(3).trim())
+    .filter(Boolean)
+    .slice(0, MAX_OUTLINE)
 }
 
 export default function NewPage() {
@@ -166,37 +179,28 @@ export default function NewPage() {
   if (showTemplates) {
     return (
       <div className="page-frame animate-enter">
-        <h1 className="font-display text-[2.6rem] sm:text-[3.6rem] leading-[1.02] tracking-[-0.025em] text-text mb-8">{t('newPage.title')}</h1>
+        <PageHeading title={t('newPage.title')} intro={t('newPage.intro')} />
         {parentHint}
 
-        <p className="text-text-secondary mb-6">{t('newPage.intro')}</p>
-        <div className="grid sm:grid-cols-2 xl:grid-cols-3 gap-3 mb-4">
-          <button
-            onClick={skipTemplates}
-            className="group relative p-5 rounded-2xl border-[1.5px] border-dashed border-border hover:border-primary hover:bg-surface text-left transition-all duration-300 hover:-translate-y-0.5"
-          >
-            <span className="mb-4 w-10 h-10 rounded-xl flex items-center justify-center bg-primary text-primary-text shadow-sm transition-transform duration-300 group-hover:rotate-90" style={{ transitionTimingFunction: 'var(--ease-spring)' }}>
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
-            </span>
-            <div className="font-semibold text-text">{t('newPage.starter.blank')}</div>
-            <div className="text-sm text-text-secondary mt-1">{t('newPage.starter.blankSub')}</div>
-          </button>
-          {templates.map((tmpl) => (
-            <button
-              key={tmpl.id}
-              onClick={() => selectTemplate(tmpl)}
-              className="group p-5 bg-surface rounded-2xl border border-hairline shadow-xs hover:shadow-lg hover:border-primary/40 text-left transition-all duration-300 hover:-translate-y-0.5"
-            >
-              <span className="mb-4 w-10 h-10 rounded-xl flex items-center justify-center bg-primary-soft text-sidebar-active-text ring-1 ring-inset ring-primary/15">
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24">
-                  <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5M9 13h6M9 17h4" />
-                </svg>
-              </span>
-              <div className="font-semibold text-text">{tmpl.name}</div>
-              <div className="text-sm text-text-secondary mt-1">{tmpl.description}</div>
+        <ul className="template-index">
+          <li>
+            <button type="button" onClick={skipTemplates} className="template-row template-row--blank">
+              <span className="template-name">{t('newPage.starter.blank')}</span>
+              <span className="template-desc">{t('newPage.starter.blankSub')}</span>
             </button>
+          </li>
+          {templates.map((tmpl) => (
+            <li key={tmpl.id}>
+              <button type="button" onClick={() => selectTemplate(tmpl)} className="template-row">
+                <span className="template-name">{tmpl.name}</span>
+                <span className="template-desc">{tmpl.description}</span>
+                <span className="template-outline">
+                  {templateSections(tmpl.content_md).map((section, i) => <span key={i}>{section}</span>)}
+                </span>
+              </button>
+            </li>
           ))}
-        </div>
+        </ul>
       </div>
     )
   }

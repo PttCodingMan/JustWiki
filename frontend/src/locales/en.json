@@ -198,9 +198,9 @@
       "siteName": "Site name",
       "siteNamePlaceholder": "JustWiki",
       "siteNameHint": "Shown in the top-left brand and the browser tab.",
-      "homeSlug": "Home page slug",
-      "homeSlugPlaceholder": "welcome",
-      "homeSlugHintBefore": "Visiting",
+      "homeSlug": "Home page",
+      "homeSlugPlaceholder": "Page code, e.g. AbCd1234",
+      "homeSlugHintBefore": "Use the code after /page/ in the page's address. Visiting",
       "homeSlugHintAfter": "redirects to this page. Leave empty to open the built-in guide in the visitor's language, or the page list once the guide is deleted.",
       "loginTitle": "Login title",
       "loginSubtitle": "Login subtitle",
@@ -721,7 +721,7 @@
     "open": "open"
   },
   "graph": {
-    "title": "Knowledge Graph",
+    "title": "Graph View",
     "stats": "{{pages}} pages · {{links}} links",
     "emptyTitle": "No pages to visualize",
     "emptyHint": "Create pages with [[wikilinks]] to build your knowledge graph",
@@ -779,6 +779,14 @@
     }
   },
   "pageView": {
+    "unavailable": {
+      "notFoundTitle": "Page not found",
+      "notFoundBody": "There is no page at this address, or you don't have access to it. The link may be out of date, or the page was moved to the trash.",
+      "goHome": "Go to the home page",
+      "failedTitle": "This page could not be loaded",
+      "failedBody": "The server did not answer as expected. Check your connection and try again.",
+      "retry": "Try again"
+    },
     "edit": "Edit",
     "editTitle": "Edit (Ctrl+E)",
     "moreActions": "More actions",
@@ -830,8 +838,8 @@
     }
   },
   "versions": {
+    "intro": "Earlier versions of <page>{{title}}</page>. Pick two to compare them, or restore one.",
     "title": "Version History",
-    "back": "Back to page",
     "empty": "No version history yet",
     "emptyHint": "Versions are created each time you edit a page",
     "list": "Versions ({{count}})",
@@ -1022,7 +1030,6 @@
   },
   "trash": {
     "title": "Trash",
-    "back": "← Back",
     "intro": "Deleted pages are kept here so you can restore them if needed.",
     "introAdmin": " As an admin you can permanently purge any trashed page.",
     "introOthers": " Only the original creator (or an admin) can restore a trashed page.",
@@ -1063,20 +1070,16 @@
     "failedLoad": "Failed to load stats",
     "loading": "Loading…",
     "na": "N/A",
+    "wikiDataLabel": "Wiki data: database and media",
+    "diskLine": "{{free}} free of {{total}} on this disk ({{percent}} used)",
+    "system": "System",
     "storage": "Storage",
-    "usedSuffix": "{{percent}} used",
-    "wikiData": "{{size}} wiki data",
-    "diskTotalUnavailable": "disk total unavailable",
     "noData": "No data",
     "legend": {
       "db": "DB {{size}}",
       "media": "Media {{size}}",
-      "other": "Other {{size}}",
-      "free": "Free {{size}}",
       "dbTitle": "DB: {{size}}",
-      "mediaTitle": "Media: {{size}}",
-      "otherTitle": "Other used: {{size}}",
-      "freeTitle": "Free: {{size}}"
+      "mediaTitle": "Media: {{size}}"
     },
     "card": {
       "pages": "Pages",

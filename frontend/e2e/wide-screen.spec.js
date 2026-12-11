@@ -246,15 +246,17 @@ test.describe('wide blocks reach into the margin', () => {
     expect(gap).toBeGreaterThanOrEqual(40)
   })
 
-  test('a page with nothing wide keeps the centred column', async ({ page }) => {
+  // 正文欄一律留著頁邊，沒有寬區塊的頁面頁邊空著：整組照樣置中，正文還是 36 字寬
+  test('a page with nothing wide keeps the text at the measure and the margin empty', async ({ page }) => {
     await useTheme(page, 'journal')
     await open(page, 2560, smallSlug)
     const m = await page.evaluate(() => {
       const main = document.querySelector('.page-frame--reading').closest('main')
-      const text = document.querySelector('[data-reading-body]').getBoundingClientRect()
+      const column = document.querySelector('[data-reading-body]').getBoundingClientRect()
+      const text = document.querySelector('[data-reading-body] .markdown-viewer').getBoundingClientRect()
       const rail = document.querySelector('.page-frame--reading > aside').getBoundingClientRect()
       const mr = main.getBoundingClientRect()
-      return { left: text.left - mr.left, right: mr.right - (main.offsetWidth - main.clientWidth) - rail.right, width: text.width }
+      return { left: column.left - mr.left, right: mr.right - (main.offsetWidth - main.clientWidth) - rail.right, width: text.width }
     })
     expect(Math.abs(m.left - m.right)).toBeLessThanOrEqual(4)
     expect(Math.round(m.width)).toBe(756)
