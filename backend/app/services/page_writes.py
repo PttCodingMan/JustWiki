@@ -7,7 +7,6 @@ import aiosqlite
 from fastapi import HTTPException
 
 from app.database import write_transaction
-from app.guide import require_editable
 from app.routers.activity import log_activity
 from app.schemas import PageCreate, PageMoveRequest, PageUpdate
 from app.services.acl import (
@@ -240,9 +239,6 @@ async def update_page(db, ctx: PageAccess, body: PageUpdate) -> dict:
 
     content_changed = body.content_md is not None and body.content_md != current["content_md"]
     title_changed = body.title is not None and body.title != current["title"]
-    if content_changed or title_changed:
-        require_editable(current)
-
     # Optimistic lock. Required whenever the payload includes a content_md or
     # title change — those are the only edits that bump the version counter
     # and therefore the only ones that can silently clobber someone else's
@@ -407,7 +403,6 @@ async def revert_page(db, ctx: PageAccess, num: int, base_version: int | None) -
     user = ctx.user
     current = ctx.page
     slug = current["slug"]
-    require_editable(current)
 
     # Optimistic lock — same contract as PUT /pages/{slug}. Reverting always
     # changes content, so the client MUST pin to a known base_version (no

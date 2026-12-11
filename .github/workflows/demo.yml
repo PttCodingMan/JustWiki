@@ -1,21 +1,21 @@
 name: Demo site
 
 # Read-only demo on GitHub Pages: the real frontend built in demo mode, with
-# every API response pre-rendered from the built-in guide in backend/app/seed/guide/
+# every API response pre-rendered from the demo guide in backend/demo/guide/
 # (backend/scripts/build_static_demo.py). Deployed only from main.
 on:
   push:
     branches: [ main ]
-    # demo 的內容是 backend/app/seed/guide/ 的導覽，加上 backend/app/seed/demo/ 的開場
-    # 和它用到的 docs/images/ 截圖，這些改了要重新部署，其他文件與 Markdown 不用
+    # demo 的內容是 backend/demo/ 的使用說明，加上 backend/app/seed/welcome/ 的信
+    # 和導覽頁用到的 docs/images/ 截圖，這些改了要重新部署，其他文件與 Markdown 不用
     paths:
       - '**'
       - '!**.md'
       - '!docs/**'
       - '!.gitignore'
       - '!LICENSE'
-      - 'backend/app/seed/guide/**'
-      - 'backend/app/seed/demo/**'
+      - 'backend/demo/**'
+      - 'backend/app/seed/welcome/**'
       - 'docs/images/hero*.png'
   workflow_dispatch:
 

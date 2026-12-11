@@ -5,7 +5,7 @@ import { saveEditor, test, uploadFile } from './ui/lib.js'
 
 // 編輯器畫出和檢視頁一樣的內容，存檔時原樣寫回
 
-const PHOTO = new URL('../../backend/app/seed/guide/media/guide-story-coffee-machine.jpg', import.meta.url)
+const PHOTO = new URL('../../backend/app/seed/welcome/media/guide-story-coffee-machine.jpg', import.meta.url)
 
 async function richPage(page) {
   const embedded = await createPage(page, 'Embedded', '被嵌入的內容 embedded-text')

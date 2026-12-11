@@ -6,7 +6,7 @@ import { collectProblems, freshContext, test, uploadFile } from './ui/lib.js'
 // 檢視頁畫出頁面內容：數學、Mermaid、提示框、表格、便利貼、傾斜的相片
 
 // 導覽頁用的那張咖啡機照片，就是原本手動腳本用的測試圖
-const PHOTO = new URL('../../backend/app/seed/guide/media/guide-story-coffee-machine.jpg', import.meta.url)
+const PHOTO = new URL('../../backend/app/seed/welcome/media/guide-story-coffee-machine.jpg', import.meta.url)
 
 const RICH = `# 標題一
 

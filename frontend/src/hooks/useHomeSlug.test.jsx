@@ -11,10 +11,10 @@ describe('useHomeSlug in the static demo', () => {
     await act(() => i18n.changeLanguage('en'))
   })
 
-  it('opens the tour in the visitor language instead of the guide root', async () => {
+  it('opens the tour in the visitor language instead of the letter', async () => {
     useSettings.setState({
       home_page_slug: '',
-      guide_home_slugs: { en: 'letterEn', 'zh-TW': 'letterTw' },
+      welcome_page_slugs: { en: 'letterEn', 'zh-TW': 'letterTw' },
       demo_home_slugs: { en: 'tourEn', 'zh-TW': 'tourTw' },
     })
     const { result } = renderHook(() => useHomeSlug())

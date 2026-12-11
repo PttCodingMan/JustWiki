@@ -198,7 +198,7 @@
       "homeSlug": "홈페이지",
       "homeSlugPlaceholder": "페이지 코드(예: AbCd1234)",
       "homeSlugHintBefore": "페이지 주소에서 /page/ 뒤에 오는 코드를 입력하세요. 다음 경로 방문 시",
-      "homeSlugHintAfter": "이 페이지로 이동합니다. 비워두면 방문자 언어의 기본 가이드를 열고, 가이드를 삭제한 뒤에는 페이지 목록을 표시합니다.",
+      "homeSlugHintAfter": "이 페이지로 이동합니다. 비워두면 방문자 언어의 환영 편지를 열고, 편지를 삭제한 뒤에는 페이지 목록을 표시합니다.",
       "loginTitle": "로그인 제목",
       "loginSubtitle": "로그인 부제목",
       "loginSubtitlePlaceholder": "Just clone, run, and write.",
@@ -792,8 +792,6 @@
     "downloadMarkdown": ".md 다운로드",
     "exportHtml": "HTML로 내보내기",
     "printOrPdf": "인쇄 / PDF로 저장",
-    "copyToNewPage": "새 페이지로 복사",
-    "copyTitle": "{{title}} (사본)",
     "delete": "삭제",
     "removeBookmark": "북마크 해제",
     "addBookmark": "북마크 추가",
@@ -813,7 +811,6 @@
       "nowPrivate": "페이지를 비공개로 변경했습니다",
       "nowPublic": "페이지를 공개로 변경했습니다",
       "visibilityFailed": "공개 설정 업데이트에 실패했습니다",
-      "copyPageFailed": "페이지를 복사하지 못했습니다",
       "saved": "저장했습니다"
     },
     "confirm": {

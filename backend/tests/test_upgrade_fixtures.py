@@ -20,7 +20,6 @@ from pydantic import SecretStr
 from app import main
 from app.config import settings
 from app.database import close_db
-from app.guide import GUIDE_PAGES, render_guide_page
 from app.main import app
 from app.migrations import MIGRATIONS
 from app.services.acl import invalidate_readable_cache
@@ -48,6 +47,7 @@ def _snapshot(db_path: Path) -> dict:
             "backlinks": {(r[0], r[1]) for r in conn.execute("SELECT source_page_id, target_page_id FROM backlinks")},
             "media": {r["filename"]: r["original_name"] for r in conn.execute("SELECT * FROM media")},
             "diagrams": {r["id"]: r["name"] for r in conn.execute("SELECT * FROM diagrams")} if has_diagrams else {},
+            "settings": {r["key"]: r["value"] for r in conn.execute("SELECT * FROM site_settings")},
         }
 
 
@@ -106,15 +106,6 @@ async def upgraded_db(request, tmp_path, monkeypatch):
     await close_db()
 
 
-def _guide_pages_rewritten(before: dict, after: dict) -> set[int]:
-    """Ids of the guide pages that startup replaced with this release's guide."""
-    return {
-        pid for pid, p in after["pages"].items()
-        if p["is_guide"] and pid in before["pages"]
-        and p["content_md"] != before["pages"][pid]["content_md"]
-    }
-
-
 @contextlib.asynccontextmanager
 async def _booted(upgraded: dict):
     # lifespan 裡的 MCP session manager 要在同一個 task 進出，所以在測試本身裡啟動
@@ -151,9 +142,8 @@ async def test_page_content_and_history_survive(upgraded_db):
         before, after, expected = upgraded["before"], upgraded["after"], upgraded["expected"]
         assert after["pages"].keys() >= before["pages"].keys()
         user_pages = set(expected["page_ids"].values())
-        # 新版導覽多出的頁面只會長在內建導覽的樹裡
-        for pid in after["pages"].keys() - before["pages"].keys():
-            assert after["pages"][pid]["parent_id"] in before["pages"].keys() - user_pages, pid
+        # 啟動不再種頁面：升級前後的頁面一樣多
+        assert after["pages"].keys() == before["pages"].keys()
         new_to_old = {
             after["pages"][pid]["slug"]: p["slug"]
             for pid, p in before["pages"].items()
@@ -176,8 +166,7 @@ async def test_page_content_and_history_survive(upgraded_db):
             for col in ("parent_id", "created_by", "created_at", "deleted_at"):
                 assert new[col] == old[col], (pid, col)
             if pid not in user_pages:
-                # 內建說明頁的文字屬於 app 自己，遷移會刻意改寫（舊內容另存成一個版本），
-                # 沒人改過的導覽頁也會換成這一版的導覽（標題可能跟著換）
+                # 內建說明頁的文字屬於 app 自己，遷移會刻意改寫（舊內容另存成一個版本）
                 continue
             assert new["title"] == old["title"], pid
             assert new["version"] == old["version"], pid
@@ -199,43 +188,54 @@ async def test_page_content_and_history_survive(upgraded_db):
         for pid, added in first_added.items():
             if pid not in before["pages"]:
                 continue
-            # 第一個新增的版本是遷移改寫前的內容（之後的遷移可能再疊加改寫），
-            # 或是導覽頁直接換成這一版的導覽
+            # 第一個新增的版本是遷移改寫前的內容（之後的遷移可能再疊加改寫）
             old = before["pages"][pid]
-            assert (
-                same_content(added["content_md"], old["content_md"], old.get("page_type") == "mindmap")
-                or added["content_md"] == after["pages"][pid]["content_md"]
-            ), pid
+            assert same_content(added["content_md"], old["content_md"], old.get("page_type") == "mindmap"), pid
 
-        # 連結改用新 slug 後仍指向同一頁；換成新版導覽的頁面連到的是新導覽的頁面
-        rewritten = _guide_pages_rewritten(before, after)
-        assert after["backlinks"] >= {link for link in before["backlinks"] if link[0] not in rewritten}
+        # 連結改用新 slug 後仍指向同一頁
+        assert after["backlinks"] >= before["backlinks"]
 
 
-async def test_guide_pages_become_this_release_s_guide_and_edited_ones_stay(upgraded_db):
+async def test_former_guide_pages_become_ordinary_editable_pages(upgraded_db):
     async with _booted(upgraded_db) as upgraded:
         before, after = upgraded["before"], upgraded["after"]
-        with sqlite3.connect(upgraded["data"] / "just-wiki.db") as conn:
-            row = conn.execute("SELECT value FROM site_settings WHERE key = 'guide_home_slugs'").fetchone()
-            if row is None:
-                pytest.skip("this version had no built-in guide")
-            homes = json.loads(row[0])
-            record = json.loads(conn.execute(
-                "SELECT value FROM site_settings WHERE key = 'guide_pages'"
-            ).fetchone()[0])
+        old_homes = before["settings"].get("guide_home_slugs")
+        if old_homes is None:
+            pytest.skip("this version had no built-in guide")
+        homes = json.loads(old_homes)
         by_slug = {p["slug"]: p for p in after["pages"].values()}
+
+        # 導覽的紀錄和唯讀欄位都沒了，各語言的根頁面成為歡迎信
+        assert "guide_home_slugs" not in after["settings"] and "guide_pages" not in after["settings"]
+        assert json.loads(after["settings"]["welcome_page_slugs"]) == homes
+        assert "is_guide" not in next(iter(after["pages"].values()))
+
+        trees: dict[str, list[dict]] = {}
         for lang, root_slug in homes.items():
-            pages = record[lang]
-            assert pages["index"]["slug"] == root_slug
-            slugs = {n: e["slug"] for n, e in pages.items() if e["slug"] in by_slug}
-            for name, _ in GUIDE_PAGES:
-                page = by_slug.get(pages[name]["slug"])
-                if not page or page["deleted_at"]:
-                    continue
-                if page["is_guide"]:
-                    assert (page["title"], page["content_md"]) == render_guide_page(lang, name, slugs), (lang, name)
-                else:
-                    assert page["content_md"] == before["pages"][page["id"]]["content_md"], (lang, name)
+            tree = [by_slug[root_slug]]
+            for page in tree:
+                tree += [p for p in after["pages"].values() if p["parent_id"] == page["id"]]
+            trees[lang] = tree
+            assert len(tree) > 1, lang
+            for page in tree:
+                old = before["pages"][page["id"]]
+                assert (page["title"], page["content_md"], page["version"]) == (
+                    old["title"], old["content_md"], old["version"]
+                ), (lang, page["slug"])
+
+        async with _sessions(upgraded["expected"]) as clients:
+            admin = clients["admin"]
+            res = await admin.get("/api/settings")
+            assert res.json()["welcome_page_slugs"] == homes
+            for lang, tree in trees.items():
+                for page in (tree[0], tree[-1]):
+                    res = await admin.put(
+                        f"/api/pages/{page['slug']}",
+                        json={"content_md": f"Our notes {lang}\n", "base_version": page["version"]},
+                        headers={"Origin": "http://localhost:5173"},  # CSRF check on cookie auth
+                    )
+                    assert res.status_code == 200, (lang, page["slug"], res.text)
+                    assert res.json()["version"] == page["version"] + 1
 
 
 async def test_permissions_are_unchanged(upgraded_db):

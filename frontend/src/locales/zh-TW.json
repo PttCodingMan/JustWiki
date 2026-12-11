@@ -198,7 +198,7 @@
       "homeSlug": "首頁",
       "homeSlugPlaceholder": "頁面代碼，例如 AbCd1234",
       "homeSlugHintBefore": "填入頁面網址中 /page/ 後面的代碼。造訪",
-      "homeSlugHintAfter": "會導向此頁面。留空時開啟訪客語言的內建導覽，導覽刪除後則顯示頁面列表。",
+      "homeSlugHintAfter": "會導向此頁面。留空時開啟訪客語言的歡迎信，歡迎信刪除後則顯示頁面列表。",
       "loginTitle": "登入頁標題",
       "loginSubtitle": "登入頁副標題",
       "loginSubtitlePlaceholder": "Just clone, run, and write.",
@@ -792,8 +792,6 @@
     "downloadMarkdown": "下載 .md",
     "exportHtml": "匯出 HTML",
     "printOrPdf": "列印 / 另存為 PDF",
-    "copyToNewPage": "複製成新頁面",
-    "copyTitle": "{{title}}（副本）",
     "delete": "刪除",
     "removeBookmark": "移除書籤",
     "addBookmark": "加入書籤",
@@ -813,7 +811,6 @@
       "nowPrivate": "頁面已設為私人",
       "nowPublic": "頁面已設為公開",
       "visibilityFailed": "更新可見性失敗",
-      "copyPageFailed": "無法複製頁面",
       "saved": "已儲存"
     },
     "confirm": {

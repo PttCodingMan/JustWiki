@@ -3,7 +3,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { MemoryRouter, useNavigate, useLocation } from 'react-router-dom'
 import KeyboardShortcuts from './useKeyboard'
-import usePages from '../store/usePages'
 import { receivePage, showPage } from '../lib/pageHandoff'
 
 // Mock react-router-dom
@@ -100,22 +99,6 @@ describe('KeyboardShortcuts Component', () => {
       expect(receivePage(state.handoff, 'test-page').page.title).toBe('Shown')
     } finally {
       stop()
-    }
-  })
-
-  it('does not open the editor on a built-in guide page', () => {
-    usePages.setState({ tree: [{ id: 1, slug: 'test-page', is_guide: true, children: [] }] })
-    try {
-      render(
-        <MemoryRouter>
-          <KeyboardShortcuts onOpenSearch={onOpenSearch} />
-        </MemoryRouter>
-      )
-
-      fireEvent.keyDown(window, { key: 'e', ctrlKey: true })
-      expect(mockNavigate).not.toHaveBeenCalled()
-    } finally {
-      usePages.setState({ tree: [] })
     }
   })
 

@@ -49,7 +49,6 @@ const MENU_ICONS = {
   key: <path d="M12 11c0-1.1.9-2 2-2h.01M12 11c0-1.1-.9-2-2-2H9.99M12 11v3m0 0v.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2h-3.17a2 2 0 01-1.42-.59l-1.17-1.17A2 2 0 0011.83 4H10.17a2 2 0 00-1.41.59L7.59 5.76A2 2 0 016.17 6.35H5a2 2 0 00-2 2v10a2 2 0 002 2z" />,
   review: <><path d="M9 12l2 2 4-4" /><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z" /></>,
   copy: <><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" /></>,
-  duplicate: <><path d="M14 3H6a2 2 0 00-2 2v14a2 2 0 002 2h12a2 2 0 002-2V9z" /><path d="M14 3v6h6M12 12v6M9 15h6" /></>,
   download: <path d="M12 3v12M7 10l5 5 5-5M5 21h14" />,
   export: <path d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />,
   print: <path d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2M6 14h12v8H6z" />,
@@ -71,7 +70,6 @@ export default function PageView() {
   const getPage = usePages((s) => s.getPage)
   const deletePage = usePages((s) => s.deletePage)
   const fetchTree = usePages((s) => s.fetchTree)
-  const createPage = usePages((s) => s.createPage)
   const tree = usePages((s) => s.tree)
   const { fetchPageTags } = useTags()
   const { checkBookmark, addBookmark, removeBookmark, fetchBookmarks } = useBookmarks()
@@ -94,7 +92,6 @@ export default function PageView() {
   const [aclManagerOpen, setAclManagerOpen] = useState(false)
   const [reviewDialogOpen, setReviewDialogOpen] = useState(false)
   const [toast, setToast] = useState('')
-  const [copying, setCopying] = useState(false)
   const [headings, setHeadings] = useState([])
   const [tocDrawerOpen, setTocDrawerOpen] = useState(false)
 
@@ -155,7 +152,7 @@ export default function PageView() {
       state: { scrollAnchor: readReadingAnchor(), handoff: handOffPage(viewSnapshot()) },
     })
   })
-  const canOpenEditor = !waiting && !!page && canEdit(page.effective_permission, user?.role) && !page.is_guide
+  const canOpenEditor = !waiting && !!page && canEdit(page.effective_permission, user?.role)
   useEffect(() => (canOpenEditor ? provideEditorOpener(openEditorPage) : undefined))
 
   useEffect(() => {
@@ -282,22 +279,6 @@ export default function PageView() {
     }
   }
 
-  const handleCopyPage = async () => {
-    if (copying) return
-    setCopying(true)
-    try {
-      const copy = await createPage({
-        title: t('pageView.copyTitle', { title: page.title }),
-        content_md: page.content_md,
-      })
-      await fetchTree()
-      navigate(`/page/${copy.slug}/edit`)
-    } catch {
-      setToast(t('pageView.toast.copyPageFailed'))
-      setCopying(false)
-    }
-  }
-
   const handleDownloadMarkdown = () => {
     const blob = new Blob([stripBrTags(page.content_md ?? '')], { type: 'text/markdown;charset=utf-8' })
     const url = URL.createObjectURL(blob)
@@ -370,8 +351,6 @@ export default function PageView() {
 
   const permission = page.effective_permission
   const writable = canEdit(permission, user?.role)
-  const editable = writable && !page.is_guide
-  const canCreatePages = !isGuest && user?.role !== 'viewer'
   const manageable = canManageAcl(permission, user?.role)
 
   const quoted = (body) => <><div className="font-medium text-text mb-1">&quot;{page.title}&quot;</div><div>{body}</div></>
@@ -390,7 +369,7 @@ export default function PageView() {
 
   const renderActions = (variant) => (
     <div className={`page-actions page-actions-${variant}`}>
-      {editable && (
+      {writable && (
       <button
         onClick={openEditorPage}
         onPointerEnter={loadPageEdit}
@@ -462,7 +441,6 @@ export default function PageView() {
             </>}
             {divider}
             {menuItem('copy', t('pageView.copyMarkdown'), handleCopyMarkdown)}
-            {page.is_guide && canCreatePages && menuItem('duplicate', t('pageView.copyToNewPage'), handleCopyPage)}
             {menuItem('download', t('pageView.downloadMarkdown'), handleDownloadMarkdown)}
             {/* Server-rendered export; the static demo has no server. */}
             {!IS_DEMO && menuItem('export', t('pageView.exportHtml'), () => window.open(`/api/export/page/${slug}?format=html`, '_blank'))}

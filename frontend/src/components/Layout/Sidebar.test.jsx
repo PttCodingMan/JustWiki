@@ -150,25 +150,6 @@ describe('Sidebar Component', () => {
     expect(screen.getByRole('menuitem', { name: 'Delete' })).toBeDefined()
   })
 
-  it('offers no Edit for a built-in guide page', () => {
-    mockStore(usePages, {
-      tree: [{ id: 5, title: 'Guide Page', slug: 'guide', is_guide: true, children: [] }],
-      movePage: vi.fn(),
-      deletePage: vi.fn(),
-      fetchTree: vi.fn(),
-    })
-
-    render(
-      <MemoryRouter>
-        <Sidebar />
-      </MemoryRouter>
-    )
-
-    fireEvent.click(screen.getByRole('button', { name: 'Page actions for Guide Page' }))
-    expect(screen.queryByRole('menuitem', { name: 'Edit' })).toBeNull()
-    expect(screen.getByRole('menuitem', { name: 'Delete' })).toBeDefined()
-  })
-
   it('expands the ancestors of a deeply nested active page', () => {
     mockStore(usePages, {
       tree: [
@@ -480,27 +461,27 @@ describe('Sidebar Component', () => {
     expect(screen.getByText('Graph View').closest('a')).not.toHaveClass('bg-sidebar-active')
   })
 
-  describe('built-in guides', () => {
-    const guideTree = [
+  describe('welcome letters', () => {
+    const letterTree = [
       { id: 10, title: 'Guide', slug: 'gEn', children: [{ id: 11, title: 'Install', slug: 'gEn1', children: [] }] },
       { id: 20, title: '導覽', slug: 'gTw', children: [{ id: 21, title: '安裝', slug: 'gTw1', children: [] }] },
       { id: 30, title: 'ガイド', slug: 'gJa', children: [{ id: 31, title: 'インストール', slug: 'gJa1', children: [] }] },
       { id: 40, title: 'Team', slug: 'team', children: [{ id: 41, title: 'Members', slug: 'members', children: [] }] },
     ]
-    const guides = { en: 'gEn', 'zh-TW': 'gTw', ja: 'gJa' }
+    const welcomes = { en: 'gEn', 'zh-TW': 'gTw', ja: 'gJa' }
     const expandedOf = (title) => screen.getByRole('button', { name: title }).getAttribute('aria-expanded')
 
     beforeEach(() => {
-      mockStore(usePages, { tree: guideTree, movePage: vi.fn(), deletePage: vi.fn(), fetchTree: vi.fn() })
-      useSettings.setState({ guide_home_slugs: guides })
+      mockStore(usePages, { tree: letterTree, movePage: vi.fn(), deletePage: vi.fn(), fetchTree: vi.fn() })
+      useSettings.setState({ welcome_page_slugs: welcomes })
     })
     afterEach(async () => {
       cleanup()
-      useSettings.setState({ guide_home_slugs: {} })
+      useSettings.setState({ welcome_page_slugs: {} })
       await act(() => i18n.changeLanguage('en'))
     })
 
-    it('opens only the guide in the UI language', async () => {
+    it('opens only the letter in the UI language', async () => {
       await act(() => i18n.changeLanguage('zh-TW'))
       render(<MemoryRouter><Sidebar /></MemoryRouter>)
       expect(expandedOf('導覽')).toBe('true')
@@ -509,7 +490,7 @@ describe('Sidebar Component', () => {
       expect(expandedOf('Team')).toBe('true')
     })
 
-    it('falls back to the English guide when the language has none', async () => {
+    it('falls back to the English letter when the language has none', async () => {
       await act(() => i18n.changeLanguage('ko'))
       render(<MemoryRouter><Sidebar /></MemoryRouter>)
       expect(expandedOf('Guide')).toBe('true')
@@ -518,10 +499,10 @@ describe('Sidebar Component', () => {
     })
 
     it('follows a language switch and late-loading settings', async () => {
-      useSettings.setState({ guide_home_slugs: {} })
+      useSettings.setState({ welcome_page_slugs: {} })
       render(<MemoryRouter><Sidebar /></MemoryRouter>)
       expect(expandedOf('ガイド')).toBe('true')
-      act(() => useSettings.setState({ guide_home_slugs: guides }))
+      act(() => useSettings.setState({ welcome_page_slugs: welcomes }))
       expect(expandedOf('Guide')).toBe('true')
       expect(expandedOf('ガイド')).toBe('false')
       await act(() => i18n.changeLanguage('ja'))
@@ -529,7 +510,7 @@ describe('Sidebar Component', () => {
       expect(expandedOf('Guide')).toBe('false')
     })
 
-    it('keeps another language\'s guide open while viewing one of its pages', async () => {
+    it('keeps another language\'s letter open while viewing one of its pages', async () => {
       render(<MemoryRouter initialEntries={['/page/gJa1']}><Sidebar /></MemoryRouter>)
       expect(expandedOf('ガイド')).toBe('true')
       expect(screen.getByText('インストール')).toBeInTheDocument()

@@ -18,7 +18,6 @@ Ground rules:
     decide whether expensive follow-up work (full-text rebuild etc.) is
     needed.
 """
-import hashlib
 import html
 import json
 import logging
@@ -733,40 +732,10 @@ async def _m026_api_token_root(db: aiosqlite.Connection) -> None:
 
 
 async def _m027_guide_read_only(db: aiosqlite.Connection) -> None:
-    """內建導覽改成唯讀（pages.is_guide），每次啟動都把導覽頁寫成這一版的導覽。
+    """已由 030 取代：內建導覽不再唯讀，也不再隨程式更新，這裡什麼都不做。
 
-    以前導覽頁可以編輯，啟動時只更新沒人改過的頁，改過的頁從此停在舊版。這裡把
-    還是導覽原樣的頁標成導覽頁；有人改過的頁轉成一般頁，內容留給團隊，導覽也不
-    再補建它。guide_pages 紀錄改成只記 slug，判斷有沒有改過的 hash 之後用不到。
-    1.0–1.3 的導覽沒有紀錄，各頁靠舊標題在導覽樹裡找（seed/guide/legacy-titles.json）。
+    保留編號是因為已升級的資料庫在 schema_migrations 記著它。
     """
-    if not await _column_exists(db, "pages", "is_guide"):
-        await db.execute("ALTER TABLE pages ADD COLUMN is_guide INTEGER NOT NULL DEFAULT 0")
-    homes = await _setting_json(db, "guide_home_slugs")
-    if not isinstance(homes, dict):
-        return
-    record = await _setting_json(db, "guide_pages")
-    if not isinstance(record, dict):
-        record = {}
-    for lang, root_slug in homes.items():
-        pages = record.get(lang)
-        if isinstance(pages, dict):
-            pages = {name: e for name, e in pages.items() if isinstance(e, dict)}
-        else:
-            pages = await _find_legacy_guide(db, lang, root_slug)
-            if pages is None:
-                continue
-        for entry in pages.values():
-            rows = await db.execute_fetchall(
-                "SELECT id, title, content_md, version FROM pages WHERE slug = ?", (entry.get("slug"),)
-            )
-            if rows and await _guide_page_unedited(db, rows[0], entry.get("hash")):
-                await db.execute("UPDATE pages SET is_guide = 1 WHERE id = ?", (rows[0]["id"],))
-        record[lang] = {name: {"slug": entry.get("slug")} for name, entry in pages.items()}
-    await db.execute(
-        "INSERT OR REPLACE INTO site_settings (key, value) VALUES ('guide_pages', ?)",
-        (json.dumps(record, ensure_ascii=False),),
-    )
 
 
 async def _setting_json(db: aiosqlite.Connection, key: str):
@@ -777,50 +746,6 @@ async def _setting_json(db: aiosqlite.Connection, key: str):
         return json.loads(rows[0]["value"])
     except ValueError:
         return None
-
-
-async def _guide_page_unedited(db: aiosqlite.Connection, page, guide_hash: str | None) -> bool:
-    if guide_hash:
-        written = hashlib.sha256(f"{page['title']}\n{page['content_md']}".encode()).hexdigest()
-        return written == guide_hash
-    # 1.0–1.3 沒記 hash：只有導覽寫下的第一個版本，代表沒人改過
-    rows = await db.execute_fetchall(
-        "SELECT COUNT(*) AS n, MAX(version_num) AS v FROM page_versions WHERE page_id = ?",
-        (page["id"],),
-    )
-    return page["version"] == 1 and rows[0]["n"] == 1 and rows[0]["v"] == 1
-
-
-async def _find_legacy_guide(db: aiosqlite.Connection, lang: str, root_slug) -> dict | None:
-    """{name: {"slug": slug}} of a 1.0–1.3 guide tree, found by the pages' old titles.
-
-    None when the root page is gone. A page not found was renamed or deleted, so
-    it is recorded with no slug and the guide does not add it back.
-    """
-    from app.guide import GUIDE_DIR
-
-    roots = await db.execute_fetchall("SELECT id FROM pages WHERE slug = ?", (root_slug,))
-    if not roots:
-        return None
-    titles = json.loads((GUIDE_DIR / "legacy-titles.json").read_text(encoding="utf-8")).get(lang, {})
-    subtree = await db.execute_fetchall(
-        """WITH RECURSIVE tree(id) AS (
-               SELECT id FROM pages WHERE parent_id = ?
-               UNION ALL
-               SELECT p.id FROM pages p JOIN tree t ON p.parent_id = t.id
-           )
-           SELECT p.slug, p.title FROM pages p JOIN tree t ON p.id = t.id ORDER BY p.id""",
-        (roots[0]["id"],),
-    )
-    found: dict[str, str] = {}
-    for row in subtree:
-        for name, title in titles.items():
-            if name not in found and row["title"] == title:
-                found[name] = row["slug"]
-    pages = {"index": {"slug": root_slug}}
-    for name in titles:
-        pages[name] = {"slug": found.get(name)}
-    return pages
 
 
 # Milkdown 存檔時會把 ::drawio[123] 跳脫成 ::drawio\[123\]
@@ -960,6 +885,23 @@ async def _m029_template_names(db: aiosqlite.Connection) -> None:
     await db.commit()
 
 
+async def _m030_welcome_pages(db: aiosqlite.Connection) -> None:
+    """內建導覽不再隨每個 wiki 種下：導覽頁變成一般頁面，使用說明只留在 demo。
+
+    各語言導覽的根頁面（原 guide_home_slugs）成為該語言的歡迎信（welcome_page_slugs），
+    頁面本身的內容、版本、留言、標籤和位置都不動。導覽專用的紀錄與 pages.is_guide 欄位移除。
+    """
+    homes = await _setting_json(db, "guide_home_slugs")
+    if isinstance(homes, dict):
+        await db.execute(
+            "INSERT OR REPLACE INTO site_settings (key, value) VALUES ('welcome_page_slugs', ?)",
+            (json.dumps(homes, ensure_ascii=False),),
+        )
+    await db.execute("DELETE FROM site_settings WHERE key IN ('guide_home_slugs', 'guide_pages')")
+    if await _column_exists(db, "pages", "is_guide"):
+        await db.execute("ALTER TABLE pages DROP COLUMN is_guide")
+
+
 MIGRATIONS: list[Migration] = [
     (1, "user_profile_columns", _m001_user_profile_columns),
     (2, "user_soft_delete", _m002_user_soft_delete),
@@ -990,6 +932,7 @@ MIGRATIONS: list[Migration] = [
     (27, "guide_read_only", _m027_guide_read_only),
     (28, "drawio_to_media", _m028_drawio_to_media),
     (29, "template_names", _m029_template_names),
+    (30, "welcome_pages", _m030_welcome_pages),
 ]
 
 

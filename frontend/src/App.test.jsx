@@ -4,7 +4,7 @@ import { MemoryRouter, useLocation, useParams } from 'react-router-dom'
 
 const auth = { user: null, loading: false, checkAuth: vi.fn() }
 const theme = { init: vi.fn() }
-const settings = { loaded: true, home_page_slug: '', guide_home_slugs: {}, site_name: 'Team Wiki', fetch: vi.fn() }
+const settings = { loaded: true, home_page_slug: '', welcome_page_slugs: {}, site_name: 'Team Wiki', fetch: vi.fn() }
 
 vi.mock('./store/useAuth', () => ({ default: (sel) => (sel ? sel(auth) : auth) }))
 vi.mock('./store/useTheme', () => ({ default: (sel) => (sel ? sel(theme) : theme) }))
@@ -66,7 +66,7 @@ const guest = { id: 0, role: 'viewer', anonymous: true }
 
 beforeEach(() => {
   Object.assign(auth, { user: null, loading: false })
-  Object.assign(settings, { loaded: true, home_page_slug: '', guide_home_slugs: {}, site_name: 'Team Wiki' })
+  Object.assign(settings, { loaded: true, home_page_slug: '', welcome_page_slugs: {}, site_name: 'Team Wiki' })
   auth.checkAuth.mockClear()
   theme.init.mockClear()
   settings.fetch.mockClear()
@@ -199,8 +199,8 @@ describe('App routes for anonymous visitors', () => {
     expect(screen.queryByTestId('layout')).not.toBeInTheDocument()
   })
 
-  it('lets them reach / when the guide is their home', () => {
-    settings.guide_home_slugs = { en: 'guideEn1' }
+  it('lets them reach / when the letter is their home', () => {
+    settings.welcome_page_slugs = { en: 'letterEn' }
     renderAt('/')
     expect(screen.getByTestId('screen')).toHaveTextContent('Home')
   })

@@ -5,7 +5,7 @@ import usePages from '../../store/usePages'
 import useBookmarks from '../../store/useBookmarks'
 import useAuth from '../../store/useAuth'
 import useSettings from '../../store/useSettings'
-import { guideSlugFor } from '../../hooks/useHomeSlug'
+import { welcomeSlugFor } from '../../hooks/useHomeSlug'
 import AppFooter from '../AppFooter'
 import ConfirmDialog from '../ConfirmDialog'
 import useDismiss from '../../hooks/useDismiss'
@@ -21,7 +21,7 @@ import { countDescendants } from '../../lib/pageTree'
 // path from the root to the current page, and null for every other row.
 //
 // Rows start expanded at the top level, except `startCollapsed` ones (the
-// built-in guides in languages other than the visitor's).
+// welcome letters in languages other than the visitor's).
 const TreeNode = memo(function TreeNode({ node, depth = 0, parentId = null, index = 0, active = null, startCollapsed = false, canAuthor, go }) {
   const { t } = useTranslation()
   const movePage = usePages((s) => s.movePage)
@@ -51,9 +51,8 @@ const TreeNode = memo(function TreeNode({ node, depth = 0, parentId = null, inde
     }
   }
 
-  // The guide languages are known only once settings load, and switching
-  // the UI language moves which guide is open; follow both unless the row
-  // is on the active page's path.
+  // 歡迎信的語言要等設定載入後才知道，切換介面語言也會改變哪一封保持展開；
+  // 兩者都要跟上，除非該列在目前頁面的路徑上。
   if (trackedStartCollapsed !== startCollapsed) {
     setTrackedStartCollapsed(startCollapsed)
     if (activePath === null) {
@@ -217,11 +216,9 @@ const TreeNode = memo(function TreeNode({ node, depth = 0, parentId = null, inde
                 <MenuItem onClick={() => { setMenuOpen(false); go(`/new?parent=${node.id}`) }}>
                   {t('sidebar.newSubpage')}
                 </MenuItem>
-                {!node.is_guide && (
-                  <MenuItem onClick={() => { setMenuOpen(false); go(`/page/${node.slug}/edit`) }}>
-                    {t('pageView.edit')}
-                  </MenuItem>
-                )}
+                <MenuItem onClick={() => { setMenuOpen(false); go(`/page/${node.slug}/edit`) }}>
+                  {t('pageView.edit')}
+                </MenuItem>
                 <MenuItem danger onClick={() => { setMenuOpen(false); setDeleteConfirmOpen(true) }}>
                   {t('pageView.delete')}
                 </MenuItem>
@@ -363,7 +360,7 @@ function SectionLabel({ children }) {
 export default function Sidebar() {
   const { t, i18n } = useTranslation()
   const tree = usePages((s) => s.tree)
-  const guides = useSettings((s) => s.guide_home_slugs)
+  const welcomes = useSettings((s) => s.welcome_page_slugs)
   const bookmarks = useBookmarks((s) => s.bookmarks)
   const user = useAuth((s) => s.user)
   const { pathname } = useLocation()
@@ -372,12 +369,11 @@ export default function Sidebar() {
   // resolve to permission='read' and can't reorder pages.
   const canAuthor = user?.role !== 'viewer' && !user?.anonymous
   const active = useMemo(() => findActive(tree, pathname), [tree, pathname])
-  // Only the guide in the visitor's language starts open; the other
-  // languages' guide roots start collapsed.
-  const otherGuides = useMemo(() => {
-    const own = guideSlugFor(guides, i18n.resolvedLanguage)
-    return new Set(Object.values(guides || {}).filter((slug) => slug !== own))
-  }, [guides, i18n.resolvedLanguage])
+  // 只有訪客語言的歡迎信預設展開，其他語言的歡迎信根頁預設收合
+  const otherWelcomes = useMemo(() => {
+    const own = welcomeSlugFor(welcomes, i18n.resolvedLanguage)
+    return new Set(Object.values(welcomes || {}).filter((slug) => slug !== own))
+  }, [welcomes, i18n.resolvedLanguage])
   // Stable navigate wrapper so memoized rows don't re-render when the
   // router hands out a new navigate function after each location change.
   const navigateRef = useRef(navigate)
@@ -473,7 +469,7 @@ export default function Sidebar() {
               parentId={null}
               index={i}
               active={active?.ids.has(node.id) ? active : null}
-              startCollapsed={otherGuides.has(node.slug)}
+              startCollapsed={otherWelcomes.has(node.slug)}
               canAuthor={canAuthor}
               go={go}
             />

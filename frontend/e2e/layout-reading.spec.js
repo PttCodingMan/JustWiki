@@ -1,8 +1,8 @@
 import { test, expect } from '@playwright/test'
-import { createPage, useTheme } from './helpers.js'
+import { createPage, guideSource, useTheme } from './helpers.js'
 import { uploadCoffee, collectErrors, horizontalOverflow, expectImagesLoaded, fullUnless } from './layout-helpers.js'
 
-// 閱讀端版面：繞圖與傾斜的圖片、側注、導覽頁、編輯與閱讀同一個正文框，四種主題在桌機到手機寬度下都不橫向捲動
+// 閱讀端版面：繞圖與傾斜的圖片、側注、歡迎信、編輯與閱讀同一個正文框，四種主題在桌機到手機寬度下都不橫向捲動
 
 const THEMES = ['journal', 'lamplight', 'plain', 'plain-dark']
 const NOTEBOOK = new Set(['journal', 'lamplight'])
@@ -123,16 +123,18 @@ test.describe('the typesetting sample in every theme', () => {
   }
 })
 
-test.describe('the guide in every theme', () => {
+// 歡迎信（每個 wiki 第一次啟動時建立的那頁）的原文，照樣建成一頁來量
+const letter = guideSource('en').find((p) => p.name === 'index')
+
+test.describe('the welcome letter in every theme', () => {
   for (const theme of THEMES) {
     for (const width of [1440, 390]) {
       const quick = theme === 'journal' && width === 1440
       test(`opens with its story photos loaded and no sideways scrolling (${theme}, ${width}px)`, fullUnless(quick), async ({ page }) => {
-        const tree = await (await page.request.get('/api/pages/tree')).json()
-        const guide = tree.find((n) => n.is_guide)
+        const slug = await createPage(page, letter.title, letter.content)
         const errors = collectErrors(page)
         await useTheme(page, theme)
-        await open(page, width, `/page/${guide.slug}`)
+        await open(page, width, `/page/${slug}`)
         await page.locator(VIEWER).waitFor()
         await expectImagesLoaded(page, VIEWER)
         expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0)

@@ -1,7 +1,7 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
-import { MemoryRouter, Routes, Route, useParams, useLocation } from 'react-router-dom'
+import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 
 // Capture the page object that the store hands back so each test can
 // override it (slug, content_md, permissions, etc.) via `currentPage`.
@@ -396,59 +396,6 @@ describe('PageView — who is editing', () => {
       renderAt('hello')
       await screen.findByText('Hello', { selector: 'h1' })
       expect(api.get).not.toHaveBeenCalledWith('/pages/hello/editors')
-    } finally {
-      authStore.user = realUser
-    }
-  })
-})
-
-describe('PageView — built-in guide pages', () => {
-  beforeEach(() => {
-    currentPage = {
-      id: 1, slug: 'guide', title: 'Quick Start', content_md: 'shipped words', view_count: 0,
-      updated_at: '2026-04-01T00:00:00Z', author_name: 'Alice', version: 3,
-      is_public: false, effective_permission: 'admin', is_guide: true,
-    }
-  })
-
-  function EditingPage() {
-    const { slug } = useParams()
-    return <div>editing {slug}</div>
-  }
-
-  it('offers no Edit, only a copy in the page menu', async () => {
-    renderAt('guide')
-    await openMenu()
-    expect(screen.getAllByRole('button', { name: 'Copy to a new page' })[0]).toBeInTheDocument()
-    expect(screen.queryByTitle('Edit (Ctrl+E)')).toBeNull()
-  })
-
-  it('copies the page into a new page and opens the copy in the editor', async () => {
-    api.post.mockResolvedValueOnce({ data: { slug: 'cOpy1234' } })
-    render(
-      <MemoryRouter initialEntries={['/page/guide']}>
-        <Routes>
-          <Route path="/page/:slug" element={<PageView />} />
-          <Route path="/page/:slug/edit" element={<EditingPage />} />
-        </Routes>
-      </MemoryRouter>,
-    )
-
-    await openMenu()
-    fireEvent.click(screen.getAllByRole('button', { name: 'Copy to a new page' })[0])
-
-    expect(await screen.findByText('editing cOpy1234')).toBeInTheDocument()
-    expect(api.post).toHaveBeenCalledWith('/pages', { title: 'Quick Start (copy)', content_md: 'shipped words' })
-  })
-
-  it('does not offer a copy to readers who cannot create pages', async () => {
-    const realUser = authStore.user
-    authStore.user = { id: 2, role: 'viewer' }
-    try {
-      renderAt('guide')
-      await openMenu()
-      expect(screen.getAllByRole('button', { name: 'Copy Markdown' })[0]).toBeInTheDocument()
-      expect(screen.queryAllByRole('button', { name: 'Copy to a new page' })).toHaveLength(0)
     } finally {
       authStore.user = realUser
     }

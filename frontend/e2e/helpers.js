@@ -1,4 +1,23 @@
 import { test } from '@playwright/test'
+import { readdirSync, readFileSync } from 'node:fs'
+import { resolve, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const BACKEND = resolve(dirname(fileURLToPath(import.meta.url)), '../../backend')
+export const GUIDE_LANGUAGES = ['en', 'zh-TW', 'ja', 'ko']
+
+// 使用說明頁當排版與斷行測試的內容樣本：demo 的 backend/demo/guide/<語言>/<名稱>.md，
+// 加上每個語言的歡迎信 backend/app/seed/welcome/<語言>.md（名稱為 index）。第一行 `# ` 是標題
+export function guideSource(lang) {
+  const read = (file, name) => {
+    const text = readFileSync(file, 'utf8')
+    const newline = text.indexOf('\n')
+    return { lang, name, title: text.slice(2, newline).trim(), content: `${text.slice(newline + 1).trim()}\n` }
+  }
+  const docs = readdirSync(resolve(BACKEND, 'demo/guide', lang)).filter((f) => f.endsWith('.md'))
+    .map((f) => read(resolve(BACKEND, 'demo/guide', lang, f), f.slice(0, -3)))
+  return [read(resolve(BACKEND, 'app/seed/welcome', `${lang}.md`), 'index'), ...docs]
+}
 
 // 寫入要帶 Origin（CSRF 檢查）；page.request 共用瀏覽器的登入 cookie
 const origin = () => ({ Origin: test.info().project.use.baseURL })

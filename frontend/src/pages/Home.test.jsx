@@ -36,7 +36,7 @@ beforeEach(() => {
   pagesStore.fetchPages.mockReset()
   tagsStore.allTags = []
   tagsStore.fetchAllTags.mockReset()
-  useSettings.setState({ site_name: 'Team Wiki', home_page_slug: '', guide_home_slugs: {}, loaded: true })
+  useSettings.setState({ site_name: 'Team Wiki', home_page_slug: '', welcome_page_slugs: {}, loaded: true })
 })
 
 afterEach(async () => {
@@ -58,31 +58,31 @@ describe('Home', () => {
     expect(tagsStore.fetchAllTags).not.toHaveBeenCalled()
   })
 
-  it('opens the guide in the UI language when no home page is pinned', async () => {
+  it('opens the letter in the UI language when no home page is pinned', async () => {
     await i18n.changeLanguage('ja')
-    useSettings.setState({ guide_home_slugs: { en: 'guideEn1', ja: 'guideJa1' } })
+    useSettings.setState({ welcome_page_slugs: { en: 'letterEn', ja: 'letterJa' } })
     renderHome()
-    expect(screen.getByText('page guideJa1')).toBeInTheDocument()
+    expect(screen.getByText('page letterJa')).toBeInTheDocument()
     expect(pagesStore.fetchPages).not.toHaveBeenCalled()
   })
 
-  it('falls back to the English guide when the language has none', async () => {
+  it('falls back to the English letter when the language has none', async () => {
     await i18n.changeLanguage('ko')
-    useSettings.setState({ guide_home_slugs: { en: 'guideEn1', ja: 'guideJa1' } })
+    useSettings.setState({ welcome_page_slugs: { en: 'letterEn', ja: 'letterJa' } })
     renderHome()
-    expect(screen.getByText('page guideEn1')).toBeInTheDocument()
+    expect(screen.getByText('page letterEn')).toBeInTheDocument()
   })
 
-  it('lists pages when neither the language nor English has a guide', async () => {
+  it('lists pages when neither the language nor English has a letter', async () => {
     await i18n.changeLanguage('ko')
-    useSettings.setState({ guide_home_slugs: { ja: 'guideJa1' } })
+    useSettings.setState({ welcome_page_slugs: { ja: 'letterJa' } })
     renderHome()
     expect(screen.queryByText(/^page /)).toBeNull()
     expect(pagesStore.fetchPages).toHaveBeenCalled()
   })
 
-  it('prefers the pinned home page over the guide', () => {
-    useSettings.setState({ home_page_slug: 'pinned01', guide_home_slugs: { en: 'guideEn1' } })
+  it('prefers the pinned home page over the letter', () => {
+    useSettings.setState({ home_page_slug: 'pinned01', welcome_page_slugs: { en: 'letterEn' } })
     renderHome()
     expect(screen.getByText('page pinned01')).toBeInTheDocument()
   })

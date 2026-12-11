@@ -198,7 +198,7 @@
       "homeSlug": "ホームページ",
       "homeSlugPlaceholder": "ページコード（例：AbCd1234）",
       "homeSlugHintBefore": "ページのアドレスで /page/ の後に続くコードを入力します。アクセスすると",
-      "homeSlugHintAfter": "がこのページへリダイレクトされます。空欄なら訪問者の言語の組み込みガイドを開き、ガイドを削除した後はページ一覧を表示します。",
+      "homeSlugHintAfter": "がこのページへリダイレクトされます。空欄なら訪問者の言語のウェルカムレターを開き、レターを削除した後はページ一覧を表示します。",
       "loginTitle": "ログインタイトル",
       "loginSubtitle": "ログインサブタイトル",
       "loginSubtitlePlaceholder": "Just clone, run, and write.",
@@ -792,8 +792,6 @@
     "downloadMarkdown": ".md をダウンロード",
     "exportHtml": "HTML としてエクスポート",
     "printOrPdf": "印刷 / PDF 保存",
-    "copyToNewPage": "新しいページにコピー",
-    "copyTitle": "{{title}}（コピー）",
     "delete": "削除",
     "removeBookmark": "ブックマーク解除",
     "addBookmark": "ブックマークに追加",
@@ -813,7 +811,6 @@
       "nowPrivate": "ページをプライベートに変更しました",
       "nowPublic": "ページを公開に変更しました",
       "visibilityFailed": "公開設定の更新に失敗しました",
-      "copyPageFailed": "ページをコピーできませんでした",
       "saved": "保存しました"
     },
     "confirm": {
