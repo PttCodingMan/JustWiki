@@ -9,12 +9,14 @@ import usePages from '../store/usePages'
 import api from '../api/client'
 import Editor from '../components/Editor/Editor'
 import Modal from '../components/Modal'
-import { Card, Tabs, DataTable, Badge, Notice, Field, RoleOptions, PersonName } from '../components/ui'
+import { Card, Tabs, DataTable, Badge, Notice, Field, RoleOptions, PersonName, SelectBox, SelectionBar, BulkFailures } from '../components/ui'
+import useSelection from '../hooks/useSelection'
+import { runEach } from '../lib/bulk'
 import useAsync from '../hooks/useAsync'
 import { formatBytes, relativeTime } from '../lib/format'
 import { flattenTree } from '../lib/pageTree'
 import {
-  INPUT, BTN, BTN_SM, BTN_SM_ALT, BTN_GO, BTN_DANGER, LINK_BTN, DEL_BTN, TD, SUB_FORM,
+  INPUT, BTN, BTN_SM, BTN_SM_ALT, BTN_SM_DANGER, BTN_GO, BTN_DANGER, LINK_BTN, DEL_BTN, TD, SUB_FORM,
   errDetail, isTrue, fmtDate,
 } from '../lib/ui'
 import PasswordInput from '../components/PasswordInput'
@@ -2150,27 +2152,32 @@ const LIBRARY = {
   },
 }
 
-function LibraryCells({ item }) {
+function LibraryCells({ item, select }) {
   const { t } = useTranslation()
   return <>
     <td className={TD}>
-      {item.mime_type?.startsWith('image/') ? (
-        <a href={item.url} target="_blank" rel="noreferrer">
-          <img src={item.url} alt={item.original_name} className="h-10 w-10 object-cover rounded border border-border" />
-        </a>
-      ) : (
-        <a href={item.url} target="_blank" rel="noreferrer" className="text-text-secondary text-xs">
-          {item.mime_type || t('admin.media.fileFallback')}
-        </a>
-      )}
+      <div className="flex items-center gap-2">
+        {select}
+        {item.mime_type?.startsWith('image/') ? (
+          <a href={item.url} target="_blank" rel="noreferrer">
+            <img src={item.url} alt={item.original_name} className="h-10 w-10 object-cover rounded border border-border" />
+          </a>
+        ) : (
+          <a href={item.url} target="_blank" rel="noreferrer" className="text-text-secondary text-xs">
+            {item.mime_type || t('admin.media.fileFallback')}
+          </a>
+        )}
+      </div>
     </td>
     <td className={`${TD} text-text`}>
-      <div className="truncate max-w-[220px]" title={item.original_name}>{item.original_name}</div>
-      <div className="text-xs text-text-secondary truncate max-w-[220px]" title={item.filename}>{item.filename}</div>
+      <div className="truncate max-w-[192px]" title={item.original_name}>{item.original_name}</div>
+      <div className="text-xs text-text-secondary truncate max-w-[192px]" title={item.filename}>{item.filename}</div>
     </td>
     <td className={`${TD} text-text-secondary`}>{formatBytes(item.size_bytes)}</td>
   </>
 }
+
+const NO_FAILURES = { total: 0, list: [] }
 
 function LibraryPanel({ kind }) {
   const { t } = useTranslation()
@@ -2211,19 +2218,61 @@ function LibraryPanel({ kind }) {
   const unused = items.filter((m) => m.reference_count === 0)
   const visible = unusedOnly ? unused : items
   const ready = !loading && !error
+  const selection = useSelection(unused.map((m) => m.id))
+  const [deleted, setDeleted] = useState(null)
+  const [failures, setFailures] = useState(NO_FAILURES)
+  const busy = deleted !== null
+
+  const deleteSelected = async () => {
+    const targets = unused.filter((m) => selection.isSelected(m.id))
+    if (!(await askConfirm({ title: t(k('confirmDeleteMany'), { count: targets.length }), confirmLabel: t('confirm.delete'), variant: 'danger' }))) return
+    setFailures(NO_FAILURES)
+    setDeleted(0)
+    const failed = await runEach(targets, (m) => api.delete(`${cfg.endpoint}/${m.id}`), setDeleted)
+    const kept = new Set(failed.map(({ item }) => item.id))
+    const removed = new Set(targets.map((m) => m.id).filter((id) => !kept.has(id)))
+    setItems((prev) => prev.filter((m) => !removed.has(m.id)))
+    selection.replace(kept)
+    setFailures({
+      total: targets.length,
+      list: failed.map(({ item, error: err }) => ({
+        key: item.id, name: cfg.nameOf(item), reason: errDetail(err, t(k('deleteFailed'))),
+      })),
+    })
+    setDeleted(null)
+  }
+
+  const refresh = () => {
+    setFailures(NO_FAILURES)
+    reload()
+  }
 
   return (
     <>
-      <div className="flex items-center justify-between mb-4">
+      <SelectionBar
+        className="mb-4"
+        count={selection.selected.length}
+        onClear={() => selection.replace([])}
+        busy={busy}
+        actions={
+          <button onClick={deleteSelected} disabled={busy} className={BTN_SM_DANGER}>
+            {busy ? t(k('deleting'), { done: deleted, total: selection.selected.length }) : t(k('deleteSelected'))}
+          </button>
+        }
+      >
         <p className="text-sm text-text-secondary">{t(k('summary'), cfg.summary(items, unused.length))}</p>
         <div className="flex items-center gap-3">
           <label className="flex items-center gap-2 text-sm text-text-secondary cursor-pointer">
             <input type="checkbox" checked={unusedOnly} onChange={(e) => setUnusedOnly(e.target.checked)} />
             {t(k('showUnusedOnly'))}
           </label>
-          <button onClick={reload} className={BTN_SM_ALT}>{t(k('refresh'))}</button>
+          <button onClick={refresh} className={BTN_SM_ALT}>{t(k('refresh'))}</button>
         </div>
-      </div>
+      </SelectionBar>
+      <BulkFailures
+        title={t(k('bulkDeleteFailed'), { failed: failures.list.length, total: failures.total })}
+        failures={failures.list}
+      />
 
       {loading && <p className="text-sm text-text-secondary">{t('common.loading')}</p>}
       {error && <p className="text-sm text-red-600">{errDetail(error, t(k('failedLoad')))}</p>}
@@ -2233,13 +2282,37 @@ function LibraryPanel({ kind }) {
       )}
 
       {ready && visible.length > 0 && (
-        <DataTable cols={cfg.cols.map((c) => t(k(`col.${c}`)))}>
+        <DataTable
+          cols={cfg.cols.map((c) => (c === 'preview' ? (
+            <span className="inline-flex items-center gap-2">
+              <SelectBox
+                aria-label={t('selection.selectAll')}
+                checked={selection.all}
+                indeterminate={selection.some}
+                disabled={busy || unused.length === 0}
+                onChange={selection.toggleAll}
+              />
+              {t(k(`col.${c}`))}
+            </span>
+          ) : t(k(`col.${c}`))))}
+        >
           {visible.map((item) => {
             const hasRefs = item.reference_count > 0
             return (
               <Fragment key={item.id}>
-                <tr className="border-b border-border align-top">
-                  <LibraryCells item={item} />
+                <tr className={`border-b border-border align-top ${selection.isSelected(item.id) ? 'bg-primary-soft' : ''}`}>
+                  <LibraryCells
+                    item={item}
+                    select={
+                      <SelectBox
+                        aria-label={t('selection.selectRow', { name: cfg.nameOf(item) })}
+                        checked={!hasRefs && selection.isSelected(item.id)}
+                        disabled={hasRefs || busy}
+                        title={hasRefs ? t(k('deleteRefsTip')) : undefined}
+                        onChange={(e) => selection.toggle(item.id, e.nativeEvent.shiftKey)}
+                      />
+                    }
+                  />
                   <td className={TD}>
                     {hasRefs ? (
                       <button onClick={() => toggleExpanded(item.id)} className="text-primary hover:underline">
@@ -2259,7 +2332,7 @@ function LibraryPanel({ kind }) {
                     </button>
                     <button
                       onClick={() => handleDelete(item)}
-                      disabled={hasRefs}
+                      disabled={hasRefs || busy}
                       className={`${DEL_BTN} disabled:opacity-40 disabled:cursor-not-allowed`}
                       title={hasRefs ? t(k('deleteRefsTip')) : t(k('deleteTip'))}
                     >

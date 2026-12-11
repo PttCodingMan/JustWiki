@@ -82,6 +82,12 @@
     "pageCount": "{{count}} ページ",
     "browserTitle": "ホーム"
   },
+  "selection": {
+    "count": "{{count}} 件選択中",
+    "clear": "選択を解除",
+    "selectAll": "すべて選択",
+    "selectRow": "「{{name}}」を選択"
+  },
   "confirm": {
     "confirm": "確定",
     "cancel": "キャンセル",
@@ -580,6 +586,11 @@
       "deleteFailed": "メディアの削除に失敗しました",
       "confirmDelete": "「{{name}}」を削除しますか？取り消せません。",
       "referencedBy": "参照中のページ:",
+      "deleteSelected": "選択したファイルを削除",
+      "deleting": "削除中 {{done}}/{{total}}…",
+      "confirmDeleteMany_one": "{{count}} 件のファイルを削除しますか？この操作は取り消せません。",
+      "confirmDeleteMany_other": "{{count}} 件のファイルを削除しますか？この操作は取り消せません。",
+      "bulkDeleteFailed": "削除できなかったもの（{{failed}}/{{total}}）：",
       "fileFallback": "ファイル"
     },
     "templates": {
@@ -1042,6 +1053,20 @@
     "restore": "復元",
     "deleteForever": "完全に削除",
     "preview": "プレビュー",
+    "summary_one": "{{count}} ページ",
+    "summary_other": "{{count}} ページ",
+    "restoreSelected": "選択したページを復元",
+    "purgeSelected": "選択したページを完全に削除",
+    "restoring": "復元中 {{done}}/{{total}}…",
+    "purging": "削除中 {{done}}/{{total}}…",
+    "confirmPurgeMany_one": "{{count}} ページを完全に削除しますか？この操作は取り消せません。",
+    "confirmPurgeMany_other": "{{count}} ページを完全に削除しますか？この操作は取り消せません。",
+    "confirmPurgeManyTree_one": "{{count}} ページと配下の {{subpages}}を完全に削除しますか？この操作は取り消せません。",
+    "confirmPurgeManyTree_other": "{{count}} ページと配下の {{subpages}}を完全に削除しますか？この操作は取り消せません。",
+    "subpageCount_one": "{{count}} ページ",
+    "subpageCount_other": "{{count}} ページ",
+    "bulkRestoreFailed": "復元できなかったもの（{{failed}}/{{total}}）：",
+    "bulkPurgeFailed": "削除できなかったもの（{{failed}}/{{total}}）：",
     "previewEmpty": "このページには内容がありません。",
     "close": "閉じる"
   },

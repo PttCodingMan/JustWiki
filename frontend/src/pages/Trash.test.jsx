@@ -271,4 +271,109 @@ describe('Trash', () => {
       expect(within(dialog).getByRole('button', { name: 'Restore' })).toBeInTheDocument()
     })
   })
+
+  describe('bulk actions', () => {
+    const box = (title) => screen.getByRole('checkbox', { name: `Select ${title}` })
+    const selectAll = () => screen.getByRole('checkbox', { name: 'Select all' })
+
+    it('selects every trashed page and clears the selection', async () => {
+      renderTrash()
+      await screen.findByText('Old plan')
+      expect(screen.getByText('3 pages')).toBeInTheDocument()
+      fireEvent.click(selectAll())
+      expect(screen.getByText('3 selected')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }))
+      expect(box('Old plan')).not.toBeChecked()
+      expect(screen.queryByText(/selected/)).not.toBeInTheDocument()
+    })
+
+    it('restores the selected pages and refreshes the sidebar once', async () => {
+      api.post.mockResolvedValue({})
+      renderTrash()
+      await screen.findByText('Old plan')
+      fireEvent.click(box('Old plan'))
+      fireEvent.click(box('Orphan'))
+      api.get.mockResolvedValue({ data: { items: [items[1]] } })
+      fireEvent.click(screen.getByRole('button', { name: 'Restore selected' }))
+
+      await waitFor(() => expect(screen.queryByText('Old plan')).not.toBeInTheDocument())
+      expect(api.post.mock.calls).toEqual([['/trash/aaaa1111/restore'], ['/trash/cccc3333/restore']])
+      expect(pagesStore.fetchTree).toHaveBeenCalledTimes(1)
+      expect(screen.queryByText(/selected/)).not.toBeInTheDocument()
+    })
+
+    it('purges the selected pages after one confirmation that counts their subpages', async () => {
+      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+      api.delete.mockResolvedValue({})
+      renderTrash()
+      await screen.findByText('Old plan')
+      fireEvent.click(box('Old plan'))
+      fireEvent.click(box('Orphan'))
+      fireEvent.click(screen.getByRole('button', { name: 'Delete selected forever' }))
+
+      expect(confirm).toHaveBeenCalledTimes(1)
+      expect(confirm).toHaveBeenCalledWith(
+        'Permanently delete 2 pages and 2 subpages under them? This cannot be undone.',
+      )
+      await waitFor(() => expect(api.delete).toHaveBeenCalledTimes(2))
+      expect(api.delete.mock.calls).toEqual([['/trash/aaaa1111'], ['/trash/cccc3333']])
+      expect(pagesStore.fetchTree).not.toHaveBeenCalled()
+    })
+
+    it('words the purge confirmation for pages without subpages', async () => {
+      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+      renderTrash()
+      await screen.findByText('Old plan')
+      fireEvent.click(box('Old plan'))
+      fireEvent.click(screen.getByRole('button', { name: 'Delete selected forever' }))
+      await waitFor(() => expect(confirm).toHaveBeenCalledWith('Permanently delete 1 page? This cannot be undone.'))
+      expect(api.delete).not.toHaveBeenCalled()
+    })
+
+    it('lists the pages that failed and keeps them selected', async () => {
+      api.post.mockImplementation((url) => (
+        url === '/trash/bbbb2222/restore'
+          ? Promise.reject({ response: { data: { detail: 'Only the creator can restore' } } })
+          : Promise.resolve({})
+      ))
+      renderTrash()
+      await screen.findByText('Old plan')
+      fireEvent.click(selectAll())
+      api.get.mockResolvedValue({ data: { items: [items[1]] } })
+      fireEvent.click(screen.getByRole('button', { name: 'Restore selected' }))
+
+      expect(await screen.findByText('Not restored (1/3):')).toBeInTheDocument()
+      expect(screen.getByText('Imported — Only the creator can restore')).toBeInTheDocument()
+      await waitFor(() => expect(screen.queryByText('Old plan')).not.toBeInTheDocument())
+      expect(box('Imported')).toBeChecked()
+      expect(pagesStore.fetchTree).toHaveBeenCalledTimes(1)
+    })
+
+    it('shows progress and locks the rows while working', async () => {
+      const pending = []
+      api.post.mockImplementation(() => new Promise((r) => pending.push(r)))
+      renderTrash()
+      await screen.findByText('Old plan')
+      fireEvent.click(box('Old plan'))
+      fireEvent.click(box('Imported'))
+      fireEvent.click(screen.getByRole('button', { name: 'Restore selected' }))
+
+      expect(await screen.findByRole('button', { name: 'Restoring 0/2…' })).toBeDisabled()
+      expect(within(row('Orphan')).getByRole('button', { name: 'Restore' })).toBeDisabled()
+      expect(box('Orphan')).toBeDisabled()
+      pending.shift()({})
+      expect(await screen.findByRole('button', { name: 'Restoring 1/2…' })).toBeInTheDocument()
+      pending.shift()({})
+      await waitFor(() => expect(box('Orphan')).toBeEnabled())
+    })
+
+    it('lets non-admins restore but not purge in bulk', async () => {
+      authStore = { user: { id: 2, role: 'editor' } }
+      renderTrash()
+      await screen.findByText('Old plan')
+      fireEvent.click(box('Old plan'))
+      expect(screen.getByRole('button', { name: 'Restore selected' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Delete selected forever' })).not.toBeInTheDocument()
+    })
+  })
 })

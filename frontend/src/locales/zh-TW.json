@@ -82,6 +82,12 @@
     "pageCount": "共 {{count}} 頁",
     "browserTitle": "首頁"
   },
+  "selection": {
+    "count": "已選取 {{count}} 項",
+    "clear": "取消選取",
+    "selectAll": "全選",
+    "selectRow": "選取「{{name}}」"
+  },
   "confirm": {
     "confirm": "確認",
     "cancel": "取消",
@@ -580,6 +586,11 @@
       "deleteFailed": "刪除媒體失敗",
       "confirmDelete": "刪除「{{name}}」？此動作無法復原。",
       "referencedBy": "被以下頁面引用：",
+      "deleteSelected": "刪除已選取",
+      "deleting": "正在刪除 {{done}}/{{total}}…",
+      "confirmDeleteMany_one": "刪除 {{count}} 個檔案？此動作無法復原。",
+      "confirmDeleteMany_other": "刪除 {{count}} 個檔案？此動作無法復原。",
+      "bulkDeleteFailed": "未能刪除（{{failed}}/{{total}}）：",
       "fileFallback": "檔案"
     },
     "templates": {
@@ -1042,6 +1053,20 @@
     "restore": "還原",
     "deleteForever": "永久刪除",
     "preview": "預覽",
+    "summary_one": "{{count}} 個頁面",
+    "summary_other": "{{count}} 個頁面",
+    "restoreSelected": "還原已選取",
+    "purgeSelected": "永久刪除已選取",
+    "restoring": "正在還原 {{done}}/{{total}}…",
+    "purging": "正在刪除 {{done}}/{{total}}…",
+    "confirmPurgeMany_one": "永久刪除 {{count}} 個頁面？此動作無法復原。",
+    "confirmPurgeMany_other": "永久刪除 {{count}} 個頁面？此動作無法復原。",
+    "confirmPurgeManyTree_one": "永久刪除 {{count}} 個頁面和底下 {{subpages}}？此動作無法復原。",
+    "confirmPurgeManyTree_other": "永久刪除 {{count}} 個頁面和底下 {{subpages}}？此動作無法復原。",
+    "subpageCount_one": "{{count}} 個子頁面",
+    "subpageCount_other": "{{count}} 個子頁面",
+    "bulkRestoreFailed": "未能還原（{{failed}}/{{total}}）：",
+    "bulkPurgeFailed": "未能永久刪除（{{failed}}/{{total}}）：",
     "previewEmpty": "此頁面沒有內容。",
     "close": "關閉"
   },

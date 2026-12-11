@@ -82,6 +82,12 @@
     "pageCount": "{{count}}개 페이지",
     "browserTitle": "홈"
   },
+  "selection": {
+    "count": "{{count}}개 선택됨",
+    "clear": "선택 해제",
+    "selectAll": "모두 선택",
+    "selectRow": "「{{name}}」 선택"
+  },
   "confirm": {
     "confirm": "확인",
     "cancel": "취소",
@@ -580,6 +586,11 @@
       "deleteFailed": "미디어 삭제에 실패했습니다",
       "confirmDelete": "\"{{name}}\"을(를) 삭제할까요? 되돌릴 수 없습니다.",
       "referencedBy": "참조 페이지:",
+      "deleteSelected": "선택한 파일 삭제",
+      "deleting": "삭제 중 {{done}}/{{total}}…",
+      "confirmDeleteMany_one": "파일 {{count}}개를 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.",
+      "confirmDeleteMany_other": "파일 {{count}}개를 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.",
+      "bulkDeleteFailed": "삭제하지 못함 ({{failed}}/{{total}}):",
       "fileFallback": "파일"
     },
     "templates": {
@@ -1042,6 +1053,20 @@
     "restore": "복원",
     "deleteForever": "영구 삭제",
     "preview": "미리보기",
+    "summary_one": "페이지 {{count}}개",
+    "summary_other": "페이지 {{count}}개",
+    "restoreSelected": "선택한 페이지 복원",
+    "purgeSelected": "선택한 페이지 영구 삭제",
+    "restoring": "복원 중 {{done}}/{{total}}…",
+    "purging": "삭제 중 {{done}}/{{total}}…",
+    "confirmPurgeMany_one": "페이지 {{count}}개를 영구 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.",
+    "confirmPurgeMany_other": "페이지 {{count}}개를 영구 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.",
+    "confirmPurgeManyTree_one": "페이지 {{count}}개와 {{subpages}}를 영구 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.",
+    "confirmPurgeManyTree_other": "페이지 {{count}}개와 {{subpages}}를 영구 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.",
+    "subpageCount_one": "하위 페이지 {{count}}개",
+    "subpageCount_other": "하위 페이지 {{count}}개",
+    "bulkRestoreFailed": "복원하지 못함 ({{failed}}/{{total}}):",
+    "bulkPurgeFailed": "삭제하지 못함 ({{failed}}/{{total}}):",
     "previewEmpty": "이 페이지에는 내용이 없습니다.",
     "close": "닫기"
   },
