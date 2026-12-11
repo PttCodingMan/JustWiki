@@ -1,18 +1,23 @@
-// Browser tests (e2e/): layout, focus and rendering that jsdom can't check.
-// They run against the backend serving the production build in dist/, on a
-// fresh database each run, so `npm run build` must run first (make test-e2e).
+// Browser tests (e2e/): layout, focus and rendering that jsdom can't check,
+// plus end-to-end API checks against the real server. They run against the
+// backend serving the production build in dist/, on a fresh database each
+// run, so `npm run build` must run first (make test-e2e).
+//
+// Tests tagged @full are slow (layout matrices across every theme and width);
+// make test-e2e skips them, make test-e2e-full runs everything before a release.
 import { defineConfig, devices } from '@playwright/test'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import process from 'node:process'
 
 const here = dirname(fileURLToPath(import.meta.url))
-const PORT = 8199
-const DATA_DIR = resolve(here, 'e2e/.data')
+// 同一台機器同時跑兩份（例如兩個 worktree）時用 E2E_PORT 錯開，資料與登入狀態也跟著分開
+const PORT = Number(process.env.E2E_PORT || 8199)
+const DATA_DIR = resolve(here, `e2e/.data-${PORT}`)
 const PYTHON = process.env.E2E_PYTHON || resolve(here, '../backend/.venv/bin/python')
 
 export const ADMIN = { username: 'admin', password: 'e2e-admin-password' }
-export const STORAGE_STATE = resolve(here, 'e2e/.auth/admin.json')
+export const STORAGE_STATE = resolve(here, `e2e/.auth/admin-${PORT}.json`)
 
 export default defineConfig({
   testDir: 'e2e',
@@ -27,7 +32,17 @@ export default defineConfig({
     storageState: STORAGE_STATE,
     trace: 'off',
   },
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } }],
+  projects: [
+    { name: 'chromium', testIgnore: 'global/**', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
+    // 會改全站設定（強制 MFA、首頁、登入限制）的測試：其他測試全部跑完後才一個一個跑，不會影響彼此
+    {
+      name: 'global',
+      testMatch: 'global/**/*.spec.js',
+      dependencies: ['chromium'],
+      workers: 1,
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+    },
+  ],
   webServer: {
     // 每次從空的資料目錄起：上一輪留下的頁面不會影響這一輪
     command: `rm -rf "${DATA_DIR}" && "${PYTHON}" -m uvicorn app.main:app --app-dir ../backend --host 127.0.0.1 --port ${PORT}`,
@@ -41,6 +56,8 @@ export default defineConfig({
       ADMIN_USER: ADMIN.username,
       ADMIN_PASS: ADMIN.password,
       SECRET_KEY: 'e2e-secret-key-not-for-production-0123456789',
+      // 登入每個 IP 每分鐘只能試 5 次；測試登入時各自帶不同的 X-Forwarded-For（helpers.js 的 clientIp）
+      TRUST_PROXY: 'true',
     },
   },
 })

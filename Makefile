@@ -50,6 +50,10 @@ test-frontend:
 test-e2e:
 	cd frontend && npm run build && npm run test:e2e
 
+# 發版前跑：連同標了 @full 的慢測試（每個主題、每種寬度的版面比對）一起跑
+test-e2e-full:
+	cd frontend && npm run build && npm run test:e2e:full
+
 # 流暢度基準（frontend/e2e/bench）：開視窗跑系統的 Chrome，結果在 frontend/test-results/bench/
 # 沒有螢幕的機器加 BENCH_HEADLESS=1；BENCH_RUNS、BENCH_THROTTLES 可以調次數和降速倍數
 bench-smooth:

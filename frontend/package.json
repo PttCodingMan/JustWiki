@@ -9,7 +9,8 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:e2e": "playwright test",
+    "test:e2e": "playwright test --grep-invert @full",
+    "test:e2e:full": "playwright test",
     "bench:smooth": "playwright test -c playwright.bench.config.js"
   },
   "dependencies": {
