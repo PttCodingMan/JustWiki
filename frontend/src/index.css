@@ -2578,6 +2578,17 @@ mark {
   .page-frame--rail { column-gap: 5rem; }
 }
 
+/* 找不到或載入失敗的頁面：標題和說明放在閱讀欄的位置，和正常頁面的標題同一條左緣 */
+.page-unavailable {
+  padding-top: 3.25rem;
+  max-width: 34rem;
+}
+.page-unavailable-body {
+  margin: 1.25rem 0 2rem;
+  color: var(--color-text-secondary);
+  line-height: 1.75;
+}
+
 /* Editing happens in the reading frame: the text column is the reader's
    column, and Save sits in the rail where Edit was. */
 .edit-host { container-type: inline-size; }

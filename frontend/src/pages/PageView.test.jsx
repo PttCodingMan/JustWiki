@@ -626,3 +626,59 @@ describe('PageView — opening the editor before it has downloaded', () => {
     expect(editorEntry.loadPageEdit).toHaveBeenCalledTimes(2)
   })
 })
+
+describe('PageView — pages that cannot be loaded', () => {
+  const failWith = (status) => Object.assign(new Error(`HTTP ${status}`), { response: { status } })
+
+  beforeEach(() => {
+    pagesStore.getPage = async () => {
+      if (currentPage instanceof Error) throw currentPage
+      return currentPage
+    }
+  })
+
+  afterEach(() => {
+    pagesStore.getPage = async () => currentPage
+  })
+
+  function renderWithHome(slug) {
+    return render(
+      <MemoryRouter initialEntries={[`/page/${slug}`]}>
+        <Routes>
+          <Route path="/" element={<div data-testid="home" />} />
+          <Route path="/page/:slug" element={<PageView />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+  }
+
+  it('says the page was not found and stays on the address instead of going home', async () => {
+    currentPage = failWith(404)
+    renderWithHome('missing1')
+
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
+    expect(screen.queryByTestId('home')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Go to the home page' })).toHaveAttribute('href', '/')
+  })
+
+  it('treats a page the reader may not open the same as a missing one', async () => {
+    currentPage = failWith(403)
+    renderWithHome('secret12')
+
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
+  })
+
+  it('offers a retry when loading fails for another reason', async () => {
+    currentPage = failWith(500)
+    renderWithHome('flaky123')
+
+    expect(await screen.findByRole('heading', { name: 'This page could not be loaded' })).toBeInTheDocument()
+    currentPage = {
+      id: 9, slug: 'flaky123', title: 'Back again', content_md: 'ok', view_count: 0,
+      updated_at: '2026-04-01T00:00:00Z', version: 1, is_public: false, effective_permission: 'admin',
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+
+    expect(await screen.findByRole('heading', { name: 'Back again' })).toBeInTheDocument()
+  })
+})

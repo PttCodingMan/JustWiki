@@ -770,6 +770,14 @@
     }
   },
   "pageView": {
+    "unavailable": {
+      "notFoundTitle": "找不到頁面",
+      "notFoundBody": "這個網址沒有頁面，或你沒有閱讀權限。連結可能已經過時，或頁面已移到回收桶。",
+      "goHome": "回到首頁",
+      "failedTitle": "頁面載入失敗",
+      "failedBody": "伺服器沒有正常回應。確認網路連線後再試一次。",
+      "retry": "重試"
+    },
     "edit": "編輯",
     "editTitle": "編輯 (Ctrl+E)",
     "moreActions": "更多操作",

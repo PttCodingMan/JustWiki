@@ -770,6 +770,14 @@
     }
   },
   "pageView": {
+    "unavailable": {
+      "notFoundTitle": "ページが見つかりません",
+      "notFoundBody": "このアドレスにはページがないか、閲覧する権限がありません。リンクが古いか、ページがゴミ箱に移動された可能性があります。",
+      "goHome": "ホームに戻る",
+      "failedTitle": "ページを読み込めませんでした",
+      "failedBody": "サーバーから正常な応答がありませんでした。接続を確認して、もう一度お試しください。",
+      "retry": "再試行"
+    },
     "edit": "編集",
     "editTitle": "編集 (Ctrl+E)",
     "moreActions": "その他の操作",

@@ -779,6 +779,14 @@
     }
   },
   "pageView": {
+    "unavailable": {
+      "notFoundTitle": "Page not found",
+      "notFoundBody": "There is no page at this address, or you don't have access to it. The link may be out of date, or the page was moved to the trash.",
+      "goHome": "Go to the home page",
+      "failedTitle": "This page could not be loaded",
+      "failedBody": "The server did not answer as expected. Check your connection and try again.",
+      "retry": "Try again"
+    },
     "edit": "Edit",
     "editTitle": "Edit (Ctrl+E)",
     "moreActions": "More actions",
