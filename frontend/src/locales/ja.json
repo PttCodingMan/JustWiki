@@ -195,9 +195,9 @@
       "siteName": "サイト名",
       "siteNamePlaceholder": "JustWiki",
       "siteNameHint": "左上のブランドとブラウザタブに表示されます。",
-      "homeSlug": "ホームページの slug",
-      "homeSlugPlaceholder": "welcome",
-      "homeSlugHintBefore": "アクセスすると",
+      "homeSlug": "ホームページ",
+      "homeSlugPlaceholder": "ページコード（例：AbCd1234）",
+      "homeSlugHintBefore": "ページのアドレスで /page/ の後に続くコードを入力します。アクセスすると",
       "homeSlugHintAfter": "がこのページへリダイレクトされます。空欄なら訪問者の言語の組み込みガイドを開き、ガイドを削除した後はページ一覧を表示します。",
       "loginTitle": "ログインタイトル",
       "loginSubtitle": "ログインサブタイトル",
@@ -516,9 +516,9 @@
       "restoreSuggestion": "{{username}}-restored",
       "userNumber": "ユーザー #{{id}}",
       "role": {
-        "editor": "Editor",
-        "viewer": "Viewer",
-        "admin": "Admin"
+        "editor": "編集者",
+        "viewer": "閲覧者",
+        "admin": "管理者"
       },
       "mfa": {
         "on": "オン",
@@ -636,7 +636,7 @@
       "h3": { "label": "見出し 3", "desc": "小さい見出し" },
       "bullet": { "label": "箇条書き", "desc": "順序なしリスト" },
       "ordered": { "label": "番号付きリスト", "desc": "順序付きリスト" },
-      "quote": { "label": "引用ブロック", "desc": "Blockquote" },
+      "quote": { "label": "引用ブロック", "desc": "人の言葉や資料を引用" },
       "code": { "label": "コードブロック", "desc": "コードスニペット" },
       "hr": { "label": "区切り線", "desc": "水平線" },
       "table": { "label": "表", "desc": "3 × 3 の表を挿入" },

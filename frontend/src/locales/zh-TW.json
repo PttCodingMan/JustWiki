@@ -174,7 +174,7 @@
   },
   "admin": {
     "email": {
-      "title": "Email",
+      "title": "電子郵件",
       "intro": "把還沒讀的通知整理成每日或每週摘要信，由每個人在個人設定中自行開啟。",
       "disabledBefore": "Email 尚未啟用。在 .env 設定",
       "disabledAfter": "等 SMTP_* 變數後重新啟動即可開啟。",
@@ -195,9 +195,9 @@
       "siteName": "網站名稱",
       "siteNamePlaceholder": "JustWiki",
       "siteNameHint": "顯示於左上方品牌與瀏覽器分頁。",
-      "homeSlug": "首頁 slug",
-      "homeSlugPlaceholder": "welcome",
-      "homeSlugHintBefore": "造訪",
+      "homeSlug": "首頁",
+      "homeSlugPlaceholder": "頁面代碼，例如 AbCd1234",
+      "homeSlugHintBefore": "填入頁面網址中 /page/ 後面的代碼。造訪",
       "homeSlugHintAfter": "會導向此頁面。留空時開啟訪客語言的內建導覽，導覽刪除後則顯示頁面列表。",
       "loginTitle": "登入頁標題",
       "loginSubtitle": "登入頁副標題",
@@ -233,7 +233,7 @@
       "sources": {
         "auto": "自動偵測",
         "markdown": "Markdown 資料夾（GitHub、MkDocs、Docusaurus…）",
-        "obsidian": "Obsidian vault",
+        "obsidian": "Obsidian 儲存庫",
         "hackmd": "HackMD / HedgeDoc",
         "wikijs": "Wiki.js（儲存資料夾）",
         "notion": "Notion（Markdown & CSV 匯出）"
@@ -636,7 +636,7 @@
       "h3": { "label": "標題 3", "desc": "小型章節標題" },
       "bullet": { "label": "項目清單", "desc": "未排序清單" },
       "ordered": { "label": "編號清單", "desc": "有序清單" },
-      "quote": { "label": "引用區塊", "desc": "Blockquote" },
+      "quote": { "label": "引用區塊", "desc": "引用別人的話或資料" },
       "code": { "label": "程式碼區塊", "desc": "程式碼片段" },
       "hr": { "label": "分隔線", "desc": "水平分隔" },
       "table": { "label": "表格", "desc": "插入 3 × 3 表格" },

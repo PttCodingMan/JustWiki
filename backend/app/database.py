@@ -385,8 +385,8 @@ def _read_seed(name: str) -> str:
 DEFAULT_TEMPLATES = [
     ("會議記錄", "團隊會議記錄模板", "meeting-notes.md"),
     ("技術文件", "技術規格或系統文件模板", "tech-doc.md"),
-    ("Troubleshooting", "問題排除指南模板", "troubleshooting.md"),
-    ("ADR", "Architecture Decision Record", "adr.md"),
+    ("問題排除", "問題排除指南模板", "troubleshooting.md"),
+    ("ADR", "架構決策紀錄", "adr.md"),
 ]
 
 

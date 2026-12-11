@@ -195,9 +195,9 @@
       "siteName": "사이트 이름",
       "siteNamePlaceholder": "JustWiki",
       "siteNameHint": "왼쪽 상단 브랜드와 브라우저 탭에 표시됩니다.",
-      "homeSlug": "홈페이지 slug",
-      "homeSlugPlaceholder": "welcome",
-      "homeSlugHintBefore": "다음 경로 방문 시",
+      "homeSlug": "홈페이지",
+      "homeSlugPlaceholder": "페이지 코드(예: AbCd1234)",
+      "homeSlugHintBefore": "페이지 주소에서 /page/ 뒤에 오는 코드를 입력하세요. 다음 경로 방문 시",
       "homeSlugHintAfter": "이 페이지로 이동합니다. 비워두면 방문자 언어의 기본 가이드를 열고, 가이드를 삭제한 뒤에는 페이지 목록을 표시합니다.",
       "loginTitle": "로그인 제목",
       "loginSubtitle": "로그인 부제목",
@@ -516,9 +516,9 @@
       "restoreSuggestion": "{{username}}-restored",
       "userNumber": "사용자 #{{id}}",
       "role": {
-        "editor": "Editor",
-        "viewer": "Viewer",
-        "admin": "Admin"
+        "editor": "편집자",
+        "viewer": "열람자",
+        "admin": "관리자"
       },
       "mfa": {
         "on": "켜짐",
@@ -636,7 +636,7 @@
       "h3": { "label": "제목 3", "desc": "작은 섹션 제목" },
       "bullet": { "label": "글머리 목록", "desc": "순서 없는 목록" },
       "ordered": { "label": "번호 매기기 목록", "desc": "번호 있는 목록" },
-      "quote": { "label": "인용 블록", "desc": "Blockquote" },
+      "quote": { "label": "인용 블록", "desc": "다른 사람의 말이나 자료 인용" },
       "code": { "label": "코드 블록", "desc": "코드 스니펫" },
       "hr": { "label": "구분선", "desc": "가로선" },
       "table": { "label": "표", "desc": "3 × 3 표 삽입" },

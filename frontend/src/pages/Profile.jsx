@@ -130,7 +130,7 @@ export default function Profile() {
               </div>
               <div>
                 <span className="text-text-secondary">{t('profile.account.role')}</span>
-                <p className="font-medium text-text capitalize">{profile.role}</p>
+                <p className="font-medium text-text">{t(`admin.users.role.${profile.role}`)}</p>
               </div>
               <div>
                 <span className="text-text-secondary">{t('profile.account.created')}</span>
