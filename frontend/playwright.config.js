@@ -52,6 +52,8 @@ export default defineConfig({
     env: {
       DATA_DIR,
       DB_PATH: resolve(DATA_DIR, 'just-wiki.db'),
+      // 不指定的話會落在後端預設的 ./data/media，跨次執行留著舊檔，測得到上一輪的圖片
+      MEDIA_DIR: resolve(DATA_DIR, 'media'),
       FRONTEND_DIST_DIR: resolve(here, 'dist'),
       ADMIN_USER: ADMIN.username,
       ADMIN_PASS: ADMIN.password,
