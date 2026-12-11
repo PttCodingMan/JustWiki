@@ -4,7 +4,8 @@
 // run, so `npm run build` must run first (make test-e2e).
 //
 // Tests tagged @full are slow (layout matrices across every theme and width);
-// make test-e2e skips them, make test-e2e-full runs everything before a release.
+// make test-e2e skips them, make test-e2e-full (E2E_FULL=1) runs everything
+// before a release. Set E2E_FULL=1 to run a @full test on its own too.
 import { defineConfig, devices } from '@playwright/test'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -15,6 +16,9 @@ const here = dirname(fileURLToPath(import.meta.url))
 const PORT = Number(process.env.E2E_PORT || 8199)
 const DATA_DIR = resolve(here, `e2e/.data-${PORT}`)
 const PYTHON = process.env.E2E_PYTHON || resolve(here, '../backend/.venv/bin/python')
+
+// 寫在 project 上而不是命令列的 --grep-invert：global 依賴 chromium，Playwright 不會對被依賴的 project 套用命令列篩選
+const SKIP_FULL = process.env.E2E_FULL === '1' ? undefined : /@full/
 
 export const ADMIN = { username: 'admin', password: 'e2e-admin-password' }
 export const STORAGE_STATE = resolve(here, `e2e/.auth/admin-${PORT}.json`)
@@ -33,13 +37,14 @@ export default defineConfig({
     trace: 'off',
   },
   projects: [
-    { name: 'chromium', testIgnore: 'global/**', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
+    { name: 'chromium', testIgnore: 'global/**', grepInvert: SKIP_FULL, use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
     // 會改全站設定（強制 MFA、首頁、登入限制）的測試：其他測試全部跑完後才一個一個跑，不會影響彼此
     {
       name: 'global',
       testMatch: 'global/**/*.spec.js',
       dependencies: ['chromium'],
       workers: 1,
+      grepInvert: SKIP_FULL,
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
     },
   ],
