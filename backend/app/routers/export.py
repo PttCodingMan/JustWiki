@@ -11,13 +11,16 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import StreamingResponse, HTMLResponse
 from markdown_it import MarkdownIt
+from markdown_it.renderer import RendererHTML
 from mdit_py_plugins.container import container_plugin
+from mdit_py_plugins.footnote import footnote_plugin
 from mdit_py_plugins.tasklists import tasklists_plugin
 
 from app.auth import require_admin
 from app.config import settings
 from app.database import get_db
 from app.services.acl import PageAccess, can_read_media, page_dep
+from app.services.image_layout import image_layout_rule, wrap_image_html
 from app.services.markdown_text import wikilink_rule
 from app.services.media_ref import media_ids_named_in
 
@@ -102,18 +105,83 @@ HTML_TEMPLATE = """<!DOCTYPE html>
   a {{ color: #2563eb; text-decoration: underline; }}
   a.wikilink {{ color: #2563eb; text-decoration: none; border-bottom: 1px dashed #93c5fd; }}
   hr {{ border: none; border-top: 2px solid #e2e8f0; margin: 1.5em 0; }}
+  .footnote-ref {{ font-size: 0.75em; }}
+  .footnote-ref a {{ text-decoration: none; }}
+  .footnotes {{ font-size: 0.9em; color: #475569; }}
+  .footnote-backref {{ text-decoration: none; }}
   .callout {{ border: 1px solid; border-left-width: 4px; border-radius: 6px; padding: 0.75em 1em; margin: 1em 0; }}
   .callout-info {{ border-color: #bfdbfe; background: #f0f7ff; }}
   .callout-warning {{ border-color: #fde68a; background: #fffdf5; }}
   .callout-tip {{ border-color: #a7f3d0; background: #f0fdf8; }}
   .callout-danger {{ border-color: #fecaca; background: #fff5f5; }}
+  .sticky-note {{ box-sizing: border-box; width: min(15em, 42%); padding: 1.2em 1em 1em; background: #fbeea0; color: #3b3526; box-shadow: 0 8px 14px -10px rgba(0,0,0,.4); rotate: var(--sticky-tilt, 0deg); }}
+  .sticky-note p {{ margin: 0; }}
+  .sticky-note p + p {{ margin-top: 0.5em; }}
+  .sticky-note--right {{ float: right; margin: 0.35em 0.25em 1em 1.75em; }}
+  .sticky-note--left {{ float: left; margin: 0.35em 1.75em 1em 0.25em; }}
+  .sticky-note--tilt-0 {{ --sticky-tilt: 2.5deg; }}
+  .sticky-note--tilt-1 {{ --sticky-tilt: -2deg; }}
+  .sticky-note--tilt-2 {{ --sticky-tilt: -3deg; }}
+  .sticky-note--tilt-3 {{ --sticky-tilt: 1.5deg; }}
   .meta {{ color: #94a3b8; font-size: 0.85em; margin-bottom: 2em; }}
+  .jw-img {{ --jw-img-push: max(0px, var(--jw-img-dx, 0px) - 1.5em); display: block; box-sizing: border-box; width: var(--jw-img-width, fit-content); max-width: 100%; margin: calc(0.75em + var(--jw-img-dy, 0px)) 0 calc(0.75em + var(--jw-img-dy, 0px)) var(--jw-img-push); rotate: var(--jw-img-tilt, 0deg); scale: var(--jw-img-scale, 1); }}
+  .jw-img-box {{ display: block; position: relative; }}
+  .jw-img img {{ display: block; width: 100%; margin: 0; }}
+  .jw-img--center {{ margin-inline: auto; }}
+  .jw-img--wrap-left {{ float: left; width: var(--jw-img-width, 50%); margin: calc(0.35em + var(--jw-img-dy, 0px)) calc(1.75em + var(--jw-img-dx, 0px)) calc(1em + var(--jw-img-dy, 0px)) var(--jw-img-push); }}
+  .jw-img--wrap-right {{ float: right; width: var(--jw-img-width, 50%); margin: calc(0.35em + var(--jw-img-dy, 0px)) var(--jw-img-push) calc(1em + var(--jw-img-dy, 0px)) calc(1.75em + var(--jw-img-dx, 0px)); }}
+  .jw-img--wrap-left, .jw-img--wrap-right {{ shape-outside: var(--jw-img-shape) border-box; shape-margin: 1.5em; }}
+  .jw-img--r180 img {{ transform: rotate(180deg); }}
+  .jw-img--r90:not(.is-fitted) img {{ transform: rotate(90deg); }}
+  .jw-img--r270:not(.is-fitted) img {{ transform: rotate(-90deg); }}
+  .jw-img.is-fitted {{ width: var(--jw-img-width, var(--jw-img-h)); }}
+  .jw-img.is-fitted .jw-img-box {{ aspect-ratio: 1 / var(--jw-img-ratio); overflow: hidden; }}
+  .jw-img.is-fitted img {{ position: absolute; left: 50%; top: 50%; width: calc(var(--jw-img-ratio) * 100%); max-width: none; transform: translate(-50%, -50%) rotate(90deg); }}
+  .jw-img--r270.is-fitted img {{ transform: translate(-50%, -50%) rotate(-90deg); }}
+  h1, h2, h3, h4, h5, h6, hr, pre, table, .callout {{ clear: both; }}
+  @media (max-width: 640px) {{
+    .jw-img {{ rotate: none; scale: none; margin: 0.75em 0; shape-outside: none; }}
+    .jw-img--center {{ margin-inline: auto; }}
+    .jw-img--wrap-left, .jw-img--wrap-right {{ float: none; width: 100%; }}
+    .sticky-note--left, .sticky-note--right {{ float: none; width: auto; max-width: 20em; margin: 1em auto; }}
+  }}
 </style>
 </head>
 <body>
 <h1>{title}</h1>
 <div class="meta">Exported from JustWiki &middot; /{slug}</div>
 {content}
+<script>
+// 轉 90°／270° 與傾斜的外框都要量過尺寸才排得對，CSS 拿不到；算法同 frontend/src/lib/imageLayout.js
+function jwFitTurn(img) {{
+  var box = img.closest('.jw-img--r90, .jw-img--r270');
+  if (!box || !img.naturalWidth) return;
+  box.style.setProperty('--jw-img-ratio', String(img.naturalWidth / img.naturalHeight));
+  box.style.setProperty('--jw-img-h', img.naturalHeight + 'px');
+  box.classList.add('is-fitted');
+}}
+function jwFitTilt(box) {{
+  var deg = parseFloat(box.style.getPropertyValue('--jw-img-tilt'));
+  var w = box.offsetWidth, h = box.offsetHeight;
+  if (!deg || !w || !h) return;
+  var r = deg * Math.PI / 180, c = Math.cos(r), s = Math.sin(r);
+  var bw = w * Math.abs(c) + h * Math.abs(s), bh = w * Math.abs(s) + h * Math.abs(c);
+  var k = Math.min(1, box.parentElement.clientWidth / bw);
+  var pts = [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]].map(function (p) {{
+    return (w / 2 + k * (p[0] * c - p[1] * s)).toFixed(1) + 'px ' + (h / 2 + k * (p[0] * s + p[1] * c)).toFixed(1) + 'px';
+  }});
+  box.style.setProperty('--jw-img-dx', ((bw * k - w) / 2).toFixed(1) + 'px');
+  box.style.setProperty('--jw-img-dy', ((bh * k - h) / 2).toFixed(1) + 'px');
+  box.style.setProperty('--jw-img-scale', k.toFixed(3));
+  box.style.setProperty('--jw-img-shape', 'polygon(' + pts.join(', ') + ')');
+}}
+function jwFitAll() {{ document.querySelectorAll('.jw-img').forEach(jwFitTilt); }}
+document.querySelectorAll('.jw-img img').forEach(function (img) {{
+  function fit() {{ jwFitTurn(img); jwFitTilt(img.closest('.jw-img')); }}
+  if (img.complete) fit(); else img.addEventListener('load', fit);
+}});
+window.addEventListener('resize', jwFitAll);
+</script>
 </body>
 </html>"""
 
@@ -156,6 +224,25 @@ def _render_callout(self, tokens, idx, options, env) -> str:
     return "</div>\n"
 
 
+_STICKY_SIDES = ("left", "right")
+_STICKY_TILTS = 4
+
+
+def _render_sticky(self, tokens, idx, options, env) -> str:
+    # Same markup as the viewer's sticky notes (frontend/src/lib/markdown.js).
+    if tokens[idx].nesting != 1:
+        return "</div>\n"
+    words = tokens[idx].info.split()
+    side = words[1] if len(words) > 1 and words[1] in _STICKY_SIDES else "right"
+    n = sum(1 for t in tokens[:idx] if t.type == "container_sticky_open")
+    return f'<div class="sticky-note sticky-note--{side} sticky-note--tilt-{n % _STICKY_TILTS}" role="note">\n'
+
+
+def _render_image(self, tokens, idx, options, env) -> str:
+    img = RendererHTML.image(self, tokens, idx, options, env)
+    return wrap_image_html(img, tokens[idx].meta.get("layout"))
+
+
 def _build_markdown() -> MarkdownIt:
     # Same base as the web viewer (lib/markdown.js): CommonMark + GFM tables,
     # strikethrough, task lists, linkify, raw HTML off. markdown-it's link
@@ -164,11 +251,17 @@ def _build_markdown() -> MarkdownIt:
         MarkdownIt("commonmark", {"html": False, "linkify": True})
         .enable(["table", "strikethrough", "linkify"])
         .use(tasklists_plugin)
+        # Footnotes as in the viewer: `[^label]` only, no inline `^[note]`;
+        # the export has no margin, so the notes stay at the end of the page.
+        .use(footnote_plugin, inline=False)
     )
     for kind in ("info", "warning", "tip", "danger"):
         md.use(container_plugin, name=kind, render=_render_callout)
+    md.use(container_plugin, name="sticky", render=_render_sticky)
     md.inline.ruler.before("link", "wikilink", wikilink_rule)
     md.add_render_rule("wikilink", _render_wikilink)
+    md.core.ruler.after("text_join", "image_layout", image_layout_rule)
+    md.add_render_rule("image", _render_image)
     return md
 
 

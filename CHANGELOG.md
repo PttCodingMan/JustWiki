@@ -2,6 +2,88 @@
 
 JustWiki follows [Semantic Versioning](https://semver.org/). See "Versioning" in the README for what 1.x promises not to break.
 
+## Unreleased
+
+### Upgrading
+
+- Behind a reverse proxy that sets only `X-Real-IP`, set `TRUST_PROXY_HEADER=x-real-ip`. With `TRUST_PROXY` on, JustWiki now reads only the header that setting names, `X-Forwarded-For` by default; otherwise every visitor shares the proxy's sign-in rate limit.
+- Tag responses no longer include `id`. A client that used it should use the tag's name.
+
+### Added
+
+- More MCP tools: `delete_page` moves a page and its subpages to the trash, `revert_page` restores an earlier version the way the history's revert button does, `diff_page_versions` compares two versions, and `list_tags` lists the tags in use with how many pages carry each. They check permissions the way the web UI does, including a token's page subtree limit. `GET /api/pages/{slug}/diff` now also takes the current version number.
+- MCP tools for comments and periodic reviews: `list_comments`, `add_comment` and `resolve_comment` read a page's discussion, comment or reply, and resolve or reopen a thread; `list_due_reviews` lists the pages whose review is overdue or due soon, and `verify_page` marks a page as checked.
+- MCP tools for media: `upload_media` stores an image, PDF or text file of up to 1 MB and returns the Markdown that embeds it, and `read_media` reads a file back, images as images, SVG and text as text, PDFs as an embedded file. Upload checks and read permissions are the same as in the web UI. An agent with only MCP can now attach screenshots and source files to the pages it writes.
+- New MCP tools for agents that maintain part of the wiki. `find_orphan_pages` lists pages nothing links to and `find_broken_links` lists links to missing or trashed pages, both optionally limited to the pages under one page. `set_page_tags` replaces a page's tags, `move_page` moves a page with its subpages, and `list_page_versions` and `read_page_version` read its history. `read_page` now also returns the page's tags. The MCP guide page explains how to give an AI its own account and how to run an LLM Wiki on JustWiki.
+- Selecting text in the editor shows a small format toolbar: bold, italic, strikethrough, inline code and link. `Ctrl+K` (`⌘K`) in the editor's text opens its link field, with or without a selection, and edits the link under the cursor; everywhere else it still opens search.
+- `/table` in the editor inserts a 3 × 3 table with the cursor in the first cell, inside lists too. Typing a Markdown table line by line never turned into a table, so pasting one was the only way before.
+- Callouts look in the editor the way they do on the page, with the same label in place of the `:::type` and `:::` markers. Moving the cursor onto a marker shows it as text again. Clicking the label switches the callout to info, warning, tip or danger, or removes the callout and keeps its text.
+- Sticky notes: `:::sticky` sticks a short note of yellow paper beside the text, on the right, or on the left with `:::sticky left`. Each note on a page leans a little differently. On a phone the note sits between paragraphs. `/callout-sticky` in the editor inserts one, and the HTML and PDF exports show it too.
+- The guide's first page is now a letter from the colleague who left, with sticky notes and a photo of the coffee machine.
+- Upgrading updates the built-in guide. Guide pages nobody has edited become this release's guide, as a new version in their history, and pages the new guide adds appear in their place in its tree. Edited, trashed and deleted guide pages are left alone.
+- Dropping an image file onto the editor uploads it where it lands, as pasting one always did. While it uploads, a note in the text shows which file is on its way and you can keep typing; if the upload fails, the note says why and stays until you close it. Before, a failed paste left no trace on the page. The image's alt text is now the file's name instead of the word "image". A paste that carries text along with a picture of it, as a spreadsheet's does, goes in as text.
+- Code blocks show their language in the editor, in the corner where the page prints it. Click it to type another one, with the languages the page can highlight as suggestions, and press Enter.
+- An API token can be limited to one page and its subpages with **Limited to** in Profile → API Tokens (`root_slug` in `POST /api/auth/tokens`). It can only edit inside that subtree, through REST and MCP alike: it can't create top-level pages or move pages out, and it reads other pages as its owner can. A limited token never acts as an admin, even when its owner is one. Purging the root page from the trash revokes the token. This keeps an AI agent inside its own part of the wiki without setting permissions on every other top-level page.
+- Admin → Media has a **Show unused only** filter, which only the Diagrams tab had before.
+
+### Changed
+
+- On wide screens the Journal and Lamplight themes set the text larger: from a 1920-pixel-wide window to 2560 the body grows from 17 to 21 px, still about 36 characters a line, and the margin and its notes grow with it. Tables, lone images, Mermaid diagrams and mindmaps well over the text's width now reach across the margin the way wide code blocks already did, on pages without margin notes too, in the editor as on the page. A block only a little too wide is scaled down to stay in the column.
+- Questions that used the browser's own confirm box, such as leaving the editor with unsaved changes or deleting a user, now open JustWiki's dialog, and its buttons say what they do ("Discard and leave" / "Keep editing"). The browser box showed the site address as its title and labelled its buttons in the browser's language, so after pressing the editor's Cancel, its Cancel meant "stay". Closing the tab or reloading still gets the browser's own warning, which only the browser can show.
+- The 6-digit sign-in and setup code is typed into six boxes, sends itself once the sixth digit is in, and marks a wrong code before letting you type again. Autofill, pasting and recovery codes work as before; recovery codes are upper-cased and grouped as you type.
+- Writing at the end of a long page keeps some room under the cursor, so the `[[`, `@` and `/` menus no longer open below the bottom of the screen; those menus also open upward when there's no space below.
+- In the editor, Tab now goes title, text, Cancel, Save and then on to the rest of the page. It used to jump from the text straight to Save and loop back to the title, so Cancel could only be reached with Shift+Tab.
+- The image and table toolbars stay inside the editor's column. They used to slide over the top bar's search box or the side rail when the image was tilted, wrapped to the right or scrolled partly out of view. Escape closes either toolbar and returns to the text.
+- On a phone-width screen, where images always show full width and upright, the image toolbar's wrap and tilt controls are switched off and a line says so. They used to look active and change nothing.
+- The `/` menu matches descriptions and aliases as well as names (`/表格`, `/grid`, `/blockquote`), says so when nothing matches instead of vanishing, and shows the code block's `</>` icon, which was blank.
+- In the Journal and Lamplight themes the text column always leaves room for the margin, so every page starts on the same left edge. The title used to move about 100 px sideways between pages with and without margin notes. Pages without notes leave the margin empty; the text stays 36 characters wide.
+- Recent changes, the graph, reviews, the trash, the dashboard, admin, the profile, the new-page screen and version history share one heading: title, a line about the screen, and its actions on the right. The trash no longer has a back button, version history names the page it belongs to and links to it once, and the graph has the name the sidebar gives it.
+- Settings sections in admin and the profile open with a rule instead of sitting in rounded cards, and the review list, the trash and version history are ruled lists, like the tables on a page.
+- The new-page screen lists templates one per row, with each template's sections beside its name, so templates with similar names can be told apart.
+- The dashboard leads with the wiki's own data, split into database and media. The disk's free space is one line underneath; it used to be the headline, and on a shared server it was mostly other programs' files. Pages, version and runtime are a list instead of three cards.
+- The default templates are all named in Chinese: "Troubleshooting" is now 問題排除 and ADR is described as 架構決策紀錄. Upgrading renames them where the name and description are still the shipped ones. The version list (`GET /api/pages/{slug}/versions`) also returns `page_title`.
+- Search snippets come from the page text and leave out code blocks unless the words are only in code, and they no longer start or end in the middle of a word. When the word appeared in a Mermaid diagram above the text, the snippet used to show the diagram's source.
+- The notebook mark in the top bar is just the notebook and its red ribbon; its dots and highlighter blurred together at that size.
+- Leftover English is translated: role names in Japanese and Korean, the role on the profile, the description of `/quote`, and the home page setting, which now asks for the page's code from its address.
+- The offer to restore an unsaved draft uses the theme's colours instead of bright blue.
+
+### Removed
+
+- The editor's Preview pane is gone. The editor already shows the page as it will look, so a second copy beside it only took up room.
+- Draw.io is removed. On upgrade, each existing diagram becomes an SVG image in the page that used it, in that page's history, and in templates and drafts, and the image is listed under Admin → Media. A diagram no page uses shows there as unused. A diagram that was saved without a preview becomes a placeholder image. The draw.io source (XML) is not kept, so export any diagram you still want to edit before upgrading. `/api/diagrams` no longer exists, and sync targets no longer write a `diagrams/` folder.
+
+### Fixed
+
+- Home or End on the first or last line of a callout or sticky note put the cursor outside its hidden `:::` marker, so what was typed next ended up outside the callout and broke it. Shift+Home and Shift+End selected the marker too. They now stop at the edge of the text; the arrow keys still reach the marker.
+- In the editor, the language field of a code block with no language was cut off by the block and couldn't be seen or clicked. Once it could be, clicking it lost focus straight away, so the language couldn't be typed. Both work again.
+- The editor redrew every code block about 60 times a second while the cursor was in a code block. On a page with a code block inside a callout, or with margin notes and a code block too wide for the text, it did so wherever the cursor was. The editor no longer redraws them, and such a wide code block now reaches into the margin in the editor as it does on the page.
+- In the editor, sticky notes sat in the flow of the text, so the paragraphs beside them broke on different words than on the page. The editor now shows the page's note floated beside the text. Clicking it or moving into it with the arrow keys opens its text for editing, and moving the cursor out shows the note again.
+- Search results showed the `:::sticky` markers of sticky notes as text.
+- Behind a CDN that caches by file extension, such as Cloudflare by default, an image a signed-in reader had opened was served to anyone with its link for hours, a deleted image stayed reachable, and an image first requested while signed out could keep failing to load for signed-in readers. API responses now carry `Cache-Control: private`, so shared caches don't keep them.
+- The callout items in the editor's `/` menu inserted `:::tip :::` as one line of text, and whatever was typed next landed after the closing marker, so the page showed the raw markers. They now insert a callout with the cursor inside it.
+- `/mermaid` inserted its fence as paragraph text, which was saved with escaped backticks and never drawn. It now inserts a `mermaid` code block.
+- Tab in a table's last cell moved focus out of the editor to the table toolbar, and the next keystrokes were lost. It adds a row and continues there.
+- A page ending in a formula, table, divider or code block had nowhere to click or move to for writing after it; text typed there went into the block above. There is always an empty line to continue on, which doesn't change the saved Markdown.
+- Rotating a selected image by 90° made the page jump by half the change in the image's height.
+- On a narrow screen the editor's Cancel and Save buttons broke onto two lines each when the save status took two lines.
+- Tilting an image turns it about its own centre. The photo used to slide sideways and down as it tilted; now its corners reach a little into the margin, and in the editor the page scrolls so the photo stays under the slider.
+- Dragging an image in the editor moves it. Chrome hands the dragged image over as a file, so the drop uploaded a copy and left the original where it was.
+- Most dates and times were off by the reader's time zone: in Taiwan, a page created at 16:19 showed 08:19 in recent changes. Comments, notifications, version history, the trash, search results and times like "3 hours ago" were off the same way.
+- Opening the editor on a page with a heading that ended in a code block, formula or table showed "Unsaved changes" before anything was typed, saved a draft, and offered that draft on the next visit.
+- A link to a page that doesn't exist, or that the reader can't open, went to the home page without a word. It now says the page isn't there and links home; other loading errors offer a retry.
+- On a phone, version history squeezed the comparison into a sliver beside a fixed-width list.
+
+### Security
+
+- An editor could hide someone else's page and take control of it: moving the page under a page of their own needed only edit access, and restricting that page, or moving it into a restricted area, then decided who could see the moved page. Setting a page's first permissions, and any move that changes the permissions a page inherits, now need Manage on every page they affect, down to sub-pages with permissions of their own. Pages in the trash count too, and admins are not limited. The error names the pages that stop the change.
+- A login link with `?redirect=/\example.com`, or a tab after the slash, sent the user to another site after a password or two-step sign-in. Only paths on this wiki are accepted now.
+- Someone who knew a password could keep guessing the 6-digit code by signing in again from other IP addresses, since each sign-in allowed 5 wrong codes and the rate limit counts per address. Turning off two-step verification and making new recovery codes had no limit at all. Wrong codes now count per account across all three: after 10 in 15 minutes, a code is refused until the oldest of them is 15 minutes old, and the page asks the user to wait.
+- With `TRUST_PROXY` on, a client behind a proxy that sets only `X-Real-IP` could send its own `X-Forwarded-For` and get a fresh rate-limit bucket on every request. The new `TRUST_PROXY_HEADER` names the one header to read (`x-forwarded-for` by default, or `x-real-ip`), and the other is ignored.
+- An LDAP login reset the account's role to `LDAP_DEFAULT_ROLE` when group sync was off, undoing an admin who had demoted the user. The role now follows LDAP groups only when the group search runs (`LDAP_SYNC_GROUPS` on and `LDAP_GROUP_BASE` set); otherwise the role set in JustWiki stays.
+- For up to 30 seconds after a backup restore, page lists, the tree, the graph and search filtered the restored pages with access worked out from the old database, so a reader could see a page the restored database restricts. Restoring now clears that cache.
+- Removing a tag from a page answered differently depending on whether some other page, possibly one the editor can't read, carried the tag, and adding a tag returned its id, which showed whether the tag was new. Removing now looks only at the page's own tags, and tag responses no longer include ids.
+- `jw` wrote page files wherever the server's slug pointed, so a compromised server or a crafted backup could make `clone`, `pull` or `push` write or delete `.md` files outside the workspace. A slug with anything but letters and digits now stops the command with an error.
+
 ## 1.3.0
 
 Upgrading from 1.2 needs only the new image. The one database migration runs on startup, after the usual pre-upgrade backup.

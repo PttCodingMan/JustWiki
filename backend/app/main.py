@@ -11,10 +11,12 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.encoders import jsonable_encoder
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from starlette.datastructures import MutableHeaders
 from starlette.middleware.sessions import SessionMiddleware
 
 from app import __version__
 from app.config import Settings, settings
+from app.guide import update_guide
 from app.database import (
     boot_db_context,
     close_db,
@@ -40,7 +42,7 @@ from app.services.sync_targets import sync_targets_loop
 from app.services.email_digest import digest_loop
 from app.services.page_review import review_reminder_loop
 from app.services import comment_events
-from app.routers import auth_router, oauth_router, mfa as mfa_router, drafts, pages, media, templates, search, tags, activity, bookmarks, versions, diagrams, users, comments, backup, export, imports, trash, notifications, watch, public, dashboard, acl, groups, tokens, reviews, thanks, digest, sync_targets, settings as settings_router
+from app.routers import auth_router, oauth_router, mfa as mfa_router, drafts, pages, media, templates, search, tags, activity, bookmarks, versions, users, comments, backup, export, imports, trash, notifications, watch, public, dashboard, acl, groups, tokens, reviews, thanks, digest, sync_targets, settings as settings_router
 
 logger = logging.getLogger("justwiki")
 
@@ -306,6 +308,22 @@ def end_comment_streams_on_exit():
             signal.signal(sig, previous)
 
 
+async def _update_guide(db) -> None:
+    """Bring the guide pages nobody has edited up to this release (app/guide.py).
+
+    The guide is a convenience: if updating it fails, the wiki still starts.
+    """
+    try:
+        changed = await update_guide(db)
+        await db.commit()
+    except Exception:
+        await db.rollback()
+        logger.exception("Updating the built-in guide failed")
+        return
+    if changed:
+        logger.info("Updated %d built-in guide pages", changed)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     _check_security()
@@ -318,6 +336,7 @@ async def lifespan(app: FastAPI):
         await _enforce_admin_password()
         await ensure_admin_exists()
         await seed_welcome_page(db)
+        await _update_guide(db)
     background = [
         asyncio.create_task(review_reminder_loop()),
         asyncio.create_task(digest_loop()),
@@ -401,8 +420,7 @@ async def request_db_scope(request: Request, call_next):
         return await call_next(request)
 
 
-@app.middleware("http")
-async def csrf_guard(request: Request, call_next):
+class CsrfGuardMiddleware:
     """Origin-based CSRF defense for cookie-authenticated state changes.
 
     Background: SameSite=Lax already blocks most cross-site POST attacks, but
@@ -416,48 +434,65 @@ async def csrf_guard(request: Request, call_next):
     apply. Login/logout are exempt because the session cookie doesn't exist
     yet at login time, and logout needs to work even if the cookie is all the
     client still has.
+
+    Plain ASGI rather than `@app.middleware("http")`: BaseHTTPMiddleware adds
+    a task and a body stream per request, a large share of a cheap request.
     """
-    if request.method in _SAFE_METHODS:
-        return await call_next(request)
 
-    # rstrip('/') so /api/auth/login and /api/auth/login/ both exempt.
-    if request.url.path.rstrip("/") in _CSRF_EXEMPT_PATHS:
-        return await call_next(request)
+    def __init__(self, app):
+        self.app = app
 
-    # If there's no session cookie, there's nothing to protect: any request
-    # without credentials will be rejected by the route's auth dependency,
-    # and CSRF only matters for ambient-credential flows. This branch also
-    # covers legitimate Bearer-token clients (API tokens, tests), which never
-    # attach the session cookie.
-    #
-    # We deliberately do NOT exempt based on the Authorization header alone:
-    # `get_current_user` falls back to the cookie when a Bearer token is
-    # invalid, so a cross-origin attacker could otherwise pair a bogus
-    # `Authorization: Bearer xyz` with the victim's session cookie to skip
-    # CSRF protection on every mutating endpoint.
-    if not request.cookies.get("token"):
-        return await call_next(request)
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope["method"] in _SAFE_METHODS:
+            await self.app(scope, receive, send)
+            return
+        request = Request(scope)
 
-    origin = request.headers.get("Origin")
-    referer = request.headers.get("Referer")
+        # rstrip('/') so /api/auth/login and /api/auth/login/ both exempt.
+        if request.url.path.rstrip("/") in _CSRF_EXEMPT_PATHS:
+            await self.app(scope, receive, send)
+            return
 
-    def _origin_of(url: str | None) -> str | None:
-        if not url:
-            return None
-        try:
-            parts = urlsplit(url)
-            if not parts.scheme or not parts.netloc:
+        # If there's no session cookie, there's nothing to protect: any request
+        # without credentials will be rejected by the route's auth dependency,
+        # and CSRF only matters for ambient-credential flows. This branch also
+        # covers legitimate Bearer-token clients (API tokens, tests), which never
+        # attach the session cookie.
+        #
+        # We deliberately do NOT exempt based on the Authorization header alone:
+        # `get_current_user` falls back to the cookie when a Bearer token is
+        # invalid, so a cross-origin attacker could otherwise pair a bogus
+        # `Authorization: Bearer xyz` with the victim's session cookie to skip
+        # CSRF protection on every mutating endpoint.
+        if not request.cookies.get("token"):
+            await self.app(scope, receive, send)
+            return
+
+        origin = request.headers.get("Origin")
+        referer = request.headers.get("Referer")
+
+        def _origin_of(url: str | None) -> str | None:
+            if not url:
                 return None
-            return f"{parts.scheme}://{parts.netloc}"
-        except ValueError:
-            return None
+            try:
+                parts = urlsplit(url)
+                if not parts.scheme or not parts.netloc:
+                    return None
+                return f"{parts.scheme}://{parts.netloc}"
+            except ValueError:
+                return None
 
-    if not origin_allowed(origin or _origin_of(referer), settings):
-        return JSONResponse(
-            status_code=403,
-            content={"detail": "CSRF check failed: origin not allowed"},
-        )
-    return await call_next(request)
+        if not origin_allowed(origin or _origin_of(referer), settings):
+            response = JSONResponse(
+                status_code=403,
+                content={"detail": "CSRF check failed: origin not allowed"},
+            )
+            await response(scope, receive, send)
+            return
+        await self.app(scope, receive, send)
+
+
+app.add_middleware(CsrfGuardMiddleware)
 
 
 # Content-Security-Policy for the SPA shell. It is the backstop if a payload
@@ -466,7 +501,6 @@ async def csrf_guard(request: Request, call_next):
 #   style 'unsafe-inline'   – Mermaid/KaTeX/editor set inline styles
 #   fonts.googleapis/gstatic – web fonts in index.html
 #   img https: http:        – pages may embed external images by URL
-#   embed.diagrams.net      – the Draw.io editor iframe
 def build_csp(config: Settings) -> str:
     script_src = " ".join(["'self'", *config.CSP_EXTRA_SCRIPT_SRC.split()])
     return "; ".join([
@@ -477,7 +511,6 @@ def build_csp(config: Settings) -> str:
         "img-src 'self' data: blob: https: http:",
         "media-src 'self' blob:",
         "connect-src 'self'",
-        "frame-src https://embed.diagrams.net",
         "worker-src 'self' blob:",
         "object-src 'none'",
         "base-uri 'self'",
@@ -498,31 +531,50 @@ _PERMISSIONS_POLICY = ", ".join(
 )
 
 
-@app.middleware("http")
-async def security_headers(request: Request, call_next):
+class SecurityHeadersMiddleware:
     """Baseline hardening headers. `setdefault` so a route that sets a
-    stricter policy of its own (e.g. the diagram SVG endpoint) keeps it."""
-    response = await call_next(request)
-    h = response.headers
-    h.setdefault("X-Content-Type-Options", "nosniff")
-    h.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-    h.setdefault("Permissions-Policy", _PERMISSIONS_POLICY)
-    h.setdefault("Cross-Origin-Opener-Policy", "same-origin")
-    # The SPA is served from this origin and calls `/api` relatively, so
-    # nothing of ours is loaded cross-origin; other sites (sibling
-    # subdomains included, which SameSite=Lax cookies don't stop) can't pull
-    # a response into their page as an <img>/<script>.
-    h.setdefault("Cross-Origin-Resource-Policy", "same-origin")
-    if response.headers.get("content-type", "").startswith("text/html"):
-        h.setdefault("X-Frame-Options", "DENY")
-        if not request.url.path.startswith(_CSP_EXEMPT_PREFIXES):
-            h.setdefault("Content-Security-Policy", _CSP)
-    if settings.cookie_secure:
-        hsts = "max-age=31536000"
-        if settings.HSTS_INCLUDE_SUBDOMAINS:
-            hsts += "; includeSubDomains"
-        h.setdefault("Strict-Transport-Security", hsts)
-    return response
+    stricter policy of its own keeps it.
+    Plain ASGI for the same reason as CsrfGuardMiddleware."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        async def send_with_headers(message):
+            if message["type"] == "http.response.start":
+                h = MutableHeaders(scope=message)
+                h.setdefault("X-Content-Type-Options", "nosniff")
+                h.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+                h.setdefault("Permissions-Policy", _PERMISSIONS_POLICY)
+                h.setdefault("Cross-Origin-Opener-Policy", "same-origin")
+                # The SPA is served from this origin and calls `/api` relatively, so
+                # nothing of ours is loaded cross-origin; other sites (sibling
+                # subdomains included, which SameSite=Lax cookies don't stop) can't pull
+                # a response into their page as an <img>/<script>.
+                h.setdefault("Cross-Origin-Resource-Policy", "same-origin")
+                # API 回應依登入身分而不同。CDN 照副檔名快取 /api/media/*（Cloudflare 預設如此），
+                # 會把登入者看過的私人圖片轉給沒登入的人，或把先快取到的 404 給登入者
+                if scope["path"].startswith("/api/"):
+                    h.setdefault("Cache-Control", "private")
+                if h.get("content-type", "").startswith("text/html"):
+                    h.setdefault("X-Frame-Options", "DENY")
+                    if not Request(scope).url.path.startswith(_CSP_EXEMPT_PREFIXES):
+                        h.setdefault("Content-Security-Policy", _CSP)
+                if settings.cookie_secure:
+                    hsts = "max-age=31536000"
+                    if settings.HSTS_INCLUDE_SUBDOMAINS:
+                        hsts += "; includeSubDomains"
+                    h.setdefault("Strict-Transport-Security", hsts)
+            await send(message)
+
+        await self.app(scope, receive, send_with_headers)
+
+
+app.add_middleware(SecurityHeadersMiddleware)
 
 
 app.add_middleware(
@@ -561,7 +613,6 @@ app.include_router(tags.router)
 app.include_router(activity.router)
 app.include_router(bookmarks.router)
 app.include_router(versions.router)
-app.include_router(diagrams.router)
 app.include_router(users.router)
 app.include_router(comments.router)
 app.include_router(backup.router)

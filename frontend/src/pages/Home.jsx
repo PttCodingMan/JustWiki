@@ -5,6 +5,7 @@ import usePages from '../store/usePages'
 import useTags from '../store/useTags'
 import useSettings from '../store/useSettings'
 import useHomeSlug from '../hooks/useHomeSlug'
+import { parseServerTime } from '../lib/format'
 
 const PER_PAGE = 20
 
@@ -37,7 +38,7 @@ export default function Home() {
   const totalPages = Math.ceil(total / PER_PAGE)
 
   return (
-    <div className="max-w-5xl">
+    <div className="page-frame">
       <header className="mb-10 sm:mb-12">
         <h1 className="page-title !text-[clamp(2.75rem,2rem+3vw,4.5rem)]">{t('home.title')}</h1>
         {total > 0 && (
@@ -52,7 +53,7 @@ export default function Home() {
         <div className="flex flex-wrap gap-1.5 mb-8">
           {allTags.map((t) => (
             <Link
-              key={t.id}
+              key={t.name}
               to={`/search?q=&tag=${encodeURIComponent(t.name)}`}
               className="h-7 inline-flex items-center gap-1 text-xs font-medium px-3 bg-surface text-text-secondary rounded-full border border-border hover:border-text-tertiary hover:text-text transition-colors"
             >
@@ -85,7 +86,7 @@ export default function Home() {
                   <span className="font-semibold text-[17px] text-text group-hover:text-primary transition-colors">{p.title}</span>
                   <span className="flex gap-4 text-xs text-text-secondary tabular-nums">
                     <span>{t('common.views', { count: p.view_count })}</span>
-                    <time dateTime={p.updated_at}>{new Date(p.updated_at).toLocaleDateString()}</time>
+                    <time dateTime={p.updated_at}>{parseServerTime(p.updated_at)?.toLocaleDateString()}</time>
                   </span>
                 </Link>
               </li>

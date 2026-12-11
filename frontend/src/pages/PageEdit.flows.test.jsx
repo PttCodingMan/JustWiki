@@ -1,10 +1,10 @@
 // Behavioural tests for PageEdit: load/redirect, save + conflict handling,
-// drafts, diagrams, media picker and preview. The Milkdown editor is replaced
+// drafts and the media picker. The Milkdown editor is replaced
 // by a light mock exposing the same imperative handle and callbacks.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { forwardRef, useImperativeHandle, useEffect } from 'react'
 import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react'
-import { MemoryRouter, Routes, Route } from 'react-router-dom'
+import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 
 const h = vi.hoisted(() => ({
   pagesStore: null,
@@ -12,15 +12,23 @@ const h = vi.hoisted(() => ({
   editorApi: null,
   editorProps: null,
   editorMounts: 0,
+  // 模擬的編輯器預設一掛上就建好；設成 false 時要按 editor-ready 才算建好
+  editorAutoReady: true,
+  // PageEdit 的頁首會讀標籤；回傳穩定的函式，載入的 effect 才不會一直重跑
+  tagsStore: { pageTags: [], fetchPageTags: async () => [], addTag: async () => {}, removeTag: async () => {} },
 }))
 
 vi.mock('../store/usePages', () => ({ default: (sel) => (sel ? sel(h.pagesStore) : h.pagesStore) }))
 vi.mock('../store/useAuth', () => ({ default: () => h.authStore }))
+vi.mock('../store/useTags', () => ({ default: () => h.tagsStore }))
 vi.mock('../components/Editor/Editor', () => ({
   default: forwardRef(function MockEditor(props, ref) {
     useImperativeHandle(ref, () => h.editorApi)
     useEffect(() => {
       h.editorMounts += 1
+      if (h.editorAutoReady) props.onReady?.()
+      // 和 Milkdown 一樣只在掛上時建立一次
+      // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [])
     useEffect(() => {
       h.editorProps = props
@@ -28,13 +36,13 @@ vi.mock('../components/Editor/Editor', () => ({
     return (
       <div data-testid="editor" data-default={props.defaultValue} data-delay={String(props.changeDelay)}>
         <button type="button" onClick={() => props.onChange('changed body')}>edit-body</button>
-        <button type="button" onClick={() => props.onDrawioOpen()}>open-drawio</button>
         <button type="button" onClick={() => props.onMediaPickerOpen()}>open-media</button>
         <button type="button" onClick={() => props.onMindmapOpen()}>open-mindmap</button>
         <button type="button" onClick={() => props.onMindmapEdit('7', { content: '# Second\n## B', layout: 'rl' })}>
           click-drawn-mindmap
         </button>
         <button type="button" onClick={() => props.onTabOut()}>tab-out</button>
+        <button type="button" onClick={() => props.onReady?.()}>editor-ready</button>
       </div>
     )
   }),
@@ -47,18 +55,6 @@ vi.mock('../components/Editor/MediaPickerModal', () => ({
         <button type="button" onClick={onClose}>close-media</button>
       </div>
     ) : null,
-}))
-vi.mock('../components/DrawioModal', () => ({
-  default: ({ open, xml, onSave, onClose }) =>
-    open ? (
-      <div data-testid="drawio" data-xml={xml}>
-        <button type="button" onClick={() => onSave({ xml: '<new/>', svg: '<svg id="s"/>' })}>save-drawio</button>
-        <button type="button" onClick={onClose}>close-drawio</button>
-      </div>
-    ) : null,
-}))
-vi.mock('../components/Viewer/MarkdownViewer', () => ({
-  default: ({ content }) => <div data-testid="md-preview">{content}</div>,
 }))
 vi.mock('../components/MindmapView', () => ({
   default: ({ content, layout }) => <div data-testid="mindmap" data-layout={layout}>{content}</div>,
@@ -88,6 +84,7 @@ import api from '../api/client'
 import { loadDraft, clearDraft, saveDraft } from '../lib/drafts'
 import { migrateLegacyDrafts } from '../lib/legacyDrafts'
 import PageEdit from './PageEdit'
+import { handOffPage, handOffShownPage, receivePage } from '../lib/pageHandoff'
 
 const SLUG = 'Xk3p9QaZ'
 const basePage = {
@@ -104,6 +101,7 @@ let confirmMock
 beforeEach(() => {
   vi.clearAllMocks()
   h.editorMounts = 0
+  h.editorAutoReady = true
   h.editorApi = {
     getMarkdown: vi.fn(() => null),
     insertText: vi.fn(),
@@ -149,7 +147,15 @@ async function ready() {
   await screen.findByTestId('editor')
 }
 
-const saveBtn = () => screen.getByRole('button', { name: 'Save' })
+// 寬螢幕和窄螢幕各有一組按鈕（CSS 決定顯示哪一組），jsdom 兩組都在
+const saveBtn = () => screen.getAllByRole('button', { name: 'Save' })[0]
+const cancelBtn = () => screen.getAllByRole('button', { name: 'Cancel' })[0]
+const titleBox = () => screen.getByRole('textbox', { name: 'Title' })
+function typeTitle(value) {
+  const title = titleBox()
+  title.textContent = value
+  fireEvent.input(title)
+}
 
 describe('PageEdit loading', () => {
   it('shows a loading skeleton first', () => {
@@ -183,7 +189,7 @@ describe('PageEdit loading', () => {
   it('warns when editing a public page', async () => {
     h.pagesStore.getPage.mockResolvedValue({ ...basePage, is_public: true })
     await ready()
-    expect(screen.getByText(/publicly accessible/)).toBeInTheDocument()
+    expect(screen.getAllByText(/publicly accessible/)[0]).toBeInTheDocument()
   })
 })
 
@@ -216,12 +222,12 @@ describe('PageEdit saving', () => {
     expect(await screen.findByText('viewing page')).toBeInTheDocument()
   })
 
-  it('shows "Saving..." and ignores repeated saves while in flight', async () => {
+  it('shows "Saving…" and ignores repeated saves while in flight', async () => {
     let resolve
     h.pagesStore.updatePage.mockReturnValue(new Promise((r) => { resolve = r }))
     await ready()
     fireEvent.click(saveBtn())
-    expect(screen.getByRole('toolbar')).toHaveTextContent('Saving...')
+    expect(screen.getByText('Saving…')).toBeInTheDocument()
     fireEvent.keyDown(window, { key: 's', ctrlKey: true })
     expect(h.pagesStore.updatePage).toHaveBeenCalledTimes(1)
     await act(async () => resolve({ ...basePage, version: 4 }))
@@ -257,7 +263,7 @@ describe('PageEdit saving', () => {
 
   it('warns and blocks saving when the title exceeds 500 characters', async () => {
     await ready()
-    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'x'.repeat(501) } })
+    typeTitle('x'.repeat(501))
     expect(await screen.findByText(/title is too long/i)).toBeInTheDocument()
     expect(saveBtn()).toBeDisabled()
     expect(h.pagesStore.updatePage).not.toHaveBeenCalled()
@@ -301,13 +307,13 @@ describe('PageEdit edit conflicts', () => {
     })
     expect(screen.queryByText('⚠ Edit conflict')).toBeNull()
     expect(confirmMock).toHaveBeenCalledWith('Discard your changes and load the latest version?')
-    expect(screen.getByDisplayValue('Newer')).toBeInTheDocument()
+    expect(titleBox()).toHaveTextContent('Newer')
     expect(screen.getByTestId('editor')).toHaveAttribute('data-default', 'server body')
     expect(h.editorMounts).toBe(mountsBefore + 1)
     // Nothing is dirty after reloading
-    expect(screen.getByRole('toolbar')).toHaveTextContent('No changes yet')
+    expect(screen.getByText('No changes yet')).toBeInTheDocument()
     // The next save uses the reloaded version
-    fireEvent.change(screen.getByDisplayValue('Newer'), { target: { value: 'Newer 2' } })
+    typeTitle('Newer 2')
     fireEvent.click(saveBtn())
     await screen.findByText('viewing page')
     expect(h.pagesStore.updatePage.mock.calls.at(-1)[1].base_version).toBe(5)
@@ -352,7 +358,7 @@ describe('PageEdit edit conflicts', () => {
     h.pagesStore.getPage.mockResolvedValueOnce({ ...basePage, content_md: '' })
     h.pagesStore.updatePage.mockRejectedValueOnce(conflictErr({}))
     await ready()
-    fireEvent.change(screen.getByDisplayValue('Deploy guide'), { target: { value: 'T2' } })
+    typeTitle('T2')
     fireEvent.click(saveBtn())
     await screen.findByText('⚠ Edit conflict')
     h.pagesStore.getPage.mockResolvedValue({ ...basePage, content_md: null, version: 9 })
@@ -373,7 +379,7 @@ describe('PageEdit edit conflicts', () => {
 describe('PageEdit cancel and keyboard', () => {
   it('cancels straight back to the page when clean', async () => {
     await ready()
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    fireEvent.click(cancelBtn())
     expect(await screen.findByText('viewing page')).toBeInTheDocument()
     expect(confirmMock).not.toHaveBeenCalled()
   })
@@ -382,25 +388,35 @@ describe('PageEdit cancel and keyboard', () => {
     await ready()
     fireEvent.click(screen.getByText('edit-body'))
     confirmMock.mockReturnValue(false)
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-    expect(confirmMock).toHaveBeenCalledWith('You have unsaved changes. Leave without saving?')
+    fireEvent.click(cancelBtn())
+    await waitFor(() => expect(confirmMock).toHaveBeenCalledWith(expect.stringContaining('You have unsaved changes. Leave without saving?')))
     expect(screen.getByTestId('editor')).toBeInTheDocument()
     confirmMock.mockReturnValue(true)
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    fireEvent.click(cancelBtn())
     expect(await screen.findByText('viewing page')).toBeInTheDocument()
     expect(clearDraft).toHaveBeenCalled()
   })
 
-  it('Tab from the title focuses the editor; editor tab-out focuses Save', async () => {
+  it('Tab or Enter from the title focuses the editor; editor tab-out moves on to Save in the rail, in reading order', async () => {
     await ready()
-    const title = screen.getByDisplayValue('Deploy guide')
+    const title = titleBox()
     fireEvent.keyDown(title, { key: 'Tab', shiftKey: true })
     fireEvent.keyDown(title, { key: 'a' })
     expect(h.editorApi.focus).not.toHaveBeenCalled()
     fireEvent.keyDown(title, { key: 'Tab' })
-    expect(h.editorApi.focus).toHaveBeenCalled()
+    expect(h.editorApi.focus).toHaveBeenCalledTimes(1)
+    fireEvent.keyDown(title, { key: 'Enter' })
+    expect(h.editorApi.focus).toHaveBeenCalledTimes(2)
     fireEvent.click(screen.getByText('tab-out'))
-    expect(document.activeElement).toBe(saveBtn())
+    const rail = screen.getAllByRole('toolbar').at(-1)
+    const save = within(rail).getByRole('button', { name: 'Save' })
+    expect(document.activeElement).toBe(save)
+
+    // 右欄排在標題和內文之後，Tab 依序走標題 → 內文 → 儲存 → 取消，然後離開頁面
+    const follows = (a, b) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(follows(title, screen.getByText('tab-out'))).toBe(true)
+    expect(follows(screen.getByText('tab-out'), save)).toBe(true)
+    expect(follows(save, within(rail).getByRole('button', { name: 'Cancel' }))).toBe(true)
   })
 })
 
@@ -421,7 +437,7 @@ describe('PageEdit drafts', () => {
     expect(screen.getByText(/draft is based on v2, current is v3/)).toBeInTheDocument()
     fireEvent.click(screen.getByText('Restore draft'))
     expect(screen.queryByText('Unsaved draft found')).toBeNull()
-    expect(screen.getByDisplayValue('Draft title')).toBeInTheDocument()
+    expect(titleBox()).toHaveTextContent('Draft title')
     expect(screen.getByTestId('editor')).toHaveAttribute('data-default', 'draft body')
     // Saving uses the draft's base version so a stale draft hits the 409 flow
     fireEvent.click(saveBtn())
@@ -447,7 +463,7 @@ describe('PageEdit drafts', () => {
     fireEvent.click(screen.getByText('Discard draft'))
     expect(clearDraft).toHaveBeenCalledWith(SLUG)
     expect(screen.queryByText('Unsaved draft found')).toBeNull()
-    expect(screen.getByDisplayValue('Deploy guide')).toBeInTheDocument()
+    expect(titleBox()).toHaveTextContent('Deploy guide')
   })
 })
 
@@ -487,85 +503,7 @@ describe('PageEdit draft sync and other editors', () => {
   })
 })
 
-describe('PageEdit preview', () => {
-  it('toggles a live markdown preview for documents', async () => {
-    await ready()
-    expect(screen.queryByTestId('md-preview')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Show preview' }))
-    expect(screen.getByTestId('md-preview')).toHaveTextContent('body')
-    expect(screen.getByText('Preview')).toBeInTheDocument()
-    fireEvent.click(screen.getByText('edit-body'))
-    expect(screen.getByTestId('md-preview')).toHaveTextContent('changed body')
-    fireEvent.click(screen.getByRole('button', { name: 'Hide preview' }))
-    expect(screen.queryByTestId('md-preview')).toBeNull()
-  })
-
-  it('offers to open a diagram that has no preview yet', async () => {
-    h.pagesStore.getPage.mockResolvedValue({ ...basePage, content_md: '::drawio[7]' })
-    api.get.mockResolvedValue({ data: { id: 7, xml_data: '<x7/>', svg_cache: null } })
-    await ready()
-
-    const placeholder = await screen.findByText('Diagram #7 has no preview yet. Click to open it in Draw.io and save.')
-    fireEvent.click(placeholder)
-
-    expect(screen.getByTestId('drawio')).toHaveAttribute('data-xml', '<x7/>')
-  })
-
-  it('previews each referenced diagram once and edits an existing one', async () => {
-    h.pagesStore.getPage.mockResolvedValue({
-      ...basePage,
-      content_md: '::drawio[5]\n\n::drawio\\[6\\]\n\n::drawio[5]',
-    })
-    api.get.mockImplementation((url) =>
-      url === '/diagrams/5'
-        ? Promise.resolve({ data: { id: 5, xml_data: '<x5/>', svg_cache: '<svg data-testid="svg5"></svg>' } })
-        : Promise.reject(new Error('gone')),
-    )
-    await ready()
-    expect(screen.getByText('Diagrams in this page (click to edit)')).toBeInTheDocument()
-    await waitFor(() => expect(document.querySelector('.diagram-edit-preview-svg svg')).not.toBeNull())
-    expect(api.get).toHaveBeenCalledTimes(2)
-    expect(screen.getByText('Loading diagram #6...')).toBeInTheDocument()
-
-    // Clicking a diagram without data does nothing
-    fireEvent.click(screen.getByText('Loading diagram #6...'))
-    expect(screen.queryByTestId('drawio')).toBeNull()
-
-    fireEvent.click(document.querySelector('.diagram-edit-preview-svg'))
-    expect(screen.getByTestId('drawio')).toHaveAttribute('data-xml', '<x5/>')
-    fireEvent.click(screen.getByText('save-drawio'))
-    await waitFor(() => expect(screen.queryByTestId('drawio')).toBeNull())
-    expect(api.put).toHaveBeenCalledWith('/diagrams/5', { xml_data: '<new/>', svg_cache: '<svg id="s"/>' })
-
-    // Close without saving
-    fireEvent.click(document.querySelector('.diagram-edit-preview-svg'))
-    fireEvent.click(screen.getByText('close-drawio'))
-    expect(screen.queryByTestId('drawio')).toBeNull()
-  })
-
-  it('creates a new diagram from the slash command and inserts its directive', async () => {
-    api.post.mockResolvedValue({ data: { id: 42, name: 'D' } })
-    await ready()
-    fireEvent.click(screen.getByText('open-drawio'))
-    expect(screen.getByTestId('drawio')).toHaveAttribute('data-xml', '')
-    fireEvent.click(screen.getByText('save-drawio'))
-    await waitFor(() => expect(h.editorApi.insertText).toHaveBeenCalledWith('\n::drawio[42]\n'))
-    expect(api.post).toHaveBeenCalledWith('/diagrams', expect.objectContaining({ xml_data: '<new/>', page_id: 1 }))
-    expect(api.put).toHaveBeenCalledWith('/diagrams/42', { svg_cache: '<svg id="s"/>' })
-    expect(screen.queryByTestId('drawio')).toBeNull()
-  })
-
-  it('logs and closes when saving a diagram fails', async () => {
-    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
-    api.post.mockRejectedValue(new Error('nope'))
-    await ready()
-    fireEvent.click(screen.getByText('open-drawio'))
-    fireEvent.click(screen.getByText('save-drawio'))
-    await waitFor(() => expect(errSpy).toHaveBeenCalledWith('Failed to save diagram:', expect.any(Error)))
-    expect(screen.queryByTestId('drawio')).toBeNull()
-    errSpy.mockRestore()
-  })
-
+describe('PageEdit media picker and mindmap', () => {
   it('opens the media picker and inserts the picked snippet', async () => {
     await ready()
     fireEvent.click(screen.getByText('open-media'))
@@ -612,5 +550,194 @@ describe('PageEdit mindmap blocks', () => {
     expect(h.editorApi.focus).toHaveBeenCalled()
     expect(h.editorApi.insertMindmap).not.toHaveBeenCalled()
     expect(h.editorApi.updateMindmap).not.toHaveBeenCalled()
+  })
+})
+
+describe('PageEdit switching from and to the view page', () => {
+  beforeEach(() => {
+    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
+  })
+
+  function ViewState() {
+    const { state } = useLocation()
+    return <output data-testid="view-state">{JSON.stringify(state)}</output>
+  }
+
+  function renderHandedOver(handoff) {
+    return render(
+      <MemoryRouter initialEntries={[{ pathname: `/page/${SLUG}/edit`, state: { scrollAnchor: { offset: 0, blocks: [] }, handoff } }]}>
+        <Routes>
+          <Route path="/page/:slug/edit" element={<PageEdit />} />
+          <Route path="/page/:slug" element={<ViewState />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+  }
+
+  async function handedBack() {
+    const state = JSON.parse((await screen.findByTestId('view-state')).textContent)
+    return { state, snapshot: receivePage(state.handoff, SLUG) }
+  }
+
+  it('opens with the page the view handed over, without a loading skeleton', () => {
+    h.pagesStore.getPage = vi.fn(() => new Promise(() => {}))
+    renderHandedOver(handOffPage({ page: { ...basePage } }))
+    expect(screen.queryByLabelText('Loading...')).toBeNull()
+    expect(titleBox()).toHaveTextContent('Deploy guide')
+    expect(screen.getByTestId('editor')).toHaveAttribute('data-default', 'body')
+  })
+
+  it('shows the page body as text until the editor is ready', () => {
+    h.editorAutoReady = false
+    h.pagesStore.getPage = vi.fn(() => new Promise(() => {}))
+    renderHandedOver(handOffPage({ page: { ...basePage, content_md: 'Hello **world**' } }))
+    expect(screen.getByText('world', { selector: 'strong' })).toBeInTheDocument()
+    fireEvent.click(screen.getByText('editor-ready'))
+    expect(screen.queryByText('world', { selector: 'strong' })).toBeNull()
+  })
+
+  it('loads with a skeleton when the handed-over page belongs to another page', () => {
+    h.pagesStore.getPage = vi.fn(() => new Promise(() => {}))
+    renderHandedOver(handOffPage({ page: { ...basePage, slug: 'Other123' } }))
+    expect(screen.getByLabelText('Loading...')).toHaveAttribute('aria-busy', 'true')
+  })
+
+  it('switches to the server copy when it is newer and nothing was typed', async () => {
+    h.pagesStore.getPage.mockResolvedValue({ ...basePage, version: 4, content_md: 'newer body' })
+    renderHandedOver(handOffPage({ page: { ...basePage } }))
+    await waitFor(() => expect(screen.getByTestId('editor')).toHaveAttribute('data-default', 'newer body'))
+    fireEvent.click(saveBtn())
+    await handedBack()
+    expect(h.pagesStore.updatePage.mock.calls[0][1]).toMatchObject({ content_md: 'newer body', base_version: 4 })
+  })
+
+  it('keeps what was typed when a newer server copy arrives, saving against the version it was typed on', async () => {
+    let resolve
+    h.pagesStore.getPage = vi.fn(() => new Promise((r) => { resolve = r }))
+    renderHandedOver(handOffPage({ page: { ...basePage } }))
+    fireEvent.click(screen.getByText('edit-body'))
+    const mounts = h.editorMounts
+    await act(async () => resolve({ ...basePage, version: 4, content_md: 'newer body' }))
+    expect(h.editorMounts).toBe(mounts)
+    fireEvent.click(saveBtn())
+    await handedBack()
+    expect(h.pagesStore.updatePage.mock.calls[0][1]).toMatchObject({ content_md: 'changed body', base_version: 3 })
+  })
+
+  it('still sends read-only users to the view page', async () => {
+    h.pagesStore.getPage.mockResolvedValue({ ...basePage, effective_permission: 'read' })
+    renderHandedOver(handOffPage({ page: { ...basePage } }))
+    expect(await screen.findByTestId('view-state')).toHaveTextContent('null')
+  })
+
+  it('offers the page to the Ctrl+E shortcut', () => {
+    h.pagesStore.getPage = vi.fn(() => new Promise(() => {}))
+    renderHandedOver(handOffPage({ page: { ...basePage }, bookmarked: true }))
+    expect(receivePage(handOffShownPage(SLUG), SLUG)).toMatchObject({ bookmarked: true, page: { content_md: 'body' } })
+  })
+
+  it('still offers a saved draft', async () => {
+    loadDraft.mockResolvedValue({ title: 'Draft title', content: 'draft body', baseVersion: 3, savedAt: Date.now() })
+    renderHandedOver(handOffPage({ page: { ...basePage } }))
+    expect(await screen.findByText('Unsaved draft found')).toBeInTheDocument()
+  })
+
+  it('hands the saved page back to the view along with what the view had', async () => {
+    const viewed = { ...basePage, review: { status: 'ok' } }
+    h.pagesStore.getPage.mockResolvedValue(viewed)
+    // PUT 回的是 pages 那一列，沒有作者、權限、審閱這些只有 GET 才帶的欄位
+    h.pagesStore.updatePage.mockResolvedValue({
+      id: 1, slug: SLUG, title: 'Deploy guide', content_md: 'changed body', version: 4, updated_at: '2026-12-10 08:00:00',
+    })
+    renderHandedOver(handOffPage({ page: viewed, bookmarked: true }))
+    fireEvent.click(screen.getByText('edit-body'))
+    fireEvent.click(saveBtn())
+    const { state, snapshot } = await handedBack()
+    expect(state.saved).toBe(true)
+    expect(snapshot.bookmarked).toBe(true)
+    expect(snapshot.page).toMatchObject({
+      content_md: 'changed body',
+      version: 4,
+      updated_at: '2026-12-10 08:00:00',
+      effective_permission: 'write',
+      review: { status: 'ok' },
+    })
+  })
+
+  it('hands the page back unchanged on cancel', async () => {
+    renderHandedOver(handOffPage({ page: { ...basePage } }))
+    fireEvent.click(cancelBtn())
+    const { snapshot } = await handedBack()
+    expect(snapshot.page).toMatchObject({ title: 'Deploy guide', content_md: 'body', version: 3 })
+  })
+})
+
+describe('PageEdit page header matches the page view', () => {
+  const follows = (a, b) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+
+  it('keeps the breadcrumbs, author, date and tags that the page view shows above the text', async () => {
+    const tags = h.tagsStore
+    h.tagsStore = { ...tags, pageTags: [{ id: 1, name: 'ops' }] }
+    try {
+      h.pagesStore.getPage.mockResolvedValue({ ...basePage, author_name: 'Alice', updated_at: '2026-04-01T00:00:00Z' })
+      await ready()
+      const paper = document.querySelector('[data-reading-body]')
+      for (const el of [
+        screen.getByRole('navigation', { name: 'Breadcrumb' }),
+        screen.getByText('Alice'),
+        screen.getByText(/^Updated /),
+        screen.getByText('ops'),
+      ]) {
+        expect(follows(el, paper)).toBe(true)
+      }
+    } finally {
+      h.tagsStore = tags
+    }
+  })
+
+  it('keeps the public-page warning out of the space above the text', async () => {
+    h.pagesStore.getPage.mockResolvedValue({ ...basePage, is_public: true })
+    await ready()
+    const paper = document.querySelector('[data-reading-body]')
+    for (const warning of screen.getAllByText(/publicly accessible/)) {
+      expect(follows(paper, warning)).toBe(true)
+    }
+  })
+
+  it('empties the title field completely when its text is deleted, so the placeholder shows', async () => {
+    await ready()
+    const title = titleBox()
+    title.innerHTML = '<br>'
+    fireEvent.input(title)
+    expect(title).toBeEmptyDOMElement()
+    expect(saveBtn()).toBeDisabled()
+  })
+
+  it('lets the reader close the floating public-page warning', async () => {
+    h.pagesStore.getPage.mockResolvedValue({ ...basePage, is_public: true })
+    await ready()
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+    expect(screen.getAllByText(/publicly accessible/)).toHaveLength(1)
+  })
+
+  it('puts the floating public-page warning away after a few seconds', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      h.pagesStore.getPage.mockResolvedValue({ ...basePage, is_public: true })
+      await ready()
+      expect(screen.getAllByText(/publicly accessible/)).toHaveLength(2)
+      await act(async () => vi.advanceTimersByTime(6000))
+      expect(screen.getAllByText(/publicly accessible/)).toHaveLength(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('lists the headings of the text in the table of contents while the editor is starting', async () => {
+    vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} })
+    h.editorAutoReady = false
+    h.pagesStore.getPage.mockResolvedValue({ ...basePage, content_md: '## Setup\n\ntext' })
+    await ready()
+    expect(await screen.findByRole('link', { name: 'Setup' })).toBeInTheDocument()
   })
 })

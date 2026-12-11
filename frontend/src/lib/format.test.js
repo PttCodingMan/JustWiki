@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { formatBytes, relativeTime } from './format'
+import { formatBytes, parseServerTime, relativeTime } from './format'
 
 describe('formatBytes', () => {
   it('shows a dash when the size is unknown', () => {
@@ -47,5 +47,38 @@ describe('relativeTime', () => {
 
   it('follows the language', () => {
     expect(relativeTime('2026-12-02T09:00:00Z', 'zh-TW', now)).toBe('3 小時前')
+  })
+})
+
+describe('parseServerTime', () => {
+  it('reads SQLite timestamps without a zone as UTC', () => {
+    expect(parseServerTime('2026-12-11 08:19:58').toISOString()).toBe('2026-12-11T08:19:58.000Z')
+    expect(parseServerTime('2026-12-11T08:19:58').toISOString()).toBe('2026-12-11T08:19:58.000Z')
+  })
+
+  it('keeps the zone a timestamp already carries', () => {
+    expect(parseServerTime('2026-12-11T08:19:58+00:00').toISOString()).toBe('2026-12-11T08:19:58.000Z')
+    expect(parseServerTime('2026-12-11T16:19:58+08:00').toISOString()).toBe('2026-12-11T08:19:58.000Z')
+    expect(parseServerTime('2026-12-11T08:19:58.123456+00:00').toISOString()).toBe('2026-12-11T08:19:58.123Z')
+    expect(parseServerTime('2026-12-11T08:19:58Z').toISOString()).toBe('2026-12-11T08:19:58.000Z')
+  })
+
+  it('accepts Date objects and epoch milliseconds', () => {
+    const d = new Date('2026-12-11T08:19:58Z')
+    expect(parseServerTime(d).getTime()).toBe(d.getTime())
+    expect(parseServerTime(d.getTime()).getTime()).toBe(d.getTime())
+  })
+
+  it('returns null for missing or unreadable values', () => {
+    expect(parseServerTime(null)).toBeNull()
+    expect(parseServerTime('')).toBeNull()
+    expect(parseServerTime('garbage')).toBeNull()
+  })
+})
+
+describe('relativeTime with server timestamps', () => {
+  it('treats a zone-less timestamp as UTC', () => {
+    const now = new Date('2026-12-02T12:00:00Z')
+    expect(relativeTime('2026-12-02 09:00:00', 'en', now)).toBe('3 hours ago')
   })
 })

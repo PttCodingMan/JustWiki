@@ -4,13 +4,6 @@
 // Interval presets offered in the settings dialog (days).
 export const REVIEW_INTERVALS = [7, 30, 90, 180, 365]
 
-/** SQLite CURRENT_TIMESTAMP strings are UTC without a zone suffix. */
-export function parseUtc(ts) {
-  if (!ts) return null
-  const d = new Date(`${String(ts).replace(' ', 'T')}Z`)
-  return Number.isNaN(d.getTime()) ? null : d
-}
-
 /**
  * One-line description of where a review stands ("due in 3 days", …).
  * Uses the server-computed `days_left` so the client never does date math

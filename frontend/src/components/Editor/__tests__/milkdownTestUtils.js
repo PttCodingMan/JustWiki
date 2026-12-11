@@ -49,3 +49,9 @@ export function findNodes(doc, name) {
   })
   return out
 }
+
+// jsdom lays nothing out, so the editor has a zero-size box; toolbars that
+// stay inside the editor need it to have one.
+export function giveEditorSize(view, { left = 0, top = 0, width = 1000, height = 700 } = {}) {
+  view.dom.getBoundingClientRect = () => ({ left, top, right: left + width, bottom: top + height, width, height })
+}

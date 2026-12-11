@@ -1,17 +1,17 @@
 import { useTranslation } from 'react-i18next'
 import { TD } from '../lib/ui'
 
-/** Rounded settings card with a title row and optional actions / intro. */
+/** A settings section on the page: a rule, a title row with optional actions, an intro. */
 export function Card({ title, actions, intro, children }) {
   return (
-    <div className="bg-surface rounded-2xl shadow-sm border border-hairline p-6">
+    <section className="sheet">
       <div className={`flex items-center justify-between gap-3 flex-wrap ${intro ? 'mb-1' : 'mb-4'}`}>
         <h2 className="section-title">{title}</h2>
         {actions && <div className="flex items-center gap-2 flex-wrap">{actions}</div>}
       </div>
       {intro && <p className="text-sm text-text-secondary mb-4">{intro}</p>}
       {children}
-    </div>
+    </section>
   )
 }
 

@@ -5,31 +5,6 @@ import { vi } from 'vitest'
 import i18n from '../i18n'
 i18n.changeLanguage('en')
 
-// Mock localStorage
-const localStorageMock = (() => {
-  let store = {}
-  return {
-    getItem: vi.fn((key) => store[key] || null),
-    setItem: vi.fn((key, value) => {
-      store[key] = value.toString()
-    }),
-    clear: vi.fn(() => {
-      store = {}
-    }),
-    removeItem: vi.fn((key) => {
-      delete store[key]
-    }),
-    get length() {
-      return Object.keys(store).length
-    },
-    key: vi.fn((i) => Object.keys(store)[i] || null),
-  }
-})()
-
-Object.defineProperty(window, 'localStorage', {
-  value: localStorageMock,
-})
-
 // jsdom ships without a canvas implementation — calling `getContext('2d')`
 // prints a noisy "Not implemented" warning even though our code handles the
 // null return. Stub it so the mindmap layout's measureText falls back to the
@@ -50,6 +25,14 @@ Object.defineProperty(window, 'matchMedia', {
     dispatchEvent: vi.fn(),
   })),
 })
+
+// jsdom has no IntersectionObserver; the table of contents uses it to mark
+// the section in view, which these tests don't exercise.
+globalThis.IntersectionObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
 
 // jsdom has no EventSource. This stand-in records each stream a test opens
 // so it can play server events into it.

@@ -1,7 +1,7 @@
 # Recipes use `source`, which dash (/bin/sh on Debian/Ubuntu) lacks.
 SHELL := /bin/bash
 
-.PHONY: dev dev-backend dev-frontend build backup clean test test-backend test-frontend coverage coverage-backend coverage-frontend lint
+.PHONY: dev dev-backend dev-frontend build backup clean test test-backend test-frontend test-e2e bench-smooth bench-compare coverage coverage-backend coverage-frontend lint
 
 dev:
 	@echo "Starting backend and frontend..."
@@ -45,6 +45,28 @@ test-backend:
 
 test-frontend:
 	cd frontend && npm test
+
+# 瀏覽器測試跑在建置好的前端上（後端直接提供 dist/），要先 build
+test-e2e:
+	cd frontend && npm run build && npm run test:e2e
+
+# 發版前跑：連同標了 @full 的慢測試（每個主題、每種寬度的版面比對）一起跑
+test-e2e-full:
+	cd frontend && npm run build && npm run test:e2e:full
+
+# 流暢度基準（frontend/e2e/bench）：開視窗跑系統的 Chrome，結果在 frontend/test-results/bench/
+# 沒有螢幕的機器加 BENCH_HEADLESS=1；BENCH_RUNS、BENCH_THROTTLES 可以調次數和降速倍數
+bench-smooth:
+	cd frontend && npm run build && npm run bench:smooth
+
+# 對目前的 commit 跑壓力測試，存進 docs/bench/baselines/<日期>-<版本>-<commit>/（發版前跑，見 docs/bench/README.md）
+bench-baseline:
+	cd frontend && npm run build
+	docs/bench/baseline.sh
+
+# 比對兩次基準：make bench-compare BASE=docs/bench/baselines/<名稱> NEW=frontend/test-results/bench/smoothness.json
+bench-compare:
+	python3 docs/bench/compare.py "$(BASE)" "$(NEW)"
 
 coverage: coverage-backend coverage-frontend
 

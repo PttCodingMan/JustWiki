@@ -59,6 +59,7 @@ function syncCalloutTitles() {
     warning: i18n.t('callout.warning'),
     tip: i18n.t('callout.tip'),
     danger: i18n.t('callout.danger'),
+    sticky: i18n.t('callout.sticky'),
   })
 }
 syncCalloutTitles()

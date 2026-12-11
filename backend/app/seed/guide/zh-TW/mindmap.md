@@ -36,7 +36,7 @@
 
 ## 範例：功能總覽（lr）
 
-下面是用 Markdown 標題寫成的 JustWiki 功能總覽。編輯這一頁時點一下圖，就能看到它的原始內容。
+下面是用 Markdown 標題寫成的 JustWiki 功能總覽。想看它的原始內容，先按 **複製成新頁面**，編輯複本時點一下圖就看得到。
 
 ```mindmap lr
 # JustWiki 功能總覽
@@ -53,7 +53,6 @@
 ### Callout 提示框
 ### Mermaid 圖表
 ### KaTeX 數學公式
-### Draw.io 整合
 ### Transclusion 嵌入
 
 ## 組織與檢視

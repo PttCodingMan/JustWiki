@@ -12,12 +12,17 @@ import Modal from '../components/Modal'
 import { Card, Tabs, DataTable, Badge, Notice, Field, RoleOptions, PersonName } from '../components/ui'
 import useAsync from '../hooks/useAsync'
 import { formatBytes, relativeTime } from '../lib/format'
+import { flattenTree } from '../lib/pageTree'
 import {
   INPUT, BTN, BTN_SM, BTN_SM_ALT, BTN_GO, BTN_DANGER, LINK_BTN, DEL_BTN, TD, SUB_FORM,
   errDetail, isTrue, fmtDate,
 } from '../lib/ui'
 import PasswordInput from '../components/PasswordInput'
 import ConfirmDialog from '../components/ConfirmDialog'
+import { askConfirm } from '../lib/askConfirm'
+import SectionRail from '../components/SectionRail'
+import { parseServerTime } from '../lib/format'
+import PageHeading from '../components/PageHeading'
 
 const list = (res) => (Array.isArray(res.data) ? res.data : [])
 
@@ -265,7 +270,7 @@ function BackupStatus({ status, now }) {
   if (!status.last_success_at) {
     return <p className="text-sm text-text-secondary">{t('admin.backup.auto.noneYet')}</p>
   }
-  const last = new Date(status.last_success_at)
+  const last = parseServerTime(status.last_success_at)
   const next = new Date(last.getTime() + status.interval_hours * 3600 * 1000)
   const sinceLast = now - last.getTime() < 60 * 1000
     ? t('admin.backup.auto.justNow')
@@ -296,7 +301,7 @@ function BackupLedger({ backups, freshName, labelledBy }) {
     <div data-scroll tabIndex={0} role="region" aria-labelledby={labelledBy} className="backup-ledger-scroll max-h-72 overflow-y-auto">
       <ol aria-labelledby={labelledBy} className="backup-ledger">
         {backups.map((b, i) => {
-          const at = new Date(b.created_at)
+          const at = parseServerTime(b.created_at)
           return (
             <li key={b.name} className={`backup-ledger-row${i === 0 ? ' is-latest' : ''}${b.name === freshName ? ' is-fresh' : ''}`}>
               <span className="backup-ledger-date">{dateFmt.format(at)}</span>
@@ -537,7 +542,7 @@ function GitBackupStatus({ status, now }) {
   if (!status.remote) {
     return <p className="text-sm text-text-secondary">{t('admin.backup.git.notConnected')}</p>
   }
-  const last = status.last_success_at ? new Date(status.last_success_at) : null
+  const last = parseServerTime(status.last_success_at)
   let upcoming = t('admin.backup.git.off')
   if (status.enabled) {
     const next = last && new Date(last.getTime() + status.interval_hours * 3600 * 1000)
@@ -1161,7 +1166,7 @@ function SyncTargetRow({ target, now, editing, tree, onEdit, onCancel, onChanged
     : t('admin.backup.sync.scopePublic', { count: target.exported_count })
   const last = target.last_success_at
     ? t('admin.backup.sync.lastSuccess', {
-      relative: now - new Date(target.last_success_at).getTime() < 60 * 1000
+      relative: now - parseServerTime(target.last_success_at)?.getTime() < 60 * 1000
         ? t('admin.backup.auto.justNow')
         : relativeTime(target.last_success_at, i18n.language, now),
     })
@@ -1353,7 +1358,7 @@ function BackupSection() {
   const handleRestore = async () => {
     const file = fileRef.current?.files?.[0]
     if (!file) return
-    if (!confirm(t('admin.backup.confirmReplace'))) return
+    if (!(await askConfirm({ title: t('admin.backup.confirmReplace'), confirmLabel: t('admin.backup.restoreBtn'), variant: 'danger' }))) return
 
     setRestoring(true)
     setMessage(null)
@@ -1404,14 +1409,6 @@ function BackupSection() {
 }
 
 const IMPORT_SOURCES = ['auto', 'markdown', 'obsidian', 'hackmd', 'wikijs', 'notion']
-
-function flattenTree(nodes, depth = 0, out = []) {
-  for (const node of nodes || []) {
-    out.push({ slug: node.slug, title: node.title, depth })
-    flattenTree(node.children, depth + 1, out)
-  }
-  return out
-}
 
 function ImportSection() {
   const { t } = useTranslation()
@@ -1572,8 +1569,8 @@ function WebhooksSection() {
     reload()
   }, t('admin.webhooks.updateFailed'))
 
-  const handleDelete = (h) => {
-    if (!confirm(t('admin.webhooks.confirmDelete', { name: h.name }))) return
+  const handleDelete = async (h) => {
+    if (!(await askConfirm({ title: t('admin.webhooks.confirmDelete', { name: h.name }), confirmLabel: t('confirm.delete'), variant: 'danger' }))) return
     return attempt(async () => {
       await api.delete(`/webhooks/${h.id}`)
       reload()
@@ -1667,7 +1664,7 @@ function SetupLinkNotice({ link, onClose }) {
     <div className={SUB_FORM} role="status">
       <p className="text-sm text-text font-medium">{t('admin.users.setupLinkFor', { username: link.username })}</p>
       <p className="text-xs text-text-secondary mt-1 mb-2">
-        {t('admin.users.setupLinkHint', { expires: new Date(link.setup_expires_at).toLocaleString() })}
+        {t('admin.users.setupLinkHint', { expires: parseServerTime(link.setup_expires_at)?.toLocaleString() })}
       </p>
       <div className="flex flex-col sm:flex-row gap-2">
         <input
@@ -1736,8 +1733,9 @@ function UsersSection() {
     loadUsers()
   }, fallback)
 
-  const handleDelete = (u) => {
-    if (!confirm(t('admin.users.confirmDelete', { username: u.username }))) return
+  const handleDelete = async (u) => {
+    const [title, ...rest] = t('admin.users.confirmDelete', { username: u.username }).split('\n\n')
+    if (!(await askConfirm({ title, message: rest.join('\n\n'), confirmLabel: t('admin.users.delete'), variant: 'danger' }))) return
     return attempt(async () => {
       await api.delete(`/users/${u.id}`)
       loadUsers()
@@ -1747,25 +1745,25 @@ function UsersSection() {
     }, t('admin.users.deleteFailed'))
   }
 
-  const handleResetMfa = (u) => {
-    if (!confirm(t('admin.users.confirmResetMfa', { username: u.username }))) return
+  const handleResetMfa = async (u) => {
+    if (!(await askConfirm({ title: t('admin.users.confirmResetMfa', { username: u.username }), confirmLabel: t('admin.users.resetMfa'), variant: 'danger' }))) return
     return attempt(async () => {
       await api.delete(`/users/${u.id}/mfa`)
       loadUsers()
     }, t('admin.users.resetMfaFailed'))
   }
 
-  const handleToggleActive = (u) => {
+  const handleToggleActive = async (u) => {
     const nextActive = u.is_active === 0 || u.is_active === false
-    if (!nextActive && !confirm(t('admin.users.confirmDeactivate', { username: u.username }))) return
+    if (!nextActive && !(await askConfirm({ title: t('admin.users.confirmDeactivate', { username: u.username }), confirmLabel: t('admin.users.deactivate'), variant: 'danger' }))) return
     return update(u, { is_active: nextActive }, t('admin.users.statusUpdateFailed'))
   }
 
   // A self-edited profile email isn't trusted for SSO email linking (so
   // nobody can claim a colleague's address). Re-saving it as an admin marks
   // it trusted, letting that user's first SSO login link to this account.
-  const handleConfirmEmail = (u) => {
-    if (!confirm(t('admin.users.confirmEmailPrompt', { username: u.username, email: u.email }))) return
+  const handleConfirmEmail = async (u) => {
+    if (!(await askConfirm({ title: t('admin.users.confirmEmailPrompt', { username: u.username, email: u.email }), confirmLabel: t('admin.users.confirmEmail') }))) return
     return update(u, { email: u.email }, t('admin.users.confirmEmailFailed'))
   }
 
@@ -1937,7 +1935,7 @@ function UsersSection() {
               <td className={`${TD} text-text`}>{u.original_username || t('admin.users.userNumber', { id: u.id })}</td>
               <td className={`${TD} text-text-secondary`}>{u.display_name || '—'}</td>
               <td className={`${TD} text-text-secondary`}>{u.role}</td>
-              <td className={`${TD} text-text-secondary`}>{u.deleted_at ? new Date(u.deleted_at).toLocaleString() : '—'}</td>
+              <td className={`${TD} text-text-secondary`}>{parseServerTime(u.deleted_at)?.toLocaleString() ?? '—'}</td>
               <td className={`${TD} text-right`}>
                 <button
                   onClick={() => handleRestore(u)}
@@ -1980,8 +1978,8 @@ function GroupsSection() {
     }
   }
 
-  const handleDelete = (group) => {
-    if (!confirm(t('admin.groups.confirmDelete', { name: group.name }))) return
+  const handleDelete = async (group) => {
+    if (!(await askConfirm({ title: t('admin.groups.confirmDelete', { name: group.name }), confirmLabel: t('confirm.delete'), variant: 'danger' }))) return
     return attempt(() => deleteGroup(group.id), t('admin.groups.deleteFailed'))
   }
 
@@ -2137,9 +2135,8 @@ function GroupsSection() {
   )
 }
 
-/* Media and diagrams share one library table: rows that are referenced by
-   pages can be expanded to list them, and only unreferenced rows can be
-   deleted. `kind` holds everything that differs between the two. */
+/* Library table: rows that are referenced by pages can be expanded to list
+   them, and only unreferenced rows can be deleted. */
 const LIBRARY = {
   media: {
     endpoint: '/media',
@@ -2151,50 +2148,27 @@ const LIBRARY = {
     },
     summary: (items, unused) => ({ count: items.length, size: formatBytes(items.reduce((s, m) => s + (m.size_bytes || 0), 0)), unused }),
   },
-  diagrams: {
-    endpoint: '/diagrams',
-    cols: ['preview', 'name', 'usedBy', 'created', 'actions'],
-    nameOf: (d) => d.name,
-    snippet: (d) => `::drawio[${d.id}]`,
-    summary: (items, unused) => ({ count: items.length, unused }),
-    unusedFilter: true,
-  },
 }
 
-function LibraryCells({ kind, item }) {
+function LibraryCells({ item }) {
   const { t } = useTranslation()
-  if (kind === 'media') {
-    return <>
-      <td className={TD}>
-        {item.mime_type?.startsWith('image/') ? (
-          <a href={item.url} target="_blank" rel="noreferrer">
-            <img src={item.url} alt={item.original_name} className="h-10 w-10 object-cover rounded border border-border" />
-          </a>
-        ) : (
-          <a href={item.url} target="_blank" rel="noreferrer" className="text-text-secondary text-xs">
-            {item.mime_type || t('admin.media.fileFallback')}
-          </a>
-        )}
-      </td>
-      <td className={`${TD} text-text`}>
-        <div className="truncate max-w-[220px]" title={item.original_name}>{item.original_name}</div>
-        <div className="text-xs text-text-secondary truncate max-w-[220px]" title={item.filename}>{item.filename}</div>
-      </td>
-      <td className={`${TD} text-text-secondary`}>{formatBytes(item.size_bytes)}</td>
-    </>
-  }
   return <>
     <td className={TD}>
-      {item.has_svg ? (
-        <img src={`/api/diagrams/${item.id}/svg`} alt={item.name} className="h-10 w-10 object-contain rounded border border-border bg-white" />
+      {item.mime_type?.startsWith('image/') ? (
+        <a href={item.url} target="_blank" rel="noreferrer">
+          <img src={item.url} alt={item.original_name} className="h-10 w-10 object-cover rounded border border-border" />
+        </a>
       ) : (
-        <span className="text-xs text-text-secondary">{t('admin.diagrams.noPreview')}</span>
+        <a href={item.url} target="_blank" rel="noreferrer" className="text-text-secondary text-xs">
+          {item.mime_type || t('admin.media.fileFallback')}
+        </a>
       )}
     </td>
     <td className={`${TD} text-text`}>
-      <div className="truncate max-w-[260px]" title={item.name}>{item.name}</div>
-      <div className="text-xs text-text-secondary">{t('admin.diagrams.idLabel', { id: item.id })}</div>
+      <div className="truncate max-w-[220px]" title={item.original_name}>{item.original_name}</div>
+      <div className="text-xs text-text-secondary truncate max-w-[220px]" title={item.filename}>{item.filename}</div>
     </td>
+    <td className={`${TD} text-text-secondary`}>{formatBytes(item.size_bytes)}</td>
   </>
 }
 
@@ -2207,9 +2181,9 @@ function LibraryPanel({ kind }) {
   const [copied, setCopied] = useState(null)
   const [unusedOnly, setUnusedOnly] = useState(false)
 
-  const handleDelete = (item) => {
+  const handleDelete = async (item) => {
     if (item.reference_count > 0) return
-    if (!confirm(t(k('confirmDelete'), { name: cfg.nameOf(item) }))) return
+    if (!(await askConfirm({ title: t(k('confirmDelete'), { name: cfg.nameOf(item) }), confirmLabel: t('confirm.delete'), variant: 'danger' }))) return
     return attempt(async () => {
       await api.delete(`${cfg.endpoint}/${item.id}`)
       setItems((prev) => prev.filter((m) => m.id !== item.id))
@@ -2243,12 +2217,10 @@ function LibraryPanel({ kind }) {
       <div className="flex items-center justify-between mb-4">
         <p className="text-sm text-text-secondary">{t(k('summary'), cfg.summary(items, unused.length))}</p>
         <div className="flex items-center gap-3">
-          {cfg.unusedFilter && (
-            <label className="flex items-center gap-2 text-sm text-text-secondary cursor-pointer">
-              <input type="checkbox" checked={unusedOnly} onChange={(e) => setUnusedOnly(e.target.checked)} />
-              {t(k('showUnusedOnly'))}
-            </label>
-          )}
+          <label className="flex items-center gap-2 text-sm text-text-secondary cursor-pointer">
+            <input type="checkbox" checked={unusedOnly} onChange={(e) => setUnusedOnly(e.target.checked)} />
+            {t(k('showUnusedOnly'))}
+          </label>
           <button onClick={reload} className={BTN_SM_ALT}>{t(k('refresh'))}</button>
         </div>
       </div>
@@ -2267,7 +2239,7 @@ function LibraryPanel({ kind }) {
             return (
               <Fragment key={item.id}>
                 <tr className="border-b border-border align-top">
-                  <LibraryCells kind={kind} item={item} />
+                  <LibraryCells item={item} />
                   <td className={TD}>
                     {hasRefs ? (
                       <button onClick={() => toggleExpanded(item.id)} className="text-primary hover:underline">
@@ -2370,8 +2342,8 @@ function TemplatesSection() {
     content_md: editing.content_md,
   }), () => setEditing(null), t('admin.templates.saveFailed'))
 
-  const handleDelete = (id) => {
-    if (!confirm(t('admin.templates.confirmDelete'))) return
+  const handleDelete = async (id) => {
+    if (!(await askConfirm({ title: t('admin.templates.confirmDelete'), confirmLabel: t('confirm.delete'), variant: 'danger' }))) return
     return attempt(async () => {
       await api.delete(`/templates/${id}`)
       reload()
@@ -2451,15 +2423,9 @@ function TemplatesSection() {
 
 function LibrarySection() {
   const { t } = useTranslation()
-  const [tab, setTab] = useState('media')
   return (
-    <Card
-      title={t('admin.library.title')}
-      actions={
-        <Tabs value={tab} onChange={setTab} items={[['media', t('admin.library.tabMedia')], ['diagrams', t('admin.library.tabDiagrams')]]} />
-      }
-    >
-      <LibraryPanel key={tab} kind={tab} />
+    <Card title={t('admin.library.title')}>
+      <LibraryPanel kind="media" />
     </Card>
   )
 }
@@ -2472,19 +2438,30 @@ export default function Admin() {
     return <div className="text-center text-text-secondary mt-8">{t('admin.adminRequired')}</div>
   }
 
+  const sections = [
+    ['site', SiteSettingsSection],
+    ['email', EmailSection],
+    ['users', UsersSection],
+    ['groups', GroupsSection],
+    ['templates', TemplatesSection],
+    ['library', LibrarySection],
+    ['webhooks', WebhooksSection],
+    ['import', ImportSection],
+    ['backup', BackupSection],
+    ['export', ExportSection],
+  ].map(([key, Section]) => ({ id: `admin-${key}`, title: t(`admin.${key}.title`), Section }))
+
   return (
-    <div className="max-w-4xl space-y-6">
-      <h1 className="page-title">{t('admin.title')}</h1>
-      <SiteSettingsSection />
-      <EmailSection />
-      <UsersSection />
-      <GroupsSection />
-      <TemplatesSection />
-      <LibrarySection />
-      <WebhooksSection />
-      <ImportSection />
-      <BackupSection />
-      <ExportSection />
+    <div className="page-frame page-frame--rail">
+      <div className="min-w-0 sheet-stack">
+        <PageHeading title={t('admin.title')} />
+        {sections.map((section) => (
+          <div key={section.id} id={section.id} className="scroll-mt-6">
+            <section.Section />
+          </div>
+        ))}
+      </div>
+      <SectionRail sections={sections} />
     </div>
   )
 }

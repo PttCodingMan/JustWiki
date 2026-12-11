@@ -15,7 +15,9 @@ from contextlib import asynccontextmanager
 import pytest
 
 from app import database
-from app.guide import GUIDE_LANGUAGES, GUIDE_PAGES
+from app.auth import anonymous_user
+from app.guide import GUIDE_LANGUAGES, GUIDE_MEDIA_DIR, GUIDE_PAGES
+from app.services.acl import can_read_media
 from app.config import settings
 from app.database import (
     ConnectionPool,
@@ -122,6 +124,24 @@ async def test_seed_creates_one_guide_tree_per_language(tmp_path, monkeypatch, m
         await seed_welcome_page(db)
         again = await db.execute_fetchall("SELECT COUNT(*) AS c FROM pages")
         assert again[0]["c"] == len(pages)
+
+
+@pytest.mark.asyncio
+async def test_seed_puts_the_guide_photos_in_the_media_library_for_every_reader(
+    tmp_path, monkeypatch, media_dir
+):
+    photos = [p.name for p in GUIDE_MEDIA_DIR.glob("*.jpg")]
+    assert photos
+    async with fresh_db(tmp_path / "photos.db", monkeypatch) as db:
+        await seed_welcome_page(db)
+        for filename in photos:
+            assert (media_dir / filename).read_bytes() == (GUIDE_MEDIA_DIR / filename).read_bytes()
+            rows = await db.execute_fetchall(
+                "SELECT id, mime_type FROM media WHERE filename = ?", (filename,)
+            )
+            assert len(rows) == 1, filename
+            assert rows[0]["mime_type"] == "image/jpeg"
+            assert await can_read_media(db, anonymous_user(), rows[0]["id"]), filename
 
 
 @pytest.mark.asyncio

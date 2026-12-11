@@ -38,7 +38,6 @@ const GET_DEFAULTS = {
   '/groups': [],
   '/templates': [],
   '/media': [],
-  '/diagrams': [],
   '/webhooks': [],
   '/pages/tree': [],
 }
@@ -70,7 +69,7 @@ async function renderAdmin() {
 }
 
 function section(title) {
-  return screen.getByRole('heading', { level: 2, name: title }).closest('.rounded-2xl')
+  return screen.getByRole('heading', { level: 2, name: title }).closest('section')
 }
 
 function getCalls(url) {

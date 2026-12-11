@@ -14,6 +14,7 @@ vi.mock('../../api/client', () => ({
 
 import api from '../../api/client'
 import Editor from './Editor'
+import { insertMermaid } from './slashBlocks'
 
 const PAGES = [
   { slug: 'aaa11111', title: 'Alpha' },
@@ -257,20 +258,75 @@ describe('Editor slash menu', () => {
   it('shows every command for a bare slash and filters by query', async () => {
     const { view } = await mount()
     await openSlash(view)
-    expect(items()).toHaveLength(17)
+    expect(items()).toHaveLength(18)
+    // The code-block icon is the literal text </>, not swallowed as markup
+    const codeRow = items().find((el) => el.textContent.includes('Code Block'))
+    expect(codeRow.querySelector('.slash-menu-icon').textContent).toBe('</>')
     expect(items()[0].classList.contains('active')).toBe(true)
     typeAtCursor(view, 'call')
-    await waitFor(() => expect(items()).toHaveLength(4))
+    await waitFor(() => expect(items()).toHaveLength(5))
     // Matching by id works too
     setParagraph(view, '')
-    typeAtCursor(view, '/drawio')
-    await waitFor(() => expect(items().map((i) => i.textContent)).toEqual([expect.stringContaining('Draw.io')]))
+    typeAtCursor(view, '/callout-tip')
+    await waitFor(() => expect(items().map((i) => i.textContent)).toEqual([expect.stringContaining('Tip Callout')]))
   })
 
-  it('hides when nothing matches or the slash is not at the start', async () => {
+  it('says so when a short command query matches nothing, without taking Enter', async () => {
     const { view } = await mount()
     await openSlash(view)
     typeAtCursor(view, 'zzzzqqq')
+    await waitFor(() => expect(slashMenu().textContent).toContain('No matching command'))
+    expect(slashMenu().dataset.show).toBe('true')
+    expect(items()).toHaveLength(0)
+    expect(pluginKeydown(view, 'slash-menu_SLASH', 'Enter')).toBe(false)
+    expect(pluginKeydown(view, 'slash-menu_SLASH', 'ArrowDown')).toBe(false)
+    expect(keydown(view, 'Escape').handled).toBe(true)
+    expect(slashMenu().dataset.show).toBe('false')
+  })
+
+  it('finds commands by description and aliases', async () => {
+    const { view } = await mount()
+    await openSlash(view, 'grid')
+    await waitFor(() => expect(items().map((i) => i.textContent)).toEqual([expect.stringContaining('Table')]))
+    setParagraph(view, '')
+    typeAtCursor(view, '/表格')
+    await waitFor(() => expect(items().map((i) => i.textContent)).toEqual([expect.stringContaining('Table')]))
+  })
+
+  it('inserts a 3 × 3 table from /table', async () => {
+    const { view } = await mount()
+    await openSlash(view, 'table')
+    expect(keydown(view, 'Enter').handled).toBe(true)
+    let table = null
+    view.state.doc.descendants((node) => { if (node.type.name === 'table') table = node })
+    expect(table).not.toBeNull()
+    expect(table.childCount).toBe(3)
+    expect(table.firstChild.childCount).toBe(3)
+    expect(view.state.selection.$from.parent.type.name).toBe('paragraph')
+    expect(view.state.selection.$from.node(-1).type.name).toMatch(/table_(header|cell)/)
+  })
+
+  it('puts the cursor in the first cell when /table is used inside a list item', async () => {
+    const { view } = await mount()
+    const { schema } = view.state
+    const item = schema.nodes.list_item.create(null, schema.nodes.paragraph.create(null, schema.text('/table')))
+    const list = schema.nodes.bullet_list.create(null, item)
+    const tr = view.state.tr.replaceWith(0, view.state.doc.content.size, list)
+    tr.setSelection(TextSelection.atEnd(tr.doc))
+    view.dispatch(tr)
+    await waitFor(() => expect(slashMenu().dataset.show).toBe('true'))
+    expect(keydown(view, 'Enter').handled).toBe(true)
+    expect(view.state.selection.$from.node(-1).type.name).toMatch(/table_(header|cell)/)
+    view.dispatch(view.state.tr.insertText('Name'))
+    expect(view.state.selection.$from.node(-1).textContent).toBe('Name')
+  })
+
+  it('hides when nothing matches a path or sentence, or the slash is not at the start', async () => {
+    const { view } = await mount()
+    await openSlash(view)
+    typeAtCursor(view, 'etc/hosts')
+    await waitFor(() => expect(slashMenu().dataset.show).toBe('false'))
+    setParagraph(view, '/zz zz')
     await waitFor(() => expect(slashMenu().dataset.show).toBe('false'))
     setParagraph(view, 'a/')
     await new Promise((r) => setTimeout(r, 80))
@@ -289,7 +345,7 @@ describe('Editor slash menu', () => {
     await openSlash(view, 'h')
     const { schema } = view.state
     view.dispatch(view.state.tr.insert(view.state.doc.content.size, schema.nodes.hr.create()))
-    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, view.state.doc.content.size - 1)))
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, findNodes(view.state.doc, 'hr')[0].pos)))
     await waitFor(() => expect(slashMenu().dataset.show).toBe('false'))
   })
 
@@ -345,8 +401,6 @@ describe('Editor slash menu', () => {
     ['Blockquote', (doc) => doc.firstChild.type.name === 'blockquote'],
     ['Code Block', (doc) => doc.firstChild.type.name === 'code_block'],
     ['Divider', (doc) => findNodes(doc, 'hr').length === 1],
-    ['Warning Callout', (doc) => doc.textContent.includes(':::warning')],
-    ['Mermaid Diagram', (doc) => doc.textContent.includes('```mermaid')],
     ['Math Formula', (doc) => findNodes(doc, 'math_block')[0]?.node.attrs.value === 'E = mc^2'],
   ])('slash command "%s"', async (label, check) => {
     const { view } = await mount()
@@ -356,13 +410,48 @@ describe('Editor slash menu', () => {
     expect(view.state.doc.textContent.startsWith('/')).toBe(false)
   })
 
-  it('draw.io and media items call the open handlers', async () => {
-    const onDrawioOpen = vi.fn()
-    const onMediaPickerOpen = vi.fn()
-    const { view } = await mount({ onDrawioOpen, onMediaPickerOpen })
+  it.each([
+    ['Info Callout', 'info'],
+    ['Warning Callout', 'warning'],
+    ['Tip Callout', 'tip'],
+    ['Danger Callout', 'danger'],
+  ])('slash command "%s" opens a callout ready for typing', async (label, type) => {
+    const { view, ref } = await mount()
     await openSlash(view)
-    clickItem('Draw.io Diagram')
-    expect(onDrawioOpen).toHaveBeenCalledTimes(1)
+    clickItem(label)
+    expect(view.dom.querySelector(`.callout-block.callout-${type}`)).not.toBeNull()
+    typeAtCursor(view, 'Never skip backups.')
+    expect(ref.current.getMarkdown().trim()).toBe(`:::${type}\n\nNever skip backups.\n\n:::`)
+  })
+
+  it('slash command "Mermaid Diagram" inserts a mermaid code block', async () => {
+    const { view, ref } = await mount()
+    await openSlash(view)
+    clickItem('Mermaid Diagram')
+    const [block] = findNodes(view.state.doc, 'code_block')
+    expect(block.node.attrs.language).toBe('mermaid')
+    expect(ref.current.getMarkdown().trim()).toBe('```mermaid\ngraph TD\n    A[Start] --> B[End]\n```')
+  })
+
+  it('typing right after "Mermaid Diagram" replaces the starter diagram', async () => {
+    const { view, ref } = await mount()
+    await openSlash(view)
+    clickItem('Mermaid Diagram')
+    typeAtCursor(view, 'graph LR; X-->Y')
+    expect(ref.current.getMarkdown().trim()).toBe('```mermaid\ngraph LR; X-->Y\n```')
+  })
+
+  it('a mermaid block inserted after text also starts with the starter selected', async () => {
+    const { view, ref } = await mount()
+    setParagraph(view, 'Intro')
+    insertMermaid(view)
+    typeAtCursor(view, 'graph LR; X-->Y')
+    expect(ref.current.getMarkdown().trim()).toBe('Intro\n\n```mermaid\ngraph LR; X-->Y\n```')
+  })
+
+  it('the media item calls its open handler', async () => {
+    const onMediaPickerOpen = vi.fn()
+    const { view } = await mount({ onMediaPickerOpen })
     await openSlash(view)
     clickItem('Media Library')
     expect(onMediaPickerOpen).toHaveBeenCalledTimes(1)
@@ -377,10 +466,8 @@ describe('Editor slash menu', () => {
     expect(view.state.doc.textContent).toBe('')
   })
 
-  it('draw.io and media items are no-ops without handlers', async () => {
+  it('the media item is a no-op without a handler', async () => {
     const { view } = await mount()
-    await openSlash(view)
-    expect(() => clickItem('Draw.io Diagram')).not.toThrow()
     await openSlash(view)
     expect(() => clickItem('Media Library')).not.toThrow()
     expect(view.state.doc.textContent).toBe('')
@@ -394,6 +481,21 @@ describe('Editor slash menu', () => {
     await new Promise((r) => setTimeout(r, 80))
     expect(slashMenu().dataset.show).toBe('false')
     delete view.composing
+  })
+})
+
+describe('Editor tables', () => {
+  it('Tab in the last cell adds a row and keeps typing in the table', async () => {
+    const { view, ref } = await mount({ defaultValue: '| A | B |\n| - | - |\n| 1 | 2 |' })
+    const [lastCell] = findNodes(view.state.doc, 'table_cell').slice(-1)
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, lastCell.pos + 2)))
+
+    const { handled, event } = keydown(view, 'Tab')
+    expect(handled).toBe(true)
+    expect(event.defaultPrevented).toBe(true)
+    typeAtCursor(view, '3')
+    expect(findNodes(view.state.doc, 'table_row').map((r) => r.node.textContent)).toEqual(['12', '3'])
+    expect(ref.current.getMarkdown()).toContain('| 3 ')
   })
 })
 
@@ -422,6 +524,24 @@ describe('Editor wikilink autocomplete', () => {
     expect(link.node.attrs).toEqual({ slug: 'aaa11111', display: 'Alpha', transclusion: false })
     expect(view.state.doc.textContent).toBe('see ')
     expect(menu.style.display).toBe('none')
+  })
+
+  it('opens upward when the cursor is near the bottom of the screen, and stays inside the right edge', async () => {
+    const { view } = await mount()
+    const vh = window.innerHeight
+    const vw = window.innerWidth
+    const coords = vi.spyOn(view, 'coordsAtPos').mockReturnValue({ left: vw - 40, right: vw - 40, top: vh - 30, bottom: vh - 10 })
+    const rect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: 240, height: 200, top: 0, left: 0, right: 240, bottom: 200 })
+    try {
+      setParagraph(view, '')
+      typeAtCursor(view, '[[')
+      expect(wikiMenu().style.display).toBe('')
+      expect(wikiMenu().style.top).toBe(`${vh - 30 - 4 - 200}px`)
+      expect(wikiMenu().style.left).toBe(`${vw - 8 - 240}px`)
+    } finally {
+      coords.mockRestore()
+      rect.mockRestore()
+    }
   })
 
   it('matches by slug, supports Tab, and uses the part before |', async () => {
@@ -490,7 +610,7 @@ describe('Editor wikilink autocomplete', () => {
     setParagraph(view, '[[a')
     const { schema } = view.state
     view.dispatch(view.state.tr.insert(view.state.doc.content.size, schema.nodes.hr.create()))
-    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, view.state.doc.content.size - 1)))
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, findNodes(view.state.doc, 'hr')[0].pos)))
     expect(wikiMenu().style.display).toBe('none')
   })
 
@@ -670,13 +790,86 @@ describe('Editor mention autocomplete', () => {
     expect(mentionMenu().style.display).toBe('')
     const { schema } = view.state
     view.dispatch(view.state.tr.insert(view.state.doc.content.size, schema.nodes.hr.create()))
-    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, view.state.doc.content.size - 1)))
+    view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, findNodes(view.state.doc, 'hr')[0].pos)))
     expect(mentionMenu().style.display).toBe('none')
 
     Object.defineProperty(view, 'composing', { configurable: true, get: () => true })
     setParagraph(view, '@b')
     expect(mentionMenu().style.display).toBe('none')
     delete view.composing
+  })
+})
+
+describe('Editor format toolbar', () => {
+  const toolbar = () => document.body.querySelector('.format-toolbar')
+  function selectWord(view, word) {
+    const text = view.state.doc.textContent
+    const i = text.indexOf(word)
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1 + i, 1 + i + word.length)))
+  }
+
+  it('appears over a text selection and applies a mark from its buttons', async () => {
+    const { view } = await mount()
+    setParagraph(view, 'make this bold')
+    expect(toolbar().style.display).toBe('none')
+    selectWord(view, 'bold')
+    expect(toolbar().style.display).toBe('')
+    const bold = toolbar().querySelector('[data-action="bold"]')
+    expect(bold.getAttribute('aria-label')).toMatch(/Bold/)
+    bold.click()
+    expect(view.state.doc.rangeHasMark(11, 15, view.state.schema.marks.strong)).toBe(true)
+    expect(bold.classList.contains('is-active')).toBe(true)
+    // Collapsing the selection hides it again
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 2)))
+    expect(toolbar().style.display).toBe('none')
+  })
+
+  it('stays away from code blocks', async () => {
+    const { view } = await mount()
+    const { schema } = view.state
+    const code = schema.nodes.code_block.create(null, schema.text('let x = 1'))
+    view.dispatch(view.state.tr.replaceWith(0, view.state.doc.content.size, code))
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1, 4)))
+    expect(toolbar().style.display).toBe('none')
+  })
+
+  it('opens the link field on Ctrl+K and links the selection', async () => {
+    const { view } = await mount()
+    setParagraph(view, 'read the docs')
+    selectWord(view, 'docs')
+    expect(keydown(view, 'k', { ctrlKey: true }).handled).toBe(true)
+    expect(toolbar().classList.contains('is-link')).toBe(true)
+    const input = toolbar().querySelector('input')
+    expect(input).toHaveFocus()
+    input.value = 'https://docs.example'
+    toolbar().querySelector('form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    let href = null
+    view.state.doc.descendants((node) => {
+      const mark = node.marks?.find((m) => m.type.name === 'link')
+      if (mark && node.text === 'docs') href = mark.attrs.href
+    })
+    expect(href).toBe('https://docs.example')
+    expect(toolbar().classList.contains('is-link')).toBe(false)
+  })
+
+  it('Escape closes the link field without changing anything', async () => {
+    const { view } = await mount()
+    setParagraph(view, 'plain words')
+    selectWord(view, 'words')
+    keydown(view, 'k', { ctrlKey: true })
+    const input = toolbar().querySelector('input')
+    input.value = 'https://x.example'
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    expect(toolbar().classList.contains('is-link')).toBe(false)
+    expect(view.state.doc.rangeHasMark(1, view.state.doc.content.size, view.state.schema.marks.link)).toBe(false)
+  })
+})
+
+describe('Editor typing room', () => {
+  it('scrolls early and keeps room around the cursor near the screen edges', async () => {
+    const { view } = await mount()
+    expect(view.someProp('scrollMargin')).toEqual(expect.objectContaining({ bottom: 200 }))
+    expect(view.someProp('scrollThreshold')).toEqual(expect.objectContaining({ bottom: 120 }))
   })
 })
 
@@ -727,58 +920,59 @@ describe('Editor keyboard plugins', () => {
   })
 })
 
-describe('Editor image paste', () => {
-  function pasteEvent(items) {
-    const ev = new Event('paste', { bubbles: true, cancelable: true })
-    Object.defineProperty(ev, 'clipboardData', { value: items === undefined ? undefined : { items } })
+describe('Editor image upload', () => {
+  function transferEvent(type, field, files) {
+    const ev = new Event(type, { bubbles: true, cancelable: true })
+    Object.defineProperty(ev, field, { value: { files, items: [], types: ['Files'], getData: () => '' } })
     return ev
   }
 
-  it('uploads pasted images and inserts them', async () => {
+  it('uploads a pasted image and inserts it, named after the file', async () => {
     api.post.mockResolvedValue({ data: { url: '/media/p.png' } })
-    const { container, view } = await mount()
+    const { view } = await mount()
     setParagraph(view, 'x')
-    const file = new File(['x'], 'p.png', { type: 'image/png' })
-    const ev = pasteEvent([
-      { type: 'text/plain', getAsFile: () => null },
-      { type: 'image/png', getAsFile: () => null },
-      { type: 'image/png', getAsFile: () => file },
-    ])
-    container.firstChild.dispatchEvent(ev)
+    const file = new File(['x'], 'release plan.png', { type: 'image/png' })
+    const ev = transferEvent('paste', 'clipboardData', [file])
+    view.dom.dispatchEvent(ev)
     expect(ev.defaultPrevented).toBe(true)
+    expect(view.dom.querySelector('.image-upload-placeholder').textContent).toBe('Uploading release plan.png…')
     await waitFor(() => expect(findNodes(view.state.doc, 'image')).toHaveLength(1))
-    expect(findNodes(view.state.doc, 'image')[0].node.attrs).toMatchObject({ src: '/media/p.png', alt: 'image' })
+    expect(findNodes(view.state.doc, 'image')[0].node.attrs).toMatchObject({ src: '/media/p.png', alt: 'release plan' })
     expect(api.post).toHaveBeenCalledTimes(1)
+    expect(api.post.mock.calls[0][0]).toBe('/media/upload')
     expect(api.post.mock.calls[0][1].get('file')).toBe(file)
   })
 
-  it('ignores pastes without clipboard items or images', async () => {
-    const { container } = await mount()
-    const noData = pasteEvent(undefined)
-    container.firstChild.dispatchEvent(noData)
-    const textOnly = pasteEvent([{ type: 'text/html', getAsFile: () => null }])
-    container.firstChild.dispatchEvent(textOnly)
-    expect(textOnly.defaultPrevented).toBe(false)
-    expect(api.post).not.toHaveBeenCalled()
+  it('uploads a dropped image', async () => {
+    api.post.mockResolvedValue({ data: { url: '/media/d.png' } })
+    const { view } = await mount()
+    // jsdom has no layout to resolve the drop point from
+    view.posAtCoords = () => ({ pos: 1, inside: -1 })
+    view.dom.dispatchEvent(transferEvent('drop', 'dataTransfer', [new File(['x'], 'd.png', { type: 'image/png' })]))
+    await waitFor(() => expect(findNodes(view.state.doc, 'image')).toHaveLength(1))
   })
 
-  it('logs upload failures', async () => {
-    const err = vi.spyOn(console, 'error').mockImplementation(() => {})
-    api.post.mockRejectedValue(new Error('too big'))
-    const { container } = await mount()
-    container.firstChild.dispatchEvent(
-      pasteEvent([{ type: 'image/gif', getAsFile: () => new File(['g'], 'g.gif', { type: 'image/gif' }) }]),
-    )
-    await waitFor(() => expect(err).toHaveBeenCalledWith('Image upload failed:', expect.any(Error)))
-    err.mockRestore()
+  it('shows why an upload failed', async () => {
+    api.post.mockRejectedValue({ response: { data: { detail: 'File too large' } } })
+    const { view } = await mount()
+    view.dom.dispatchEvent(transferEvent('paste', 'clipboardData', [new File(['g'], 'g.gif', { type: 'image/gif' })]))
+    await waitFor(() => expect(view.dom.querySelector('[role="alert"]').textContent).toContain('Could not upload g.gif: File too large'))
+    expect(findNodes(view.state.doc, 'image')).toHaveLength(0)
+  })
+
+  it('leaves text pastes alone', async () => {
+    const { view } = await mount()
+    view.dom.dispatchEvent(transferEvent('paste', 'clipboardData', []))
+    // ProseMirror retries an unhandled paste on a timer; let it run before the editor is torn down
+    await act(async () => { await new Promise((r) => setTimeout(r, 80)) })
+    expect(api.post).not.toHaveBeenCalled()
   })
 
   it('skips insertion if the editor was torn down mid-upload', async () => {
     let resolve
     api.post.mockReturnValue(new Promise((r) => { resolve = r }))
-    const { container, unmount } = await mount()
-    const host = container.firstChild
-    host.dispatchEvent(pasteEvent([{ type: 'image/png', getAsFile: () => new File(['x'], 'a.png') }]))
+    const { view, unmount } = await mount()
+    view.dom.dispatchEvent(transferEvent('paste', 'clipboardData', [new File(['x'], 'a.png', { type: 'image/png' })]))
     unmount()
     await act(async () => resolve({ data: { url: '/m.png' } }))
     expect(api.post).toHaveBeenCalled()

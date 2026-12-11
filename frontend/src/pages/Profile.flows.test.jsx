@@ -58,7 +58,7 @@ describe('Profile page', () => {
     expect(screen.getByText('common.loading')).toBeInTheDocument()
     expect(await screen.findByText('profile.title')).toBeInTheDocument()
     expect(screen.getByText('al ice')).toBeInTheDocument()
-    expect(screen.getByText('editor')).toBeInTheDocument()
+    expect(screen.getByText('admin.users.role.editor')).toBeInTheDocument()
     expect(screen.getByText(new Date(PROFILE.created_at).toLocaleDateString())).toBeInTheDocument()
     expect(screen.getByText('profile.account.viewPublic').closest('a')).toHaveAttribute('href', '/u/al%20ice')
     expect(screen.getByDisplayValue('Alice')).toBeInTheDocument()
@@ -238,7 +238,7 @@ describe('ApiTokensCard', () => {
     expect(api.post).toHaveBeenCalledWith('/auth/tokens', { name: 'bot', expires_in_days: 0, scope: 'write' })
     // Form resets after creation and the list reloads
     expect(name.value).toBe('')
-    expect(api.get).toHaveBeenCalledTimes(2)
+    expect(api.get.mock.calls.filter(([url]) => url === '/auth/tokens')).toHaveLength(2)
 
     vi.useFakeTimers()
     await act(async () => {

@@ -71,7 +71,7 @@ describe('Login', () => {
     }
   })
 
-  it.each(['//evil.example', 'https://evil.example', 'page/abc'])(
+  it.each(['//evil.example', 'https://evil.example', 'page/abc', '/\\evil.example', '/\t/evil.example'])(
     'refuses an off-site redirect %s and goes home instead',
     async (target) => {
       authStore.login.mockResolvedValue({})
@@ -154,10 +154,49 @@ describe('Login', () => {
       expect(screen.queryByTestId('where')).not.toBeInTheDocument()
       expect(field).toHaveAttribute('autocomplete', 'one-time-code')
       authStore.loginMfa.mockResolvedValue({})
-      fireEvent.change(field, { target: { value: '123 456' } })
+      fireEvent.change(field, { target: { value: '123456' } })
       fireEvent.click(screen.getByRole('button', { name: 'Verify' }))
       await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/trash'))
-      expect(authStore.loginMfa).toHaveBeenCalledWith('123 456')
+      expect(authStore.loginMfa).toHaveBeenCalledTimes(1)
+      expect(authStore.loginMfa).toHaveBeenCalledWith('123456')
+    })
+
+    it('sends a pasted code by itself once all six digits are in', async () => {
+      const field = await reachCodeStep('/login?redirect=%2Ftrash')
+      authStore.loginMfa.mockResolvedValue({})
+      fireEvent.change(field, { target: { value: '123 456' } })
+      expect(field).toHaveValue('123456')
+      await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/trash'))
+      expect(authStore.loginMfa).toHaveBeenCalledTimes(1)
+      expect(authStore.loginMfa).toHaveBeenCalledWith('123456')
+    })
+
+    it('marks the code field invalid after a wrong code until the user types again', async () => {
+      const field = await reachCodeStep()
+      authStore.loginMfa.mockRejectedValue(rejected('Invalid code'))
+      fireEvent.change(field, { target: { value: '000000' } })
+      await screen.findByRole('alert')
+      expect(field).toHaveAttribute('aria-invalid', 'true')
+      expect(field).toHaveFocus()
+      fireEvent.change(field, { target: { value: '1' } })
+      expect(field).not.toHaveAttribute('aria-invalid')
+    })
+
+    it('goes home after the second step when the redirect points off-site', async () => {
+      const field = await reachCodeStep(`/login?redirect=${encodeURIComponent('/\\evil.example')}`)
+      authStore.loginMfa.mockResolvedValue({})
+      fireEvent.change(field, { target: { value: '123456' } })
+      await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent(/^\/$/))
+    })
+
+    it('asks the user to wait after too many wrong codes', async () => {
+      const field = await reachCodeStep()
+      authStore.loginMfa.mockRejectedValue({
+        response: { status: 429, data: { detail: 'Too many wrong codes. Please wait before trying again.' } },
+      })
+      fireEvent.change(field, { target: { value: '000000' } })
+      expect(await screen.findByRole('alert')).toHaveTextContent('Wait a few minutes')
+      expect(screen.getByLabelText('Authenticator code')).toBeInTheDocument()
     })
 
     it('keeps the code step open after a wrong code', async () => {
@@ -183,7 +222,9 @@ describe('Login', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Use a recovery code' }))
       const field = screen.getByLabelText('Recovery code')
       authStore.loginMfa.mockResolvedValue({})
-      fireEvent.change(field, { target: { value: 'ABCD-EFGH-JKLM-NPQR' } })
+      expect(field).not.toHaveAttribute('maxlength')
+      fireEvent.change(field, { target: { value: ' abcd efgh jklm npqr ' } })
+      expect(field).toHaveValue('ABCD-EFGH-JKLM-NPQR')
       fireEvent.click(screen.getByRole('button', { name: 'Verify' }))
       await waitFor(() => expect(authStore.loginMfa).toHaveBeenCalledWith('ABCD-EFGH-JKLM-NPQR'))
     })

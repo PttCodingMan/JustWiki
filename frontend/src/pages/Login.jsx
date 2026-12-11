@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import useAuth from '../store/useAuth'
@@ -8,14 +8,24 @@ import AppFooter from '../components/AppFooter'
 import { isAppPath } from '../lib/appRoutes'
 import PasswordInput from '../components/PasswordInput'
 import LoginNote from '../components/LoginNote'
+import { AppCodeInput } from '../components/mfa/CodeInput'
+import { formatRecoveryCode } from '../components/mfa/codeFormat'
 
 // Only same-origin paths are allowed as a post-login destination. Refuse
 // protocol-relative ("//evil.com") or absolute URLs so a crafted link can't
 // redirect the user off-site after login.
+// 用瀏覽器自己的 URL 規則解析：它會把 "/\evil.com" 的反斜線當成斜線、去掉 tab，
+// 只比對字首擋不住這類寫法。
 function safeRedirect(raw) {
-  if (!raw || typeof raw !== 'string') return '/'
-  if (!raw.startsWith('/') || raw.startsWith('//')) return '/'
-  return raw
+  if (!raw || typeof raw !== 'string' || !raw.startsWith('/')) return '/'
+  let url
+  try {
+    url = new URL(raw, window.location.origin)
+  } catch {
+    return '/'
+  }
+  if (url.origin !== window.location.origin) return '/'
+  return url.pathname + url.search + url.hash
 }
 
 const SSO_ERROR_CODES = new Set([
@@ -42,24 +52,34 @@ function MfaStep({ inputClass, onVerify, onStartOver }) {
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  // 打滿 6 碼會自動送出；同一時間按下按鈕不要再送一次。
+  const busyRef = useRef(false)
   const isApp = kind === 'app'
 
-  const handleSubmit = async (e) => {
-    e.preventDefault()
+  const verify = async (value) => {
+    if (busyRef.current) return
+    busyRef.current = true
     setError('')
     setBusy(true)
     try {
-      await onVerify(code)
+      await onVerify(value)
     } catch (err) {
       if (err?.response?.data?.detail === MFA_CHALLENGE_EXPIRED) {
         onStartOver(t('login.mfa.expired'))
         return
       }
       setCode('')
-      setError(t(isApp ? 'login.mfa.invalidApp' : 'login.mfa.invalidRecovery'))
+      if (err?.response?.status === 429) setError(t('login.mfa.tooManyAttempts'))
+      else setError(t(isApp ? 'login.mfa.invalidApp' : 'login.mfa.invalidRecovery'))
     } finally {
+      busyRef.current = false
       setBusy(false)
     }
+  }
+
+  const handleSubmit = (e) => {
+    e.preventDefault()
+    verify(code)
   }
 
   const switchKind = () => {
@@ -80,22 +100,33 @@ function MfaStep({ inputClass, onVerify, onStartOver }) {
           <label htmlFor="login-mfa-code" className="block text-[13px] font-medium text-text-secondary mb-1.5">
             {t(isApp ? 'login.mfa.appLabel' : 'login.mfa.recoveryLabel')}
           </label>
-          <input
-            key={kind}
-            id="login-mfa-code"
-            type="text"
-            autoComplete="one-time-code"
-            inputMode={isApp ? 'numeric' : 'text'}
-            autoCapitalize="characters"
-            spellCheck={false}
-            maxLength={isApp ? 7 : 24}
-            placeholder={isApp ? '000 000' : 'XXXX-XXXX-XXXX-XXXX'}
-            value={code}
-            onChange={(e) => setCode(e.target.value)}
-            className={`${inputClass} mfa-code-input ${isApp ? 'mfa-code-input-app' : ''}`}
-            autoFocus
-            required
-          />
+          {isApp ? (
+            <AppCodeInput
+              key="app"
+              id="login-mfa-code"
+              value={code}
+              onChange={setCode}
+              onComplete={verify}
+              invalid={!!error}
+              autoFocus
+            />
+          ) : (
+            <input
+              key="recovery"
+              id="login-mfa-code"
+              type="text"
+              autoComplete="one-time-code"
+              autoCapitalize="characters"
+              spellCheck={false}
+              placeholder="XXXX-XXXX-XXXX-XXXX"
+              value={code}
+              onChange={(e) => setCode(formatRecoveryCode(e.target.value))}
+              aria-invalid={error ? true : undefined}
+              className={`${inputClass} mfa-code-input`}
+              autoFocus
+              required
+            />
+          )}
         </div>
         <button type="submit" disabled={busy} className="btn-primary w-full !h-11 !text-[15px] mt-2">
           {t('login.mfa.verify')}

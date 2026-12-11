@@ -117,7 +117,7 @@ export default function Layout({ children }) {
   }, [isGuest])
 
   const handleLogout = async () => {
-    if (!confirmLeave()) return
+    if (!(await confirmLeave())) return
     await logout()
     navigate('/login')
   }
@@ -238,8 +238,9 @@ export default function Layout({ children }) {
         <main className="paper flex-1 overflow-auto px-4 py-6 sm:px-8 sm:py-10">
           {/* Opacity-only route transition: a transform here would turn this
               wrapper into the containing block for position:fixed children
-              (FABs, floating bars) while the animation runs. */}
-          <div key={location.pathname} className="animate-fade [animation-duration:0.4s]">
+              (FABs, floating bars) while the animation runs.
+              同一頁在檢視和編輯之間切換時沿用同一層，不重播淡入；兩邊版面一樣，淡入只會讓畫面暗一下 */}
+          <div key={location.pathname.replace(/\/edit$/, '')} className="animate-fade [animation-duration:0.4s]">
             {children}
           </div>
         </main>

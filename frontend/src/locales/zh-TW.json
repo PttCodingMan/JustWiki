@@ -3,7 +3,8 @@
     "info": "資訊",
     "warning": "警告",
     "tip": "提示",
-    "danger": "危險"
+    "danger": "危險",
+    "sticky": "便利貼"
   },
   "common": {
     "loading": "載入中…",
@@ -83,7 +84,11 @@
   },
   "confirm": {
     "confirm": "確認",
-    "cancel": "取消"
+    "cancel": "取消",
+    "leaveTitle": "要放棄未儲存的變更嗎？",
+    "leave": "放棄變更並離開",
+    "stay": "繼續編輯",
+    "delete": "刪除"
   },
   "comments": {
     "title": "討論",
@@ -169,7 +174,7 @@
   },
   "admin": {
     "email": {
-      "title": "Email",
+      "title": "電子郵件",
       "intro": "把還沒讀的通知整理成每日或每週摘要信，由每個人在個人設定中自行開啟。",
       "disabledBefore": "Email 尚未啟用。在 .env 設定",
       "disabledAfter": "等 SMTP_* 變數後重新啟動即可開啟。",
@@ -190,9 +195,9 @@
       "siteName": "網站名稱",
       "siteNamePlaceholder": "JustWiki",
       "siteNameHint": "顯示於左上方品牌與瀏覽器分頁。",
-      "homeSlug": "首頁 slug",
-      "homeSlugPlaceholder": "welcome",
-      "homeSlugHintBefore": "造訪",
+      "homeSlug": "首頁",
+      "homeSlugPlaceholder": "頁面代碼，例如 AbCd1234",
+      "homeSlugHintBefore": "填入頁面網址中 /page/ 後面的代碼。造訪",
       "homeSlugHintAfter": "會導向此頁面。留空時開啟訪客語言的內建導覽，導覽刪除後則顯示頁面列表。",
       "loginTitle": "登入頁標題",
       "loginSubtitle": "登入頁副標題",
@@ -228,7 +233,7 @@
       "sources": {
         "auto": "自動偵測",
         "markdown": "Markdown 資料夾（GitHub、MkDocs、Docusaurus…）",
-        "obsidian": "Obsidian vault",
+        "obsidian": "Obsidian 儲存庫",
         "hackmd": "HackMD / HedgeDoc",
         "wikijs": "Wiki.js（儲存資料夾）",
         "notion": "Notion（Markdown & CSV 匯出）"
@@ -550,7 +555,9 @@
     "media": {
       "summary": "{{count}} 個檔案 · 共 {{size}} · {{unused}} 未使用",
       "refresh": "重新整理",
+      "showUnusedOnly": "只顯示未使用",
       "empty": "尚未上傳任何媒體。",
+      "emptyFiltered": "沒有符合目前篩選的媒體。",
       "failedLoad": "讀取媒體失敗",
       "col": {
         "preview": "預覽",
@@ -574,38 +581,6 @@
       "confirmDelete": "刪除「{{name}}」？此動作無法復原。",
       "referencedBy": "被以下頁面引用：",
       "fileFallback": "檔案"
-    },
-    "diagrams": {
-      "summary": "{{count}} 個圖表 · {{unused}} 未使用",
-      "showUnusedOnly": "只顯示未使用",
-      "refresh": "重新整理",
-      "empty": "尚未有圖表。",
-      "emptyFiltered": "沒有符合目前篩選的圖表。",
-      "failedLoad": "讀取圖表失敗",
-      "col": {
-        "preview": "預覽",
-        "name": "名稱",
-        "usedBy": "使用於",
-        "created": "建立時間",
-        "actions": "操作"
-      },
-      "noPreview": "無預覽",
-      "idLabel": "id #{{id}}",
-      "pages_one": "{{count}} 個頁面",
-      "pages_other": "{{count}} 個頁面",
-      "unused": "未使用",
-      "copy": "複製",
-      "copied": "已複製！",
-      "copyTitle": "複製 ::drawio[id] 指令",
-      "copyFailed": "複製失敗。指令：\n{{snippet}}",
-      "delete": "刪除",
-      "deleteTip": "刪除圖表",
-      "deleteRefsTip": "無法刪除 — 圖表被頁面引用（包含已在回收桶的）",
-      "deleteFailed": "刪除圖表失敗",
-      "confirmDelete": "刪除「{{name}}」？此動作無法復原。",
-      "inTrash": "（已在回收桶）",
-      "inTrashTitle": "此頁面目前在回收桶",
-      "referencedBy": "被以下頁面引用："
     },
     "templates": {
       "title": "範本",
@@ -632,33 +607,47 @@
       "saveFailed": "更新範本失敗"
     },
     "library": {
-      "title": "媒體庫",
-      "tabMedia": "圖片與檔案",
-      "tabDiagrams": "圖表"
+      "title": "媒體庫"
     }
   },
   "mention": {
     "empty": "沒有符合的對象"
   },
+  "calloutMenu": {
+    "remove": "移除提示框（保留內容）"
+  },
+  "formatToolbar": {
+    "toolbar": "文字格式",
+    "bold": "粗體（Ctrl+B）",
+    "italic": "斜體（Ctrl+I）",
+    "strike": "刪除線（Ctrl+Alt+X）",
+    "code": "行內程式碼（Ctrl+E）",
+    "link": "連結（Ctrl+K）",
+    "linkPlaceholder": "貼上或輸入網址",
+    "apply": "套用",
+    "removeLink": "移除連結"
+  },
   "slash": {
     "wikilinkEmpty": "找不到頁面",
+    "empty": "沒有符合的指令",
     "items": {
       "h1": { "label": "標題 1", "desc": "大型章節標題" },
       "h2": { "label": "標題 2", "desc": "中型章節標題" },
       "h3": { "label": "標題 3", "desc": "小型章節標題" },
       "bullet": { "label": "項目清單", "desc": "未排序清單" },
       "ordered": { "label": "編號清單", "desc": "有序清單" },
-      "quote": { "label": "引用區塊", "desc": "Blockquote" },
+      "quote": { "label": "引用區塊", "desc": "引用別人的話或資料" },
       "code": { "label": "程式碼區塊", "desc": "程式碼片段" },
       "hr": { "label": "分隔線", "desc": "水平分隔" },
+      "table": { "label": "表格", "desc": "插入 3 × 3 表格" },
       "callout-info": { "label": "資訊提示", "desc": ":::info 區塊" },
       "callout-warning": { "label": "警告提示", "desc": ":::warning 區塊" },
       "callout-tip": { "label": "小提示", "desc": ":::tip 區塊" },
       "callout-danger": { "label": "危險提示", "desc": ":::danger 區塊" },
+      "callout-sticky": { "label": "便利貼", "desc": ":::sticky 貼在文字旁的便條" },
       "mermaid": { "label": "Mermaid 圖表", "desc": "插入 mermaid 圖" },
       "mindmap": { "label": "心智圖", "desc": "插入由標題或清單畫成的心智圖" },
       "math": { "label": "數學公式", "desc": "KaTeX 數學區塊" },
-      "drawio": { "label": "Draw.io 圖表", "desc": "插入 Draw.io 嵌入" },
       "media": { "label": "媒體庫", "desc": "從已上傳檔案中選擇" }
     }
   },
@@ -671,28 +660,41 @@
     "deleteCol": "刪除此欄",
     "deleteTable": "刪除整個表格"
   },
+  "codeLanguage": {
+    "label": "程式語言",
+    "plain": "純文字"
+  },
+  "imageUpload": {
+    "uploading": "正在上傳 {{name}}…",
+    "failed": "無法上傳 {{name}}：{{reason}}",
+    "failedNoReason": "無法上傳 {{name}}，請確認網路連線後再貼一次。",
+    "dismiss": "關閉"
+  },
+  "imageTooltip": {
+    "toolbar": "圖片排版",
+    "inline": "跟著文字",
+    "wrapLeft": "靠左，文字繞右",
+    "center": "置中",
+    "wrapRight": "靠右，文字繞左",
+    "widthAuto": "原寬",
+    "width": "寬度",
+    "rotate": "順時針轉 90°",
+    "tilt": "傾斜角度",
+    "tiltReset": "擺正",
+    "narrowNote": "文繞圖與傾斜要在較寬的畫面才會呈現"
+  },
   "mediaPicker": {
     "title": "從媒體庫插入",
     "close": "關閉",
-    "tabMedia": "圖片與檔案",
-    "tabDiagrams": "圖表",
     "searchMedia": "依檔名搜尋…",
-    "searchDiagram": "依圖表名稱搜尋…",
     "uploading": "上傳中…",
     "uploadNew": "上傳新檔",
     "uploadFailed": "上傳失敗",
     "failedLoadMedia": "讀取媒體庫失敗",
-    "failedLoadDiagrams": "讀取圖表失敗",
     "noMedia": "尚未上傳任何媒體。",
-    "noDiagrams": "尚未有圖表。請使用斜線指令「Draw.io Diagram」建立。",
     "noMatches": "沒有符合的項目。",
-    "noPreview": "無預覽",
-    "usedByPages_one": "{{count}} 個頁面引用",
-    "usedByPages_other": "{{count}} 個頁面引用",
-    "unused": "未使用",
     "fileFallback": "檔案",
-    "insertMedia": "插入 {{name}}",
-    "insertDiagram": "插入 ::drawio[{{id}}]"
+    "insertMedia": "插入 {{name}}"
   },
   "codeBlock": {
     "copy": "複製程式碼",
@@ -710,7 +712,7 @@
     "open": "開啟"
   },
   "graph": {
-    "title": "知識圖譜",
+    "title": "關係圖",
     "stats": "{{pages}} 個頁面 · {{links}} 條連結",
     "emptyTitle": "目前沒有可視化的頁面",
     "emptyHint": "在頁面中加入 [[wikilink]] 即可建立知識圖譜",
@@ -740,6 +742,7 @@
       "unsynced": "草稿未同步"
     },
     "publicWarning": "此頁面為公開頁面，任何編輯都會被全世界看到。",
+    "dismissPublicWarning": "關閉",
     "shortcutHint": "按 Ctrl+S 儲存 · 輸入 / 開啟指令",
     "draft": {
       "title": "找到未儲存的草稿",
@@ -748,13 +751,6 @@
       "restore": "還原草稿",
       "discard": "捨棄草稿"
     },
-    "diagramsLabel": "本頁中的圖表（點擊以編輯）",
-    "diagramLoading": "載入圖表 #{{id}}…",
-    "diagramNoPreview": "圖表 #{{id}} 還沒有預覽圖，點擊在 Draw.io 開啟後存檔。",
-    "diagramOverlay": "點擊以在 Draw.io 中編輯",
-    "preview": "預覽",
-    "showPreview": "顯示預覽",
-    "hidePreview": "隱藏預覽",
     "cancel": "取消",
     "save": "儲存",
     "saving": "儲存中…",
@@ -770,11 +766,18 @@
       "fetchLatestFailed": "無法取得最新版本，請重試。",
       "summarySame": "伺服器內容與你相同，僅會更新中繼資料（標題或結構）。",
       "summaryDiff": "你即將以 {{local}} 字元覆蓋伺服器上的 {{server}} 字元內容。",
-      "confirmOverwrite": "{{summary}}\n\n要繼續並覆蓋嗎？"
+      "overwriteTitle": "要用你的版本覆蓋伺服器上的內容嗎？"
     }
   },
   "pageView": {
-    "diagramNoPreview": "圖表 #{{id}} 還沒有預覽圖。在頁面編輯器裡開啟它並存檔，就會產生預覽圖。",
+    "unavailable": {
+      "notFoundTitle": "找不到頁面",
+      "notFoundBody": "這個網址沒有頁面，或你沒有閱讀權限。連結可能已經過時，或頁面已移到回收桶。",
+      "goHome": "回到首頁",
+      "failedTitle": "頁面載入失敗",
+      "failedBody": "伺服器沒有正常回應。確認網路連線後再試一次。",
+      "retry": "重試"
+    },
     "edit": "編輯",
     "editTitle": "編輯 (Ctrl+E)",
     "moreActions": "更多操作",
@@ -789,6 +792,8 @@
     "downloadMarkdown": "下載 .md",
     "exportHtml": "匯出 HTML",
     "printOrPdf": "列印 / 另存為 PDF",
+    "copyToNewPage": "複製成新頁面",
+    "copyTitle": "{{title}}（副本）",
     "delete": "刪除",
     "removeBookmark": "移除書籤",
     "addBookmark": "加入書籤",
@@ -807,7 +812,9 @@
       "copyFailed": "複製失敗 — 剪貼簿需在 HTTPS 或 localhost 才可用",
       "nowPrivate": "頁面已設為私人",
       "nowPublic": "頁面已設為公開",
-      "visibilityFailed": "更新可見性失敗"
+      "visibilityFailed": "更新可見性失敗",
+      "copyPageFailed": "無法複製頁面",
+      "saved": "已儲存"
     },
     "confirm": {
       "makePublicTitle": "要將此頁面設為公開嗎？",
@@ -822,8 +829,8 @@
     }
   },
   "versions": {
+    "intro": "<page>{{title}}</page> 的舊版本。選兩個版本比較差異，或還原其中一個。",
     "title": "版本歷史",
-    "back": "回到頁面",
     "empty": "尚未有版本歷史",
     "emptyHint": "每次編輯頁面時都會建立新版本",
     "list": "版本（共 {{count}} 筆）",
@@ -904,6 +911,10 @@
       "write": "讀寫",
       "read": "唯讀"
     },
+    "root": "限定範圍",
+    "rootAll": "所有頁面",
+    "rootHint": "限定範圍的金鑰只能編輯該頁和它的子頁面，其他頁面只能讀取，也不能使用管理功能。",
+    "rootDeleted": "已刪除的頁面",
     "creating": "建立中…",
     "newToken": "新增金鑰",
     "viewerNotice": "你的帳號為唯讀，無法建立金鑰。",
@@ -915,6 +926,7 @@
       "name": "名稱",
       "prefix": "前綴",
       "scope": "權限",
+      "root": "範圍",
       "lastUsed": "最後使用",
       "expires": "到期",
       "status": "狀態"
@@ -1009,7 +1021,6 @@
   },
   "trash": {
     "title": "回收桶",
-    "back": "← 返回",
     "intro": "已刪除的頁面會保留在這裡，需要時可還原。",
     "introAdmin": "身為管理員，你可以永久刪除任何在回收桶的頁面。",
     "introOthers": "只有原作者（或管理員）才能還原回收桶內的頁面。",
@@ -1050,20 +1061,16 @@
     "failedLoad": "讀取統計資料失敗",
     "loading": "載入中…",
     "na": "無",
+    "wikiDataLabel": "wiki 資料：資料庫與媒體",
+    "diskLine": "這顆磁碟還有 {{free}} 可用，共 {{total}}（已使用 {{percent}}）",
+    "system": "系統",
     "storage": "儲存空間",
-    "usedSuffix": "已使用 {{percent}}",
-    "wikiData": "{{size}} 的 wiki 資料",
-    "diskTotalUnavailable": "無法取得磁碟總容量",
     "noData": "無資料",
     "legend": {
       "db": "資料庫 {{size}}",
       "media": "媒體 {{size}}",
-      "other": "其他 {{size}}",
-      "free": "可用 {{size}}",
       "dbTitle": "資料庫：{{size}}",
-      "mediaTitle": "媒體：{{size}}",
-      "otherTitle": "其他已使用：{{size}}",
-      "freeTitle": "可用：{{size}}"
+      "mediaTitle": "媒體：{{size}}"
     },
     "card": {
       "pages": "頁面",
@@ -1109,7 +1116,8 @@
       "startOver": "換一個帳號登入",
       "invalidApp": "驗證碼不對。驗證碼每 30 秒更新一次，請輸入現在顯示的那組。",
       "invalidRecovery": "復原碼不對，可能打錯了，或已經用過。",
-      "expired": "這次登入已逾時，或輸錯太多次。請重新輸入密碼。"
+      "expired": "這次登入已逾時，或輸錯太多次。請重新輸入密碼。",
+      "tooManyAttempts": "驗證碼輸錯太多次。請等幾分鐘再試。"
     }
   },
   "appFooter": {
@@ -1220,6 +1228,7 @@
     "invalidApp": "驗證碼不對。驗證碼每 30 秒更新一次，請輸入現在顯示的那組。",
     "invalidEither": "驗證碼不對。請輸入驗證器 App 現在顯示的驗證碼，或一組還沒用過的復原碼。",
     "actionFailed": "儲存失敗，請再試一次。",
+    "tooManyAttempts": "驗證碼輸錯太多次。請等幾分鐘再試。",
     "signedOutElsewhere": "已儲存。你在其他裝置上的登入已經登出，需要重新登入。",
     "setup": {
       "start": "設定兩步驟驗證",

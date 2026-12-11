@@ -7,6 +7,8 @@ from markdown_it.rules_inline import StateInline
 from mdit_py_plugins.container import container_plugin
 from mdit_py_plugins.tasklists import tasklists_plugin
 
+from app.services.image_layout import image_layout_rule
+
 # A `[[...]]` body is at most this long and holds no brackets or line breaks.
 # Matching it with a bounded pattern that stops at the next `[` keeps a run of
 # unclosed `[[` linear; searching ahead for `]]` from every opener was
@@ -48,9 +50,10 @@ def _build_parser() -> MarkdownIt:
         .enable(["table", "strikethrough", "linkify"])
         .use(tasklists_plugin)
     )
-    for kind in ("info", "warning", "tip", "danger"):
+    for kind in ("info", "warning", "tip", "danger", "sticky"):
         md.use(container_plugin, name=kind)
     md.inline.ruler.before("link", "wikilink", wikilink_rule)
+    md.core.ruler.after("text_join", "image_layout", image_layout_rule)
     return md
 
 
@@ -71,6 +74,18 @@ def _inline_text(token) -> str:
     return "".join(parts)
 
 
+def wikilink_targets(text: str) -> list[str]:
+    """Slugs of every rendered ``[[slug]]`` and ``![[slug]]`` in ``text``.
+    Wikilinks inside code are not links."""
+    return [
+        child.meta["slug"]
+        for token in _parser.parse(text or "")
+        if token.type == "inline"
+        for child in token.children or []
+        if child.type == "wikilink" and child.meta["slug"]
+    ]
+
+
 def link_targets(text: str) -> list[str]:
     """Targets of every rendered link in ``text``: inline, reference, autolinks
     and linkified URLs. Images, wikilinks and links inside code are not links."""
@@ -87,10 +102,10 @@ def link_targets(text: str) -> list[str]:
 _LIST_ITEM_SEPARATOR = " · "
 
 
-def markdown_to_plain(text: str) -> str:
+def markdown_to_plain(text: str, *, code: bool = True) -> str:
     """Readable text of a page: markup removed, link and image labels kept,
     whitespace collapsed to single spaces, and consecutive list items
-    separated by a middle dot."""
+    separated by a middle dot. ``code=False`` leaves out code blocks."""
     out = []
     list_depth = 0
     previous_was_item = False
@@ -104,6 +119,8 @@ def markdown_to_plain(text: str) -> str:
         if token.type == "inline":
             part = _inline_text(token)
         elif token.type in ("fence", "code_block"):
+            if not code:
+                continue
             part = token.content
         else:
             continue

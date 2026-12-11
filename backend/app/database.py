@@ -60,7 +60,10 @@ CREATE TABLE IF NOT EXISTS api_tokens (
     revoked_at  TIMESTAMP,
     last_used   TIMESTAMP,
     created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    scope       TEXT NOT NULL DEFAULT 'write' CHECK (scope IN ('read', 'write'))
+    scope       TEXT NOT NULL DEFAULT 'write' CHECK (scope IN ('read', 'write')),
+    -- 限定寫入範圍的根頁面（NULL = 不限制）。不設外鍵：ON DELETE SET NULL 會讓
+    -- token 失去限制；永久刪除頁面時由 trash.purge_page 撤銷綁在上面的 token。
+    root_page_id INTEGER
 );
 
 CREATE INDEX IF NOT EXISTS idx_api_tokens_user ON api_tokens(user_id);
@@ -121,6 +124,7 @@ CREATE TABLE IF NOT EXISTS pages (
     is_public   INTEGER NOT NULL DEFAULT 0,
     deleted_at  TIMESTAMP,
     deleted_with_id INTEGER,
+    is_guide    INTEGER NOT NULL DEFAULT 0,
     created_by  INTEGER REFERENCES users(id),
     created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -185,19 +189,6 @@ CREATE TABLE IF NOT EXISTS media_references (
 );
 
 CREATE INDEX IF NOT EXISTS idx_media_refs_media ON media_references(media_id);
-
-CREATE TABLE IF NOT EXISTS diagrams (
-    id         INTEGER PRIMARY KEY AUTOINCREMENT,
-    page_id    INTEGER REFERENCES pages(id) ON DELETE SET NULL,
-    name       TEXT NOT NULL,
-    xml_data   TEXT NOT NULL,
-    svg_cache  TEXT,
-    -- 跨站穩定的 id：同步目標匯出時 ::drawio[id] 改寫成它，兩站的整數 id 會撞
-    sync_key   TEXT,
-    created_by INTEGER REFERENCES users(id),
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
 
 CREATE TABLE IF NOT EXISTS bookmarks (
     user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -394,8 +385,8 @@ def _read_seed(name: str) -> str:
 DEFAULT_TEMPLATES = [
     ("會議記錄", "團隊會議記錄模板", "meeting-notes.md"),
     ("技術文件", "技術規格或系統文件模板", "tech-doc.md"),
-    ("Troubleshooting", "問題排除指南模板", "troubleshooting.md"),
-    ("ADR", "Architecture Decision Record", "adr.md"),
+    ("問題排除", "問題排除指南模板", "troubleshooting.md"),
+    ("ADR", "架構決策紀錄", "adr.md"),
 ]
 
 
@@ -514,6 +505,9 @@ class ConnectionPool:
             # rather than failing immediately. 5 s is generous for a small wiki.
             await conn.execute("PRAGMA busy_timeout=5000")
             await conn.execute("PRAGMA foreign_keys=ON")
+            # WAL 模式下 NORMAL 仍保證資料庫一致、程式當掉也不丟資料，只有斷電時可能
+            # 少掉最後幾筆交易；換來每次 commit 不必 fsync，寫入（含每次瀏覽計數）快很多
+            await conn.execute("PRAGMA synchronous=NORMAL")
         except BaseException:
             await conn.close()
             raise

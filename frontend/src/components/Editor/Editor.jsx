@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, forwardRef, useImperativeHandle } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
-import { Editor as MilkdownEditor, rootCtx, defaultValueCtx, commandsCtx, serializerCtx, editorViewCtx } from '@milkdown/kit/core'
-import { commonmark, headingSchema, blockquoteSchema, hrSchema, bulletListSchema, orderedListSchema, codeBlockSchema, insertImageCommand } from '@milkdown/kit/preset/commonmark'
+import { Editor as MilkdownEditor, rootCtx, defaultValueCtx, commandsCtx, serializerCtx, editorViewCtx, editorViewOptionsCtx } from '@milkdown/kit/core'
+import { commonmark, headingSchema, blockquoteSchema, hrSchema, bulletListSchema, orderedListSchema, codeBlockSchema } from '@milkdown/kit/preset/commonmark'
 import { clearTextInCurrentBlockCommand, setBlockTypeCommand, wrapInBlockTypeCommand, addBlockTypeCommand } from '@milkdown/kit/preset/commonmark'
-import { gfm } from '@milkdown/kit/preset/gfm'
+import { gfm, insertTableCommand } from '@milkdown/kit/preset/gfm'
 import { clipboard } from '@milkdown/kit/plugin/clipboard'
 import { history } from '@milkdown/kit/plugin/history'
 import { slashFactory, SlashProvider } from '@milkdown/kit/plugin/slash'
@@ -16,13 +16,31 @@ import { linkInputRule } from './linkInputRule'
 import { mention } from './mention'
 import { math, mathBlockSchema } from './math'
 import { calloutDecorations } from './callout'
+import { stickyNotes } from './stickyNotes'
 import { tableTooltip } from './tableTooltip'
+import { tableKeys } from './tableKeys'
+import { imageLayout } from './imageLayout'
+import { imageTooltip } from './imageTooltip'
+import { imageUpload } from './imageUpload'
 import { tablePasteExpand } from './tablePasteExpand'
 import { isStrayPostCompositionEnter, NO_COMPOSITION } from './imeGuard'
 import { createChangeEmitter } from './changeEmitter'
+import { matchSlashItems, looksLikeCommandQuery } from './slashMatch'
+import { typingRoom } from './typingRoom'
+import { formatToolbar } from './formatToolbar'
 import { codeBlockWithMeta } from './codeBlockMeta'
+import { codeLanguage } from './codeLanguage'
 import { insertMindmapBlock, replaceMindmapBlockAt } from './mindmapBlock'
-import { createMindmapNodeViews, mindmapKeys, mindmapTrailingParagraph, selectMindmapAt } from './mindmapNodeView'
+import { insertCallout, insertMermaid } from './slashBlocks'
+import { createMindmapNodeViews, mindmapKeys, selectMindmapAt } from './mindmapNodeView'
+import { trailingParagraph } from './trailingParagraph'
+import { blockHints } from './blockHints'
+import { taskCheckboxes } from './taskList'
+import { codeColors } from './codeColors'
+import { footnoteNotes } from './footnoteNotes'
+import { wideBlocks } from './wideBlocks'
+import { mermaidPreview } from './mermaidPreview'
+import { transclusionView } from './transclusionView'
 import MindmapView from '../MindmapView'
 
 const SLASH_ITEM_DEFS = [
@@ -34,16 +52,24 @@ const SLASH_ITEM_DEFS = [
   { id: 'quote', icon: '\u275D' },
   { id: 'code', icon: '</>' },
   { id: 'hr', icon: '\u2014' },
+  { id: 'table', icon: '\u25A6', keywords: 'table grid 表格 表 テーブル 표' },
   { id: 'callout-info', icon: '\u2139' },
   { id: 'callout-warning', icon: '\u26A0' },
   { id: 'callout-tip', icon: '\u2713' },
   { id: 'callout-danger', icon: '\u2715' },
+  { id: 'callout-sticky', icon: '\u270E', keywords: 'sticky note post-it memo 便利貼 便條 付箋 メモ 포스트잇 메모' },
   { id: 'mermaid', icon: '\u25C7' },
   { id: 'mindmap', icon: '\u2442' },
   { id: 'math', icon: '\u03A3' },
-  { id: 'drawio', icon: '\u25A1' },
   { id: 'media', icon: '\u{1F5BC}' },
 ]
+
+async function uploadImage(file) {
+  const formData = new FormData()
+  formData.append('file', file)
+  const res = await api.post('/media/upload', formData)
+  return res.data.url
+}
 
 function buildSlashItems(t) {
   return SLASH_ITEM_DEFS.map((d) => ({
@@ -51,29 +77,21 @@ function buildSlashItems(t) {
     icon: d.icon,
     label: t(`slash.items.${d.id}.label`),
     desc: t(`slash.items.${d.id}.desc`),
+    keywords: d.keywords || '',
   }))
 }
 
-function executeSlashCommand(ctx, id, view, drawioHandlerRef, mediaHandlerRef, mindmapHandlerRef) {
+function executeSlashCommand(ctx, id, view, mediaHandlerRef, mindmapHandlerRef) {
   const commands = ctx.get(commandsCtx)
   commands.call(clearTextInCurrentBlockCommand.key)
 
   if (id.startsWith('callout-')) {
-    const type = id.replace('callout-', '')
-    if (view) {
-      const { state, dispatch } = view
-      const { from } = state.selection
-      const text = `\n:::${type}\n\n:::\n`
-      dispatch(state.tr.insertText(text, from))
-    }
+    if (view) insertCallout(view, id.replace('callout-', ''))
     return
   }
 
-  if (id === 'mermaid' && view) {
-    const { state, dispatch } = view
-    const { from } = state.selection
-    const text = '\n```mermaid\ngraph TD\n    A[Start] --> B[End]\n```\n'
-    dispatch(state.tr.insertText(text, from))
+  if (id === 'mermaid') {
+    if (view) insertMermaid(view)
     return
   }
 
@@ -82,11 +100,6 @@ function executeSlashCommand(ctx, id, view, drawioHandlerRef, mediaHandlerRef, m
     const mathType = mathBlockSchema.type(ctx)
     const node = mathType.create({ value: 'E = mc^2' })
     dispatch(state.tr.replaceSelectionWith(node))
-    return
-  }
-
-  if (id === 'drawio') {
-    if (drawioHandlerRef?.current) drawioHandlerRef.current()
     return
   }
 
@@ -125,14 +138,34 @@ function executeSlashCommand(ctx, id, view, drawioHandlerRef, mediaHandlerRef, m
     case 'hr':
       commands.call(addBlockTypeCommand.key, { nodeType: hrSchema.type(ctx) })
       break
+    case 'table': {
+      // Milkdown 的插入表格在清單裡會把游標留在表格前面；插好後把游標放進第一格，直接就能打字。
+      const before = view ? view.state.selection.from : null
+      commands.call(insertTableCommand.key, { row: 3, col: 3 })
+      if (view && before != null) {
+        const { doc } = view.state
+        let cellPos = null
+        doc.nodesBetween(Math.min(before, doc.content.size), doc.content.size, (node, pos) => {
+          if (cellPos != null) return false
+          if (node.type.name === 'table_header' || node.type.name === 'table_cell') {
+            cellPos = pos
+            return false
+          }
+          return true
+        })
+        if (cellPos != null) {
+          view.dispatch(view.state.tr.setSelection(TextSelection.near(doc.resolve(cellPos + 1))).scrollIntoView())
+        }
+      }
+      break
+    }
   }
 }
 
 class SlashMenuView {
-  constructor(ctx, view, drawioHandlerRef, editorViewRef, mediaHandlerRef, mindmapHandlerRef, items) {
+  constructor(ctx, view, editorViewRef, mediaHandlerRef, mindmapHandlerRef, items, emptyLabel = '') {
     this.ctx = ctx
     this.view = view
-    this.drawioHandlerRef = drawioHandlerRef
     this.mediaHandlerRef = mediaHandlerRef
     this.mindmapHandlerRef = mindmapHandlerRef
     this.editorViewRef = editorViewRef
@@ -140,6 +173,7 @@ class SlashMenuView {
     editorViewRef.current = view
     this.selectedIndex = 0
     this.filteredItems = [...items]
+    this.emptyLabel = emptyLabel
     this.isVisible = false
 
     this.content = document.createElement('div')
@@ -167,12 +201,10 @@ class SlashMenuView {
         if (!currentText.startsWith('/')) return false
 
         const filter = currentText.slice(1).toLowerCase()
-        this.filteredItems = this.items.filter(
-          (item) => item.label.toLowerCase().includes(filter) || item.id.includes(filter)
-        )
+        this.filteredItems = matchSlashItems(this.items, filter)
         this.selectedIndex = 0
         this.renderItems()
-        return this.filteredItems.length > 0
+        return this.filteredItems.length > 0 || (!!this.emptyLabel && looksLikeCommandQuery(filter))
       },
       offset: 10,
     })
@@ -185,6 +217,15 @@ class SlashMenuView {
   handleKey(event) {
     if (!this.isVisible) return false
     if (event.isComposing || event.keyCode === 229) return false
+    // 「沒有符合的指令」只是提示：Enter、方向鍵都照常交給編輯器。
+    if (this.filteredItems.length === 0) {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        this.provider.hide()
+        return true
+      }
+      return false
+    }
     if (event.key === 'ArrowDown') {
       event.preventDefault()
       this.selectedIndex = Math.min(this.selectedIndex + 1, this.filteredItems.length - 1)
@@ -199,7 +240,7 @@ class SlashMenuView {
       event.preventDefault()
       const item = this.filteredItems[this.selectedIndex]
       if (item) {
-        executeSlashCommand(this.ctx, item.id, this.view, this.drawioHandlerRef, this.mediaHandlerRef, this.mindmapHandlerRef)
+        executeSlashCommand(this.ctx, item.id, this.view, this.mediaHandlerRef, this.mindmapHandlerRef)
         this.provider.hide()
       }
       return true
@@ -213,16 +254,29 @@ class SlashMenuView {
 
   renderItems() {
     this.content.innerHTML = ''
+    if (this.filteredItems.length === 0) {
+      const empty = document.createElement('div')
+      empty.className = 'slash-menu-empty'
+      empty.textContent = this.emptyLabel
+      this.content.appendChild(empty)
+      return
+    }
     this.filteredItems.forEach((item, i) => {
       const el = document.createElement('div')
       el.className = 'slash-menu-item' + (i === this.selectedIndex ? ' active' : '')
-      el.innerHTML = `
-        <span class="slash-menu-icon">${item.icon}</span>
-        <div>
-          <div class="slash-menu-label">${item.label}</div>
-          <div class="slash-menu-desc">${item.desc}</div>
-        </div>
-      `
+      // 用 textContent：程式碼區塊的圖示「</>」放進 innerHTML 會被當成標籤吃掉，圖示變成空白。
+      const icon = document.createElement('span')
+      icon.className = 'slash-menu-icon'
+      icon.textContent = item.icon
+      const label = document.createElement('div')
+      label.className = 'slash-menu-label'
+      label.textContent = item.label
+      const desc = document.createElement('div')
+      desc.className = 'slash-menu-desc'
+      desc.textContent = item.desc
+      const text = document.createElement('div')
+      text.append(label, desc)
+      el.append(icon, text)
       el.addEventListener('mouseenter', () => {
         this.selectedIndex = i
         this.updateActiveItem()
@@ -230,7 +284,7 @@ class SlashMenuView {
       el.addEventListener('mousedown', (e) => {
         e.preventDefault()
         e.stopPropagation()
-        executeSlashCommand(this.ctx, item.id, this.view, this.drawioHandlerRef, this.mediaHandlerRef, this.mindmapHandlerRef)
+        executeSlashCommand(this.ctx, item.id, this.view, this.mediaHandlerRef, this.mindmapHandlerRef)
         this.provider.hide()
       })
       this.content.appendChild(el)
@@ -284,6 +338,17 @@ class CursorMenu {
     Object.assign(this.el.style, {
       position: 'fixed', left: coords.left + 'px', top: (coords.bottom + 4) + 'px', display: '', zIndex: '200',
     })
+    // 游標靠近螢幕底部時，清單往上長；也別讓它超出右邊。
+    const { width, height } = this.el.getBoundingClientRect()
+    const vw = window.innerWidth
+    const vh = window.innerHeight
+    const gap = 8
+    if (coords.bottom + 4 + height > vh - gap && coords.top - 4 - height >= gap) {
+      this.el.style.top = (coords.top - 4 - height) + 'px'
+    }
+    if (coords.left + width > vw - gap) {
+      this.el.style.left = Math.max(gap, vw - gap - width) + 'px'
+    }
   }
 
   hide() {
@@ -507,13 +572,21 @@ function EditorMindmap({ block, onEdit }) {
   )
 }
 
-const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeDelay, onDrawioOpen, onMediaPickerOpen, onMindmapOpen, onMindmapEdit, onTabOut, pageSlug = null }, ref) {
+// 和 prosemirror-history 的判斷一樣：appendTransaction 補上的變動跟著觸發它的那筆。
+// 載入時 Milkdown 補標題 id（不進歷史），結尾在程式碼後補的空段落就不該算成使用者的編輯
+function isUserEdit(tr) {
+  if (tr.getMeta('addToHistory') === false) return false
+  const root = tr.getMeta('appendedTransaction')
+  return !root || root.getMeta('addToHistory') !== false
+}
+
+const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeDelay, onMediaPickerOpen, onMindmapOpen, onMindmapEdit, onTabOut, onReady, pageSlug = null }, ref) {
   const { t } = useTranslation()
   const editorRef = useRef(null)
   const containerRef = useRef(null)
   const onChangeRef = useRef(onChange)
   const changeDelayRef = useRef(changeDelay)
-  const drawioHandlerRef = useRef(onDrawioOpen)
+  const onReadyRef = useRef(onReady)
   const mediaHandlerRef = useRef(onMediaPickerOpen)
   const mindmapHandlerRef = useRef(onMindmapOpen)
   const onMindmapEditRef = useRef(onMindmapEdit)
@@ -526,15 +599,32 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
   // so they cannot read t() from context. Snapshot translated strings into
   // refs before the editor's init effect runs.
   const slashItemsRef = useRef(null)
+  const slashEmptyRef = useRef('')
   const wikilinkEmptyRef = useRef('')
   const mentionEmptyRef = useRef('')
   const tableTooltipLabelsRef = useRef(null)
+  const formatLabelsRef = useRef(null)
+  const imageTooltipLabelsRef = useRef(null)
+  const imageUploadLabelsRef = useRef(null)
+  const codeLanguageLabelsRef = useRef(null)
   const pageSlugRef = useRef(pageSlug)
   useEffect(() => { pageSlugRef.current = pageSlug }, [pageSlug])
   useEffect(() => {
     slashItemsRef.current = buildSlashItems(t)
+    slashEmptyRef.current = t('slash.empty')
     wikilinkEmptyRef.current = t('slash.wikilinkEmpty')
     mentionEmptyRef.current = t('mention.empty', 'No matches')
+    formatLabelsRef.current = {
+      toolbar: t('formatToolbar.toolbar'),
+      bold: t('formatToolbar.bold'),
+      italic: t('formatToolbar.italic'),
+      strike: t('formatToolbar.strike'),
+      code: t('formatToolbar.code'),
+      link: t('formatToolbar.link'),
+      linkPlaceholder: t('formatToolbar.linkPlaceholder'),
+      apply: t('formatToolbar.apply'),
+      removeLink: t('formatToolbar.removeLink'),
+    }
     tableTooltipLabelsRef.current = {
       addRowAbove: t('tableTooltip.addRowAbove'),
       addRowBelow: t('tableTooltip.addRowBelow'),
@@ -544,16 +634,35 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
       deleteCol: t('tableTooltip.deleteCol'),
       deleteTable: t('tableTooltip.deleteTable'),
     }
+    imageTooltipLabelsRef.current = {
+      toolbar: t('imageTooltip.toolbar'),
+      inline: t('imageTooltip.inline'),
+      wrapLeft: t('imageTooltip.wrapLeft'),
+      center: t('imageTooltip.center'),
+      wrapRight: t('imageTooltip.wrapRight'),
+      widthAuto: t('imageTooltip.widthAuto'),
+      width: t('imageTooltip.width'),
+      rotate: t('imageTooltip.rotate'),
+      tilt: t('imageTooltip.tilt'),
+      tiltReset: t('imageTooltip.tiltReset'),
+      narrowNote: t('imageTooltip.narrowNote'),
+    }
+    codeLanguageLabelsRef.current = {
+      language: t('codeLanguage.label'),
+      plain: t('codeLanguage.plain'),
+    }
+    imageUploadLabelsRef.current = {
+      uploading: (name) => t('imageUpload.uploading', { name }),
+      failed: (name, reason) => t(reason ? 'imageUpload.failed' : 'imageUpload.failedNoReason', { name, reason }),
+      dismiss: t('imageUpload.dismiss'),
+    }
   }, [t])
 
   useEffect(() => {
     onChangeRef.current = onChange
     changeDelayRef.current = changeDelay
+    onReadyRef.current = onReady
   })
-
-  useEffect(() => {
-    drawioHandlerRef.current = onDrawioOpen || null
-  }, [onDrawioOpen])
 
   useEffect(() => {
     mediaHandlerRef.current = onMediaPickerOpen || null
@@ -839,7 +948,7 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
             return null
           },
           apply: (tr) => {
-            if (!tr.docChanged || tr.getMeta('addToHistory') === false) return null
+            if (!tr.docChanged || !isUserEdit(tr)) return null
             pendingDoc = tr.doc
             emitter.schedule()
             return null
@@ -854,10 +963,12 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
         .config((ctx) => {
           ctx.set(rootCtx, containerRef.current)
           ctx.set(defaultValueCtx, defaultValue)
+          // 編輯區直接套閱讀頁的排版規則（字級、行高、間距、表格、圖片框），存檔前後的換行才會一樣
+          ctx.update(editorViewOptionsCtx, (prev) => ({ ...prev, attributes: { ...prev.attributes, class: 'markdown-viewer' } }))
           let slashMenuView = null
           ctx.set(slash.key, {
             view: (editorView) => {
-              slashMenuView = new SlashMenuView(ctx, editorView, drawioHandlerRef, editorViewRef, mediaHandlerRef, mindmapHandlerRef, slashItemsRef.current)
+              slashMenuView = new SlashMenuView(ctx, editorView, editorViewRef, mediaHandlerRef, mindmapHandlerRef, slashItemsRef.current, slashEmptyRef.current)
               return slashMenuView
             },
             props: {
@@ -868,26 +979,42 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
           })
         })
         .use(tablePasteExpand)
+        .use(tableKeys)
         .use(commonmark)
         .use(codeBlockWithMeta)
+        .use(codeLanguage(codeLanguageLabelsRef.current))
+        .use(codeColors)
+        .use(mermaidPreview)
+        .use(imageLayout)
         .use(mindmapNodeViews.view)
-        .use(mindmapTrailingParagraph)
         .use(mindmapKeys)
         .use(gfm)
+        .use(taskCheckboxes)
         .use(math)
+        .use(trailingParagraph)
         .use(calloutDecorations)
+        .use(stickyNotes)
+        .use(blockHints)
+        .use(footnoteNotes)
+        .use(wideBlocks)
         .use(changePlugin)
+        // 排在 clipboard 之前：貼上的若是圖檔就上傳，不讓它被當成 HTML 裡的外部圖片貼進來
+        .use(imageUpload({ upload: uploadImage, labels: imageUploadLabelsRef.current }))
         .use(clipboard)
         .use(history)
         .use(slash)
         .use(wikilink)
+        .use(transclusionView)
         .use(linkInputRule)
         .use(wikilinkPlugin)
         .use(mention)
         .use(mentionPlugin)
         .use(tabOutPlugin)
         .use(compositionGuardPlugin)
+        .use(typingRoom)
         .use(tableTooltip(tableTooltipLabelsRef.current))
+        .use(formatToolbar(formatLabelsRef.current))
+        .use(imageTooltip(imageTooltipLabelsRef.current))
         .create()
 
       // StrictMode: if cleanup ran while we were awaiting, destroy immediately
@@ -896,6 +1023,7 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
         return
       }
       editorRef.current = editor
+      onReadyRef.current?.()
     }
 
     init()
@@ -912,45 +1040,6 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
         containerRef.current.innerHTML = ''
       }
     }
-  }, [])
-
-  // Image paste handler
-  useEffect(() => {
-    const container = containerRef.current
-    if (!container) return
-
-    const handlePaste = async (e) => {
-      const items = e.clipboardData?.items
-      if (!items) return
-
-      for (const item of items) {
-        if (item.type.startsWith('image/')) {
-          e.preventDefault()
-          const file = item.getAsFile()
-          if (!file) continue
-
-          const formData = new FormData()
-          formData.append('file', file)
-
-          try {
-            const res = await api.post('/media/upload', formData)
-            const url = res.data.url
-            const editor = editorRef.current
-            if (editor) {
-              editor.action((ctx) => {
-                const commands = ctx.get(commandsCtx)
-                commands.call(insertImageCommand.key, { src: url, alt: 'image' })
-              })
-            }
-          } catch (err) {
-            console.error('Image upload failed:', err)
-          }
-        }
-      }
-    }
-
-    container.addEventListener('paste', handlePaste)
-    return () => container.removeEventListener('paste', handlePaste)
   }, [])
 
   return (

@@ -19,7 +19,6 @@ const editor = {
   insertMindmap: vi.fn(),
   focus: vi.fn(),
 }
-const drawio = { props: null }
 const picker = { props: null }
 
 vi.mock('../store/usePages', () => ({ default: (sel) => (sel ? sel(pagesStore) : pagesStore) }))
@@ -49,17 +48,6 @@ vi.mock('../components/Editor/MediaPickerModal', async () => {
         picker.props = props
       })
       return props.open ? <div data-testid="media-picker" /> : null
-    },
-  }
-})
-vi.mock('../components/DrawioModal', async () => {
-  const { useEffect } = await import('react')
-  return {
-    default: function MockDrawio(props) {
-      useEffect(() => {
-        drawio.props = props
-      })
-      return props.open ? <div data-testid="drawio" /> : null
     },
   }
 })
@@ -124,6 +112,18 @@ describe('NewPage template picker', () => {
     expect(await screen.findByText('Meeting notes')).toBeInTheDocument()
     expect(screen.getByText('Agenda and actions')).toBeInTheDocument()
     expect(api.get).toHaveBeenCalledWith('/templates')
+  })
+
+  it('shows each template\'s sections so templates can be told apart', async () => {
+    api.get.mockResolvedValue({ data: [
+      { id: 8, name: 'ADR', description: 'Decision record', content_md: '# ADR-{n}: {title}\n\n## Status\nx\n\n## Context\n\n### Detail\n\n## Decision\n' },
+    ] })
+    renderNew()
+    const row = (await screen.findByText('ADR')).closest('button')
+    expect(row).toHaveTextContent('Status')
+    expect(row).toHaveTextContent('Context')
+    expect(row).toHaveTextContent('Decision')
+    expect(row).not.toHaveTextContent('Detail')
   })
 
   it('starts the editor with the chosen template and lets the user switch back', async () => {
@@ -226,13 +226,18 @@ describe('NewPage creating a page', () => {
     expect(await screen.findByText('Create failed')).toBeInTheDocument()
   })
 
-  it('moves focus from the title into the editor on Tab and back to Create on tab-out', async () => {
+  it('moves focus from the title into the editor on Tab and on to the toolbar on tab-out', async () => {
     const title = await startBlank()
     fireEvent.keyDown(title, { key: 'Tab' })
     expect(editor.focus).toHaveBeenCalled()
     fireEvent.change(title, { target: { value: 'T' } })
     act(() => editor.props.onTabOut())
-    expect(screen.getByRole('button', { name: 'Create' })).toHaveFocus()
+    const first = screen.getByRole('button', { name: 'Use template' })
+    expect(first).toHaveFocus()
+    const follows = (a, b) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(follows(title, first)).toBe(true)
+    expect(follows(first, screen.getByRole('button', { name: 'Cancel' }))).toBe(true)
+    expect(follows(screen.getByRole('button', { name: 'Cancel' }), screen.getByRole('button', { name: 'Create' }))).toBe(true)
   })
 })
 
@@ -285,11 +290,14 @@ describe('NewPage parent page', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Blank Page/ }))
     fireEvent.change(screen.getByPlaceholderText('Page title'), { target: { value: 'Orphan' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Create' }))
-    await waitFor(() => expect(pagesStore.createPage).toHaveBeenCalled())
-    expect(pagesStore.createPage.mock.calls[0][0].parent_id).toBeNull()
-
+    // The warning stays up while writing. Check it before Create: once the page
+    // is created it navigates away, and how soon that render lands depends on
+    // timer ordering, so asserting on the old page afterwards is a race.
     expect(screen.getByRole('button', { name: 'Dismiss' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }))
+    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/page/root'))
+    expect(pagesStore.createPage).toHaveBeenCalledTimes(1)
+    expect(pagesStore.createPage.mock.calls[0][0].parent_id).toBeNull()
   })
 
   it('dismisses the missing-parent warning', async () => {
@@ -308,36 +316,6 @@ describe('NewPage parent page', () => {
 })
 
 describe('NewPage embeds', () => {
-  it('saves a new draw.io diagram and inserts its directive', async () => {
-    api.post.mockResolvedValue({ data: { id: 42 } })
-    api.put.mockResolvedValue({ data: {} })
-    await startBlank()
-    act(() => editor.props.onDrawioOpen())
-    expect(await screen.findByTestId('drawio')).toBeInTheDocument()
-
-    await act(() => drawio.props.onSave({ xml: '<x/>', svg: '<svg/>' }))
-    expect(api.post).toHaveBeenCalledWith('/diagrams', expect.objectContaining({ xml_data: '<x/>' }))
-    expect(api.put).toHaveBeenCalledWith('/diagrams/42', { svg_cache: '<svg/>' })
-    expect(editor.insertText).toHaveBeenCalledWith('\n::drawio[42]\n')
-    await waitFor(() => expect(screen.queryByTestId('drawio')).not.toBeInTheDocument())
-  })
-
-  it('closes the diagram editor even when saving fails', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {})
-    api.post.mockRejectedValue(new Error('boom'))
-    await startBlank()
-    act(() => editor.props.onDrawioOpen())
-    await screen.findByTestId('drawio')
-    await act(() => drawio.props.onSave({ xml: '', svg: '' }))
-    expect(editor.insertText).not.toHaveBeenCalled()
-    await waitFor(() => expect(screen.queryByTestId('drawio')).not.toBeInTheDocument())
-
-    act(() => editor.props.onDrawioOpen())
-    await screen.findByTestId('drawio')
-    act(() => drawio.props.onClose())
-    await waitFor(() => expect(screen.queryByTestId('drawio')).not.toBeInTheDocument())
-  })
-
   it('inserts a mindmap block written in the mindmap dialog', async () => {
     await startBlank()
     act(() => editor.props.onMindmapOpen())

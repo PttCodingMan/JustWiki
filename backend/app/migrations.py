@@ -18,9 +18,13 @@ Ground rules:
     decide whether expensive follow-up work (full-text rebuild etc.) is
     needed.
 """
+import hashlib
+import html
+import json
 import logging
 import re
 import uuid
+from pathlib import Path
 from typing import Awaitable, Callable
 
 import aiosqlite
@@ -698,13 +702,15 @@ async def _m024_sync_targets(db: aiosqlite.Connection) -> None:
             UNIQUE (remote, branch)
         )"""
     )
-    if not await _column_exists(db, "diagrams", "sync_key"):
-        await db.execute("ALTER TABLE diagrams ADD COLUMN sync_key TEXT")
-    rows = await db.execute_fetchall("SELECT id FROM diagrams WHERE sync_key IS NULL")
-    for row in rows:
-        await db.execute(
-            "UPDATE diagrams SET sync_key = ? WHERE id = ?", (uuid.uuid4().hex, row["id"])
-        )
+    # diagrams 表已經移除（m028），從更舊的版本升級時 SCHEMA_SQL 不會再建立它
+    if await _table_exists(db, "diagrams"):
+        if not await _column_exists(db, "diagrams", "sync_key"):
+            await db.execute("ALTER TABLE diagrams ADD COLUMN sync_key TEXT")
+        rows = await db.execute_fetchall("SELECT id FROM diagrams WHERE sync_key IS NULL")
+        for row in rows:
+            await db.execute(
+                "UPDATE diagrams SET sync_key = ? WHERE id = ?", (uuid.uuid4().hex, row["id"])
+            )
 
 
 async def _m025_markdown_link_backlinks(db: aiosqlite.Connection) -> None:
@@ -718,6 +724,240 @@ async def _m025_markdown_link_backlinks(db: aiosqlite.Connection) -> None:
     pages = await db.execute_fetchall("SELECT id, content_md FROM pages WHERE deleted_at IS NULL")
     for page in pages:
         await parse_and_update_backlinks(db, page["id"], page["content_md"])
+
+
+async def _m026_api_token_root(db: aiosqlite.Connection) -> None:
+    """Add `root_page_id` to api_tokens; existing tokens stay unrestricted (NULL)."""
+    if not await _column_exists(db, "api_tokens", "root_page_id"):
+        await db.execute("ALTER TABLE api_tokens ADD COLUMN root_page_id INTEGER")
+
+
+async def _m027_guide_read_only(db: aiosqlite.Connection) -> None:
+    """內建導覽改成唯讀（pages.is_guide），每次啟動都把導覽頁寫成這一版的導覽。
+
+    以前導覽頁可以編輯，啟動時只更新沒人改過的頁，改過的頁從此停在舊版。這裡把
+    還是導覽原樣的頁標成導覽頁；有人改過的頁轉成一般頁，內容留給團隊，導覽也不
+    再補建它。guide_pages 紀錄改成只記 slug，判斷有沒有改過的 hash 之後用不到。
+    1.0–1.3 的導覽沒有紀錄，各頁靠舊標題在導覽樹裡找（seed/guide/legacy-titles.json）。
+    """
+    if not await _column_exists(db, "pages", "is_guide"):
+        await db.execute("ALTER TABLE pages ADD COLUMN is_guide INTEGER NOT NULL DEFAULT 0")
+    homes = await _setting_json(db, "guide_home_slugs")
+    if not isinstance(homes, dict):
+        return
+    record = await _setting_json(db, "guide_pages")
+    if not isinstance(record, dict):
+        record = {}
+    for lang, root_slug in homes.items():
+        pages = record.get(lang)
+        if isinstance(pages, dict):
+            pages = {name: e for name, e in pages.items() if isinstance(e, dict)}
+        else:
+            pages = await _find_legacy_guide(db, lang, root_slug)
+            if pages is None:
+                continue
+        for entry in pages.values():
+            rows = await db.execute_fetchall(
+                "SELECT id, title, content_md, version FROM pages WHERE slug = ?", (entry.get("slug"),)
+            )
+            if rows and await _guide_page_unedited(db, rows[0], entry.get("hash")):
+                await db.execute("UPDATE pages SET is_guide = 1 WHERE id = ?", (rows[0]["id"],))
+        record[lang] = {name: {"slug": entry.get("slug")} for name, entry in pages.items()}
+    await db.execute(
+        "INSERT OR REPLACE INTO site_settings (key, value) VALUES ('guide_pages', ?)",
+        (json.dumps(record, ensure_ascii=False),),
+    )
+
+
+async def _setting_json(db: aiosqlite.Connection, key: str):
+    rows = await db.execute_fetchall("SELECT value FROM site_settings WHERE key = ?", (key,))
+    if not rows:
+        return None
+    try:
+        return json.loads(rows[0]["value"])
+    except ValueError:
+        return None
+
+
+async def _guide_page_unedited(db: aiosqlite.Connection, page, guide_hash: str | None) -> bool:
+    if guide_hash:
+        written = hashlib.sha256(f"{page['title']}\n{page['content_md']}".encode()).hexdigest()
+        return written == guide_hash
+    # 1.0–1.3 沒記 hash：只有導覽寫下的第一個版本，代表沒人改過
+    rows = await db.execute_fetchall(
+        "SELECT COUNT(*) AS n, MAX(version_num) AS v FROM page_versions WHERE page_id = ?",
+        (page["id"],),
+    )
+    return page["version"] == 1 and rows[0]["n"] == 1 and rows[0]["v"] == 1
+
+
+async def _find_legacy_guide(db: aiosqlite.Connection, lang: str, root_slug) -> dict | None:
+    """{name: {"slug": slug}} of a 1.0–1.3 guide tree, found by the pages' old titles.
+
+    None when the root page is gone. A page not found was renamed or deleted, so
+    it is recorded with no slug and the guide does not add it back.
+    """
+    from app.guide import GUIDE_DIR
+
+    roots = await db.execute_fetchall("SELECT id FROM pages WHERE slug = ?", (root_slug,))
+    if not roots:
+        return None
+    titles = json.loads((GUIDE_DIR / "legacy-titles.json").read_text(encoding="utf-8")).get(lang, {})
+    subtree = await db.execute_fetchall(
+        """WITH RECURSIVE tree(id) AS (
+               SELECT id FROM pages WHERE parent_id = ?
+               UNION ALL
+               SELECT p.id FROM pages p JOIN tree t ON p.parent_id = t.id
+           )
+           SELECT p.slug, p.title FROM pages p JOIN tree t ON p.id = t.id ORDER BY p.id""",
+        (roots[0]["id"],),
+    )
+    found: dict[str, str] = {}
+    for row in subtree:
+        for name, title in titles.items():
+            if name not in found and row["title"] == title:
+                found[name] = row["slug"]
+    pages = {"index": {"slug": root_slug}}
+    for name in titles:
+        pages[name] = {"slug": found.get(name)}
+    return pages
+
+
+# Milkdown 存檔時會把 ::drawio[123] 跳脫成 ::drawio\[123\]
+_DRAWIO_EMBED_RE = re.compile(r"::drawio\\?\[(\d+)\\?\]")
+_SVG_OPEN_TAG_RE = re.compile(r"<svg\b[^>]*>")
+_SVG_NS = 'xmlns="http://www.w3.org/2000/svg"'
+
+
+def _diagram_label(diagram) -> str:
+    # 名稱要放進 ![alt](...)：換行與 [ ] 會讓圖片語法斷掉
+    label = " ".join(diagram["name"].replace("[", "").replace("]", "").split())
+    return label or f"diagram-{diagram['id']}"
+
+
+def _standalone_svg(svg: str) -> str:
+    """Add the SVG namespace if the snapshot lacks it.
+
+    Diagrams used to be inlined into the page, where an SVG without a
+    namespace still draws; loaded through <img> as a file it shows nothing.
+    """
+    tag = _SVG_OPEN_TAG_RE.search(svg)
+    if tag is None or re.search(r"\sxmlns\s*=", tag.group(0)):
+        return svg
+    return svg[: tag.start() + 4] + f" {_SVG_NS}" + svg[tag.start() + 4 :]
+
+
+def _placeholder_svg(label: str) -> str:
+    text = html.escape(f"Draw.io diagram “{label}” had no preview")
+    return (
+        f'<svg {_SVG_NS} width="480" height="80" viewBox="0 0 480 80">'
+        '<rect x="1" y="1" width="478" height="78" rx="8" fill="#f4f4f4" stroke="#999" stroke-dasharray="6 4"/>'
+        f'<text x="240" y="45" text-anchor="middle" font-family="sans-serif" font-size="14" fill="#555">{text}</text>'
+        "</svg>"
+    )
+
+
+async def _m028_drawio_to_media(db: aiosqlite.Connection) -> None:
+    """Turn every Draw.io diagram into an SVG media file and drop the diagrams table.
+
+    Draw.io is gone from the app. Each `::drawio[id]` in pages (trashed ones
+    too), their history, templates and drafts becomes a plain image of the
+    diagram's SVG snapshot, rewritten in place without a new version, like
+    m019. A diagram without a snapshot becomes a placeholder image saying
+    so. Diagrams no page embeds are kept as unreferenced media so they stay
+    in the media library. The draw.io XML is not kept. Embeds of a diagram
+    that no longer exists are left as written.
+    """
+    if not await _table_exists(db, "diagrams"):
+        return
+    from app.config import settings
+    from app.services.media_ref import parse_and_update_media_refs
+    from app.services.search import rebuild_search_index
+
+    diagrams = {
+        r["id"]: r
+        for r in await db.execute_fetchall(
+            "SELECT id, name, svg_cache, created_by, created_at FROM diagrams"
+        )
+    }
+    media_dir = Path(settings.MEDIA_DIR)
+    images: dict[int, str] = {}
+
+    async def save_as_media(diagram) -> str:
+        label = _diagram_label(diagram)
+        svg = _standalone_svg(diagram["svg_cache"]) if diagram["svg_cache"] else _placeholder_svg(label)
+        data = svg.encode("utf-8")
+        filename = f"{uuid.uuid4().hex}.svg"
+        filepath = media_dir / filename
+        filepath.write_bytes(data)
+        await db.execute(
+            """INSERT INTO media (filename, original_name, filepath, mime_type, size_bytes,
+                                  uploaded_by, uploaded_at)
+               VALUES (?, ?, ?, 'image/svg+xml', ?, ?, COALESCE(?, CURRENT_TIMESTAMP))""",
+            (filename, f"{label}.svg", str(filepath), len(data), diagram["created_by"], diagram["created_at"]),
+        )
+        return f"![{label}](/api/media/{filename})"
+
+    async def rewrite(content: str) -> str:
+        for diagram_id in {int(i) for i in _DRAWIO_EMBED_RE.findall(content)} & diagrams.keys() - images.keys():
+            images[diagram_id] = await save_as_media(diagrams[diagram_id])
+        return _DRAWIO_EMBED_RE.sub(lambda m: images.get(int(m[1]), m[0]), content)
+
+    has_index = await _table_exists(db, "search_index")
+    pages = await db.execute_fetchall(
+        "SELECT id, title, content_md, deleted_at FROM pages WHERE content_md LIKE '%::drawio%'"
+    )
+    for page in pages:
+        content = await rewrite(page["content_md"])
+        if content == page["content_md"]:
+            continue
+        await db.execute("UPDATE pages SET content_md = ? WHERE id = ?", (content, page["id"]))
+        await parse_and_update_media_refs(db, page["id"], content)
+        if has_index and page["deleted_at"] is None:
+            await rebuild_search_index(db, page["id"], page["title"], content)
+
+    for table, key in (("page_versions", "id"), ("templates", "id"), ("page_drafts", "rowid")):
+        # 直接對舊資料庫跑 migration 時（沒先跑 SCHEMA_SQL）較新的表還不存在
+        if not await _table_exists(db, table):
+            continue
+        rows = await db.execute_fetchall(
+            f"SELECT {key} AS k, content_md FROM {table} WHERE content_md LIKE '%::drawio%'"
+        )
+        for row in rows:
+            content = await rewrite(row["content_md"])
+            if content != row["content_md"]:
+                await db.execute(f"UPDATE {table} SET content_md = ? WHERE {key} = ?", (content, row["k"]))
+
+    unused = [d for i, d in diagrams.items() if i not in images and d["svg_cache"]]
+    for diagram in unused:
+        await save_as_media(diagram)
+
+    await db.execute("DROP TABLE diagrams")
+    if diagrams:
+        logger.info(
+            "Converted %d Draw.io diagram(s) into SVG media (%d not embedded anywhere)",
+            len(images) + len(unused), len(unused),
+        )
+
+
+# 1.3 以前的預設範本名稱和說明是英文；只改還是原預設值的，使用者改過的保留
+_TEMPLATE_RENAMES = (
+    (("Troubleshooting", "問題排除指南模板"), ("問題排除", "問題排除指南模板")),
+    (("ADR", "Architecture Decision Record"), ("ADR", "架構決策紀錄")),
+)
+
+
+async def _m029_template_names(db: aiosqlite.Connection) -> None:
+    for (old_name, old_description), (new_name, new_description) in _TEMPLATE_RENAMES:
+        if old_name != new_name and await db.execute_fetchall(
+            "SELECT 1 FROM templates WHERE name = ?", (new_name,)
+        ):
+            continue
+        await db.execute(
+            "UPDATE templates SET name = ?, description = ? WHERE name = ? AND description = ?",
+            (new_name, new_description, old_name, old_description),
+        )
+    await db.commit()
 
 
 MIGRATIONS: list[Migration] = [
@@ -746,6 +986,10 @@ MIGRATIONS: list[Migration] = [
     (23, "session_generation", _m023_session_generation),
     (24, "sync_targets", _m024_sync_targets),
     (25, "markdown_link_backlinks", _m025_markdown_link_backlinks),
+    (26, "api_token_root", _m026_api_token_root),
+    (27, "guide_read_only", _m027_guide_read_only),
+    (28, "drawio_to_media", _m028_drawio_to_media),
+    (29, "template_names", _m029_template_names),
 ]
 
 
@@ -774,7 +1018,6 @@ _INDEX_INVARIANTS = (
     # without this. Declared in SCHEMA_SQL but that's skipped on upgrades
     # where the backfill marks m006 as already applied.
     "CREATE INDEX IF NOT EXISTS idx_auth_identities_user ON auth_identities(user_id)",
-    "CREATE UNIQUE INDEX IF NOT EXISTS idx_diagrams_sync_key ON diagrams(sync_key)",
 )
 
 

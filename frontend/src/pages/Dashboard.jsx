@@ -3,6 +3,7 @@ import useAuth from '../store/useAuth'
 import api from '../api/client'
 import useAsync from '../hooks/useAsync'
 import { errDetail } from '../lib/ui'
+import PageHeading from '../components/PageHeading'
 
 function useFormatters() {
   const { t } = useTranslation()
@@ -20,81 +21,45 @@ function useFormatters() {
   return { formatBytes, formatPercent }
 }
 
-// Stacked horizontal bar: DB / Media / Other-used / Free as a single
-// 100%-wide strip. When disk totals aren't available, falls back to
-// DB+Media scaled against their sum.
-function StorageBar({ storage }) {
+// 主角是 wiki 自己的資料：長條只分資料庫和媒體。整顆磁碟（多半是主機上其他東西）只在下面附一行
+function StorageBar({ db, media }) {
   const { t } = useTranslation()
   const { formatBytes } = useFormatters()
-  const { disk_total_bytes: total, disk_used_bytes: used, db_size_bytes: db, media_size_bytes: media } = storage
-
-  if (total == null || used == null) {
-    const scale = (db || 0) + (media || 0)
-    if (scale === 0) {
-      return <div className="mt-3 text-xs text-text-secondary">{t('dashboard.noData')}</div>
-    }
-    const dbPct = (db / scale) * 100
-    const mediaPct = (media / scale) * 100
-    return (
-      <div className="mt-3">
-        <div className="flex h-3 rounded overflow-hidden bg-surface-hover">
-          <div style={{ width: `${dbPct}%`, background: 'var(--color-primary)' }} title={t('dashboard.legend.dbTitle', { size: formatBytes(db) })} />
-          <div style={{ width: `${mediaPct}%`, background: 'var(--marker-ink)' }} title={t('dashboard.legend.mediaTitle', { size: formatBytes(media) })} />
-        </div>
-        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-text-secondary">
-          <LegendDot color="var(--color-primary)" label={t('dashboard.legend.db', { size: formatBytes(db) })} />
-          <LegendDot color="var(--marker-ink)" label={t('dashboard.legend.media', { size: formatBytes(media) })} />
-          <span className="italic">{t('dashboard.diskTotalUnavailable')}</span>
-        </div>
-      </div>
-    )
+  const scale = (db || 0) + (media || 0)
+  if (scale === 0) {
+    return <p className="mt-5 text-sm text-text-secondary">{t('dashboard.noData')}</p>
   }
-
-  const dbPct = (db / total) * 100
-  const mediaPct = (media / total) * 100
-  const otherUsed = Math.max(0, used - db - media)
-  const otherPct = (otherUsed / total) * 100
-  const freePct = Math.max(0, 100 - dbPct - mediaPct - otherPct)
-
   return (
-    <div className="mt-3">
-      <div className="flex h-3 rounded overflow-hidden bg-surface-hover">
-        <div style={{ width: `${dbPct}%`, background: 'var(--color-primary)' }} title={t('dashboard.legend.dbTitle', { size: formatBytes(db) })} />
-        <div style={{ width: `${mediaPct}%`, background: 'var(--marker-ink)' }} title={t('dashboard.legend.mediaTitle', { size: formatBytes(media) })} />
-        <div style={{ width: `${otherPct}%`, background: 'color-mix(in oklab, var(--color-text) 30%, var(--color-bg))' }} title={t('dashboard.legend.otherTitle', { size: formatBytes(otherUsed) })} />
-        <div style={{ width: `${freePct}%`, background: 'transparent' }} title={t('dashboard.legend.freeTitle', { size: formatBytes(total - used) })} />
+    <div className="mt-5">
+      <div className="storage-bar">
+        <div style={{ width: `${((db || 0) / scale) * 100}%`, background: 'var(--color-primary)' }} title={t('dashboard.legend.dbTitle', { size: formatBytes(db) })} />
+        <div style={{ width: `${((media || 0) / scale) * 100}%`, background: 'var(--marker-ink)' }} title={t('dashboard.legend.mediaTitle', { size: formatBytes(media) })} />
       </div>
-      <div className="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-1 text-xs text-text-secondary">
+      <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm text-text-secondary tabular-nums">
         <LegendDot color="var(--color-primary)" label={t('dashboard.legend.db', { size: formatBytes(db) })} />
         <LegendDot color="var(--marker-ink)" label={t('dashboard.legend.media', { size: formatBytes(media) })} />
-        <LegendDot color="color-mix(in oklab, var(--color-text) 30%, var(--color-bg))" label={t('dashboard.legend.other', { size: formatBytes(otherUsed) })} />
-        <LegendDot color="transparent" border label={t('dashboard.legend.free', { size: formatBytes(total - used) })} />
       </div>
     </div>
   )
 }
 
-function LegendDot({ color, label, border }) {
+function LegendDot({ color, label }) {
   return (
-    <span className="inline-flex items-center gap-1.5">
-      <span
-        className="inline-block w-2.5 h-2.5 rounded-sm"
-        style={{
-          background: color,
-          border: border ? '1px solid var(--color-border)' : 'none',
-        }}
-      />
+    <span className="inline-flex items-center gap-2">
+      <span className="inline-block w-2.5 h-2.5 rounded-[2px]" style={{ background: color }} aria-hidden="true" />
       <span>{label}</span>
     </span>
   )
 }
 
-function StatCard({ title, value, sub }) {
+function SpecRow({ label, value, sub }) {
   return (
-    <div className="bg-surface rounded-2xl shadow-sm border border-hairline p-5">
-      <div className="eyebrow">{title}</div>
-      <div className="mt-3 font-display text-[2.5rem] leading-none tracking-tight text-text tabular-nums">{value}</div>
-      {sub && <div className="mt-1 text-xs text-text-secondary">{sub}</div>}
+    <div className="spec-row">
+      <dt>{label}</dt>
+      <dd>
+        <span className="spec-value">{value}</span>
+        {sub && <span className="spec-sub">{sub}</span>}
+      </dd>
     </div>
   )
 }
@@ -113,14 +78,8 @@ export default function Dashboard() {
   }
 
   const storage = stats?.storage
-  const storageHeadline = storage
-    ? storage.disk_total_bytes != null
-      ? `${formatBytes(storage.disk_used_bytes)} / ${formatBytes(storage.disk_total_bytes)}`
-      : t('dashboard.wikiData', { size: formatBytes((storage.db_size_bytes || 0) + (storage.media_size_bytes || 0)) })
-    : t('dashboard.na')
-  const storagePct = storage && storage.disk_total_bytes != null && storage.disk_total_bytes > 0
-    ? (storage.disk_used_bytes / storage.disk_total_bytes) * 100
-    : null
+  const wikiBytes = storage ? (storage.db_size_bytes || 0) + (storage.media_size_bytes || 0) : null
+  const diskKnown = storage?.disk_total_bytes > 0 && storage.disk_used_bytes != null
 
   const versionMatch = stats && stats.latest_version
     ? stats.app_version === stats.latest_version
@@ -139,17 +98,15 @@ export default function Dashboard() {
     : null
 
   return (
-    <div className="max-w-5xl space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="page-title">{t('dashboard.title')}</h1>
-        <button
-          onClick={load}
-          disabled={loading}
-          className="px-3 py-1.5 bg-surface-hover border border-border text-text rounded-lg text-sm hover:bg-surface-active disabled:opacity-50"
-        >
-          {loading ? t('dashboard.refreshing') : t('dashboard.refresh')}
-        </button>
-      </div>
+    <div className="page-frame">
+      <PageHeading
+        title={t('dashboard.title')}
+        actions={(
+          <button type="button" onClick={load} disabled={loading} className="btn-quiet">
+            {loading ? t('dashboard.refreshing') : t('dashboard.refresh')}
+          </button>
+        )}
+      />
 
       {error && (
         <div className="p-3 rounded-lg text-sm bg-red-500/10 text-red-600 border border-red-500/25">
@@ -160,36 +117,38 @@ export default function Dashboard() {
       {!stats && loading && <p className="text-sm text-text-secondary">{t('dashboard.loading')}</p>}
 
       {stats && (
-        <>
-          <div className="bg-surface rounded-2xl shadow-sm border border-hairline p-5">
-            <div className="flex items-baseline justify-between">
-              <div className="eyebrow">{t('dashboard.storage')}</div>
-              {storagePct != null && (
-                <div className="text-xs text-text-secondary">{t('dashboard.usedSuffix', { percent: formatPercent(storagePct) })}</div>
-              )}
-            </div>
-            <div className="mt-3 font-display text-[2.5rem] leading-none tracking-tight text-text tabular-nums">{storageHeadline}</div>
-            {storage && <StorageBar storage={storage} />}
-          </div>
+        <div className="dashboard-sheets">
+          <section className="sheet">
+            <h2 className="section-title">{t('dashboard.storage')}</h2>
+            <p className="mt-6 font-display text-[3.25rem] leading-none tracking-tight text-text tabular-nums">
+              {storage ? formatBytes(wikiBytes) : t('dashboard.na')}
+            </p>
+            {storage && (
+              <>
+                <p className="mt-2 text-sm text-text-secondary">{t('dashboard.wikiDataLabel')}</p>
+                <StorageBar db={storage.db_size_bytes} media={storage.media_size_bytes} />
+                {diskKnown && (
+                  <p className="mt-6 pt-4 border-t border-border text-[13px] text-text-secondary tabular-nums">
+                    {t('dashboard.diskLine', {
+                      free: formatBytes(storage.disk_total_bytes - storage.disk_used_bytes),
+                      total: formatBytes(storage.disk_total_bytes),
+                      percent: formatPercent((storage.disk_used_bytes / storage.disk_total_bytes) * 100),
+                    })}
+                  </p>
+                )}
+              </>
+            )}
+          </section>
 
-          <div className="grid gap-4 md:grid-cols-3">
-            <StatCard
-              title={t('dashboard.card.pages')}
-              value={stats.page_count}
-              sub={t('dashboard.card.usersSub', { count: stats.user_count })}
-            />
-            <StatCard
-              title={t('dashboard.card.version')}
-              value={stats.app_version}
-              sub={versionSub}
-            />
-            <StatCard
-              title={t('dashboard.card.runtime')}
-              value={t('dashboard.card.pythonValue', { version: stats.python_version })}
-              sub={t('dashboard.card.sqliteSub', { version: stats.sqlite_version })}
-            />
-          </div>
-        </>
+          <section className="sheet">
+            <h2 className="section-title">{t('dashboard.system')}</h2>
+            <dl className="spec-list">
+              <SpecRow label={t('dashboard.card.pages')} value={stats.page_count} sub={t('dashboard.card.usersSub', { count: stats.user_count })} />
+              <SpecRow label={t('dashboard.card.version')} value={stats.app_version} sub={versionSub} />
+              <SpecRow label={t('dashboard.card.runtime')} value={t('dashboard.card.pythonValue', { version: stats.python_version })} sub={t('dashboard.card.sqliteSub', { version: stats.sqlite_version })} />
+            </dl>
+          </section>
+        </div>
       )}
     </div>
   )

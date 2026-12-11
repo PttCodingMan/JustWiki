@@ -6,11 +6,10 @@ import useTheme from './store/useTheme'
 import useSettings from './store/useSettings'
 import useHomeSlug from './hooks/useHomeSlug'
 import Layout from './components/Layout/Layout'
+import ConfirmHost from './components/ConfirmHost'
 import Login from './pages/Login'
 import Home from './pages/Home'
 import PageView from './pages/PageView'
-import PageEdit from './pages/PageEdit'
-import NewPage from './pages/NewPage'
 import SearchResults from './pages/SearchResults'
 import Activity from './pages/Activity'
 import PageVersions from './pages/PageVersions'
@@ -20,6 +19,9 @@ const GraphView = lazy(() => import('./pages/GraphView'))
 // Admin.jsx is large (~50 KB) and only usable by admins; lazy-load so viewers
 // and editors never pull it down.
 const Admin = lazy(() => import('./pages/Admin'))
+import { loadNewPage, loadPageEdit } from './lib/editorEntry'
+const PageEdit = lazy(loadPageEdit)
+const NewPage = lazy(loadNewPage)
 import Dashboard from './pages/Dashboard'
 import Profile from './pages/Profile'
 import UserProfile from './pages/UserProfile'
@@ -82,7 +84,11 @@ function AuthGate() {
     }
     return (
       <Layout>
-        <Outlet />
+        {/* 編輯頁要下載編輯器才能顯示。這個邊界在檢視頁時就已經掛著，換到編輯頁屬於路由的
+            transition，React 會留著原本的頁面直到下載完，不會整頁換成「載入中」 */}
+        <Suspense fallback={<div className="text-text-secondary">{t('common.loading')}</div>}>
+          <Outlet />
+        </Suspense>
       </Layout>
     )
   }
@@ -122,6 +128,8 @@ function RoleRoute({ role }) {
 export default function App() {
   const { t } = useTranslation()
   const { checkAuth } = useAuth()
+  const user = useAuth((s) => s.user)
+  const canEdit = Boolean(user && !user.anonymous && user.role !== 'viewer')
   const initTheme = useTheme((s) => s.init)
   const fetchSettings = useSettings((s) => s.fetch)
   const siteName = useSettings((s) => s.site_name)
@@ -132,6 +140,18 @@ export default function App() {
     fetchSettings()
   }, [checkAuth, initTheme, fetchSettings])
 
+  // 編輯器拆出首次載入後，第一次按編輯得等下載；能編輯的人在瀏覽器閒置時先抓好，按下去就直接開
+  useEffect(() => {
+    if (!canEdit) return
+    const schedule = window.requestIdleCallback ?? setTimeout
+    const cancel = window.cancelIdleCallback ?? clearTimeout
+    const id = schedule(() => {
+      loadPageEdit()
+      loadNewPage()
+    })
+    return () => cancel(id)
+  }, [canEdit])
+
   // Drive the browser tab title from settings so per-page useEffects can
   // append "- {site_name}" without re-reading state from individual pages.
   useEffect(() => {
@@ -139,46 +159,53 @@ export default function App() {
   }, [siteName])
 
   return (
-    <Routes>
-      {/* The static demo has no sign-in, so login redirects land on the home page. */}
-      <Route path="/login" element={IS_DEMO ? <Navigate to="/" replace /> : <Login />} />
-      {/* Legacy alias — existing copied links still work. */}
-      <Route path="/public/page/:slug" element={<PublicPageView />} />
-      <Route path="/unsubscribe" element={<Unsubscribe />} />
-      <Route path="/setup-password" element={<SetupPassword />} />
+    <>
+      <Routes>
+        {/* The static demo has no sign-in, so login redirects land on the home page. */}
+        <Route path="/login" element={IS_DEMO ? <Navigate to="/" replace /> : <Login />} />
+        {/* Legacy alias — existing copied links still work. */}
+        <Route path="/public/page/:slug" element={<PublicPageView />} />
+        <Route path="/unsubscribe" element={<Unsubscribe />} />
+        <Route path="/setup-password" element={<SetupPassword />} />
 
-      <Route element={<AuthGate />}>
-        <Route path="/" element={<Home />} />
-        <Route path="/new" element={<NewPage />} />
-        <Route path="/search" element={<SearchResults />} />
-        <Route path="/activity" element={<Activity />} />
-        <Route
-          path="/graph"
-          element={
-            <Suspense fallback={<div className="text-text-secondary">{t('common.loadingGraph')}</div>}>
-              <GraphView />
-            </Suspense>
-          }
-        />
-        <Route element={<RoleRoute role="admin" />}>
+        <Route element={<AuthGate />}>
+          <Route path="/" element={<Home />} />
+          <Route path="/new" element={
+              <Suspense fallback={<div className="text-text-secondary">{t('common.loading')}</div>}>
+                <NewPage />
+              </Suspense>
+            } />
+          <Route path="/search" element={<SearchResults />} />
+          <Route path="/activity" element={<Activity />} />
           <Route
-            path="/admin"
+            path="/graph"
             element={
-              <Suspense fallback={<div className="text-text-secondary">{t('common.loadingAdmin')}</div>}>
-                <Admin />
+              <Suspense fallback={<div className="text-text-secondary">{t('common.loadingGraph')}</div>}>
+                <GraphView />
               </Suspense>
             }
           />
-          <Route path="/dashboard" element={<Dashboard />} />
+          <Route element={<RoleRoute role="admin" />}>
+            <Route
+              path="/admin"
+              element={
+                <Suspense fallback={<div className="text-text-secondary">{t('common.loadingAdmin')}</div>}>
+                  <Admin />
+                </Suspense>
+              }
+            />
+            <Route path="/dashboard" element={<Dashboard />} />
+          </Route>
+          <Route path="/profile" element={<Profile />} />
+          <Route path="/u/:username" element={<UserProfile />} />
+          <Route path="/trash" element={<Trash />} />
+          <Route path="/reviews" element={<Reviews />} />
+          <Route path="/page/:slug" element={<PageOrPublicView />} />
+          <Route path="/page/:slug/edit" element={<PageEdit />} />
+          <Route path="/page/:slug/versions" element={<PageVersions />} />
         </Route>
-        <Route path="/profile" element={<Profile />} />
-        <Route path="/u/:username" element={<UserProfile />} />
-        <Route path="/trash" element={<Trash />} />
-        <Route path="/reviews" element={<Reviews />} />
-        <Route path="/page/:slug" element={<PageOrPublicView />} />
-        <Route path="/page/:slug/edit" element={<PageEdit />} />
-        <Route path="/page/:slug/versions" element={<PageVersions />} />
-      </Route>
-    </Routes>
+      </Routes>
+      <ConfirmHost />
+    </>
   )
 }

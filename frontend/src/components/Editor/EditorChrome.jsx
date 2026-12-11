@@ -1,4 +1,3 @@
-import DrawioModal from '../DrawioModal'
 import MediaPickerModal from './MediaPickerModal'
 import MindmapBlockModal from '../MindmapBlockModal'
 
@@ -23,11 +22,10 @@ export function TitleInput({ editorRef, className, ...props }) {
   )
 }
 
-/** The draw.io, media-library and mindmap modals an editor page opens. */
-export function EditorModals({ drawio, mediaPicker, mindmap }) {
+/** The media-library and mindmap modals an editor page opens. */
+export function EditorModals({ mediaPicker, mindmap }) {
   return (
     <>
-      <DrawioModal open={drawio.open} xml={drawio.xml} onSave={drawio.onSave} onClose={drawio.onClose} />
       <MediaPickerModal open={mediaPicker.open} onClose={mediaPicker.onClose} onInsert={mediaPicker.onInsert} />
       <MindmapBlockModal
         open={mindmap.open}

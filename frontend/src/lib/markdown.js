@@ -9,28 +9,48 @@
  *
  * Extensions we layer on top of CommonMark + GFM:
  *   - Callout blocks:   :::info / :::warning / :::tip / :::danger
+ *   - Sticky notes:     :::sticky [left|right] — a note pinned beside the text
  *   - Wikilinks:        [[slug]] and [[slug|display]]
  *   - Transclusion:     ![[slug]]
  *   - KaTeX:            inline `$...$` and block `$$...$$`
  *   - Mermaid:          ```mermaid code fences
  *   - Mindmap:          ```mindmap [lr|rl|both|tree|org|brace|timeline|fishbone|radial] code fences
- *   - Draw.io embed:    ::drawio[id]
  *   - GFM task lists:   - [ ] / - [x]
+ *   - Image layout:     ![alt](src){.wrap-left width=40% rotate=90 tilt=-3}
+ *   - Footnotes:        [^label] + [^label]: text; each note is also set
+ *                       beside its first reference as a sidenote
  */
 import MarkdownIt from 'markdown-it'
 import container from 'markdown-it-container'
-import katex from 'katex'
+import footnote from 'markdown-it-footnote'
 
-import { CALLOUT_TITLES } from './calloutTitles'
+import { CALLOUT_ICONS, CALLOUT_TITLES } from './calloutTitles'
 import { MINDMAP_FENCE_LANG, mindmapLayoutFromMeta } from './mindmapBlock'
+import { splitLayoutSuffix, isEmptyLayout, imageLayoutClass, imageLayoutStyle } from './imageLayout'
 
-const CALLOUT_ICONS = {
-  info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>',
-  warning: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
-  tip: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 00-4 12.7V17h8v-2.3A7 7 0 0012 2z"/></svg>',
-  danger: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="7.86 2 16.14 2 22 7.86 22 16.14 16.14 22 7.86 22 2 16.14 2 7.86 7.86 2"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>',
+// KaTeX 體積大，等頁面真的含有數學式才載入；renderMarkdown 是同步的，
+// 所以呼叫端要先 await loadKatexFor()，載入前只會顯示原始 TeX 文字。
+let katex = null
+let katexPromise = null
+
+export function isKatexReady() {
+  return katex !== null
 }
+
+export function mayHaveMath(markdown) {
+  return typeof markdown === 'string' && markdown.includes('$')
+}
+
+export function loadKatexFor(markdown) {
+  if (katex || !mayHaveMath(markdown)) return Promise.resolve()
+  katexPromise ??= import('katex').then((m) => {
+    katex = m.default
+  })
+  return katexPromise
+}
+
 function renderKatex(tex, displayMode) {
+  if (!katex) return `<code class="katex-pending">${escapeHtml(tex)}</code>`
   try {
     return katex.renderToString(tex, { displayMode, throwOnError: false })
   } catch {
@@ -261,23 +281,6 @@ function brRule(state, silent) {
   return true
 }
 
-// ── Inline rule: ::drawio[id]
-function drawioRule(state, silent) {
-  const src = state.src
-  const start = state.pos
-  if (src.charCodeAt(start) !== 0x3a /* : */ || src.charCodeAt(start + 1) !== 0x3a) return false
-  // Accept both ::drawio[123] and Milkdown-escaped ::drawio\[123\]
-  const remainder = src.slice(start + 2)
-  const m = remainder.match(/^drawio\\?\[(\d+)\\?\]/)
-  if (!m) return false
-  if (!silent) {
-    const token = state.push('drawio', '', 0)
-    token.meta = { id: m[1] }
-  }
-  state.pos = start + 2 + m[0].length
-  return true
-}
-
 // CJK-safe slugify — preserves Unicode letters (so Chinese/Japanese/Korean
 // headings get readable anchor ids). Spaces collapse to `-`, punctuation
 // drops. Intentionally not lowercased because CJK has no case.
@@ -291,6 +294,8 @@ function slugifyHeading(text) {
     .toLowerCase()
 }
 
+const FOOTNOTE_MARK_RE = /\[\^[^\]\s]+\]/g
+
 // ── Core rule: inject unique id attrs on heading_open tokens so the TOC
 // can jump to them via anchor scrolling.
 function headingIdsRule(state) {
@@ -300,7 +305,8 @@ function headingIdsRule(state) {
     if (tok.type !== 'heading_open') continue
     const inline = state.tokens[i + 1]
     if (!inline || inline.type !== 'inline') continue
-    const base = slugifyHeading(inline.content) || 'section'
+    // Footnote marks ([^1]) are not part of the heading's name
+    const base = slugifyHeading(inline.content.replace(FOOTNOTE_MARK_RE, '')) || 'section'
     let slug = base
     let n = 1
     while (used.has(slug)) slug = `${base}-${n++}`
@@ -349,7 +355,7 @@ function taskListRule(state) {
 
 // ── Core rule: GFM only autolinks text with a scheme, a `www.` prefix or an
 // email address. linkify-it's fuzzy matching also takes product names such as
-// "Draw.io" or "Node.js" for domains (even inside headings), so those links
+// "Socket.io" or "Node.js" for domains (even inside headings), so those links
 // are turned back into the plain text they came from.
 const EXPLICIT_AUTOLINK = /^(?:[a-z][a-z0-9+.-]*:\/\/|www\.|mailto:)|@/i
 
@@ -375,6 +381,111 @@ function bareDomainAutolinkRule(state) {
     }
     block.children = kept
   }
+}
+
+// ── Core rule: image layout suffix
+// Runs after `text_join` so the `{...}` that follows an image is one text token.
+function imageLayoutRule(state) {
+  for (const block of state.tokens) {
+    if (block.type !== 'inline' || !block.children) continue
+    const kids = block.children
+    for (let i = 0; i < kids.length - 1; i++) {
+      if (kids[i].type !== 'image' || kids[i + 1].type !== 'text') continue
+      const split = splitLayoutSuffix(kids[i + 1].content)
+      if (!split) continue
+      kids[i].meta = { ...kids[i].meta, layout: split.layout }
+      kids[i + 1].content = split.rest
+    }
+  }
+}
+
+// ── Footnotes as sidenotes
+// The footnote list at the end of the page stays complete: narrow screens,
+// the Plain themes and print read the notes there. On top of that, a note
+// whose definition is only paragraphs is copied beside its first reference
+// in running text as <span class="sidenote">, which the notebook themes set
+// in the margin on wide screens (index.css, lib/sidenotes.js); its list item
+// gets .has-sidenote so CSS can hide the duplicate. A note referenced only
+// from a heading, table cell or callout stays in the list: those boxes sit
+// apart from the running text the margin follows.
+const SIDENOTE_HOSTS = new Set(['paragraph', 'bullet_list', 'ordered_list', 'list_item', 'blockquote'])
+const SIDENOTE_BLOCK_PARTS = new Set(['paragraph_open', 'paragraph_close', 'footnote_anchor'])
+
+function sidenoteRule(state) {
+  const { tokens, env, md } = state
+  if (!env.footnotes?.list) return
+  const blockStart = tokens.findIndex((t) => t.type === 'footnote_block_open')
+  if (blockStart < 0) return
+
+  // Each definition's inline HTML, or nothing if it holds other blocks
+  const notes = new Map()
+  for (let i = blockStart; i < tokens.length; i++) {
+    if (tokens[i].type !== 'footnote_open') continue
+    const id = tokens[i].meta.id
+    const parts = []
+    let inlineOnly = true
+    let j = i + 1
+    for (; j < tokens.length && tokens[j].type !== 'footnote_close'; j++) {
+      const t = tokens[j]
+      if (t.type === 'inline') parts.push(md.renderer.renderInline(t.children || [], md.options, env))
+      else if (!SIDENOTE_BLOCK_PARTS.has(t.type)) inlineOnly = false
+    }
+    if (inlineOnly && parts.length > 0) notes.set(id, parts.join('<br>'))
+    i = j
+  }
+
+  const placed = new Set()
+  const stack = []
+  for (let i = 0; i < blockStart; i++) {
+    const t = tokens[i]
+    if (t.nesting === 1) stack.push(t.type.replace(/_open$/, ''))
+    else if (t.nesting === -1) stack.pop()
+    else if (t.type === 'inline' && stack.every((s) => SIDENOTE_HOSTS.has(s))) {
+      for (const child of t.children || []) {
+        const id = child.meta?.id
+        if (child.type !== 'footnote_ref' || placed.has(id) || !notes.has(id)) continue
+        child.meta.sidenote = notes.get(id)
+        placed.add(id)
+      }
+    }
+  }
+  env.sidenotes = placed
+}
+
+function setupSidenotes(md) {
+  md.core.ruler.push('sidenotes', sidenoteRule)
+  const rules = md.renderer.rules
+  // Book-style note numbers: a bare superscript numeral, no brackets
+  rules.footnote_caption = (tokens, idx) => String(tokens[idx].meta.id + 1)
+  const defaultRef = rules.footnote_ref
+  rules.footnote_ref = (tokens, idx, options, env, self) => {
+    // U+2060 WORD JOINER keeps the mark on the line of the word it annotates
+    const ref = '\u2060' + defaultRef(tokens, idx, options, env, self)
+      .replace('<sup class="footnote-ref">', '<sup class="footnote-ref" role="doc-noteref">')
+    const note = tokens[idx].meta.sidenote
+    if (!note) return ref
+    const n = tokens[idx].meta.id + 1
+    return `${ref}<span class="sidenote" role="note"><span class="sidenote-num">${n}</span>${note}</span>`
+  }
+  rules.footnote_block_open = () => '<section class="footnotes" role="doc-endnotes">\n<ol class="footnotes-list">\n'
+  const defaultOpen = rules.footnote_open
+  rules.footnote_open = (tokens, idx, options, env, self) => {
+    const html = defaultOpen(tokens, idx, options, env, self)
+    return env.sidenotes?.has(tokens[idx].meta.id)
+      ? html.replace('class="footnote-item"', 'class="footnote-item has-sidenote"')
+      : html
+  }
+}
+
+// ── Sticky notes
+// `:::sticky left` / `:::sticky right` (the default). The editor reads the
+// same words (components/Editor/callout.js), and so does the HTML export.
+export const STICKY_SIDES = ['left', 'right']
+export const STICKY_TILTS = 4
+
+export function stickySide(info) {
+  const word = String(info || '').trim().split(/\s+/)[1]
+  return STICKY_SIDES.includes(word) ? word : 'right'
 }
 
 // ── Factory
@@ -412,6 +523,19 @@ export function createMarkdown() {
       },
     })
   }
+
+  // Sticky notes: a short handwritten note floated beside the text. Each one
+  // on the page leans a little differently, so a row of them looks stuck on
+  // by hand rather than typeset.
+  md.use(container, 'sticky', {
+    render: (tokens, idx) => {
+      if (tokens[idx].nesting !== 1) return `</div>\n`
+      const side = stickySide(tokens[idx].info)
+      let n = 0
+      for (let i = 0; i < idx; i++) if (tokens[i].type === 'container_sticky_open') n++
+      return `<div class="sticky-note sticky-note--${side} sticky-note--tilt-${n % STICKY_TILTS}" role="note">\n`
+    },
+  })
 
   // Math
   md.block.ruler.before('fence', 'math_block', mathBlockRule)
@@ -458,13 +582,6 @@ export function createMarkdown() {
   // consumes `<` as text). See brRule comment for rationale.
   md.inline.ruler.before('link', 'br_tag', brRule)
 
-  // Draw.io directive
-  md.inline.ruler.before('link', 'drawio', drawioRule)
-  md.renderer.rules.drawio = (tokens, idx) => {
-    const { id } = tokens[idx].meta
-    return `<div class="drawio-embed" data-diagram-id="${id}"><div class="drawio-placeholder">Loading Draw.io diagram #${id}...</div></div>`
-  }
-
   // Mermaid / mindmap: override fence rendering
   const defaultFence = md.renderer.rules.fence
   md.renderer.rules.fence = (tokens, idx, options, env, self) => {
@@ -489,6 +606,25 @@ export function createMarkdown() {
   // Heading ids — after inline so inline.content is populated
   md.core.ruler.after('inline', 'heading_ids', headingIdsRule)
 
+  md.core.ruler.after('text_join', 'image_layout', imageLayoutRule)
+  const defaultImage = md.renderer.rules.image
+  md.renderer.rules.image = (tokens, idx, options, env, self) => {
+    const img = defaultImage(tokens, idx, options, env, self)
+    const layout = tokens[idx].meta?.layout
+    if (!layout || isEmptyLayout(layout)) return img
+    const style = imageLayoutStyle(layout)
+    return (
+      `<span class="${imageLayoutClass(layout)}"${style ? ` style="${style}"` : ''}>` +
+      `<span class="jw-img-box">${img}</span></span>`
+    )
+  }
+
+  // Footnotes: `[^label]` + `[^label]: text`. Inline `^[text]` stays off:
+  // the editor has no node for it and would save it back as `^\[text]`.
+  md.use(footnote)
+  md.inline.ruler.disable('footnote_inline')
+  setupSidenotes(md)
+
   // Open external links in a new tab (relative/wiki links kept as-is)
   const defaultLinkOpen =
     md.renderer.rules.link_open ||
@@ -509,9 +645,11 @@ export function createMarkdown() {
 // per-call would waste ~10ms in typical wiki pages.
 const singletonMd = createMarkdown()
 
-export function renderMarkdown(source) {
+// `docId` prefixes footnote ids (`#fn-<docId>-1`), so a transcluded page's
+// notes don't collide with the host page's.
+export function renderMarkdown(source, { docId } = {}) {
   if (!source) return ''
-  return singletonMd.render(source)
+  return singletonMd.render(source, docId ? { docId } : {})
 }
 
 // Lightweight renderer for places (currently: comments) that only need

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within, cleanup } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 
 vi.mock('../api/client', () => ({
@@ -23,10 +23,10 @@ function version(num, overrides = {}) {
 }
 
 let diffs = {}
-function serve({ versions = [], page_version = 5, fail = false } = {}) {
+function serve({ versions = [], page_version = 5, is_guide = false, fail = false, page_title = 'Deploy guide' } = {}) {
   api.get.mockImplementation((url, opts) => {
     if (url === `/pages/${SLUG}/versions`) {
-      return fail ? Promise.reject(new Error('nope')) : Promise.resolve({ data: { versions, page_version } })
+      return fail ? Promise.reject(new Error('nope')) : Promise.resolve({ data: { versions, page_version, is_guide, page_title } })
     }
     if (url === `/pages/${SLUG}/diff`) {
       const { v1, v2 } = opts.params
@@ -71,6 +71,9 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  // 先卸載再還原 mock：Testing Library 自己的卸載排在這個 afterEach 之後，中間元件若還在跑
+  // effect（例如版本載入後才去取 diff），會呼叫到已還原、回傳 undefined 的 api.get
+  cleanup()
   vi.restoreAllMocks()
 })
 
@@ -163,6 +166,13 @@ describe('PageVersions', () => {
     )
   })
 
+  it('offers no revert on a built-in guide page', async () => {
+    serve({ versions: [version(2), version(1)], is_guide: true })
+    renderVersions()
+    expect(await screen.findByText('Versions (2)')).toBeInTheDocument()
+    expect(screen.queryByText('Revert')).toBeNull()
+  })
+
   it('does not diff when only one version exists', async () => {
     serve({ versions: [version(1)] })
     renderVersions()
@@ -216,7 +226,18 @@ describe('PageVersions', () => {
   it('navigates back to the page from the header', async () => {
     serve({ versions: [] })
     renderVersions()
-    fireEvent.click(await screen.findByRole('button', { name: '←' }))
+    fireEvent.click(await screen.findByRole('link', { name: 'Deploy guide' }))
     expect(screen.getByTestId('where')).toHaveTextContent(`/page/${SLUG}`)
+  })
+})
+
+describe('PageVersions heading', () => {
+  it('names the page whose history this is, with one way back to it', async () => {
+    serve({ versions: [version(2), version(1)], page_title: 'Deploy guide' })
+    renderVersions()
+    const link = await screen.findByRole('link', { name: 'Deploy guide' })
+    expect(link).toHaveAttribute('href', `/page/${SLUG}`)
+    expect(screen.queryByRole('link', { name: 'Back to page' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '←' })).not.toBeInTheDocument()
   })
 })

@@ -3,9 +3,11 @@ import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import i18n from '../../i18n'
 import MarkdownViewer from './MarkdownViewer'
-import api from '../../api/client'
 import { highlightCodeElement } from '../../lib/codeHighlight'
 import { ensureMermaid } from '../../lib/mermaidBootstrap'
+
+// jsdom 沒有 ResizeObserver；傾斜的圖片載入後要靠它重新量外框
+globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} }
 
 vi.mock('../../api/client', () => ({
   default: { get: vi.fn() },
@@ -48,6 +50,23 @@ describe('MarkdownViewer interactions', () => {
       const items = onHeadings.mock.calls.at(-1)[0]
       expect(items.map((h) => [h.level, h.text])).toEqual([[1, 'One'], [2, 'Two'], [3, 'Three']])
       items.forEach((h) => expect(document.getElementById(h.id)).not.toBeNull())
+    })
+
+    it('leaves footnote numbers out of the TOC text', async () => {
+      const onHeadings = vi.fn()
+      renderViewer({ content: '## 安裝[^1]\n\n[^1]: 註', onHeadings })
+      await waitFor(() => expect(onHeadings).toHaveBeenCalled())
+      expect(onHeadings.mock.calls.at(-1)[0].map((h) => h.text)).toEqual(['安裝'])
+    })
+  })
+
+  describe('footnotes', () => {
+    it('renders sidenotes inside the size container that places them', () => {
+      const { container } = renderViewer({ content: '正文[^a]\n\n[^a]: 邊注' })
+      const viewer = container.querySelector('.markdown-frame > .markdown-viewer')
+      expect(viewer).not.toBeNull()
+      expect(viewer.querySelector('p .sidenote').textContent).toBe('1邊注')
+      expect(viewer.querySelector('#fn1.has-sidenote')).not.toBeNull()
     })
   })
 
@@ -183,59 +202,64 @@ describe('MarkdownViewer interactions', () => {
       expect(screen.getByRole('dialog', { name: 'Image preview' })).toBeInTheDocument()
     })
 
+    it('keeps the layout frame through sanitizing and fits quarter-turned images once loaded', () => {
+      const { container } = renderViewer({ content: '![Cat](/media/cat.png){.wrap-right width=40% rotate=270 tilt=2} text' })
+      const frame = container.querySelector('.markdown-viewer .jw-img')
+      expect(frame).toHaveClass('jw-img--wrap-right', 'jw-img--r270')
+      expect(frame.style.getPropertyValue('--jw-img-width')).toBe('40%')
+      expect(frame.style.getPropertyValue('--jw-img-tilt')).toBe('2deg')
+
+      const img = frame.querySelector('img')
+      Object.defineProperty(img, 'naturalWidth', { value: 600 })
+      Object.defineProperty(img, 'naturalHeight', { value: 300 })
+      fireEvent.load(img)
+      expect(frame).toHaveClass('is-fitted')
+      expect(frame.style.getPropertyValue('--jw-img-ratio')).toBe('2')
+    })
+
+    it('gives a steeply tilted image room and an outline for text to follow, and keeps it fitted on resize', () => {
+      const observed = []
+      const instances = []
+      vi.stubGlobal('ResizeObserver', class {
+        constructor(cb) { this.cb = cb; this.targets = []; instances.push(this) }
+        observe(el) { observed.push(el); this.targets.push(el) }
+        unobserve() {}
+        disconnect() {}
+      })
+      try {
+        const { container } = renderViewer({ content: '![Cat](/media/cat.png){.wrap-left width=40% tilt=30} text' })
+        const frame = container.querySelector('.markdown-viewer .jw-img')
+        Object.defineProperty(frame, 'offsetWidth', { value: 200, configurable: true })
+        Object.defineProperty(frame, 'offsetHeight', { value: 100, configurable: true })
+        Object.defineProperty(frame.parentElement, 'clientWidth', { value: 700 })
+        fireEvent.load(frame.querySelector('img'))
+        expect(frame.style.getPropertyValue('--jw-img-dx')).toBe('11.6px')
+        expect(frame.style.getPropertyValue('--jw-img-shape')).toMatch(/^polygon\(/)
+        expect(observed).toContain(frame)
+
+        Object.defineProperty(frame, 'offsetWidth', { value: 100, configurable: true })
+        Object.defineProperty(frame, 'offsetHeight', { value: 50, configurable: true })
+        // 頁邊排版也有自己的 observer，這裡要的是看著相片的那一個
+        const watcher = instances.find((o) => o.targets.includes(frame))
+        act(() => watcher.cb([{ target: frame }]))
+        expect(frame.style.getPropertyValue('--jw-img-dx')).toBe('5.8px')
+      } finally {
+        vi.unstubAllGlobals()
+      }
+    })
+
+    it('shows a turned image upright-as-turned in the lightbox, without the tilt', () => {
+      const { container } = renderViewer({ content: '![Cat](/media/cat.png){rotate=90 tilt=-4}' })
+      fireEvent.click(container.querySelector('.markdown-viewer img'))
+      const big = screen.getByRole('dialog', { name: 'Cat' }).querySelector('img')
+      expect(big).toHaveClass('image-lightbox-image', 'is-r90')
+      expect(big.getAttribute('style')).toBeNull()
+    })
+
     it('does not open the lightbox for linked images', () => {
       const { container } = renderViewer({ content: '[![pic](/media/p.png)](#anchor)' })
       fireEvent.click(container.querySelector('.markdown-viewer img'))
       expect(screen.queryByRole('dialog')).toBeNull()
-    })
-  })
-
-  describe('draw.io diagrams', () => {
-    it('loads the cached SVG and opens it in a lightbox on click', async () => {
-      api.get.mockResolvedValue({ data: { svg_cache: '<svg><rect width="1"/><script>bad()</script></svg>' } })
-      const { container } = renderViewer({ content: '::drawio[5]' })
-      await waitFor(() => expect(container.querySelector('.drawio-svg svg')).not.toBeNull())
-      expect(api.get).toHaveBeenCalledWith('/diagrams/5')
-      const block = container.querySelector('[data-diagram-id="5"]')
-      expect(block).toHaveClass('drawio-clickable')
-      expect(block.querySelector('script')).toBeNull()
-
-      fireEvent.click(block.querySelector('rect'))
-      const overlay = document.querySelector('.drawio-lightbox-overlay')
-      expect(overlay.querySelector('svg rect')).not.toBeNull()
-      fireEvent.click(overlay.querySelector('.drawio-lightbox-content'))
-      expect(document.querySelector('.drawio-lightbox-overlay')).not.toBeNull()
-      fireEvent.click(overlay)
-      expect(document.querySelector('.drawio-lightbox-overlay')).toBeNull()
-
-      fireEvent.click(block.querySelector('rect'))
-      fireEvent.keyDown(document, { key: 'Escape' })
-      expect(document.querySelector('.drawio-lightbox-overlay')).toBeNull()
-    })
-
-    it('hands the diagram id to onDiagramClick when provided', async () => {
-      api.get.mockResolvedValue({ data: { svg_cache: '<svg><rect/></svg>' } })
-      const onDiagramClick = vi.fn()
-      const { container } = renderViewer({ content: '::drawio[8]', onDiagramClick })
-      await waitFor(() => expect(container.querySelector('.drawio-svg')).not.toBeNull())
-      fireEvent.click(container.querySelector('[data-diagram-id="8"]'))
-      expect(onDiagramClick).toHaveBeenCalledWith(8)
-      expect(document.querySelector('.drawio-lightbox-overlay')).toBeNull()
-    })
-
-    it('does nothing when a diagram without a preview is clicked', async () => {
-      api.get.mockResolvedValue({ data: { svg_cache: null } })
-      const { container } = renderViewer({ content: '::drawio[6]' })
-      await waitFor(() => expect(container).toHaveTextContent('Diagram #6 has no preview yet. Open it from the page editor and save it to create one.'))
-      fireEvent.click(container.querySelector('[data-diagram-id="6"]'))
-      expect(document.querySelector('.drawio-lightbox-overlay')).toBeNull()
-    })
-
-    it('shows a not-found placeholder when the diagram fails to load', async () => {
-      api.get.mockRejectedValue(new Error('404'))
-      const { container } = renderViewer({ content: '::drawio[7]' })
-      await waitFor(() => expect(container).toHaveTextContent('Diagram #7 not found'))
-      expect(container.querySelector('.drawio-error')).not.toBeNull()
     })
   })
 
@@ -265,18 +289,18 @@ describe('MarkdownViewer interactions', () => {
   })
 
   it('keeps imperatively rendered content across unrelated re-renders', async () => {
-    api.get.mockResolvedValue({ data: { svg_cache: '<svg><rect/></svg>' } })
     const ui = (extra) => (
       <MemoryRouter>
-        <MarkdownViewer content="::drawio[1]" />
+        <MarkdownViewer content={'```mermaid\ngraph TD; A-->B\n```'} />
         <span>{extra}</span>
       </MemoryRouter>
     )
     const { container, rerender } = render(ui('a'))
-    await waitFor(() => expect(container.querySelector('.drawio-svg')).not.toBeNull())
+    await waitFor(() => expect(container.querySelector('[data-mermaid] svg')).not.toBeNull())
+    mermaidRender.mockClear()
     rerender(ui('b'))
-    expect(container.querySelector('.drawio-svg')).not.toBeNull()
-    expect(api.get).toHaveBeenCalledTimes(1)
+    expect(container.querySelector('[data-mermaid] svg')).not.toBeNull()
+    expect(mermaidRender).not.toHaveBeenCalled()
   })
 
   it('renders empty content without crashing', () => {

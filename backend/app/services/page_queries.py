@@ -3,6 +3,12 @@
 Shared by the REST routers and the MCP tools so both apply the same ACL
 filtering.
 """
+import asyncio
+import difflib
+
+from fastapi import HTTPException
+
+from app.database import fetch_one_or_404
 from app.services.acl import build_id_clause, list_readable_page_ids
 
 
@@ -55,3 +61,85 @@ async def list_backlinks(db, user: dict, page_id: int) -> list[dict]:
         [page_id] + id_params,
     )
     return [dict(r) for r in rows]
+
+
+async def list_page_versions(db, page_id: int, page: int, per_page: int) -> dict:
+    """One page of ``page_id``'s saved earlier versions, newest first.
+
+    A saved version is the page as it was before an edit replaced it:
+    ``edited_by`` and ``edited_at`` say who replaced it and when.
+    """
+    offset = (page - 1) * per_page
+    count_row = await db.execute_fetchall(
+        "SELECT COUNT(*) as cnt FROM page_versions WHERE page_id = ?", (page_id,)
+    )
+    total = count_row[0]["cnt"]
+
+    versions = await db.execute_fetchall(
+        """SELECT v.id, v.version_num, v.title, v.edited_by, v.edited_at, u.username, u.display_name
+           FROM page_versions v
+           LEFT JOIN users u ON u.id = v.edited_by
+           WHERE v.page_id = ?
+           ORDER BY v.version_num DESC
+           LIMIT ? OFFSET ?""",
+        (page_id, per_page, offset),
+    )
+    # Carry the page's current version number so the revert UI can pass
+    # base_version back without an extra round-trip.
+    page_rows = await db.execute_fetchall(
+        "SELECT title, version, is_guide FROM pages WHERE id = ?", (page_id,)
+    )
+    return {
+        "versions": [dict(v) for v in versions],
+        "page_title": page_rows[0]["title"] if page_rows else None,
+        "page_version": page_rows[0]["version"] if page_rows else None,
+        "is_guide": bool(page_rows[0]["is_guide"]) if page_rows else False,
+        "total": total,
+        "page": page,
+        "per_page": per_page,
+    }
+
+
+async def fetch_page_version(db, page_id: int, num: int) -> dict:
+    return dict(await fetch_one_or_404(
+        db,
+        """SELECT v.*, u.username, u.display_name FROM page_versions v
+           LEFT JOIN users u ON u.id = v.edited_by
+           WHERE v.page_id = ? AND v.version_num = ?""",
+        (page_id, num),
+        "Version not found",
+    ))
+
+
+# difflib's matching is quadratic in the worst case, so versions bigger than
+# this are refused rather than tying up the server.
+MAX_DIFF_LINES = 20_000
+
+
+async def fetch_version_text(db, page: dict, num: int) -> dict:
+    """Title and Markdown of ``page`` at version ``num``: a saved earlier
+    version, or the current content when ``num`` is the page's version."""
+    if num == page["version"]:
+        return {"title": page["title"], "content_md": page["content_md"]}
+    return dict(await fetch_one_or_404(
+        db, "SELECT title, content_md FROM page_versions WHERE page_id = ? AND version_num = ?",
+        (page["id"], num), "Version not found",
+    ))
+
+
+async def diff_page_versions(db, page: dict, v1: int, v2: int) -> dict:
+    """Both versions' text and a unified diff from ``v1`` to ``v2``."""
+    old = await fetch_version_text(db, page, v1)
+    new = await fetch_version_text(db, page, v2)
+    old_lines = old["content_md"].splitlines(keepends=True)
+    new_lines = new["content_md"].splitlines(keepends=True)
+    if len(old_lines) + len(new_lines) > MAX_DIFF_LINES:
+        raise HTTPException(status_code=413, detail="These versions are too large to compare")
+    diff = await asyncio.to_thread(
+        lambda: "".join(difflib.unified_diff(old_lines, new_lines, fromfile=f"v{v1}", tofile=f"v{v2}"))
+    )
+    return {
+        "v1": {"num": v1, "title": old["title"], "content_md": old["content_md"]},
+        "v2": {"num": v2, "title": new["title"], "content_md": new["content_md"]},
+        "diff": diff,
+    }

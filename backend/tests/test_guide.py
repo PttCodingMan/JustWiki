@@ -2,7 +2,8 @@
 import re
 from pathlib import Path
 
-from app.guide import GUIDE_DIR, GUIDE_LANGUAGES, GUIDE_PAGES, read_guide_page
+from app.guide import GUIDE_DIR, GUIDE_LANGUAGES, GUIDE_MEDIA_DIR, GUIDE_PAGES, read_guide_page
+from app.services.media_ref import extract_media_filenames
 
 LOCALES_DIR = Path(__file__).resolve().parents[2] / "frontend" / "src" / "locales"
 WIKILINK = re.compile(r"!?\[\[([^\]|]+)(?:\|[^\]]+)?\]\]")
@@ -54,3 +55,19 @@ def test_parents_come_before_their_children():
         assert parent is None or parent in seen, name
         seen.add(name)
     assert sum(1 for _, parent in GUIDE_PAGES if parent is None) == 1
+
+
+def test_guide_pages_show_only_media_that_ships_with_the_guide():
+    shipped = {p.name for p in GUIDE_MEDIA_DIR.glob("*.jpg")} | {"logo.png"}
+    for lang in GUIDE_LANGUAGES:
+        for name, _ in GUIDE_PAGES:
+            shown = extract_media_filenames(CODE.sub("", read_guide_page(lang, name)[1]))
+            assert shown <= shipped, (lang, name, shown - shipped)
+
+
+def test_every_guide_page_shows_the_same_media_in_every_language():
+    reference = GUIDE_LANGUAGES[0]
+    for name, _ in GUIDE_PAGES:
+        expected = extract_media_filenames(read_guide_page(reference, name)[1])
+        for lang in GUIDE_LANGUAGES[1:]:
+            assert extract_media_filenames(read_guide_page(lang, name)[1]) == expected, (lang, name)

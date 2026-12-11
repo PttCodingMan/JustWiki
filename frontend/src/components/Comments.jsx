@@ -1,12 +1,14 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { askConfirm } from '../lib/askConfirm'
 import DOMPurify from 'dompurify'
 import useAuth from '../store/useAuth'
 import useComments, { groupThreads } from '../store/useComments'
 import useLiveComments from '../hooks/useLiveComments'
 import { renderMentionsOnly } from '../lib/markdown'
 import MentionAutocomplete from './MentionAutocomplete'
+import { parseServerTime } from '../lib/format'
 
 const FLASH_MS = 1600
 
@@ -67,7 +69,7 @@ function CommentItem({ comment, currentUser, onDelete, onUpdate, pageSlug, compa
           ) : (
             <span className="text-sm font-medium text-text">{comment.display_name || '?'}</span>
           )}
-          <span className="text-xs text-text-tertiary">{new Date(comment.created_at).toLocaleString()}</span>
+          <span className="text-xs text-text-tertiary">{parseServerTime(comment.created_at)?.toLocaleString()}</span>
           {comment.updated_at !== comment.created_at && (
             <span className="text-xs text-text-secondary">{t('comments.edited')}</span>
           )}
@@ -284,7 +286,8 @@ export default function Comments({ slug, canWrite = false }) {
 
   const handleDelete = async (comment) => {
     const hasReplies = threads.some((th) => th.root.id === comment.id && th.replies.length > 0)
-    if (!confirm(t(hasReplies ? 'comments.confirmDeleteThread' : 'comments.confirmDelete'))) return
+    const title = t(hasReplies ? 'comments.confirmDeleteThread' : 'comments.confirmDelete')
+    if (!(await askConfirm({ title, confirmLabel: t('comments.delete'), variant: 'danger' }))) return
     await attempt(() => remove(comment.id), 'comments.deleteFailed')
   }
 

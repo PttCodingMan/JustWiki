@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { askConfirm } from '../lib/askConfirm'
 import api from '../api/client'
 import useGroups from '../store/useGroups'
 import usePermissions from '../store/usePermissions'
@@ -124,7 +125,7 @@ export default function AclManager({ slug, open, onClose }) {
   }
 
   const handleClear = async () => {
-    if (!confirm(t('acl.confirmClear'))) return
+    if (!(await askConfirm({ title: t('acl.confirmClear'), confirmLabel: t('acl.clearAll'), variant: 'danger' }))) return
     setSaving(true)
     setError('')
     try {

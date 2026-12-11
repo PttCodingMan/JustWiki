@@ -2,68 +2,34 @@ import React, { useMemo, useEffect, useEffectEvent, useLayoutEffect, useRef, use
 import { createPortal } from 'react-dom'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import DOMPurify from 'dompurify'
 import 'katex/dist/katex.min.css'
-import { escapeHtml, renderMarkdown } from '../../lib/markdown'
-import { ensureMermaid } from '../../lib/mermaidBootstrap'
-import { liftClusterTitles } from '../../lib/mermaidClusterTitles'
-import { sanitizeDiagramSvg } from '../../lib/diagramSvg'
+import { isKatexReady, loadKatexFor, mayHaveMath, renderMarkdown } from '../../lib/markdown'
+import { layoutSidenotes } from '../../lib/sidenotes'
+import { drawMermaid } from '../../lib/mermaidDraw'
+import { loadTransclusions, sanitizeMarkdownHtml } from '../../lib/transclusion'
 import { highlightCodeElement } from '../../lib/codeHighlight'
 import useTheme from '../../store/useTheme'
-import api from '../../api/client'
 import MindmapView from '../MindmapView'
 import { anchorFromRange, clearAnchors, placeAnchors } from '../../lib/inlineAnchors'
-
-// Single DOMPurify config shared between the top-level sanitize and the
-// transclusion sanitize. Previously the transclusion path used the default
-// config, which stripped our custom data-* attributes (data-mermaid,
-// data-transclude, data-diagram-id) so transcluded Mermaid and Draw.io
-// diagrams silently failed to render.
-//
-// We explicitly list the attributes we emit rather than enabling
-// ALLOW_DATA_ATTR: true, which would let any future feature reading
-// user-controlled data-* attributes become an XSS sink. Dangerous
-// container tags that could smuggle active content are forbidden.
-const MARKDOWN_SANITIZE_CONFIG = {
-  ADD_TAGS: ['div', 'input', 'svg', 'path', 'line', 'circle', 'polygon'],
-  ADD_ATTR: [
-    'data-mermaid',
-    'data-transclude',
-    'data-diagram-id',
-    'data-mindmap',
-    'data-mindmap-layout',
-    'checked',
-    'disabled',
-    'type',
-    'viewBox',
-    'fill',
-    'stroke',
-    'stroke-width',
-    'stroke-linecap',
-    'stroke-linejoin',
-    'x1',
-    'y1',
-    'x2',
-    'y2',
-    'cx',
-    'cy',
-    'r',
-    'd',
-    'points',
-  ],
-  FORBID_TAGS: ['style', 'iframe', 'object', 'embed', 'form', 'noscript'],
-}
-
-function sanitizeMarkdownHtml(dirty) {
-  return DOMPurify.sanitize(dirty, MARKDOWN_SANITIZE_CONFIG)
-}
+import { createTiltWatcher, fitRotatedImage, fitTiltedFrame, isTilted } from '../../lib/imageLayout'
+import { holdScroll } from '../../lib/scrollPosition'
 
 // Stable default so non-publicMode callers don't retrigger effects every render.
-const EMPTY_DIAGRAMS = Object.freeze({})
 const EMPTY_ANNOTATIONS = Object.freeze([])
+// 會用到頁邊的內容：側注，和可能放不下正文寬度的區塊（見 lib/sidenotes.js）
+const MARGIN_CONTENT = '.sidenote, :scope > :is(.code-block, pre, .table-wrap, .mermaid-block, .mindmap-block), :scope > p img'
 // Let a drag-selection settle before offering to comment on it.
 const SELECTION_SETTLE_MS = 120
 const FLASH_MS = 1600
+
+// A heading's text for the TOC, without its footnote marks (the number and
+// the word joiner that keeps it on the line).
+function headingText(el) {
+  if (!el.querySelector('.footnote-ref')) return el.textContent || ''
+  const copy = el.cloneNode(true)
+  copy.querySelectorAll('.footnote-ref').forEach((n) => n.remove())
+  return (copy.textContent || '').replace(/\u2060/g, '')
+}
 
 // The element a URL hash like `#%E5%AE%89%E8%A3%9D` names, if it lives in `root`.
 function elementForHash(root, hash) {
@@ -78,33 +44,10 @@ function elementForHash(root, hash) {
   return el && root.contains(el) ? el : null
 }
 
-const READER_INPUT = ['wheel', 'touchstart', 'keydown', 'pointerdown']
-
-// Diagrams, transclusions and images finish rendering after the jump and push
-// the heading down, and scroll anchoring doesn't undo that inside our <main>
-// scroller, so re-align on every size change until the reader takes over.
-function holdInView(root, target) {
-  const realign = () => target.scrollIntoView({ block: 'start' })
-  const observer = new ResizeObserver(realign)
-  const release = () => {
-    observer.disconnect()
-    READER_INPUT.forEach((type) => window.removeEventListener(type, release, true))
-  }
-  realign()
-  observer.observe(root)
-  READER_INPUT.forEach((type) => window.addEventListener(type, release, { capture: true, passive: true }))
-  return release
-}
-
 function threadIdOf(mark) {
   return Number(mark.dataset.commentThread)
 }
 
-// Cap how deep ![[transclusion]] chains can recurse. Five levels is a soft
-// ceiling — beyond that an include chain is almost certainly accidental, and
-// the cap keeps a runaway loop from generating an unbounded tree even if the
-// per-path visited check is somehow defeated.
-const MAX_TRANSCLUSION_DEPTH = 5
 
 let nextMindmapKey = 0
 
@@ -126,9 +69,7 @@ function claimMindmapBlocks(root) {
 
 export default function MarkdownViewer({
   content,
-  onDiagramClick,
   publicMode = false,
-  diagrams = EMPTY_DIAGRAMS,
   onHeadings,
   // Inline comment threads `{ id, anchor }` whose quotes get marked.
   annotations = EMPTY_ANNOTATIONS,
@@ -143,12 +84,21 @@ export default function MarkdownViewer({
   const navigate = useNavigate()
   const location = useLocation()
   const { t } = useTranslation()
+  // 含數學式的頁面先等 KaTeX 載入完才轉換，避免先閃出原始 TeX 再跳成公式；
+  // 載入失敗也放行，退回顯示原始 TeX，不讓整頁空白
+  const [mathSettled, setMathSettled] = useState(isKatexReady)
+  const waitingForMath = !mathSettled && mayHaveMath(content)
+  useEffect(() => {
+    if (!waitingForMath) return
+    let alive = true
+    loadKatexFor(content).catch(() => {}).finally(() => { if (alive) setMathSettled(true) })
+    return () => { alive = false }
+  }, [content, waitingForMath])
   const html = useMemo(
-    () => sanitizeMarkdownHtml(renderMarkdown(content || '')),
-    [content],
+    () => (waitingForMath ? '' : sanitizeMarkdownHtml(renderMarkdown(content || ''))),
+    [content, waitingForMath],
   )
   const containerRef = useRef(null)
-  const [lightboxSvg, setLightboxSvg] = useState(null)
   const [lightboxImg, setLightboxImg] = useState(null)
   const [mindmaps, setMindmaps] = useState([])
 
@@ -164,17 +114,60 @@ export default function MarkdownViewer({
     setMindmaps(claimMindmapBlocks(root))
   }, [html])
 
+  // Margin notes and wide blocks: lay them out again whenever the column's
+  // size or content height changes (images, diagrams and transclusions arrive
+  // late) and once the web fonts have loaded.
+  // 第一次也等畫面畫出來後才排：在畫出來之前排會逼瀏覽器先把整頁排一次，重頁面打開時最長的一幀多 30ms。
+  // 有寬區塊的頁面因此晚一幀才加上頁邊、整組往左移，那時頁面還在淡入（animate-enter），幾乎看不出來
   useEffect(() => {
-    if (!lightboxSvg && !lightboxImg) return
+    const root = containerRef.current
+    if (!root?.querySelector(MARGIN_CONTENT)) return
+    let frame = 0
+    const schedule = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => layoutSidenotes(root))
+    }
+    schedule()
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedule)
+    observer?.observe(root)
+    document.fonts?.ready?.then(schedule)
+    return () => {
+      cancelAnimationFrame(frame)
+      observer?.disconnect()
+    }
+  }, [html])
+
+  // load 不會冒泡，所以在捕獲階段聽；嵌入頁面晚點才插進來的圖片也一起處理
+  useEffect(() => {
+    const root = containerRef.current
+    if (!root) return
+    const tilts = createTiltWatcher()
+    const onLoad = (e) => {
+      if (e.target.tagName !== 'IMG') return
+      fitRotatedImage(e.target)
+      const frame = e.target.closest('.jw-img')
+      if (frame && isTilted(frame)) {
+        fitTiltedFrame(frame)
+        tilts.watch(frame)
+      }
+    }
+    root.addEventListener('load', onLoad, true)
+    return () => {
+      root.removeEventListener('load', onLoad, true)
+      tilts.disconnect()
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!lightboxImg) return
     const onKey = (e) => {
       if (e.key === 'Escape') {
-        setLightboxSvg(null)
         setLightboxImg(null)
       }
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [lightboxSvg, lightboxImg])
+  }, [lightboxImg])
 
   // Extract h1-h3 headings for the TOC. Runs after DOM is populated.
   useEffect(() => {
@@ -183,7 +176,7 @@ export default function MarkdownViewer({
     const items = Array.from(nodes).map((el) => ({
       id: el.id,
       level: Number(el.tagName.slice(1)),
-      text: el.textContent || '',
+      text: headingText(el),
     }))
     onHeadings(items)
   }, [html, onHeadings])
@@ -195,7 +188,7 @@ export default function MarkdownViewer({
   const jumpToHash = useEffectEvent(() => {
     const root = containerRef.current
     const target = elementForHash(root, location.hash)
-    return target ? holdInView(root, target) : undefined
+    return target ? holdScroll(root, () => target.scrollIntoView({ block: 'start' })) : undefined
   })
   useEffect(() => jumpToHash(), [html])
 
@@ -285,36 +278,22 @@ export default function MarkdownViewer({
       }
 
       // Inline image click → open lightbox. Skip when the image is wrapped in
-      // a link (the link wins) or sits inside a draw.io / mermaid block (those
-      // have their own handlers right below).
+      // a link (the link wins) or sits inside a mermaid block (its click
+      // is left to the mermaid block itself).
       if (
         e.target.tagName === 'IMG' &&
         !e.target.closest('a') &&
-        !e.target.closest('.drawio-embed') &&
         !e.target.closest('[data-mermaid]')
       ) {
         const src = e.target.getAttribute('src')
         if (src) {
-          setLightboxImg({ src, alt: e.target.getAttribute('alt') || '' })
+          const turned = e.target.closest('.jw-img')?.className.match(/\bjw-img--r(90|180|270)\b/)
+          setLightboxImg({ src, alt: e.target.getAttribute('alt') || '', rotate: turned ? turned[1] : null })
           return
         }
       }
-
-      // Draw.io diagram click
-      const diagram = e.target.closest('.drawio-embed')
-      if (diagram) {
-        if (onDiagramClick) {
-          const id = parseInt(diagram.dataset.diagramId)
-          if (id) onDiagramClick(id)
-        } else {
-          const svgEl = diagram.querySelector('.drawio-svg')
-          if (svgEl) {
-            setLightboxSvg(sanitizeDiagramSvg(svgEl.innerHTML))
-          }
-        }
-      }
     },
-    [navigate, onDiagramClick, onAnnotationClick, t],
+    [navigate, onAnnotationClick, t],
   )
 
   const handleKeyDown = useCallback(
@@ -334,84 +313,16 @@ export default function MarkdownViewer({
   const renderMermaidIn = useCallback(async (root) => {
     if (!root) return
     const blocks = root.querySelectorAll('[data-mermaid]:not([data-mermaid-rendered])')
-    if (blocks.length === 0) return
-    const mermaid = ensureMermaid()
-    const stamp = Date.now()
-    blocks.forEach(async (el, i) => {
+    blocks.forEach((el) => {
       el.setAttribute('data-mermaid-rendered', '1')
-      const code = decodeURIComponent(el.dataset.mermaid)
-      try {
-        const id = `mermaid-${stamp}-${Math.random().toString(36).slice(2, 8)}-${i}`
-        const { svg } = await mermaid.render(id, code)
-        el.innerHTML = svg
-        liftClusterTitles(el.querySelector('svg'))
-      } catch (err) {
-        el.innerHTML = `<pre class="mermaid-error">Mermaid error: ${escapeHtml(err.message || 'Unknown error')}</pre>`
-      }
+      drawMermaid(el, decodeURIComponent(el.dataset.mermaid))
     })
   }, [])
 
-  // Hoisted so transcluded subtrees can be diagram-loaded after their HTML is
-  // injected — without this, [[wiki]]-embedded pages would render with stuck
-  // "Loading Draw.io..." placeholders.
-  //
-  // In publicMode we don't have access to /api/diagrams/* — the caller passes
-  // already-resolved SVGs via the `diagrams` prop (keyed by diagram id).
-  const renderDiagramsIn = useCallback(async (root) => {
-    if (!root) return
-    const blocks = root.querySelectorAll('[data-diagram-id]:not([data-diagram-rendered])')
-    if (blocks.length === 0) return
-    if (publicMode) {
-      blocks.forEach((el) => {
-        el.setAttribute('data-diagram-rendered', '1')
-        const id = el.dataset.diagramId
-        const svg = diagrams[id]
-        if (svg) {
-          const safeSvg = sanitizeDiagramSvg(svg)
-          el.innerHTML = `<div class="drawio-svg">${safeSvg}</div>`
-          el.classList.add('drawio-clickable')
-        } else {
-          el.innerHTML = `<div class="drawio-placeholder">Diagram #${id} unavailable</div>`
-        }
-      })
-      return
-    }
-    blocks.forEach(async (el) => {
-      el.setAttribute('data-diagram-rendered', '1')
-      const id = el.dataset.diagramId
-      try {
-        const res = await api.get(`/diagrams/${id}`)
-        if (res.data.svg_cache) {
-          const safeSvg = sanitizeDiagramSvg(res.data.svg_cache)
-          el.innerHTML = `<div class="drawio-svg">${safeSvg}</div>`
-          el.classList.add('drawio-clickable')
-        } else {
-          el.innerHTML = `<div class="drawio-placeholder">${escapeHtml(t('pageView.diagramNoPreview', { id }))}</div>`
-        }
-      } catch {
-        el.innerHTML = `<div class="drawio-placeholder drawio-error">Diagram #${id} not found</div>`
-      }
-    })
-  }, [publicMode, diagrams, t])
-
   // Load transclusions (disabled in publicMode: we never fetch private page
-  // content anonymously; show a placeholder instead — see Q2 in to-do.md)
-  //
-  // The recursive loader is defined inside the effect so its self-reference
-  // doesn't run afoul of the react-hooks accessed-before-declared rule, and
-  // because there's no caller outside this effect that needs a stable
-  // reference to it.
-  //
-  //   1. Find [data-transclude] inside `root` we haven't claimed yet.
-  //   2. Mark each claimed (data-transclude-loaded) so a re-fired effect
-  //      doesn't fire a duplicate fetch while the original is still in
-  //      flight. This is per-element, NOT per-slug — the same slug embedded
-  //      in two places will still load both times.
-  //   3. Refuse to recurse if the slug is already on the current path
-  //      (per-path `visited` so two siblings can include the same page),
-  //      or if depth has reached the cap.
-  //   4. After injecting the page body, recurse into the new subtree, then
-  //      kick the imperative diagram/mermaid renderers on it.
+  // content anonymously; show a placeholder instead — see Q2 in to-do.md).
+  // The loader (lib/transclusion.js) recurses into each embedded page; this
+  // effect adds the viewer's own renderers for the new subtrees.
   useEffect(() => {
     if (!containerRef.current) return
     if (publicMode) {
@@ -421,55 +332,20 @@ export default function MarkdownViewer({
       })
       return
     }
-    const loadTransclusionsIn = async (root, depth, visited) => {
-      if (!root) return
-      const elements = root.querySelectorAll('[data-transclude]:not([data-transclude-loaded])')
-      if (elements.length === 0) return
-
-      await Promise.all(Array.from(elements).map(async (el) => {
-        el.setAttribute('data-transclude-loaded', '1')
-        const slug = el.dataset.transclude
-
-        if (visited.has(slug)) {
-          el.innerHTML = '<em class="text-text-secondary">(circular transclusion)</em>'
-          return
+    loadTransclusions(containerRef.current, {
+      onFilled: (el) => {
+        // 內容在請求期間換過時，這個引用區塊已經不在畫面上，不能再把它的心智圖加回去
+        if (containerRef.current?.contains(el)) {
+          const claimed = claimMindmapBlocks(el)
+          if (claimed.length > 0) setMindmaps((prev) => [...prev, ...claimed])
         }
-        if (depth >= MAX_TRANSCLUSION_DEPTH) {
-          el.innerHTML = '<em class="text-text-secondary">(max transclusion depth reached)</em>'
-          return
-        }
-
-        try {
-          // Encode: the slug is author-controlled, and an unencoded `../backup`
-          // would make every viewer's browser call another API endpoint.
-          const res = await api.get(`/pages/${encodeURIComponent(slug)}`)
-          el.innerHTML = sanitizeMarkdownHtml(renderMarkdown(res.data.content_md || ''))
-          // 內容在請求期間換過時，這個引用區塊已經不在畫面上，不能再把它的心智圖加回去
-          if (containerRef.current?.contains(el)) {
-            const claimed = claimMindmapBlocks(el)
-            if (claimed.length > 0) setMindmaps((prev) => [...prev, ...claimed])
-          }
-          const nextVisited = new Set(visited).add(slug)
-          await loadTransclusionsIn(el, depth + 1, nextVisited)
-          await renderMermaidIn(el)
-          await renderDiagramsIn(el)
-        } catch (err) {
-          const status = err?.response?.status
-          if (status === 404) {
-            el.innerHTML = '<em class="text-text-tertiary">Page not found</em>'
-          } else if (status === 403) {
-            el.innerHTML = '<em class="text-text-secondary">(no access)</em>'
-          } else {
-            el.innerHTML = '<em class="text-text-tertiary">Failed to load transclusion</em>'
-          }
-        }
-      }))
-    }
-    loadTransclusionsIn(containerRef.current, 0, new Set())
-  }, [html, publicMode, renderMermaidIn, renderDiagramsIn])
+      },
+      afterChildren: renderMermaidIn,
+    })
+  }, [html, publicMode, renderMermaidIn])
 
   // Top-level Mermaid pass — transcluded subtrees get their own
-  // renderMermaidIn call from inside loadTransclusionsIn.
+  // renderMermaidIn call from the loadTransclusions callbacks.
   useEffect(() => {
     renderMermaidIn(containerRef.current)
   }, [html, renderMermaidIn])
@@ -486,12 +362,6 @@ export default function MarkdownViewer({
     root.querySelectorAll('[data-mermaid-rendered]').forEach((el) => el.removeAttribute('data-mermaid-rendered'))
     renderMermaidIn(root)
   }, [theme, renderMermaidIn])
-
-  // Top-level Draw.io pass — transcluded subtrees are handled by the
-  // loadTransclusionsIn recursion.
-  useEffect(() => {
-    renderDiagramsIn(containerRef.current)
-  }, [html, renderDiagramsIn])
 
   // Inline comment marks. Placed last so the code-block and diagram passes
   // above have already reshaped the DOM the quotes are searched in.
@@ -563,23 +433,17 @@ export default function MarkdownViewer({
 
   return (
     <>
-      <div
-        ref={containerRef}
-        className="markdown-viewer"
-        onClick={handleClick}
-        onKeyDown={handleKeyDown}
-      />
+      {/* The frame is the size container that decides whether notes go in the margin */}
+      <div className="markdown-frame">
+        <div
+          ref={containerRef}
+          className="markdown-viewer"
+          onClick={handleClick}
+          onKeyDown={handleKeyDown}
+        />
+      </div>
       {mindmaps.map((m) =>
         createPortal(<MindmapView content={m.content} layout={m.layout} />, m.el, m.key),
-      )}
-      {lightboxSvg && (
-        <div className="drawio-lightbox-overlay" onClick={() => setLightboxSvg(null)}>
-          <div
-            className="drawio-lightbox-content"
-            dangerouslySetInnerHTML={{ __html: lightboxSvg }}
-            onClick={(e) => e.stopPropagation()}
-          />
-        </div>
       )}
       {lightboxImg && (
         <div
@@ -592,7 +456,7 @@ export default function MarkdownViewer({
           <img
             src={lightboxImg.src}
             alt={lightboxImg.alt}
-            className="image-lightbox-image"
+            className={`image-lightbox-image${lightboxImg.rotate ? ` is-r${lightboxImg.rotate}` : ''}`}
             onClick={(e) => e.stopPropagation()}
           />
         </div>

@@ -2,6 +2,8 @@ import { useEffect, useId } from 'react'
 import { Link } from 'react-router-dom'
 import { Trans, useTranslation } from 'react-i18next'
 import useActivity from '../store/useActivity'
+import { parseServerTime } from '../lib/format'
+import PageHeading from '../components/PageHeading'
 
 function dayKey(date) {
   return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`
@@ -12,7 +14,7 @@ function dayKey(date) {
 function groupByDay(activities) {
   const days = []
   for (const a of activities) {
-    const date = new Date(a.created_at)
+    const date = parseServerTime(a.created_at)
     const key = dayKey(date)
     const last = days[days.length - 1]
     if (last?.key === key) last.events.push(a)
@@ -78,7 +80,7 @@ function Day({ day, lang }) {
         {day.events.map((a) => (
           <li key={a.id} className="activity-entry">
             <time dateTime={a.created_at} className="activity-time">
-              {new Date(a.created_at).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' })}
+              {parseServerTime(a.created_at)?.toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' })}
             </time>
             <p className="text-text-secondary"><EventSentence event={a} /></p>
           </li>
@@ -101,10 +103,10 @@ export default function Activity() {
   const popular = stats?.top_viewed?.slice(0, 5) ?? []
 
   return (
-    <div className="max-w-5xl">
-      <h1 className="page-title mb-10">{t('activity.title')}</h1>
+    <div className="page-frame">
+      <PageHeading title={t('activity.title')} />
 
-      <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_15rem] lg:gap-16">
+      <div className="page-frame--rail">
         <div className="min-w-0">
           {loading ? (
             <div className="space-y-4">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton h-10" />)}</div>

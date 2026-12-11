@@ -3,7 +3,8 @@
     "info": "Info",
     "warning": "Warning",
     "tip": "Tip",
-    "danger": "Danger"
+    "danger": "Danger",
+    "sticky": "Sticky note"
   },
   "common": {
     "loading": "Loading...",
@@ -85,7 +86,11 @@
   },
   "confirm": {
     "confirm": "Confirm",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "leaveTitle": "Discard unsaved changes?",
+    "leave": "Discard and leave",
+    "stay": "Keep editing",
+    "delete": "Delete"
   },
   "comments": {
     "title": "Discussion",
@@ -193,9 +198,9 @@
       "siteName": "Site name",
       "siteNamePlaceholder": "JustWiki",
       "siteNameHint": "Shown in the top-left brand and the browser tab.",
-      "homeSlug": "Home page slug",
-      "homeSlugPlaceholder": "welcome",
-      "homeSlugHintBefore": "Visiting",
+      "homeSlug": "Home page",
+      "homeSlugPlaceholder": "Page code, e.g. AbCd1234",
+      "homeSlugHintBefore": "Use the code after /page/ in the page's address. Visiting",
       "homeSlugHintAfter": "redirects to this page. Leave empty to open the built-in guide in the visitor's language, or the page list once the guide is deleted.",
       "loginTitle": "Login title",
       "loginSubtitle": "Login subtitle",
@@ -559,7 +564,9 @@
     "media": {
       "summary": "{{count}} files · {{size}} total · {{unused}} unused",
       "refresh": "Refresh",
+      "showUnusedOnly": "Show unused only",
       "empty": "No uploaded media yet.",
+      "emptyFiltered": "No media match the current filter.",
       "failedLoad": "Failed to load media",
       "col": {
         "preview": "Preview",
@@ -583,38 +590,6 @@
       "confirmDelete": "Delete \"{{name}}\"? This cannot be undone.",
       "referencedBy": "Referenced by:",
       "fileFallback": "file"
-    },
-    "diagrams": {
-      "summary": "{{count}} diagrams · {{unused}} unused",
-      "showUnusedOnly": "Show unused only",
-      "refresh": "Refresh",
-      "empty": "No diagrams yet.",
-      "emptyFiltered": "No diagrams match the current filter.",
-      "failedLoad": "Failed to load diagrams",
-      "col": {
-        "preview": "Preview",
-        "name": "Name",
-        "usedBy": "Used by",
-        "created": "Created",
-        "actions": "Actions"
-      },
-      "noPreview": "no preview",
-      "idLabel": "id #{{id}}",
-      "pages_one": "{{count}} page",
-      "pages_other": "{{count}} pages",
-      "unused": "unused",
-      "copy": "Copy",
-      "copied": "Copied!",
-      "copyTitle": "Copy ::drawio[id] directive",
-      "copyFailed": "Copy failed. Directive:\n{{snippet}}",
-      "delete": "Delete",
-      "deleteTip": "Delete diagram",
-      "deleteRefsTip": "Cannot delete — diagram is referenced by a page (live or in trash)",
-      "deleteFailed": "Failed to delete diagram",
-      "confirmDelete": "Delete \"{{name}}\"? This cannot be undone.",
-      "inTrash": " (in trash)",
-      "inTrashTitle": "This page is currently in the trash",
-      "referencedBy": "Referenced by:"
     },
     "templates": {
       "title": "Templates",
@@ -641,16 +616,29 @@
       "saveFailed": "Failed to update template"
     },
     "library": {
-      "title": "Library",
-      "tabMedia": "Images & Files",
-      "tabDiagrams": "Diagrams"
+      "title": "Library"
     }
   },
   "mention": {
     "empty": "No matches"
   },
+  "calloutMenu": {
+    "remove": "Remove callout (keep text)"
+  },
+  "formatToolbar": {
+    "toolbar": "Text formatting",
+    "bold": "Bold (Ctrl+B)",
+    "italic": "Italic (Ctrl+I)",
+    "strike": "Strikethrough (Ctrl+Alt+X)",
+    "code": "Inline code (Ctrl+E)",
+    "link": "Link (Ctrl+K)",
+    "linkPlaceholder": "Paste or type a URL",
+    "apply": "Apply",
+    "removeLink": "Remove link"
+  },
   "slash": {
     "wikilinkEmpty": "No pages found",
+    "empty": "No matching command",
     "items": {
       "h1": { "label": "Heading 1", "desc": "Big section heading" },
       "h2": { "label": "Heading 2", "desc": "Medium section heading" },
@@ -660,14 +648,15 @@
       "quote": { "label": "Blockquote", "desc": "Quote block" },
       "code": { "label": "Code Block", "desc": "Code snippet" },
       "hr": { "label": "Divider", "desc": "Horizontal rule" },
+      "table": { "label": "Table", "desc": "Insert a 3 × 3 table" },
       "callout-info": { "label": "Info Callout", "desc": ":::info block" },
       "callout-warning": { "label": "Warning Callout", "desc": ":::warning block" },
       "callout-tip": { "label": "Tip Callout", "desc": ":::tip block" },
       "callout-danger": { "label": "Danger Callout", "desc": ":::danger block" },
+      "callout-sticky": { "label": "Sticky Note", "desc": ":::sticky note beside the text" },
       "mermaid": { "label": "Mermaid Diagram", "desc": "Insert mermaid chart" },
       "mindmap": { "label": "Mindmap", "desc": "Insert a mindmap drawn from headings or bullets" },
       "math": { "label": "Math Formula", "desc": "KaTeX math block" },
-      "drawio": { "label": "Draw.io Diagram", "desc": "Insert Draw.io embed" },
       "media": { "label": "Media Library", "desc": "Pick from uploaded files" }
     }
   },
@@ -680,28 +669,41 @@
     "deleteCol": "Delete column",
     "deleteTable": "Delete table"
   },
+  "codeLanguage": {
+    "label": "Code language",
+    "plain": "plain text"
+  },
+  "imageUpload": {
+    "uploading": "Uploading {{name}}…",
+    "failed": "Could not upload {{name}}: {{reason}}",
+    "failedNoReason": "Could not upload {{name}}. Check your connection and paste it again.",
+    "dismiss": "Dismiss"
+  },
+  "imageTooltip": {
+    "toolbar": "Image layout",
+    "inline": "In line with text",
+    "wrapLeft": "Left, text wraps right",
+    "center": "Center",
+    "wrapRight": "Right, text wraps left",
+    "widthAuto": "Original",
+    "width": "Width",
+    "rotate": "Rotate 90° clockwise",
+    "tilt": "Tilt angle",
+    "tiltReset": "Straighten",
+    "narrowNote": "Text wrap and tilt only show on wider screens"
+  },
   "mediaPicker": {
     "title": "Insert from Library",
     "close": "Close",
-    "tabMedia": "Images & Files",
-    "tabDiagrams": "Diagrams",
     "searchMedia": "Search by filename...",
-    "searchDiagram": "Search by diagram name...",
     "uploading": "Uploading...",
     "uploadNew": "Upload new",
     "uploadFailed": "Upload failed",
     "failedLoadMedia": "Failed to load media library",
-    "failedLoadDiagrams": "Failed to load diagrams",
     "noMedia": "No uploaded media yet.",
-    "noDiagrams": "No diagrams yet. Use the slash command \"Draw.io Diagram\" to create one.",
     "noMatches": "No matches.",
-    "noPreview": "no preview",
-    "usedByPages_one": "used by {{count}} page",
-    "usedByPages_other": "used by {{count}} pages",
-    "unused": "unused",
     "fileFallback": "file",
-    "insertMedia": "Insert {{name}}",
-    "insertDiagram": "Insert ::drawio[{{id}}]"
+    "insertMedia": "Insert {{name}}"
   },
   "codeBlock": {
     "copy": "Copy code",
@@ -719,7 +721,7 @@
     "open": "open"
   },
   "graph": {
-    "title": "Knowledge Graph",
+    "title": "Graph View",
     "stats": "{{pages}} pages · {{links}} links",
     "emptyTitle": "No pages to visualize",
     "emptyHint": "Create pages with [[wikilinks]] to build your knowledge graph",
@@ -749,6 +751,7 @@
       "unsynced": "Draft not synced"
     },
     "publicWarning": "This page is publicly accessible. Any edit will be visible to the world.",
+    "dismissPublicWarning": "Dismiss",
     "shortcutHint": "Press Ctrl+S to save · Type / for commands",
     "draft": {
       "title": "Unsaved draft found",
@@ -757,16 +760,9 @@
       "restore": "Restore draft",
       "discard": "Discard draft"
     },
-    "diagramsLabel": "Diagrams in this page (click to edit)",
-    "diagramLoading": "Loading diagram #{{id}}...",
-    "diagramNoPreview": "Diagram #{{id}} has no preview yet. Click to open it in Draw.io and save.",
-    "diagramOverlay": "Click to edit in Draw.io",
-    "preview": "Preview",
-    "showPreview": "Show preview",
-    "hidePreview": "Hide preview",
     "cancel": "Cancel",
     "save": "Save",
-    "saving": "Saving...",
+    "saving": "Saving…",
     "saveFailed": "Save failed",
     "unsavedWarning": "You have unsaved changes. Leave without saving?",
     "conflict": {
@@ -779,11 +775,18 @@
       "fetchLatestFailed": "Could not fetch latest server version. Try again.",
       "summarySame": "Server content matches yours; only metadata (title or structure) will change.",
       "summaryDiff": "You are about to overwrite {{server}} chars of server content with {{local}} chars of your edits.",
-      "confirmOverwrite": "{{summary}}\n\nContinue and overwrite?"
+      "overwriteTitle": "Overwrite the server's version with yours?"
     }
   },
   "pageView": {
-    "diagramNoPreview": "Diagram #{{id}} has no preview yet. Open it from the page editor and save it to create one.",
+    "unavailable": {
+      "notFoundTitle": "Page not found",
+      "notFoundBody": "There is no page at this address, or you don't have access to it. The link may be out of date, or the page was moved to the trash.",
+      "goHome": "Go to the home page",
+      "failedTitle": "This page could not be loaded",
+      "failedBody": "The server did not answer as expected. Check your connection and try again.",
+      "retry": "Try again"
+    },
     "edit": "Edit",
     "editTitle": "Edit (Ctrl+E)",
     "moreActions": "More actions",
@@ -798,6 +801,8 @@
     "downloadMarkdown": "Download .md",
     "exportHtml": "Export HTML",
     "printOrPdf": "Print / Save as PDF",
+    "copyToNewPage": "Copy to a new page",
+    "copyTitle": "{{title}} (copy)",
     "delete": "Delete",
     "removeBookmark": "Remove bookmark",
     "addBookmark": "Add bookmark",
@@ -816,7 +821,9 @@
       "copyFailed": "Copy failed — clipboard requires HTTPS or localhost",
       "nowPrivate": "Page is now private",
       "nowPublic": "Page is now public",
-      "visibilityFailed": "Failed to update visibility"
+      "visibilityFailed": "Failed to update visibility",
+      "copyPageFailed": "Couldn't copy the page",
+      "saved": "Saved"
     },
     "confirm": {
       "makePublicTitle": "Make this page public?",
@@ -831,8 +838,8 @@
     }
   },
   "versions": {
+    "intro": "Earlier versions of <page>{{title}}</page>. Pick two to compare them, or restore one.",
     "title": "Version History",
-    "back": "Back to page",
     "empty": "No version history yet",
     "emptyHint": "Versions are created each time you edit a page",
     "list": "Versions ({{count}})",
@@ -913,6 +920,10 @@
       "write": "Read & write",
       "read": "Read only"
     },
+    "root": "Limited to",
+    "rootAll": "All pages",
+    "rootHint": "A token limited to a page can edit only that page and its subpages. Other pages are read-only, and admin features are off.",
+    "rootDeleted": "Deleted page",
     "creating": "Creating...",
     "newToken": "New Token",
     "viewerNotice": "Your account is read-only, so creating tokens is disabled.",
@@ -924,6 +935,7 @@
       "name": "Name",
       "prefix": "Prefix",
       "scope": "Access",
+      "root": "Limited to",
       "lastUsed": "Last used",
       "expires": "Expires",
       "status": "Status"
@@ -1018,7 +1030,6 @@
   },
   "trash": {
     "title": "Trash",
-    "back": "← Back",
     "intro": "Deleted pages are kept here so you can restore them if needed.",
     "introAdmin": " As an admin you can permanently purge any trashed page.",
     "introOthers": " Only the original creator (or an admin) can restore a trashed page.",
@@ -1059,20 +1070,16 @@
     "failedLoad": "Failed to load stats",
     "loading": "Loading…",
     "na": "N/A",
+    "wikiDataLabel": "Wiki data: database and media",
+    "diskLine": "{{free}} free of {{total}} on this disk ({{percent}} used)",
+    "system": "System",
     "storage": "Storage",
-    "usedSuffix": "{{percent}} used",
-    "wikiData": "{{size}} wiki data",
-    "diskTotalUnavailable": "disk total unavailable",
     "noData": "No data",
     "legend": {
       "db": "DB {{size}}",
       "media": "Media {{size}}",
-      "other": "Other {{size}}",
-      "free": "Free {{size}}",
       "dbTitle": "DB: {{size}}",
-      "mediaTitle": "Media: {{size}}",
-      "otherTitle": "Other used: {{size}}",
-      "freeTitle": "Free: {{size}}"
+      "mediaTitle": "Media: {{size}}"
     },
     "card": {
       "pages": "Pages",
@@ -1118,7 +1125,8 @@
       "startOver": "Use a different account",
       "invalidApp": "That code didn't work. Codes change every 30 seconds, so enter the one showing now.",
       "invalidRecovery": "That code didn't work. It may be mistyped or already used.",
-      "expired": "This sign-in timed out or had too many wrong codes. Enter your password again."
+      "expired": "This sign-in timed out or had too many wrong codes. Enter your password again.",
+      "tooManyAttempts": "Too many wrong codes. Wait a few minutes, then try again."
     }
   },
   "appFooter": {
@@ -1235,6 +1243,7 @@
     "invalidApp": "That code didn't work. Codes change every 30 seconds, so enter the one showing now.",
     "invalidEither": "That code didn't work. Enter the code showing in your authenticator app, or an unused recovery code.",
     "actionFailed": "Couldn't save the change. Try again.",
+    "tooManyAttempts": "Too many wrong codes. Wait a few minutes, then try again.",
     "signedOutElsewhere": "Saved. Your other devices were signed out and need to sign in again.",
     "setup": {
       "start": "Set up two-step verification",

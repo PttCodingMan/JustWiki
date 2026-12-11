@@ -3,7 +3,8 @@
     "info": "정보",
     "warning": "경고",
     "tip": "팁",
-    "danger": "위험"
+    "danger": "위험",
+    "sticky": "포스트잇"
   },
   "common": {
     "loading": "불러오는 중…",
@@ -83,7 +84,11 @@
   },
   "confirm": {
     "confirm": "확인",
-    "cancel": "취소"
+    "cancel": "취소",
+    "leaveTitle": "저장하지 않은 변경 사항을 버릴까요?",
+    "leave": "변경 사항 버리고 나가기",
+    "stay": "계속 편집",
+    "delete": "삭제"
   },
   "comments": {
     "title": "댓글",
@@ -190,9 +195,9 @@
       "siteName": "사이트 이름",
       "siteNamePlaceholder": "JustWiki",
       "siteNameHint": "왼쪽 상단 브랜드와 브라우저 탭에 표시됩니다.",
-      "homeSlug": "홈페이지 slug",
-      "homeSlugPlaceholder": "welcome",
-      "homeSlugHintBefore": "다음 경로 방문 시",
+      "homeSlug": "홈페이지",
+      "homeSlugPlaceholder": "페이지 코드(예: AbCd1234)",
+      "homeSlugHintBefore": "페이지 주소에서 /page/ 뒤에 오는 코드를 입력하세요. 다음 경로 방문 시",
       "homeSlugHintAfter": "이 페이지로 이동합니다. 비워두면 방문자 언어의 기본 가이드를 열고, 가이드를 삭제한 뒤에는 페이지 목록을 표시합니다.",
       "loginTitle": "로그인 제목",
       "loginSubtitle": "로그인 부제목",
@@ -511,9 +516,9 @@
       "restoreSuggestion": "{{username}}-restored",
       "userNumber": "사용자 #{{id}}",
       "role": {
-        "editor": "Editor",
-        "viewer": "Viewer",
-        "admin": "Admin"
+        "editor": "편집자",
+        "viewer": "열람자",
+        "admin": "관리자"
       },
       "mfa": {
         "on": "켜짐",
@@ -550,7 +555,9 @@
     "media": {
       "summary": "파일 {{count}}개 · 합계 {{size}} · 미사용 {{unused}}",
       "refresh": "새로고침",
+      "showUnusedOnly": "미사용만 표시",
       "empty": "업로드된 미디어가 아직 없습니다.",
+      "emptyFiltered": "현재 필터에 해당하는 미디어가 없습니다.",
       "failedLoad": "미디어를 불러오지 못했습니다",
       "col": {
         "preview": "미리보기",
@@ -574,38 +581,6 @@
       "confirmDelete": "\"{{name}}\"을(를) 삭제할까요? 되돌릴 수 없습니다.",
       "referencedBy": "참조 페이지:",
       "fileFallback": "파일"
-    },
-    "diagrams": {
-      "summary": "다이어그램 {{count}}개 · 미사용 {{unused}}",
-      "showUnusedOnly": "미사용만 표시",
-      "refresh": "새로고침",
-      "empty": "아직 다이어그램이 없습니다.",
-      "emptyFiltered": "현재 필터에 해당하는 다이어그램이 없습니다.",
-      "failedLoad": "다이어그램을 불러오지 못했습니다",
-      "col": {
-        "preview": "미리보기",
-        "name": "이름",
-        "usedBy": "사용 페이지",
-        "created": "생성",
-        "actions": "작업"
-      },
-      "noPreview": "미리보기 없음",
-      "idLabel": "id #{{id}}",
-      "pages_one": "페이지 {{count}}개",
-      "pages_other": "페이지 {{count}}개",
-      "unused": "미사용",
-      "copy": "복사",
-      "copied": "복사됨!",
-      "copyTitle": "::drawio[id] 지시문 복사",
-      "copyFailed": "복사 실패. 지시문:\n{{snippet}}",
-      "delete": "삭제",
-      "deleteTip": "다이어그램 삭제",
-      "deleteRefsTip": "삭제할 수 없습니다 — 다이어그램이 페이지(휴지통 포함)에서 참조되고 있습니다",
-      "deleteFailed": "다이어그램 삭제에 실패했습니다",
-      "confirmDelete": "\"{{name}}\"을(를) 삭제할까요? 되돌릴 수 없습니다.",
-      "inTrash": " (휴지통)",
-      "inTrashTitle": "이 페이지는 현재 휴지통에 있습니다",
-      "referencedBy": "참조 페이지:"
     },
     "templates": {
       "title": "템플릿",
@@ -632,33 +607,47 @@
       "saveFailed": "템플릿 업데이트에 실패했습니다"
     },
     "library": {
-      "title": "라이브러리",
-      "tabMedia": "이미지 및 파일",
-      "tabDiagrams": "다이어그램"
+      "title": "라이브러리"
     }
   },
   "mention": {
     "empty": "일치하는 항목이 없습니다"
   },
+  "calloutMenu": {
+    "remove": "콜아웃 해제(내용 유지)"
+  },
+  "formatToolbar": {
+    "toolbar": "텍스트 서식",
+    "bold": "굵게(Ctrl+B)",
+    "italic": "기울임(Ctrl+I)",
+    "strike": "취소선(Ctrl+Alt+X)",
+    "code": "인라인 코드(Ctrl+E)",
+    "link": "링크(Ctrl+K)",
+    "linkPlaceholder": "URL 붙여넣기 또는 입력",
+    "apply": "적용",
+    "removeLink": "링크 제거"
+  },
   "slash": {
     "wikilinkEmpty": "페이지를 찾을 수 없습니다",
+    "empty": "일치하는 명령이 없습니다",
     "items": {
       "h1": { "label": "제목 1", "desc": "큰 섹션 제목" },
       "h2": { "label": "제목 2", "desc": "중간 섹션 제목" },
       "h3": { "label": "제목 3", "desc": "작은 섹션 제목" },
       "bullet": { "label": "글머리 목록", "desc": "순서 없는 목록" },
       "ordered": { "label": "번호 매기기 목록", "desc": "번호 있는 목록" },
-      "quote": { "label": "인용 블록", "desc": "Blockquote" },
+      "quote": { "label": "인용 블록", "desc": "다른 사람의 말이나 자료 인용" },
       "code": { "label": "코드 블록", "desc": "코드 스니펫" },
       "hr": { "label": "구분선", "desc": "가로선" },
+      "table": { "label": "표", "desc": "3 × 3 표 삽입" },
       "callout-info": { "label": "정보 콜아웃", "desc": ":::info 블록" },
       "callout-warning": { "label": "경고 콜아웃", "desc": ":::warning 블록" },
       "callout-tip": { "label": "팁", "desc": ":::tip 블록" },
       "callout-danger": { "label": "위험 콜아웃", "desc": ":::danger 블록" },
+      "callout-sticky": { "label": "포스트잇", "desc": ":::sticky 본문 옆에 붙이는 메모" },
       "mermaid": { "label": "Mermaid 다이어그램", "desc": "mermaid 차트 삽입" },
       "mindmap": { "label": "마인드맵", "desc": "제목이나 목록으로 그리는 마인드맵 삽입" },
       "math": { "label": "수식", "desc": "KaTeX 수식 블록" },
-      "drawio": { "label": "Draw.io 다이어그램", "desc": "Draw.io 임베드" },
       "media": { "label": "미디어 라이브러리", "desc": "업로드된 파일에서 선택" }
     }
   },
@@ -671,28 +660,41 @@
     "deleteCol": "이 열 삭제",
     "deleteTable": "표 삭제"
   },
+  "codeLanguage": {
+    "label": "코드 언어",
+    "plain": "일반 텍스트"
+  },
+  "imageUpload": {
+    "uploading": "{{name}} 업로드 중…",
+    "failed": "{{name}}을(를) 업로드할 수 없습니다: {{reason}}",
+    "failedNoReason": "{{name}}을(를) 업로드할 수 없습니다. 연결을 확인한 뒤 다시 붙여넣어 주세요.",
+    "dismiss": "닫기"
+  },
+  "imageTooltip": {
+    "toolbar": "이미지 배치",
+    "inline": "텍스트와 같은 줄",
+    "wrapLeft": "왼쪽, 텍스트는 오른쪽으로 감싸기",
+    "center": "가운데",
+    "wrapRight": "오른쪽, 텍스트는 왼쪽으로 감싸기",
+    "widthAuto": "원래 너비",
+    "width": "너비",
+    "rotate": "시계 방향으로 90° 회전",
+    "tilt": "기울기 각도",
+    "tiltReset": "똑바로 펴기",
+    "narrowNote": "텍스트 배치와 기울기는 넓은 화면에서만 표시됩니다"
+  },
   "mediaPicker": {
     "title": "라이브러리에서 삽입",
     "close": "닫기",
-    "tabMedia": "이미지 및 파일",
-    "tabDiagrams": "다이어그램",
     "searchMedia": "파일명으로 검색…",
-    "searchDiagram": "다이어그램 이름으로 검색…",
     "uploading": "업로드 중…",
     "uploadNew": "새로 업로드",
     "uploadFailed": "업로드에 실패했습니다",
     "failedLoadMedia": "미디어 라이브러리를 불러오지 못했습니다",
-    "failedLoadDiagrams": "다이어그램을 불러오지 못했습니다",
     "noMedia": "업로드된 미디어가 아직 없습니다.",
-    "noDiagrams": "다이어그램이 없습니다. 슬래시 명령어 \"Draw.io Diagram\"으로 만들 수 있습니다.",
     "noMatches": "일치하는 항목이 없습니다.",
-    "noPreview": "미리보기 없음",
-    "usedByPages_one": "페이지 {{count}}개에서 사용 중",
-    "usedByPages_other": "페이지 {{count}}개에서 사용 중",
-    "unused": "사용되지 않음",
     "fileFallback": "파일",
-    "insertMedia": "{{name}} 삽입",
-    "insertDiagram": "::drawio[{{id}}] 삽입"
+    "insertMedia": "{{name}} 삽입"
   },
   "codeBlock": {
     "copy": "코드 복사",
@@ -710,7 +712,7 @@
     "open": "열기"
   },
   "graph": {
-    "title": "지식 그래프",
+    "title": "그래프 뷰",
     "stats": "페이지 {{pages}}개 · 링크 {{links}}개",
     "emptyTitle": "시각화할 페이지가 없습니다",
     "emptyHint": "[[wikilink]]가 포함된 페이지를 만들어 지식 그래프를 구성하세요",
@@ -740,6 +742,7 @@
       "unsynced": "초안 동기화 안 됨"
     },
     "publicWarning": "이 페이지는 공개되어 있습니다. 모든 편집은 누구나 볼 수 있습니다.",
+    "dismissPublicWarning": "닫기",
     "shortcutHint": "Ctrl+S로 저장 · /로 명령 입력",
     "draft": {
       "title": "저장되지 않은 초안이 있습니다",
@@ -748,13 +751,6 @@
       "restore": "초안 복원",
       "discard": "초안 삭제"
     },
-    "diagramsLabel": "이 페이지의 다이어그램 (클릭하여 편집)",
-    "diagramLoading": "다이어그램 #{{id}} 불러오는 중…",
-    "diagramNoPreview": "다이어그램 #{{id}}에는 아직 미리보기가 없습니다. 클릭해 Draw.io에서 열고 저장하세요.",
-    "diagramOverlay": "Draw.io에서 편집하려면 클릭",
-    "preview": "미리보기",
-    "showPreview": "미리보기 표시",
-    "hidePreview": "미리보기 숨기기",
     "cancel": "취소",
     "save": "저장",
     "saving": "저장 중…",
@@ -770,11 +766,18 @@
       "fetchLatestFailed": "최신 서버 버전을 가져오지 못했습니다. 다시 시도해 주세요.",
       "summarySame": "서버 내용이 동일합니다. 메타데이터(제목 또는 구조)만 변경됩니다.",
       "summaryDiff": "서버의 {{server}}자 내용을 내 편집의 {{local}}자로 덮어씁니다.",
-      "confirmOverwrite": "{{summary}}\n\n계속해서 덮어쓸까요?"
+      "overwriteTitle": "서버의 내용을 내 버전으로 덮어쓸까요?"
     }
   },
   "pageView": {
-    "diagramNoPreview": "다이어그램 #{{id}}에는 아직 미리보기가 없습니다. 페이지 편집기에서 열어 저장하면 만들어집니다.",
+    "unavailable": {
+      "notFoundTitle": "페이지를 찾을 수 없습니다",
+      "notFoundBody": "이 주소에 페이지가 없거나 읽을 권한이 없습니다. 링크가 오래되었거나 페이지가 휴지통으로 옮겨졌을 수 있습니다.",
+      "goHome": "홈으로 가기",
+      "failedTitle": "페이지를 불러오지 못했습니다",
+      "failedBody": "서버가 정상적으로 응답하지 않았습니다. 연결을 확인한 뒤 다시 시도하세요.",
+      "retry": "다시 시도"
+    },
     "edit": "편집",
     "editTitle": "편집 (Ctrl+E)",
     "moreActions": "추가 작업",
@@ -789,6 +792,8 @@
     "downloadMarkdown": ".md 다운로드",
     "exportHtml": "HTML로 내보내기",
     "printOrPdf": "인쇄 / PDF로 저장",
+    "copyToNewPage": "새 페이지로 복사",
+    "copyTitle": "{{title}} (사본)",
     "delete": "삭제",
     "removeBookmark": "북마크 해제",
     "addBookmark": "북마크 추가",
@@ -807,7 +812,9 @@
       "copyFailed": "복사에 실패했습니다 — 클립보드는 HTTPS 또는 localhost에서만 사용할 수 있습니다",
       "nowPrivate": "페이지를 비공개로 변경했습니다",
       "nowPublic": "페이지를 공개로 변경했습니다",
-      "visibilityFailed": "공개 설정 업데이트에 실패했습니다"
+      "visibilityFailed": "공개 설정 업데이트에 실패했습니다",
+      "copyPageFailed": "페이지를 복사하지 못했습니다",
+      "saved": "저장했습니다"
     },
     "confirm": {
       "makePublicTitle": "이 페이지를 공개할까요?",
@@ -822,8 +829,8 @@
     }
   },
   "versions": {
+    "intro": "<page>{{title}}</page>의 이전 버전입니다. 두 버전을 골라 비교하거나 하나를 복원하세요.",
     "title": "버전 기록",
-    "back": "페이지로 돌아가기",
     "empty": "아직 버전 기록이 없습니다",
     "emptyHint": "페이지를 수정할 때마다 버전이 생성됩니다",
     "list": "버전 ({{count}}개)",
@@ -904,6 +911,10 @@
       "write": "읽기/쓰기",
       "read": "읽기 전용"
     },
+    "root": "범위",
+    "rootAll": "모든 페이지",
+    "rootHint": "범위를 지정한 토큰은 해당 페이지와 하위 페이지만 편집할 수 있습니다. 다른 페이지는 읽기만 가능하며 관리 기능도 사용할 수 없습니다.",
+    "rootDeleted": "삭제된 페이지",
     "creating": "생성 중…",
     "newToken": "새 토큰",
     "viewerNotice": "계정이 읽기 전용이므로 토큰을 만들 수 없습니다.",
@@ -915,6 +926,7 @@
       "name": "이름",
       "prefix": "프리픽스",
       "scope": "권한",
+      "root": "범위",
       "lastUsed": "마지막 사용",
       "expires": "만료",
       "status": "상태"
@@ -1009,7 +1021,6 @@
   },
   "trash": {
     "title": "휴지통",
-    "back": "← 뒤로",
     "intro": "삭제된 페이지는 여기에 보관되어 필요할 때 복원할 수 있습니다.",
     "introAdmin": "관리자는 휴지통의 어떤 페이지든 영구 삭제할 수 있습니다.",
     "introOthers": "원래 작성자(또는 관리자)만 휴지통의 페이지를 복원할 수 있습니다.",
@@ -1050,20 +1061,16 @@
     "failedLoad": "통계를 불러오지 못했습니다",
     "loading": "불러오는 중…",
     "na": "해당 없음",
+    "wikiDataLabel": "위키 데이터: 데이터베이스와 미디어",
+    "diskLine": "이 디스크의 여유 공간 {{free}} / 전체 {{total}} ({{percent}} 사용)",
+    "system": "시스템",
     "storage": "저장소",
-    "usedSuffix": "{{percent}} 사용 중",
-    "wikiData": "{{size}}의 위키 데이터",
-    "diskTotalUnavailable": "디스크 총량을 가져올 수 없습니다",
     "noData": "데이터 없음",
     "legend": {
       "db": "DB {{size}}",
       "media": "미디어 {{size}}",
-      "other": "기타 {{size}}",
-      "free": "여유 {{size}}",
       "dbTitle": "DB: {{size}}",
-      "mediaTitle": "미디어: {{size}}",
-      "otherTitle": "기타 사용: {{size}}",
-      "freeTitle": "여유: {{size}}"
+      "mediaTitle": "미디어: {{size}}"
     },
     "card": {
       "pages": "페이지",
@@ -1109,7 +1116,8 @@
       "startOver": "다른 계정으로 로그인",
       "invalidApp": "코드가 맞지 않습니다. 코드는 30초마다 바뀌므로 지금 표시된 코드를 입력하세요.",
       "invalidRecovery": "코드가 맞지 않습니다. 잘못 입력했거나 이미 사용한 코드일 수 있습니다.",
-      "expired": "로그인 시간이 초과되었거나 잘못된 코드를 너무 많이 입력했습니다. 비밀번호를 다시 입력하세요."
+      "expired": "로그인 시간이 초과되었거나 잘못된 코드를 너무 많이 입력했습니다. 비밀번호를 다시 입력하세요.",
+      "tooManyAttempts": "잘못된 코드를 너무 많이 입력했습니다. 몇 분 후에 다시 시도하세요."
     }
   },
   "appFooter": {
@@ -1220,6 +1228,7 @@
     "invalidApp": "코드가 맞지 않습니다. 코드는 30초마다 바뀌므로 지금 표시된 코드를 입력하세요.",
     "invalidEither": "코드가 맞지 않습니다. 인증 앱에 표시된 코드나 사용하지 않은 복구 코드를 입력하세요.",
     "actionFailed": "변경 사항을 저장하지 못했습니다. 다시 시도하세요.",
+    "tooManyAttempts": "잘못된 코드를 너무 많이 입력했습니다. 몇 분 후에 다시 시도하세요.",
     "signedOutElsewhere": "저장했습니다. 다른 기기는 로그아웃되어 다시 로그인해야 합니다.",
     "setup": {
       "start": "2단계 인증 설정",

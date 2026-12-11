@@ -14,14 +14,15 @@ Type `/` in the editor to open the insert menu. Keep typing to filter, use ↑ �
 | `/quote` | Blockquote |
 | `/code` | Code block |
 | `/hr` | Horizontal rule |
+| `/table` | Table (3 × 3; with the cursor in the table, a toolbar adds or removes rows and columns) |
 | `/callout-info` | Info callout (`:::info`) |
 | `/callout-warning` | Warning callout (`:::warning`) |
 | `/callout-tip` | Tip callout (`:::tip`) |
 | `/callout-danger` | Danger callout (`:::danger`) |
+| `/callout-sticky` | Sticky note (`:::sticky`) |
 | `/mermaid` | Mermaid diagram |
 | `/mindmap` | Mindmap block |
 | `/math` | KaTeX math block |
-| `/drawio` | Draw.io diagram |
 | `/media` | A file picked from the media library |
 
 See [[rich-content|Rich Content]] for what each block looks like.

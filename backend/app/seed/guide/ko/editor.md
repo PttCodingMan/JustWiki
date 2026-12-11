@@ -14,14 +14,15 @@ JustWiki의 편집기는 WYSIWYG 편집기인 Milkdown입니다. 입력한 모�
 | `/quote` | 인용 블록 |
 | `/code` | 코드 블록 |
 | `/hr` | 구분선 |
+| `/table` | 표(3 × 3, 표 안에 커서를 두면 행·열을 추가하거나 삭제하는 도구 모음이 나타납니다) |
 | `/callout-info` | 정보 콜아웃 (`:::info`) |
 | `/callout-warning` | 경고 콜아웃 (`:::warning`) |
 | `/callout-tip` | 팁 콜아웃 (`:::tip`) |
 | `/callout-danger` | 위험 콜아웃 (`:::danger`) |
+| `/callout-sticky` | 포스트잇 (`:::sticky`) |
 | `/mermaid` | Mermaid 다이어그램 |
 | `/mindmap` | 마인드맵 블록 |
 | `/math` | KaTeX 수식 블록 |
-| `/drawio` | Draw.io 다이어그램 |
 | `/media` | 미디어 라이브러리에서 고른 파일 |
 
 각 블록이 어떻게 보이는지는 [[rich-content|리치 콘텐츠]]에서 확인하세요.

@@ -25,6 +25,7 @@ export default function ConfirmDialog({
   onCancel,
   busy = false,
   variant = 'primary', // "primary" | "danger"
+  autoFocus, // "confirm" | "cancel": which button takes focus when the dialog opens
 }) {
   const { t } = useTranslation()
   const confirmCls =
@@ -43,6 +44,7 @@ export default function ConfirmDialog({
       <div className="flex justify-end gap-2 px-6 py-4 bg-bg/60 border-t border-hairline">
         <button
           onClick={onCancel}
+          autoFocus={autoFocus === 'cancel'}
           className="h-9 px-4 rounded-[10px] text-[13px] font-medium text-text bg-surface border border-border shadow-xs hover:bg-surface-hover transition-colors"
         >
           {cancelLabel ?? t('confirm.cancel')}
@@ -50,6 +52,7 @@ export default function ConfirmDialog({
         <button
           onClick={onConfirm}
           disabled={busy}
+          autoFocus={autoFocus === 'confirm'}
           className={`h-9 px-4 rounded-[10px] text-[13px] font-medium transition-colors disabled:opacity-50 ${confirmCls}`}
         >
           {confirmLabel ?? t('confirm.confirm')}

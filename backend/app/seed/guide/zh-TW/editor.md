@@ -14,14 +14,15 @@ JustWiki 的編輯器是所見即所得（WYSIWYG）的 Milkdown，打字時看�
 | `/quote` | 引用區塊 |
 | `/code` | 程式碼區塊 |
 | `/hr` | 分隔線 |
+| `/table` | 表格（3 × 3，游標放在表格裡會出現增刪列、欄的工具列） |
 | `/callout-info` | 資訊提示框（`:::info`） |
 | `/callout-warning` | 警告提示框（`:::warning`） |
 | `/callout-tip` | 小提示框（`:::tip`） |
 | `/callout-danger` | 危險提示框（`:::danger`） |
+| `/callout-sticky` | 便利貼（`:::sticky`） |
 | `/mermaid` | Mermaid 圖表 |
 | `/mindmap` | 心智圖區塊 |
 | `/math` | KaTeX 數學區塊 |
-| `/drawio` | Draw.io 圖表 |
 | `/media` | 從媒體庫挑選已上傳的檔案 |
 
 每種區塊的寫法與效果請看 [[rich-content|豐富內容]]。

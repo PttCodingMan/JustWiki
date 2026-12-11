@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import api from '../api/client'
 import Modal from './Modal'
-import { REVIEW_INTERVALS, parseUtc, reviewDueText } from '../lib/review'
+import { REVIEW_INTERVALS, reviewDueText } from '../lib/review'
+import { parseServerTime } from '../lib/format'
 
 const TONE = {
   ok: 'bg-emerald-500/10 text-emerald-800 dark:text-emerald-200 ring-emerald-500/25',
@@ -26,7 +27,7 @@ export function ReviewBanner({ review, writable, onVerify }) {
   const [busy, setBusy] = useState(false)
   if (!review) return null
 
-  const verifiedAt = parseUtc(review.reviewed_at)
+  const verifiedAt = parseServerTime(review.reviewed_at)
   const verifiedDate = verifiedAt
     ? verifiedAt.toLocaleDateString(i18n.resolvedLanguage || undefined, { year: 'numeric', month: 'short', day: 'numeric' })
     : ''

@@ -30,7 +30,10 @@ function ConfirmWithCode({ action, onConfirmed, onCancel }) {
       onConfirmed(res.data)
     } catch (err) {
       setCode('')
-      setError(err?.response?.status === 400 ? t('mfa.invalidEither') : errDetail(err, t('mfa.actionFailed')))
+      const status = err?.response?.status
+      if (status === 400) setError(t('mfa.invalidEither'))
+      else if (status === 429) setError(t('mfa.tooManyAttempts'))
+      else setError(errDetail(err, t('mfa.actionFailed')))
       setBusy(false)
     }
   }
@@ -51,7 +54,7 @@ function ConfirmWithCode({ action, onConfirmed, onCancel }) {
           spellCheck={false}
           maxLength={24}
           value={code}
-          onChange={(e) => setCode(e.target.value)}
+          onChange={(e) => setCode(e.target.value.toUpperCase())}
           className={CODE_INPUT}
           autoFocus
           required
@@ -135,7 +138,7 @@ export default function MfaCard({ username }) {
   }
 
   return (
-    <section className="bg-surface rounded-2xl shadow-sm border border-hairline p-6" aria-labelledby="mfa-card-title">
+    <section className="sheet" aria-labelledby="mfa-card-title">
       <div className="flex items-center justify-between gap-3 mb-3">
         <h2 id="mfa-card-title" className="section-title">{t('mfa.title')}</h2>
         {status && (

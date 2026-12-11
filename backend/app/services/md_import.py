@@ -992,7 +992,7 @@ class _Converter:
         if data is None or len(data) > self.max_asset_bytes:
             self.warn(from_path, f"Attachment exceeds the upload size limit: {key}")
             return None
-        from app.routers.media import check_media_content
+        from app.services.media_files import check_media_content
         error = check_media_content(data, mime)
         if error:
             self.warn(from_path, f"Attachment rejected ({error}): {key}")

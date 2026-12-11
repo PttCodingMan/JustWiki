@@ -21,16 +21,11 @@ vi.mock('../components/ThemeSwitcher', () => ({
 // rather than JSX inside the vi.mock factory to avoid any transform ordering
 // surprises.
 vi.mock('../components/Viewer/MarkdownViewer', () => ({
-  default: ({ content, publicMode, diagrams }) =>
+  default: ({ content, publicMode }) =>
     React.createElement(
       'div',
       { 'data-testid': 'md-viewer', 'data-public-mode': String(!!publicMode) },
       React.createElement('span', { 'data-testid': 'md-content' }, content),
-      React.createElement(
-        'span',
-        { 'data-testid': 'md-diagrams' },
-        JSON.stringify(diagrams || {}),
-      ),
     ),
 }))
 
@@ -65,7 +60,6 @@ describe('PublicPageView', () => {
         content_md: '# hi',
         updated_at: '2026-04-01T00:00:00Z',
         author_name: 'Alice',
-        diagrams: {},
       },
     })
 
@@ -85,7 +79,6 @@ describe('PublicPageView', () => {
         content_md: '',
         updated_at: '2026-04-01T00:00:00Z',
         author_name: null,
-        diagrams: {},
       },
     })
 
@@ -109,7 +102,6 @@ describe('PublicPageView', () => {
         content_md: '',
         updated_at: '2026-04-01T00:00:00Z',
         author_name: null,
-        diagrams: {},
       },
     })
 
@@ -129,24 +121,5 @@ describe('PublicPageView', () => {
       expect(screen.getByText(/Page not found/)).toBeInTheDocument()
     })
     expect(screen.getByText(/This page is not available/)).toBeInTheDocument()
-  })
-
-  it('passes the diagrams prop through to MarkdownViewer', async () => {
-    publicApi.get.mockResolvedValueOnce({
-      data: {
-        slug: 'hello',
-        title: 'Hello',
-        content_md: '',
-        updated_at: '2026-04-01T00:00:00Z',
-        author_name: null,
-        diagrams: { '42': '<svg>yo</svg>' },
-      },
-    })
-
-    renderAt('hello')
-    await screen.findByText('Hello')
-
-    expect(screen.getByTestId('md-diagrams').textContent).toContain('42')
-    expect(screen.getByTestId('md-diagrams').textContent).toContain('svg')
   })
 })

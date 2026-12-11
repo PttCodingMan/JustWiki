@@ -170,6 +170,9 @@ def build_strict_fts_query(terms: list[str]) -> str | None:
 # ── Querying ───────────────────────────────────────────────────────────────
 
 
+_WORD_CHAR = re.compile(r"[A-Za-z0-9_]")
+
+
 def snippet_text(text: str, query: str, max_len: int = 200) -> str:
     """Plain-text window of ``text`` around the first query-word match."""
     query_words = [w for w in query.split() if w]
@@ -189,7 +192,16 @@ def snippet_text(text: str, query: str, max_len: int = 200) -> str:
 
     start = max(0, best_pos - 60)
     end = min(len(text), start + max_len)
-    snippet = text[start:end]
+    # 英數字的單字不從中間切：起點往後挪到單字開頭，終點往前收到單字結尾（中日韓文沒有這個問題）
+    if 0 < start and _WORD_CHAR.match(text[start - 1]) and _WORD_CHAR.match(text[start]):
+        boundary = text.find(" ", start, best_pos)
+        if boundary != -1:
+            start = boundary + 1
+    if end < len(text) and _WORD_CHAR.match(text[end - 1]) and _WORD_CHAR.match(text[end]):
+        boundary = text.rfind(" ", best_pos + max(len(w) for w in query_words), end)
+        if boundary != -1:
+            end = boundary
+    snippet = text[start:end].strip()
     if start > 0:
         snippet = "..." + snippet
     if end < len(text):
@@ -198,62 +210,49 @@ def snippet_text(text: str, query: str, max_len: int = 200) -> str:
     return snippet
 
 
-async def _search_fts(db, fts_query, tag, readable_json, per_page, offset):
+_FTS_FROM = "FROM search_index JOIN pages p ON CAST(search_index.page_id AS INTEGER) = p.id"
+_TAG_JOIN = " JOIN page_tags pt ON pt.page_id = p.id JOIN tags t ON t.id = pt.tag_id"
+
+
+async def _ranked_page(db, from_sql, where, params, order, readable, per_page, offset):
+    """One page of matching pages in ``order`` and the total, counting only
+    pages in ``readable``.
+
+    The readable set is applied here rather than in SQL: handing SQLite a few
+    thousand ids through json_each costs more than the match itself, and the
+    count and the page used to pay it twice. Only the ids of every match are
+    fetched; content is loaded for the requested page alone.
+    """
+    where_sql = " AND ".join([*where, "p.deleted_at IS NULL"])
+    rows = await db.execute_fetchall(
+        f"SELECT p.id {from_sql} WHERE {where_sql} ORDER BY {order}", params
+    )
+    ids = list(dict.fromkeys(r["id"] for r in rows if r["id"] in readable))
+    page_ids = ids[offset:offset + per_page]
+    if not page_ids:
+        return [], len(ids)
+    detail = await db.execute_fetchall(
+        "SELECT id, slug, title, content_md, updated_at, view_count FROM pages "
+        "WHERE id IN (SELECT value FROM json_each(?))",
+        (json.dumps(page_ids),),
+    )
+    by_id = {r["id"]: r for r in detail}
+    return [by_id[i] for i in page_ids if i in by_id], len(ids)
+
+
+async def _search_fts(db, fts_query, tag, readable, per_page, offset):
     """Full-text search via FTS5 MATCH (trigram or unicode61)."""
+    from_sql, where, params = _FTS_FROM, ["search_index MATCH ?"], [fts_query]
     if tag:
-        count_sql = """
-            SELECT COUNT(DISTINCT p.id) as cnt
-            FROM search_index
-            JOIN pages p ON CAST(search_index.page_id AS INTEGER) = p.id
-            JOIN page_tags pt ON pt.page_id = p.id
-            JOIN tags t ON t.id = pt.tag_id
-            WHERE search_index MATCH ? AND t.name = ? AND p.deleted_at IS NULL
-              AND p.id IN (SELECT value FROM json_each(?))
-        """
-        count_rows = await db.execute_fetchall(count_sql, [fts_query, tag, readable_json])
-        total = count_rows[0]["cnt"]
-
-        search_sql = """
-            SELECT DISTINCT p.id, p.slug, p.title, p.content_md, p.updated_at, p.view_count
-            FROM search_index
-            JOIN pages p ON CAST(search_index.page_id AS INTEGER) = p.id
-            JOIN page_tags pt ON pt.page_id = p.id
-            JOIN tags t ON t.id = pt.tag_id
-            WHERE search_index MATCH ? AND t.name = ? AND p.deleted_at IS NULL
-              AND p.id IN (SELECT value FROM json_each(?))
-            ORDER BY search_index.rank
-            LIMIT ? OFFSET ?
-        """
-        rows = await db.execute_fetchall(
-            search_sql, [fts_query, tag, readable_json, per_page, offset]
-        )
-    else:
-        count_sql = """
-            SELECT COUNT(*) as cnt
-            FROM search_index
-            JOIN pages p ON CAST(search_index.page_id AS INTEGER) = p.id
-            WHERE search_index MATCH ? AND p.deleted_at IS NULL
-              AND p.id IN (SELECT value FROM json_each(?))
-        """
-        count_rows = await db.execute_fetchall(count_sql, [fts_query, readable_json])
-        total = count_rows[0]["cnt"]
-
-        search_sql = """
-            SELECT p.id, p.slug, p.title, p.content_md, p.updated_at, p.view_count
-            FROM search_index
-            JOIN pages p ON CAST(search_index.page_id AS INTEGER) = p.id
-            WHERE search_index MATCH ? AND p.deleted_at IS NULL
-              AND p.id IN (SELECT value FROM json_each(?))
-            ORDER BY search_index.rank
-            LIMIT ? OFFSET ?
-        """
-        rows = await db.execute_fetchall(
-            search_sql, [fts_query, readable_json, per_page, offset]
-        )
-    return rows, total
+        from_sql += _TAG_JOIN
+        where.append("t.name = ?")
+        params.append(tag)
+    return await _ranked_page(
+        db, from_sql, where, params, "search_index.rank", readable, per_page, offset
+    )
 
 
-async def _search_like(db, words, tag, readable_json, per_page, offset):
+async def _search_like(db, words, tag, readable, per_page, offset):
     """LIKE-based fallback for queries shorter than 3 characters.
 
     Matches any term (OR semantics) to stay consistent with the FTS path.
@@ -264,66 +263,22 @@ async def _search_like(db, words, tag, readable_json, per_page, offset):
         f"OR p.content_md LIKE ? ESCAPE '{LIKE_ESCAPE}'"
         for _ in words
     )
-    like_clauses = f"({like_clauses})"
-    like_params = []
+    params = []
     for w in words:
         pattern = f"%{escape_like(w)}%"
-        like_params.extend([pattern, pattern])
+        params.extend([pattern, pattern])
 
+    from_sql, where = "FROM pages p", [f"({like_clauses})"]
     if tag:
-        count_sql = f"""
-            SELECT COUNT(DISTINCT p.id) as cnt
-            FROM pages p
-            JOIN page_tags pt ON pt.page_id = p.id
-            JOIN tags t ON t.id = pt.tag_id
-            WHERE {like_clauses} AND t.name = ? AND p.deleted_at IS NULL
-              AND p.id IN (SELECT value FROM json_each(?))
-        """
-        count_rows = await db.execute_fetchall(
-            count_sql, like_params + [tag, readable_json]
-        )
-        total = count_rows[0]["cnt"]
-
-        search_sql = f"""
-            SELECT DISTINCT p.id, p.slug, p.title, p.content_md, p.updated_at, p.view_count
-            FROM pages p
-            JOIN page_tags pt ON pt.page_id = p.id
-            JOIN tags t ON t.id = pt.tag_id
-            WHERE {like_clauses} AND t.name = ? AND p.deleted_at IS NULL
-              AND p.id IN (SELECT value FROM json_each(?))
-            ORDER BY p.updated_at DESC
-            LIMIT ? OFFSET ?
-        """
-        rows = await db.execute_fetchall(
-            search_sql, like_params + [tag, readable_json, per_page, offset]
-        )
-    else:
-        count_sql = f"""
-            SELECT COUNT(*) as cnt
-            FROM pages p
-            WHERE {like_clauses} AND p.deleted_at IS NULL
-              AND p.id IN (SELECT value FROM json_each(?))
-        """
-        count_rows = await db.execute_fetchall(
-            count_sql, like_params + [readable_json]
-        )
-        total = count_rows[0]["cnt"]
-
-        search_sql = f"""
-            SELECT p.id, p.slug, p.title, p.content_md, p.updated_at, p.view_count
-            FROM pages p
-            WHERE {like_clauses} AND p.deleted_at IS NULL
-              AND p.id IN (SELECT value FROM json_each(?))
-            ORDER BY p.updated_at DESC
-            LIMIT ? OFFSET ?
-        """
-        rows = await db.execute_fetchall(
-            search_sql, like_params + [readable_json, per_page, offset]
-        )
-    return rows, total
+        from_sql += _TAG_JOIN
+        where.append("t.name = ?")
+        params.append(tag)
+    return await _ranked_page(
+        db, from_sql, where, params, "p.updated_at DESC", readable, per_page, offset
+    )
 
 
-async def _search_strict(db, terms, tag, readable_json, per_page, offset):
+async def _search_strict(db, terms, tag, readable, per_page, offset):
     """Pages containing every term: long terms via FTS, short ones via LIKE.
 
     Ranked by FTS relevance when any term reached the index, otherwise by
@@ -331,10 +286,7 @@ async def _search_strict(db, terms, tag, readable_json, per_page, offset):
     """
     fts_query = build_strict_fts_query(terms)
     if fts_query is not None:
-        from_sql = (
-            "FROM search_index "
-            "JOIN pages p ON CAST(search_index.page_id AS INTEGER) = p.id"
-        )
+        from_sql = _FTS_FROM
         where = ["search_index MATCH ?"]
         params: list = [fts_query]
         order = "search_index.rank"
@@ -353,54 +305,19 @@ async def _search_strict(db, terms, tag, readable_json, per_page, offset):
             params.extend([pattern, pattern])
 
     if tag:
-        from_sql += (
-            " JOIN page_tags pt ON pt.page_id = p.id"
-            " JOIN tags t ON t.id = pt.tag_id"
-        )
+        from_sql += _TAG_JOIN
         where.append("t.name = ?")
         params.append(tag)
 
-    where.append("p.deleted_at IS NULL")
-    where.append("p.id IN (SELECT value FROM json_each(?))")
-    params.append(readable_json)
-    where_sql = " AND ".join(where)
-
-    count_rows = await db.execute_fetchall(
-        f"SELECT COUNT(DISTINCT p.id) as cnt {from_sql} WHERE {where_sql}", params
-    )
-    rows = await db.execute_fetchall(
-        f"""SELECT DISTINCT p.id, p.slug, p.title, p.content_md, p.updated_at,
-                   p.view_count
-            {from_sql}
-            WHERE {where_sql}
-            ORDER BY {order}
-            LIMIT ? OFFSET ?""",
-        params + [per_page, offset],
-    )
-    return rows, count_rows[0]["cnt"]
+    return await _ranked_page(db, from_sql, where, params, order, readable, per_page, offset)
 
 
-async def _list_by_tag(db, tag, readable_json, per_page, offset):
+async def _list_by_tag(db, tag, readable, per_page, offset):
     """Browse every readable page carrying ``tag`` (no search terms)."""
-    where = """
-        FROM pages p
-        JOIN page_tags pt ON pt.page_id = p.id
-        JOIN tags t ON t.id = pt.tag_id
-        WHERE t.name = ? AND p.deleted_at IS NULL
-          AND p.id IN (SELECT value FROM json_each(?))
-    """
-    count_rows = await db.execute_fetchall(
-        f"SELECT COUNT(DISTINCT p.id) as cnt {where}", (tag, readable_json)
+    return await _ranked_page(
+        db, "FROM pages p" + _TAG_JOIN, ["t.name = ?"], [tag], "p.updated_at DESC",
+        readable, per_page, offset,
     )
-    rows = await db.execute_fetchall(
-        f"""SELECT DISTINCT p.id, p.slug, p.title, p.content_md, p.updated_at,
-                   p.view_count
-            {where}
-            ORDER BY p.updated_at DESC
-            LIMIT ? OFFSET ?""",
-        (tag, readable_json, per_page, offset),
-    )
-    return rows, count_rows[0]["cnt"]
 
 
 async def search_readable_pages(
@@ -422,10 +339,9 @@ async def search_readable_pages(
     readable = await list_readable_page_ids(db, user)
     if not readable:
         return [], 0
-    readable_json = json.dumps(list(readable))
 
     if tag_only:
-        return await _list_by_tag(db, tag, readable_json, per_page, offset)
+        return await _list_by_tag(db, tag, readable, per_page, offset)
 
     # Strict pass first: every whitespace-separated term must appear. This is
     # what keyword queries ("部署 伺服器", "deployment server") mean, and the
@@ -434,21 +350,21 @@ async def search_readable_pages(
     # A natural-language question rarely matches strictly, so it falls
     # through to the loose trigram/bigram passes as before.
     rows, total = await _search_strict(
-        db, split_terms(q), tag, readable_json, per_page, offset
+        db, split_terms(q), tag, readable, per_page, offset
     )
     if total:
         return rows, total
 
     if fts_query is not None:
         rows, total = await _search_fts(
-            db, fts_query, tag, readable_json, per_page, offset
+            db, fts_query, tag, readable, per_page, offset
         )
     # FTS may legitimately return zero rows when the question's trigrams don't
     # overlap any indexed page (typical for natural-language CJK questions).
     # Fall back to LIKE — slower but matches keywords as substrings.
     if total == 0 and like_words:
         rows, total = await _search_like(
-            db, like_words, tag, readable_json, per_page, offset
+            db, like_words, tag, readable, per_page, offset
         )
     return rows, total
 

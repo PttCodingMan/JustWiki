@@ -11,8 +11,12 @@ JustWiki also serves [MCP](https://modelcontextprotocol.io/) (Streamable
 HTTP) at `/mcp`. It accepts only personal API tokens (`jwk_…`, not session
 JWTs), and the write tools need a token with `write` scope. The tools are
 `search_pages`, `read_page`, `list_child_pages`, `get_backlinks`,
-`create_page`, `update_page` and `edit_page`; reading through MCP does not
-bump view counts.
+`find_orphan_pages`, `find_broken_links`, `list_page_versions`,
+`read_page_version`, `diff_page_versions`, `list_tags`, `create_page`,
+`update_page`, `edit_page`, `set_page_tags`, `move_page`, `revert_page`,
+`delete_page`, `list_comments`, `add_comment`, `resolve_comment`,
+`list_due_reviews`, `verify_page`, `upload_media` and `read_media`; reading
+through MCP does not bump view counts.
 
 ```bash
 claude mcp add --transport http justwiki http://localhost:8000/mcp \
@@ -21,8 +25,7 @@ claude mcp add --transport http justwiki http://localhost:8000/mcp \
 
 `skills/justwiki/SKILL.md` is an agent skill for this: search behaviour,
 the safe edit workflow, slug links, error meanings, and which REST calls
-below to fall back on for what MCP lacks (tags, delete, move, versions and
-revert, media). Install it by linking or copying `skills/justwiki/` into
+below to fall back on for what MCP lacks (restoring from the trash, files over 1 MB). Install it by linking or copying `skills/justwiki/` into
 `~/.claude/skills/`. The rest of this guide covers the REST API.
 
 ## Base URL and transport
@@ -52,12 +55,13 @@ tells them apart by the `jwk_` prefix.
 1. Log in to JustWiki with a password.
 2. Open **Profile → API Tokens**.
 3. Click **New Token**, name it (e.g. `ci-bot`), pick an expiry (default 30
-   days, max 365, or "Never").
+   days, max 365, or "Never"), and optionally a page under **Limited to**.
 4. Copy the token string that starts with `jwk_…`. **This is the only time
    it will be shown.** If you lose it, revoke and mint a new one.
 
 Prefer creating a dedicated `editor`-role account for agents so revocation
-is clean and audit logs are easy to read.
+is clean and audit logs are easy to read. Set **Limited to** to the top page
+of the agent's part of the wiki to keep its edits there.
 
 Policy recap:
 
@@ -66,6 +70,10 @@ Policy recap:
   stolen token to survive your revocation.
 - Revoking leaves the row in place so `last_used` / activity entries
   remain auditable.
+- A token limited to a page (`root_slug`) gets at most `read` outside that
+  page's subtree, can't create top-level pages or move pages out of the
+  subtree, and never acts as an admin, even when its owner is one. Purging
+  the root page revokes the token.
 - No rate limit on token usage (only login is rate-limited).
 
 ### Use the token
@@ -93,7 +101,7 @@ Login is rate-limited to **5 attempts/IP/60s**. Back off on HTTP 429.
 | Method | Path                         | Purpose                               |
 | ------ | ---------------------------- | ------------------------------------- |
 | GET    | `/api/auth/tokens`           | List your tokens (plaintext not sent) |
-| POST   | `/api/auth/tokens`           | Create one (body: `{name, expires_in_days}`) — only over session login |
+| POST   | `/api/auth/tokens`           | Create one (body: `{name, expires_in_days, scope, root_slug}`) — only over session login |
 | DELETE | `/api/auth/tokens/{id}`      | Revoke                                |
 
 ### Roles
@@ -371,7 +379,6 @@ write to keep backlinks and media refs in sync; the viewer renders them.
   ending with `:::`.
 - **Math** — `$inline$` and `$$display$$` (KaTeX).
 - **Mermaid** — ```` ```mermaid ... ``` ```` fences.
-- **Draw.io** — `::drawio[diagram_id]` embeds.
 
 `content_md` is stored verbatim; the viewer sanitises on render with
 DOMPurify. You can assume raw HTML in markdown will be stripped.

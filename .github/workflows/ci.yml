@@ -49,6 +49,7 @@ jobs:
     outputs:
       backend: ${{ github.event_name == 'push' || steps.filter.outputs.backend == 'true' }}
       frontend: ${{ github.event_name == 'push' || steps.filter.outputs.frontend == 'true' }}
+      bench: ${{ github.event_name == 'push' || steps.filter.outputs.bench == 'true' }}
     steps:
       - uses: actions/checkout@v7
       - uses: dorny/paths-filter@v4
@@ -72,6 +73,9 @@ jobs:
             frontend:
               - *shared
               - 'frontend/**'
+            # 流暢度基準的測試資料和環境記錄在 docs/bench，改了要跑瀏覽器測試裡的快速檢查
+            bench:
+              - 'docs/bench/**'
 
   backend-tests:
     needs: changes
@@ -111,7 +115,7 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 26
           cache: 'npm'
           cache-dependency-path: frontend/package-lock.json
           
@@ -130,10 +134,65 @@ jobs:
           cd frontend
           npm test
 
+  # Browser tests (frontend/e2e): layout, focus and redraws jsdom can't see.
+  # They drive the built frontend served by the real backend, so either side
+  # changing runs them.
+  e2e-tests:
+    needs: changes
+    if: ${{ needs.changes.outputs.backend == 'true' || needs.changes.outputs.frontend == 'true' || needs.changes.outputs.bench == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.0
+        with:
+          enable-cache: true
+
+      - name: Set up Python
+        run: uv python install 3.12
+
+      - name: Install backend dependencies
+        run: |
+          cd backend
+          uv venv
+          uv pip install -r requirements.txt
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies and Chromium
+        run: |
+          cd frontend
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Build and run browser tests
+        run: |
+          cd frontend
+          npm run build
+          npm run test:e2e
+
+      # 流暢度基準（frontend/e2e/bench）的九個情境還操作得了：每個跑一次、不降速、headless。
+      # CI 的機器每次不同又沒有 GPU，這裡的數字不能當基準，只確認改了 UI 之後情境沒壞。
+      - name: Smoke-run the smoothness benchmark
+        env:
+          BENCH_HEADLESS: '1'
+          BENCH_RUNS: '1'
+          BENCH_THROTTLES: '1'
+          BENCH_CHANNEL: chromium
+        run: |
+          cd frontend
+          npm run bench:smooth
+
   # The one check branch protection requires. Always runs, and fails unless
   # each suite passed or was skipped because the change didn't touch it.
   tests-passed:
-    needs: [changes, backend-tests, frontend-tests]
+    needs: [changes, backend-tests, frontend-tests, e2e-tests]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -142,10 +201,11 @@ jobs:
           CHANGES: ${{ needs.changes.result }}
           BACKEND: ${{ needs.backend-tests.result }}
           FRONTEND: ${{ needs.frontend-tests.result }}
+          E2E: ${{ needs.e2e-tests.result }}
         run: |
-          echo "changes=$CHANGES backend-tests=$BACKEND frontend-tests=$FRONTEND"
+          echo "changes=$CHANGES backend-tests=$BACKEND frontend-tests=$FRONTEND e2e-tests=$E2E"
           [ "$CHANGES" = success ] || exit 1
-          for r in "$BACKEND" "$FRONTEND"; do
+          for r in "$BACKEND" "$FRONTEND" "$E2E"; do
             case "$r" in success|skipped) ;; *) exit 1 ;; esac
           done
 
@@ -153,7 +213,7 @@ jobs:
     # One image (backend + built frontend), rebuilt on every push so the
     # published tag always pairs a frontend with the backend from the same
     # commit.
-    needs: [changes, backend-tests, frontend-tests]
+    needs: [changes, backend-tests, frontend-tests, e2e-tests]
     # `!cancelled()` rather than `always()`: a run cancelled by a newer push
     # must not publish.
     if: |
@@ -161,7 +221,8 @@ jobs:
       github.event_name != 'pull_request' &&
       (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/beta' || startsWith(github.ref, 'refs/tags/v')) &&
       (needs.backend-tests.result == 'success' || needs.backend-tests.result == 'skipped') &&
-      (needs.frontend-tests.result == 'success' || needs.frontend-tests.result == 'skipped')
+      (needs.frontend-tests.result == 'success' || needs.frontend-tests.result == 'skipped') &&
+      (needs.e2e-tests.result == 'success' || needs.e2e-tests.result == 'skipped')
     runs-on: ubuntu-latest
     permissions:
       contents: read

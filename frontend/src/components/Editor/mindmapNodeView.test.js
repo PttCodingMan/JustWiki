@@ -2,7 +2,8 @@ import { describe, it, expect, afterEach } from 'vitest'
 import { makeEditor, findNodes } from './__tests__/milkdownTestUtils'
 import { codeBlockWithMeta } from './codeBlockMeta'
 import { NodeSelection, TextSelection } from '@milkdown/kit/prose/state'
-import { createMindmapNodeViews, mindmapTrailingParagraph, mindmapKeys } from './mindmapNodeView'
+import { createMindmapNodeViews, mindmapKeys } from './mindmapNodeView'
+import { trailingParagraph } from './trailingParagraph'
 
 let current = null
 afterEach(async () => {
@@ -23,7 +24,7 @@ function recordingHost() {
 async function editorWith(markdown) {
   const { host, live } = recordingHost()
   const views = createMindmapNodeViews(host)
-  current = await makeEditor(markdown, [codeBlockWithMeta, views.view, mindmapTrailingParagraph, mindmapKeys])
+  current = await makeEditor(markdown, [codeBlockWithMeta, views.view, trailingParagraph, mindmapKeys])
   return { ...current, live, posOf: views.posOf }
 }
 
@@ -83,11 +84,6 @@ describe('createMindmapNodeViews', () => {
 
     view.dispatch(view.state.tr.delete(view.state.doc.content.size - view.state.doc.lastChild.nodeSize, view.state.doc.content.size))
     expect(view.state.doc.lastChild.type.name).toBe('paragraph')
-  })
-
-  it('adds nothing after other blocks', async () => {
-    const { view } = await editorWith('```js\nx\n```')
-    expect(view.state.doc.childCount).toBe(1)
   })
 
   describe('deleting around a mindmap', () => {

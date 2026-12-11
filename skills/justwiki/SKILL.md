@@ -1,13 +1,15 @@
 ---
 name: justwiki
-description: Read, search, create and edit pages in a JustWiki team wiki through its MCP server (/mcp), falling back to its REST API for tags, delete, move, version history/revert and media. Use whenever a task involves looking something up in, or writing to, JustWiki.
+description: Read, search, create, edit, tag, move and delete pages in a JustWiki team wiki through its MCP server (/mcp), read, compare and revert version history, comment on pages, verify pages due for review, upload and read media, and check for orphan pages and broken links; falls back to its REST API for trash restores and large files. Use whenever a task involves looking something up in, or writing to, JustWiki.
 ---
 
 # JustWiki
 
 JustWiki is a team wiki of Markdown pages arranged in a tree. Its MCP server
-(`<wiki>/mcp`, Streamable HTTP) covers reading and writing page content; a few
-operations exist only in the REST API, which accepts the same API token.
+(`<wiki>/mcp`, Streamable HTTP) covers page content, tags, the page tree,
+deleting, version history, comments, periodic reviews, media and link checks.
+Restoring from the trash and uploading files over 1 MB need the REST API,
+which accepts the same API token.
 
 ## Setup
 
@@ -18,6 +20,9 @@ operations exist only in the REST API, which accepts the same API token.
   `write` token.
 - Viewer accounts cannot create tokens at all, so they cannot use MCP.
 - Every call runs as the token's owner, with that user's page permissions.
+- A token can be limited to one page and its subpages (**Limited to** when
+  it is created). It then edits only inside that subtree, can't create
+  top-level pages or move pages out, and reads other pages as its owner can.
 
 ```bash
 claude mcp add --transport http justwiki https://wiki.example.com/mcp \
@@ -31,12 +36,29 @@ Use the URL exactly as `/mcp`; `/mcp/` answers with a redirect.
 | Tool | Use |
 |---|---|
 | `search_pages(query, limit=10)` | Full-text search over titles and content; returns `slug`, `title`, plain-text `snippet`, and `total` (all matches, not just the returned page) |
-| `read_page(slug)` | Markdown content plus `version` (needed for edits) |
+| `read_page(slug)` | Markdown content plus `version` (needed for edits) and `tags` |
 | `list_child_pages(slug?)` | Direct children; no slug = top level |
 | `get_backlinks(slug)` | Pages linking to or transcluding this page |
 | `create_page(title, content_md?, parent_slug?)` | New page; returns its `slug` and `version` |
 | `edit_page(slug, base_version, old_text, new_text)` | Replace one exact snippet; preferred for changes |
 | `update_page(slug, base_version, title?, content_md?)` | Rename, or replace the whole content |
+| `list_tags()` | Every tag in use with its `page_count`; check it before tagging so you reuse an existing name |
+| `set_page_tags(slug, tags)` | Replace all of the page's tags; `[]` removes them all. Returns the resulting tags |
+| `move_page(slug, parent_slug, sort_order?)` | Move the page with its subpages under `parent_slug`; `null` = top level. `parent_slug` is required, so pass the current parent to only re-order |
+| `delete_page(slug)` | Move the page and all its subpages to the trash; only its creator or an admin may delete it |
+| `list_page_versions(slug, page=1, per_page=20)` | Earlier versions, newest first, plus `current_version` |
+| `read_page_version(slug, version)` | Title and Markdown of one earlier version |
+| `diff_page_versions(slug, from_version, to_version)` | Unified diff between two versions; either may be `current_version` |
+| `revert_page(slug, version, base_version)` | Restore an earlier version as a new version; `base_version` is the current version |
+| `find_orphan_pages(under?)` | Pages no readable page links to |
+| `find_broken_links(under?)` | `[[slug]]`, `![[slug]]` and `/page/<slug>` links whose target is missing or trashed |
+| `list_comments(slug, page=1, per_page=50)` | The page's comments, oldest first, with `parent_id`, `quote` and `resolved` |
+| `add_comment(slug, content, parent_id?)` | Comment, or reply to a thread by its first comment's `id` |
+| `resolve_comment(slug, comment_id, resolved=true)` | Resolve a thread, or reopen it with `resolved: false` |
+| `list_due_reviews(mine=false)` | Pages whose periodic review is `overdue` or `due_soon`, most urgent first |
+| `verify_page(slug)` | Confirm a page under review is still accurate; starts its next cycle |
+| `upload_media(filename, content_base64)` | Store a file of up to 1 MB; returns `filename`, `url` and the `markdown` to embed it |
+| `read_media(filename)` | Read a stored file: images as images, SVG/txt/md as text, PDF as an embedded file (up to 5 MB) |
 
 ## Finding pages
 
@@ -83,7 +105,38 @@ Use the URL exactly as `/mcp`; `/mcp/` answers with a redirect.
 6. An edit that changes nothing does not create a new version.
 
 Every write is versioned and notifies watchers, so mistakes are recoverable
-(see revert below), but they are visible to the team.
+(see History), but they are visible to the team.
+
+## History
+
+`list_page_versions` lists only earlier versions; the current one is what
+`read_page` returns. Each entry is the page as it was before an edit
+replaced it, so `replaced_by` / `replaced_at` name that edit, not the
+version's author. `diff_page_versions` shows what changed between two
+versions, including the current one. To restore one, call `revert_page` with
+the current version as `base_version`; it restores title and content, and
+the content it replaces stays in the history.
+
+## Checking links
+
+`find_orphan_pages` and `find_broken_links` take an optional `under` slug and
+then cover only the pages below it, not that page itself; without it they
+scan the whole wiki, so pass `under` on a large wiki. Both judge from the
+token owner's view: a link from a page they cannot read does not count, and
+a link to such a page is reported as broken. Links inside code spans and
+fences are ignored. Fix a broken link by editing the source page; do not
+create placeholder pages just to satisfy it.
+
+## Comments and reviews
+
+- Comments are for talking to people about a page; put facts in the page
+  itself. A thread is its first comment plus the replies whose `parent_id`
+  points to it; replies do not nest. `quote` is the page text an inline
+  comment was made on. Resolve a thread once its point is handled in the page.
+- `@username` in a comment notifies that user, as in the web UI.
+- A page with periodic review falls due `interval_days` after its last
+  verification. For each page from `list_due_reviews`, read it, fix what is
+  out of date, then `verify_page`. Do not verify a page you did not check.
 
 ## Writing Markdown
 
@@ -95,46 +148,54 @@ Every write is versioned and notifies watchers, so mistakes are recoverable
   `:::info|tip|warning|danger … :::`, math `$…$` / `$$…$$`, ```` ```mermaid ````
   fences, and ```` ```mindmap [lr|rl|both|tree|org|brace|timeline|fishbone|radial] ```` fences (headings or bullets
   drawn as a mindmap inside the article). Raw HTML is stripped when rendered.
-- Media: upload through REST (below), then embed `![alt](/api/media/<filename>)`.
+- Media: `upload_media` takes the file's name and its bytes in base64; the
+  extension (`.png`, `.jpg`, `.gif`, `.webp`, `.svg`, `.pdf`, `.txt`, `.md`)
+  sets the type and must match the content. Put the returned `markdown` in the
+  page (`![name](/api/media/<filename>)` for images and SVG, a plain link
+  otherwise). Until a page links to it, only you can see the file. SVG with
+  scripts or event handlers is refused. A diagram is often better written as
+  a `mermaid` or `mindmap` fence than uploaded as an image.
 
 ## Errors
 
 | Message | Meaning |
 |---|---|
 | `Page not found` | Missing, trashed, **or** you lack read permission; indistinguishable by design |
-| `You do not have write permission on this page` | Readable but ACL-restricted |
-| `You do not have permission to create pages under this parent` | Parent is read-only for you |
+| `You do not have write permission on this page` | Readable but ACL-restricted, or outside the token's page subtree |
+| `You do not have permission to create pages under this parent` | Parent is read-only for you, or outside the token's page subtree |
+| `This API token is limited to a page subtree…` | The token can't create top-level pages or move pages to the top level |
 | `This API token is read-only…` | Need a `write`-scope token |
+| `Version not found` | No such earlier version; the current one is not in the list (only `diff_page_versions` accepts it) |
+| `Only the page creator or an admin can delete this page` | `delete_page` on someone else's page; ask them or an admin |
+| `This page has subpages you cannot delete` | A subpage was created by someone else or is not writable for you; nothing was deleted |
+| `Comment content cannot be empty` | Blank `content` in `add_comment` |
+| `Replies belong to a thread; use its first comment` | `parent_id` or `comment_id` is a reply; use the thread's first comment |
+| `Comment not found…` | No such comment on this page |
+| `Review is not enabled for this page` | `verify_page` on a page without periodic review; turning it on is done in the web UI |
+| `Tag name required` | A blank tag in `set_page_tags`; nothing was changed |
+| `Cannot set parent: would create a cycle…` | `move_page` target is the page itself or one of its subpages |
+| `You do not have permission to move pages under this parent` | Target parent is read-only for you, or outside the token's page subtree |
+| `Moving this page would change who can access it…` | The move crosses into different page permissions; needs manage permission |
+| `Unsupported file type …` | `upload_media` filename extension is not one of the allowed ones |
+| `File contents do not match declared type …` | The bytes are not what the extension says |
+| `File too large for MCP…` | Over 1 MB; upload it through REST (below) or the web UI |
+| `File not found` | `read_media`: no such file, **or** you cannot read any page that uses it |
 | Pydantic `validation error` | Argument out of range (`limit` 1–50, empty `title`, …) |
 
 ## Beyond MCP: REST with the same token
 
-MCP has no tools for tags, delete, move, version history or media. Do not
-fake these with content edits (e.g. emptying a page instead of deleting it);
-use the REST API with the same token, or tell the user it has to be done in
-the UI.
+MCP has no tool for restoring a page from the trash, and `upload_media`
+takes files of up to 1 MB. Do not fake a restore with content edits (e.g.
+recreating a deleted page by hand); use the REST API with the same token, or
+tell the user it has to be done in the UI.
 
 ```bash
 AUTH=(-H "Authorization: Bearer $JW_TOKEN")   # JW_URL=https://wiki.example.com
 
-# Tags (POST creates the tag if missing)
-curl -sS "${AUTH[@]}" -X POST "$JW_URL/api/pages/$SLUG/tags" -H 'Content-Type: application/json' -d '{"name":"ops"}'
-curl -sS "${AUTH[@]}" -X DELETE "$JW_URL/api/pages/$SLUG/tags/ops"
-
-# Soft delete (to trash, with all subpages) and restore the tree; only the creator or an admin may delete
-curl -sS "${AUTH[@]}" -X DELETE "$JW_URL/api/pages/$SLUG"
+# Restore a deleted page with its subpages from the trash
 curl -sS "${AUTH[@]}" -X POST "$JW_URL/api/trash/$SLUG/restore"
 
-# Move (parent_id is the numeric page id from GET /api/pages/{slug}, not a slug; null = top level)
-curl -sS "${AUTH[@]}" -X PATCH "$JW_URL/api/pages/$SLUG/move" -H 'Content-Type: application/json' -d '{"parent_id":12,"sort_order":0}'
-
-# History: list lists earlier versions only (the current one is the page itself)
-curl -sS "${AUTH[@]}" "$JW_URL/api/pages/$SLUG/versions"
-curl -sS "${AUTH[@]}" "$JW_URL/api/pages/$SLUG/versions/1"
-# Revert needs the page's current version as base_version
-curl -sS "${AUTH[@]}" -X POST "$JW_URL/api/pages/$SLUG/revert/1" -H 'Content-Type: application/json' -d '{"base_version":6}'
-
-# Media upload (20 MB; PNG, JPEG, GIF, WebP, SVG, PDF, text/plain, text/markdown)
+# Media upload of a larger file (site limit, 20 MB by default; same types as upload_media)
 curl -sS "${AUTH[@]}" -X POST "$JW_URL/api/media/upload" -F "file=@diagram.png"
 ```
 

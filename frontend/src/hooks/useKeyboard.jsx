@@ -2,6 +2,11 @@ import React, { useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useGuardedNavigate } from './useUnsavedWarning'
 import useAuth from '../store/useAuth'
+import usePages from '../store/usePages'
+import { isGuidePage } from '../lib/pageTree'
+import { readReadingAnchor } from '../lib/scrollPosition'
+import { handOffShownPage } from '../lib/pageHandoff'
+import { openEditor } from '../lib/editorEntry'
 
 export default function KeyboardShortcuts({ onOpenSearch }) {
   const navigate = useGuardedNavigate()
@@ -24,8 +29,10 @@ export default function KeyboardShortcuts({ onOpenSearch }) {
         target?.tagName === 'INPUT' ||
         target?.tagName === 'TEXTAREA'
 
-      // Ctrl+K — open search modal (works even from inside an input).
+      // Ctrl+K — open search modal (works even from inside an input). In the
+      // page editor it inserts a link instead, as in most writing tools.
       if (e.key === 'k') {
+        if (target?.closest?.('.ProseMirror')) return
         e.preventDefault()
         onOpenSearch?.()
         return
@@ -47,10 +54,12 @@ export default function KeyboardShortcuts({ onOpenSearch }) {
         const match = location.pathname.match(/^\/page\/([^/]+)/)
         if (match) {
           const slug = match[1]
+          const state = () => ({ scrollAnchor: readReadingAnchor(), handoff: handOffShownPage(slug) })
           if (location.pathname.endsWith('/edit')) {
-            navigate(`/page/${slug}`)
-          } else {
-            navigate(`/page/${slug}/edit`)
+            navigate(`/page/${slug}`, { state: state() })
+          } else if (!openEditor() && !isGuidePage(usePages.getState().tree, slug)) {
+            // 檢視頁還沒載入好、沒登記開啟動作時，直接換頁
+            navigate(`/page/${slug}/edit`, { state: state() })
           }
         }
         return

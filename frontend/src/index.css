@@ -581,18 +581,122 @@ kbd {
 }
 .login-note-compact .login-subtitle { font-size: 1.125rem; margin-top: 0.75rem; }
 /* ── Two-step verification ──
-   驗證碼輸入框用等寬數字和字距，讓 6 位數一眼看得出有沒有打完。復原碼印在
-   橫線便條上、蓋「只能用一次」的章：這張便條是整個流程唯一刻意顯眼的地方。 */
+   6 位數驗證碼畫成 3 + 3 個格子，打到哪一格、還差幾碼一眼就看得出來；底下仍是
+   一個透明的 <input>，自動填入、貼上和螢幕閱讀器都照常。復原碼用等寬字、自動大寫
+   分段，和便條上印的樣子一樣。復原碼印在橫線便條上、蓋「只能用一次」的章：這張
+   便條是整個流程唯一刻意顯眼的地方。 */
 .mfa-code-input {
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
+  font-size: 1rem;
   letter-spacing: 0.06em;
-  font-size: 15px;
-}
-.mfa-code-input-app {
-  font-size: 1.375rem;
-  letter-spacing: 0.3em;
 }
 .mfa-code-input::placeholder { letter-spacing: inherit; }
+
+.otp {
+  position: relative;
+  width: 100%;
+}
+.otp-input {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  caret-color: transparent;
+  font-size: 16px; /* iOS 小於 16px 會在聚焦時放大頁面 */
+  letter-spacing: 0;
+  cursor: text;
+}
+.otp-input::selection { background: transparent; }
+.otp-input:-webkit-autofill,
+.otp-input:-webkit-autofill:focus {
+  -webkit-text-fill-color: transparent;
+  box-shadow: 0 0 0 100px transparent inset;
+  transition: background-color 9999s;
+}
+.otp-slots {
+  display: flex;
+  align-items: center;
+}
+.otp-group {
+  display: flex;
+  flex: 1 1 0;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.otp-sep {
+  flex: none;
+  width: 0.625rem;
+  height: 2px;
+  margin: 0 0.5rem;
+  border-radius: 1px;
+  background: var(--color-border);
+}
+.otp-slot {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  height: 3.25rem;
+  border: 1.5px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 1.5rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+.otp-slot.is-filled {
+  border-color: color-mix(in oklab, var(--color-text) 22%, var(--color-border));
+}
+.otp-slot.is-active {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 4px color-mix(in oklab, var(--color-primary) 15%, transparent);
+}
+.otp-caret {
+  width: 2px;
+  height: 1.5rem;
+  border-radius: 1px;
+  background: var(--color-primary);
+  animation: otp-blink 1.1s steps(1, end) infinite;
+}
+.otp.is-invalid .otp-slot {
+  border-color: rgb(220 38 38 / 0.55);
+  background: color-mix(in oklab, rgb(239 68 68) 5%, var(--color-surface));
+}
+.otp.is-invalid .otp-slot.is-active {
+  border-color: rgb(220 38 38);
+  box-shadow: 0 0 0 4px rgb(239 68 68 / 0.15);
+}
+.otp.is-invalid .otp-slots { animation: otp-shake 0.36s ease-in-out; }
+.otp.is-invalid .otp-caret { background: rgb(220 38 38); }
+@keyframes otp-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+@keyframes otp-shake {
+  0%, 100% { transform: none; }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(5px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(2px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .otp-caret { animation: none; }
+  .otp.is-invalid .otp-slots { animation: none; }
+}
 
 .mfa-steps { display: grid; gap: 1.75rem; }
 .mfa-step {
@@ -741,8 +845,6 @@ kbd {
    (Milkdown editor and the simple-markdown viewer) plus generic <code>/<pre>
    elements anywhere else in the UI. */
 code, samp, pre,
-.milkdown .editor code,
-.milkdown .editor pre,
 .markdown-viewer code,
 .markdown-viewer pre {
   font-family: var(--font-mono);
@@ -750,176 +852,152 @@ code, samp, pre,
   font-variant-ligatures: none;
 }
 
-/* Milkdown editor styles — mirrors the viewer's typography so what you
-   write looks like what readers get. */
+/* Milkdown editor. The editable root also carries .markdown-viewer
+   (Editor.jsx), so text is set by the reader's rules and breaks on the same
+   words; what follows is only what editing adds, plus adapters where the
+   editor's DOM differs from the rendered page (a <p> inside list items and
+   table cells, the separator ProseMirror puts after inline nodes). */
 .milkdown .editor {
   outline: none;
   padding: 2rem 2.5rem 3rem;
   min-height: 460px;
-  font-size: 1.0625rem;
-  line-height: 1.75;
-  color: var(--color-text);
+  /* 閱讀頁的欄寬規則（例如筆記本主題的 max-width: 36em）量的是文字寬，內距要排除在外 */
+  box-sizing: content-box;
 }
 @media (max-width: 640px) {
-  .milkdown .editor { padding: 1.25rem 1.25rem 2rem; font-size: 1rem; }
+  .milkdown .editor { padding: 1.25rem 1.25rem 2rem; }
 }
-.milkdown .editor > :first-child { margin-top: 0; }
-
-.milkdown .editor p {
-  margin: 0 0 0.9em;
+/* 編輯頁：最後一行下面留一段空白，寫到頁尾時游標和選單不會卡在螢幕最底邊。
+   點這段空白也會把游標放到最後。 */
+.edit-host .milkdown .editor { padding-bottom: max(3rem, 35vh); }
+@media (max-width: 640px) {
+  .edit-host .milkdown .editor { padding-bottom: max(2rem, 30vh); }
 }
 
-.milkdown .editor :is(h1, h2, h3, h4, h5, h6)::before {
-  display: inline-block;
-  margin-right: 0.5em;
+/* 閱讀頁的緊湊清單和表格儲存格裡直接是文字；編輯器一律包一層 <p> */
+.milkdown .editor li[data-spread="false"] > p,
+.milkdown .editor :is(th, td) > p { margin: 0; }
+.milkdown .editor :is(th, td) > p { text-align: inherit; }
+/* 只放圖片或嵌入頁面的段落：編輯器為游標補的換行收掉，段落高度才和閱讀頁一樣（Editor/blockHints.js） */
+.milkdown .editor p.is-object-only > :is(img.ProseMirror-separator, br.ProseMirror-trailingBreak) { display: none; }
+/* 任務清單：閱讀頁以 li:has(> input) 拿掉項目符號；編輯器的核取方塊在項目的段落裡（Editor/taskList.js） */
+.milkdown .editor li[data-item-type="task"] { list-style: none; margin-left: -1.4em; }
+.milkdown .editor .task-checkbox { cursor: pointer; }
+.milkdown .editor .task-checkbox input { pointer-events: none; }
+/* 閱讀頁的圖片框規則也會套到 ProseMirror 放在行內節點旁的隱形 img */
+.milkdown .editor img.ProseMirror-separator {
+  /* Tailwind 的基礎樣式把 img 設成 block，會在行內節點後面多斷一行；ProseMirror 自己的樣式表沒有載入 */
+  display: inline;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+
+/* Heading level (#, ##, …) sits in the margin left of the heading, and only
+   while the cursor is in it, so the heading's text starts where it will on
+   the page. */
+.milkdown .editor :is(h1, h2, h3, h4, h5, h6).has-caret::before {
+  position: absolute;
+  right: calc(100% + 0.6rem);
   font-family: var(--font-mono);
   font-weight: 500;
   font-style: normal;
   letter-spacing: 0;
   color: var(--color-primary);
-  opacity: 0.45;
-  font-size: 0.45em;
-  vertical-align: 0.45em;
+  opacity: 0.55;
+  font-size: 0.8rem;
+  line-height: inherit;
   user-select: none;
 }
-.milkdown .editor h1 {
-  font-family: var(--font-display);
-  font-size: 2.6em;
-  font-weight: 400;
-  letter-spacing: -0.02em;
-  margin: 1.2em 0 0.45em;
-  line-height: 1.08;
-}
-.milkdown .editor h1::before { content: "#"; }
-.milkdown .editor h2 {
-  font-family: var(--font-display);
-  font-size: 1.75em;
-  font-weight: 700;
-  letter-spacing: -0.015em;
-  margin: 1.5em 0 0.5em;
-  padding-top: 0.75em;
-  border-top: 1px solid var(--color-hairline);
-  line-height: 1.15;
-}
-.milkdown .editor h2::before { content: "##"; }
-.milkdown .editor hr + h2 { border-top: 0; padding-top: 0; margin-top: 0; }
-.milkdown .editor h3 {
-  font-size: 1.2em;
-  font-weight: 650;
-  letter-spacing: -0.012em;
-  margin: 1.6em 0 0.4em;
-  line-height: 1.35;
-}
-.milkdown .editor h3::before { content: "###"; font-size: 0.6em; vertical-align: 0.2em; }
-.milkdown .editor h4 {
-  font-size: 1.02em;
-  font-weight: 650;
-  margin: 1.4em 0 0.35em;
-  line-height: 1.4;
-}
-.milkdown .editor h4::before { content: "####"; font-size: 0.65em; vertical-align: 0.15em; }
-.milkdown .editor h5 {
-  font-size: 0.78em;
-  font-weight: 650;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  margin: 1.4em 0 0.3em;
-  color: var(--color-text-secondary);
-  line-height: 1.4;
-}
-.milkdown .editor h5::before { content: "#####"; font-size: 0.8em; vertical-align: 0.1em; }
-.milkdown .editor h6 {
-  font-size: 0.78em;
-  font-weight: 650;
-  margin: 1.4em 0 0.3em;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--color-text-secondary);
-  line-height: 1.4;
-}
-.milkdown .editor h6::before { content: "######"; font-size: 0.8em; vertical-align: 0.1em; }
+.milkdown .editor h1.has-caret::before { content: "#"; }
+.milkdown .editor h2.has-caret::before { content: "##"; }
+.milkdown .editor h3.has-caret::before { content: "###"; }
+.milkdown .editor h4.has-caret::before { content: "####"; }
+.milkdown .editor h5.has-caret::before { content: "#####"; }
+.milkdown .editor h6.has-caret::before { content: "######"; }
 
-.milkdown .editor ul {
-  padding-left: 1.4em;
-  margin: 0 0 1em;
-  list-style-type: disc;
-}
+/* Mermaid：平常和閱讀頁一樣只看到圖（Editor/mermaidPreview.js）；游標進到程式碼時才展開程式碼，圖留在下方當即時預覽 */
+.milkdown .editor pre[data-language="mermaid"]:not(.has-caret) { display: none; }
+.milkdown .editor .mermaid-block { cursor: pointer; }
 
-.milkdown .editor ol {
-  padding-left: 1.4em;
-  margin: 0 0 1em;
-  list-style-type: decimal;
-}
-.milkdown .editor li::marker { color: color-mix(in oklab, var(--color-primary) 80%, var(--color-text)); }
-.milkdown .editor li > p { margin: 0.2em 0; }
-
-.milkdown .editor blockquote {
-  border-left: 2px solid var(--color-primary);
-  padding-left: 1.4em;
-  margin: 1.4em 0;
-  font-size: 1.06em;
-  line-height: 1.7;
-  color: color-mix(in oklab, var(--color-text) 82%, var(--color-bg));
-}
-
-.milkdown .editor code {
-  background: var(--inline-code-bg);
-  color: var(--inline-code-text);
-  padding: 0.12em 0.4em;
-  border-radius: 6px;
-  font-size: 0.84em;
-  font-weight: 500;
-}
-
+/* Language field (Editor/codeLanguage.js): sits where the viewer prints the
+   language and looks like that label. A block with no language has no label
+   on the page, so its field only shows, above the block, while the cursor is
+   in it. */
 .milkdown .editor pre {
-  background: var(--code-bg);
-  color: var(--code-text);
-  padding: 1.15em 1.35em;
-  border-radius: 14px;
-  overflow-x: auto;
-  margin: 1.4em 0;
-  font-size: 0.84em;
-  line-height: 1.7;
-}
-
-.milkdown .editor pre code {
-  background: none;
-  padding: 0;
-  color: inherit;
-  font-weight: 400;
-  font-size: 1em;
-}
-
-.milkdown .editor img {
-  max-width: 100%;
-  border-radius: 12px;
-}
-
-.milkdown .editor hr {
-  border: none;
-  border-top: 1px dashed var(--color-border);
-  margin: 2em 0;
-}
-
-.milkdown .editor table {
-  border-collapse: collapse;
-  width: 100%;
-  margin: 1.4em 0;
-  font-size: 0.92em;
-  line-height: 1.5;
-}
-
-.milkdown .editor th, .milkdown .editor td {
-  border: 1px solid var(--color-border);
-  padding: 0.6em 0.9em;
-  text-align: left;
   position: relative;
+  /* 閱讀頁的上下外距在 .code-block 外框上，以內文字級算；pre 本身是 0.84em */
+  margin-block: calc(1.5em / 0.84);
+  /* 沒語言的區塊，欄位在 pre 外面的上方；pre 若照閱讀頁 overflow-x: auto 會把它裁掉，
+     看不到也點不到，所以長行改在 code 裡捲動。欄位的定位框是 pre，不受 code 裁切 */
+  overflow: visible;
+}
+.milkdown .editor pre > code {
+  display: block;
+  overflow-x: auto;
+}
+.milkdown .editor pre[data-language]:not([data-language=""]) { padding-top: 2.4em; }
+.milkdown .editor pre .code-lang {
+  position: absolute;
+  top: 0.85em;
+  left: 1.6em;
+  font-family: var(--font-mono);
+  /* 閱讀頁的語言標籤是內文字級的 0.75 倍；這裡在 0.84em 的 pre 裡面，要除回去才一樣大 */
+  font-size: calc(0.75em / 0.84);
+  font-weight: 400;
+  line-height: 1.6;
+  color: color-mix(in oklab, var(--code-muted) 50%, var(--code-bg));
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  /* 底線用背景畫在文字正下方，不用 border：觸控時輸入框會加高到 44px，border 會掉到離文字很遠的地方 */
+  --code-lang-rule: none;
+  background: var(--code-lang-rule) left calc(50% + 0.75em) / 100% 1px no-repeat;
+  transition: color 0.2s;
+}
+.milkdown .editor pre:not([data-language]) .code-lang,
+.milkdown .editor pre[data-language=""] .code-lang {
+  top: auto;
+  bottom: calc(100% + 0.2em);
+  left: 0;
+  visibility: hidden;
+}
+.milkdown .editor pre:is(:not([data-language]), [data-language=""]):is(.has-caret, :focus-within) .code-lang { visibility: visible; }
+.milkdown .editor pre .code-lang::placeholder {
+  color: var(--code-muted);
+  opacity: 1;
+}
+.milkdown .editor pre:is(:hover, .has-caret) .code-lang { color: var(--code-muted); }
+.milkdown .editor pre .code-lang:hover {
+  --code-lang-rule: repeating-linear-gradient(90deg, var(--code-muted) 0 3px, transparent 3px 6px);
+}
+.milkdown .editor pre .code-lang:focus {
+  outline: none;
+  color: var(--code-text);
+  --code-lang-rule: linear-gradient(var(--code-text), var(--code-text));
+}
+/* datalist 的下拉箭頭會蓋住短短的語言名稱 */
+.milkdown .editor pre .code-lang::-webkit-calendar-picker-indicator { display: none !important; }
+@media (pointer: coarse) {
+  .milkdown .editor pre .code-lang { min-height: 44px; }
+  .milkdown .editor pre[data-language]:not([data-language=""]) .code-lang { top: 0; }
 }
 
-.milkdown .editor th {
-  background: color-mix(in oklab, var(--color-text) 3.5%, var(--color-surface));
-  font-weight: 600;
+.milkdown .editor .jw-img-inline.ProseMirror-selectednode img,
+.milkdown .editor .jw-img.ProseMirror-selectednode {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 3px;
 }
+/* 轉 90° 或改寬度會改變圖片的高度；瀏覽器的捲動錨定會把這個變化當成版面位移去補償，
+   整頁跟著跳。選取圖片期間關掉捲動容器的錨定，圖片上緣就留在原位 */
+main:has(.milkdown .editor .ProseMirror-selectednode:is(.jw-img, .jw-img-inline)) {
+  overflow-anchor: none;
+}
+
+/* 閱讀頁表格外面包了一層 .table-wrap，1.5em 的外距以內文字級算；編輯器的表格本身是 0.92em */
+.milkdown .editor > table { margin-block: calc(1.5em / 0.92); }
+/* prosemirror-tables 的多格選取遮罩要以儲存格為定位基準 */
+.milkdown .editor :is(th, td) { position: relative; }
 
 /* Multi-cell selection (prosemirror-tables marks each cell in a CellSelection
    with the .selectedCell class via a node decoration). Without this overlay,
@@ -933,18 +1011,6 @@ code, samp, pre,
   opacity: 0.55;
   pointer-events: none;
   z-index: 1;
-}
-
-.milkdown .editor a {
-  color: color-mix(in oklab, var(--color-primary) 78%, var(--color-text));
-  text-decoration: underline;
-  text-decoration-color: color-mix(in oklab, var(--color-primary) 45%, transparent);
-  text-underline-offset: 0.22em;
-}
-
-.milkdown .editor input[type="checkbox"] {
-  margin-right: 0.5em;
-  accent-color: var(--color-primary);
 }
 
 /* Callout blocks — each type is a single ink mixed into the active theme's
@@ -961,6 +1027,7 @@ code, samp, pre,
 .callout-warning { --callout-hue: #a77a24; }
 .callout-tip { --callout-hue: #5e7f45; }
 .callout-danger { --callout-hue: #b0362a; }
+.callout-sticky { --callout-hue: #a8831a; }
 
 .callout-title {
   display: flex;
@@ -994,17 +1061,88 @@ code, samp, pre,
   color: color-mix(in oklab, var(--callout-hue) 35%, white);
 }
 
-/* Callouts while editing: the same ink line as the viewer, with the
-   `:::type` / `:::` markers shown as a small tape label and a faint tail so
-   the Markdown stays visible and editable. */
+/* Callouts while editing: the same ink line and tape label as the viewer.
+   The `:::type` / `:::` markers are tucked away; when the cursor lands on one
+   it shows again as a small mono label (and a faint tail for the closer) so
+   the Markdown stays editable. */
+/* 編輯器裡的提示框是一串段落，每段都是閱讀頁 .callout-body 的字級（0.95em），
+   所以外框的 em 要換算回內文字級，間距才和閱讀頁的 .callout 一樣 */
 .milkdown .editor .callout-block {
   border-left: 2px solid var(--callout-hue);
-  padding-left: 1.2em;
-  margin-top: 0;
-  margin-bottom: 0;
+  padding-left: calc(1.2em / 0.95);
+  font-size: 0.95em;
+  line-height: 1.65;
 }
-.milkdown .editor .callout-block-first { margin-top: 1.4em; }
-.milkdown .editor .callout-block-last { margin-bottom: 1.4em; }
+.milkdown .editor p.callout-block { margin-top: 0; margin-bottom: 0; }
+/* 提示框裡的程式碼區塊：字級是提示框內文（0.95em）的 0.84 倍；文字左緣要讓出提示框內距再加上程式碼自己的內距 */
+.milkdown .editor pre.callout-block {
+  font-size: calc(0.84em * 0.95);
+  line-height: 1.7;
+  padding-left: calc(1.2em / (0.84 * 0.95) + 1.35em);
+  /* 閱讀頁的程式碼底色從提示框內距之後才開始；編輯器的 pre 自己就是提示框的一段，底色改畫在內縮的一層 */
+  background: none;
+  box-shadow: none;
+  isolation: isolate;
+}
+.milkdown .editor pre.callout-block::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 0 calc(1.2em / (0.84 * 0.95));
+  z-index: -1;
+  background: var(--code-bg);
+  border-radius: 14px;
+  box-shadow: var(--shadow-md), inset 0 1px 0 color-mix(in oklab, white 6%, transparent);
+}
+.milkdown .editor pre.callout-block .code-lang { left: calc(1.2em / (0.75 * 0.95) + 1.6em); }
+/* 閱讀頁程式碼區塊上下的 1.5em 外距（以提示框內文字級算）改成內距，底色那一層再內縮同樣的距離 */
+.milkdown .editor pre.callout-block:not(.callout-block-first) { padding-top: calc(1.5em / 0.84 + 2.4em); }
+.milkdown .editor pre.callout-block:not(.callout-block-first):not([data-language]) { padding-top: calc(1.5em / 0.84 + 1.15em); }
+.milkdown .editor pre.callout-block:not(.callout-block-first)::before { top: calc(1.5em / 0.84); }
+.milkdown .editor pre.callout-block:not(.callout-block-first) .code-lang { top: calc(1.5em / 0.84 / (0.75 / 0.84) + 0.85em); }
+/* 後面只剩收起來的 `:::` 時，程式碼就是提示框的最後一塊，閱讀頁在這裡沒有外距 */
+.milkdown .editor pre.callout-block:not(.callout-block-last):not(:has(+ .callout-closer-hidden)) { padding-bottom: calc(1.5em / 0.84 + 1.15em); }
+.milkdown .editor pre.callout-block:not(.callout-block-last):not(:has(+ .callout-closer-hidden))::before { bottom: calc(1.5em / 0.84); }
+/* 清單自己的縮排（1.4em）要加在提示框的內距之外 */
+.milkdown .editor :is(ul, ol).callout-block { padding-left: calc(1.2em / 0.95 + 1.4em); }
+.milkdown .editor .callout-block.callout-block-first { margin-top: calc(1.6em / 0.95); padding-top: calc(0.1em / 0.95); }
+.milkdown .editor .callout-block.callout-block-last { margin-bottom: calc(1.6em / 0.95); padding-bottom: calc(0.1em / 0.95); }
+/* 提示框左側的墨線由每一段各畫一截；段落之間用內距隔開，墨線才連續（閱讀頁是一整個外框） */
+.milkdown .editor .callout-block:not(.callout-block-first) { margin-top: 0; }
+.milkdown .editor .callout-block:not(.callout-block-last) { margin-bottom: 0; }
+.milkdown .editor p.callout-block:not(.callout-opener-only) + p.callout-block:not(.callout-closer-hidden) { padding-top: 0.6em; }
+.milkdown .editor :is(ul, ol).callout-block:not(.callout-block-last):not(:has(+ .callout-closer-hidden)) { padding-bottom: 1.1em; }
+/* 閱讀頁清單最後一項的外距會併進清單的下外距；編輯器改成內距，那段外距就要拿掉 */
+.milkdown .editor :is(ul, ol).callout-block:not(.callout-block-last):not(:has(+ .callout-closer-hidden)) > li:last-child { margin-bottom: 0; }
+/* 後面只剩收起來的 `:::` 時清單就是最後一塊；最後一項的外距留在清單裡，左側墨線才不會斷開 */
+.milkdown .editor :is(ul, ol).callout-block:has(+ .callout-closer-hidden) { display: flow-root; }
+/* 只有 `:::type` 的段落只顯示標籤；標籤自己有行高，段落不再多出一行 */
+/* flow-root 讓標籤下的外距留在段落裡，左側墨線才不會在標籤和下一段之間斷開 */
+.milkdown .editor p.callout-opener-only { line-height: 0; display: flow-root; }
+/* 藏起來的 `:::type` 仍會撐出一行（對齊基線），標籤下方會多出空白 */
+.milkdown .editor p.callout-opener-only > .callout-marker-hidden { position: absolute; }
+/* 閱讀頁標籤下的外距會和下一塊上方的外距合併，只留較大的一段。清單第一項的外距比標籤的小，直接拿掉；
+   程式碼的外距在編輯器改成了內距，標籤這邊就不再留 */
+.milkdown .editor p.callout-opener-only + :is(ul, ol).callout-block > li:first-child { margin-top: 0; }
+.milkdown .editor p.callout-opener-only:has(+ pre.callout-block) .callout-title { margin-bottom: 0; }
+.milkdown .editor .callout-block .callout-title { font-size: calc(0.85em / 0.95); }
+/* A sticky note while its text is being edited: the same yellow paper and
+   hand, kept in the flow of the text. Otherwise the editor shows the page's
+   floated note (Editor/stickyNotes.js). */
+.milkdown .editor .callout-block.callout-sticky {
+  --sticky-paper: #fbeea0;
+  max-width: 22rem;
+  border-left: 0;
+  padding: 0.15em 1.1em;
+  background: var(--sticky-paper);
+  color: #3b3526;
+  font-family: var(--font-display);
+}
+.milkdown .editor .callout-block.callout-sticky.callout-block-first { padding-top: 0.9em; }
+.milkdown .editor .callout-block.callout-sticky.callout-block-last { padding-bottom: 0.9em; box-shadow: 0 10px 18px -12px rgb(0 0 0 / 0.35); }
+.dark .milkdown .editor .callout-block.callout-sticky { --sticky-paper: #e6d77f; color: #2b2618; }
+.milkdown .editor .callout-sticky .callout-editor-title { font-family: var(--font-sans); }
+/* 游標不在便利貼裡時，段落收起來，只看到 stickyNotes.js 畫的浮動便利貼 */
+.milkdown .editor .sticky-folded { display: none; }
 .milkdown .editor .callout-marker {
   font-family: var(--font-mono);
   font-size: 0.78em;
@@ -1017,6 +1155,60 @@ code, samp, pre,
   background: none;
   color: var(--color-text-tertiary);
 }
+/* Zero-size instead of display:none, so the arrow keys can still walk into a
+   marker — once the cursor is in it, it shows again as text. */
+.milkdown .editor .callout-marker-hidden {
+  font-size: 0;
+  letter-spacing: 0;
+  padding: 0;
+  background: none;
+}
+/* A paragraph holding only the closing `:::` collapses to nothing, but stays
+   reachable with the arrow keys (it reappears once the cursor is in it). */
+.milkdown .editor p.callout-closer-hidden {
+  height: 0;
+  min-height: 0;
+  margin-top: 0;
+  padding-top: 0;
+  overflow: hidden;
+  line-height: 0;
+}
+.milkdown .editor .callout-editor-title {
+  cursor: pointer;
+  user-select: none;
+  /* 和閱讀頁的標題同高，切換編輯與檢視時提示框以下的內容才不會跳動 */
+  line-height: var(--reading-line-height);
+}
+.milkdown .editor .callout-editor-title:hover { filter: brightness(0.97); }
+.callout-editor-caret { font-size: 0.8em; opacity: 0.55; margin-left: -2px; }
+.milkdown .editor .callout-block:not(.callout-has-caret) .callout-editor-caret { display: none; }
+.callout-type-menu {
+  background: var(--color-surface);
+  border: 1px solid var(--color-hairline);
+  border-radius: 12px;
+  box-shadow: var(--shadow-xl);
+  padding: 4px;
+  min-width: 160px;
+}
+.dark .callout-type-menu { border-color: var(--color-border); }
+.callout-type-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--color-text);
+  text-align: left;
+}
+.callout-type-item .callout-icon { color: var(--callout-hue); }
+.callout-type-item:hover,
+.callout-type-item:focus-visible { background: var(--color-surface-hover); outline: none; }
+.callout-type-item.is-current { font-weight: 600; }
+.callout-type-item.is-current::after { content: "\2713"; margin-left: auto; color: var(--callout-hue); }
+.callout-type-sep { height: 1px; margin: 4px 6px; background: var(--color-hairline); }
+.callout-type-remove { color: var(--color-text-secondary); }
 
 /* Slash command menu */
 .slash-menu {
@@ -1028,6 +1220,12 @@ code, samp, pre,
   overflow-y: auto;
   padding: 4px;
   min-width: 220px;
+}
+
+.slash-menu-empty {
+  padding: 8px 12px;
+  font-size: 13px;
+  color: var(--color-text-secondary);
 }
 
 .slash-menu[data-show="false"] {
@@ -1143,6 +1341,70 @@ code, samp, pre,
   user-select: all;
 }
 
+/* Format toolbar over a text selection (bold, italic, …, link) */
+.format-toolbar {
+  position: fixed;
+  z-index: 160;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-hairline);
+  border-radius: 12px;
+  box-shadow: var(--shadow-lg);
+  padding: 4px;
+}
+.dark .format-toolbar { border-color: var(--color-border); }
+.format-toolbar-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 7px;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 1;
+  color: var(--color-text);
+}
+.format-toolbar-btn:hover { background: var(--color-surface-hover); }
+.format-toolbar-btn.is-active {
+  background: color-mix(in oklab, var(--color-primary) 14%, transparent);
+  color: var(--color-primary);
+}
+.format-toolbar-btn.is-bold { font-weight: 800; }
+.format-toolbar-btn.is-italic { font-style: italic; font-family: Georgia, serif; }
+.format-toolbar-btn.is-strike { text-decoration: line-through; }
+.format-toolbar-btn.is-code { font-family: var(--font-mono); font-size: 12px; }
+.format-toolbar-sep { width: 1px; height: 18px; margin: 0 3px; background: var(--color-border); }
+.format-toolbar-link { display: none; align-items: center; gap: 4px; }
+.format-toolbar.is-link > :not(.format-toolbar-link) { display: none; }
+.format-toolbar.is-link .format-toolbar-link { display: flex; }
+.format-toolbar-link input {
+  width: min(18rem, 60vw);
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-size: 16px; /* iOS 小於 16px 會在聚焦時放大頁面 */
+}
+@media (pointer: fine) { .format-toolbar-link input { font-size: 13px; } }
+.format-toolbar-link input:focus { outline: 2px solid color-mix(in oklab, var(--color-primary) 40%, transparent); outline-offset: 0; }
+.format-toolbar-apply,
+.format-toolbar-unlink {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.format-toolbar-apply { background: var(--color-primary); color: white; }
+.format-toolbar-unlink { color: var(--color-text-secondary); }
+.format-toolbar-unlink:hover { background: var(--color-surface-hover); color: var(--color-text); }
+
 /* Table tooltip (in-editor row/column controls) */
 .table-tooltip {
   display: flex;
@@ -1186,27 +1448,166 @@ code, samp, pre,
   margin: 0 4px;
 }
 
-/* Atomic wikilink node inside the editor (Milkdown) */
-.milkdown a.wikilink-node {
-  /* 與閱讀模式同一種螢光筆畫線，編輯時看到的就是讀者看到的 */
-  display: inline-block;
-  padding: 0 1px;
-  margin: 0 1px;
-  border-radius: 0;
-  background: linear-gradient(var(--marker), var(--marker)) no-repeat 0 92% / 100% 0.5em;
-  color: var(--color-text);
-  text-decoration: underline 1.5px var(--marker-ink);
-  text-underline-offset: 0.2em;
-  border: 1px solid transparent;
+/* Notes left in the text while a pasted or dropped image uploads (Editor/imageUpload.js) */
+.image-upload-placeholder,
+.image-upload-error {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  margin: 0 0.15em;
+  padding: 0.1em 0.6em;
+  border: 1px dashed var(--color-border);
+  border-radius: 6px;
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  color: var(--color-text-secondary);
+  vertical-align: baseline;
+  user-select: none;
+}
+/* 上傳中：印泥色的一點慢慢明滅，和工具列的未儲存標記是同一個語彙 */
+.image-upload-placeholder::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: var(--stamp);
+  animation: image-upload-pulse 1.2s ease-in-out infinite;
+}
+@keyframes image-upload-pulse {
+  50% { opacity: 0.25; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .image-upload-placeholder::before { animation: none; }
+}
+.image-upload-error {
+  border-style: solid;
+  border-color: color-mix(in oklab, var(--stamp) 45%, transparent);
+  color: var(--stamp);
+}
+.image-upload-error button {
+  appearance: none;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 1.1em;
+  line-height: 1;
+  padding: 0 0.15em;
   cursor: pointer;
-  white-space: nowrap;
-  transition: background-size 0.2s var(--ease-out-expo);
+  border-radius: 4px;
 }
-.milkdown a.wikilink-node:hover {
-  background-size: 100% 1.05em;
+@media (pointer: coarse) {
+  /* 用負邊距把可點範圍撐到 44px 左右，提示本身不跟著變高 */
+  .image-upload-error button {
+    padding: 0.75em 0.9em;
+    margin: -0.65em -0.6em -0.65em -0.3em;
+  }
 }
-.milkdown a.wikilink-node.wikilink-transclusion {
+.image-upload-error button:hover { background: color-mix(in oklab, var(--stamp) 12%, transparent); }
+.image-upload-error button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+/* Floating toolbar for the selected image (Editor/imageTooltip.js) */
+.image-tooltip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  max-width: calc(100vw - 8px);
+  background: var(--color-surface);
+  border: 1px solid var(--color-hairline);
+  border-radius: 12px;
+  box-shadow: var(--shadow-lg);
+  padding: 4px;
+  position: fixed;
+  z-index: 150;
+}
+.image-tooltip-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 4px;
+}
+.image-tooltip-group + .image-tooltip-group { border-left: 1px solid var(--color-border); }
+.image-tooltip-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-text);
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  cursor: pointer;
+}
+.image-tooltip-btn:hover:not(:disabled) {
   background: var(--color-surface-hover);
+}
+.image-tooltip-btn[aria-pressed='true'] {
+  background: var(--color-primary-soft);
+  color: var(--color-primary-hover);
+  box-shadow: inset 0 -2px 0 var(--color-primary);
+}
+.image-tooltip-btn:disabled { opacity: 0.35; cursor: default; }
+.image-tooltip-btn:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+.image-tooltip-tilt { min-width: 2.75rem; }
+.image-tooltip-icon {
+  display: inline-flex;
+  padding-left: 4px;
+  color: var(--color-text-secondary);
+}
+.image-tooltip-slider {
+  width: 112px;
+  height: 30px;
+  margin: 0 4px;
+  accent-color: var(--color-primary);
+  cursor: pointer;
+}
+.image-tooltip-slider:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.image-tooltip-note {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 6px 8px 4px;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.image-tooltip-slider:disabled { opacity: 0.35; cursor: default; }
+@media (pointer: coarse) {
+  .image-tooltip-btn { min-width: 44px; height: 44px; }
+  .image-tooltip-slider { height: 44px; flex: 1; min-width: 120px; }
+}
+@media (max-width: 639px) {
+  /* 一排放不下時，每組各占一排，分隔線改成橫的 */
+  .image-tooltip { flex-direction: column; align-items: stretch; }
+  .image-tooltip-group { padding: 2px 0; }
+  .image-tooltip-group + .image-tooltip-group {
+    border-left: 0;
+    border-top: 1px solid var(--color-border);
+  }
+}
+
+/* Atomic wikilink node inside the editor (Milkdown): drawn by the reader's
+   wikilink rule (.markdown-viewer a.wikilink-node); only selecting it is editor-only. */
+/* ![[頁面]] 在編輯器裡畫成和閱讀頁一樣的嵌入框（Editor/transclusionView.js），選取時加外框 */
+.milkdown .editor .transclusion.ProseMirror-selectednode {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
 }
 .milkdown a.wikilink-node.ProseMirror-selectednode {
   outline: 2px solid var(--color-primary);
@@ -1398,9 +1799,13 @@ mark {
  * Editorial reading rhythm: a serif display face for top-level headings,
  * tight sans for subheads, a 1.75 body leading and generous vertical
  * cadence between blocks. */
+/* 正文字級；筆記本主題的行寬（--reading-measure）也由它換算，閱讀頁的正文欄才能和正文同寬 */
+:root { --reading-text-size: 1.0625rem; }
 .markdown-viewer {
-  font-size: 1.0625rem;
-  line-height: 1.75;
+  /* 提示框標題的行高沿用正文；編輯器的標題放在行高較小的段落裡，要直接讀這個值 */
+  --reading-line-height: 1.75;
+  font-size: var(--reading-text-size);
+  line-height: var(--reading-line-height);
   color: var(--color-text);
   overflow-wrap: break-word;
 }
@@ -1518,10 +1923,13 @@ mark {
   z-index: 1;
   font-family: var(--font-mono);
   font-size: 0.75em;
-  font-weight: 500;
-  color: var(--code-muted);
+  font-weight: 400;
+  /* 語言標籤只是附註：平常淡到幾乎退進底色，滑到區塊上時才和複製按鈕一起浮現 */
+  color: color-mix(in oklab, var(--code-muted) 50%, var(--code-bg));
+  transition: color 0.2s;
   pointer-events: none;
 }
+.markdown-viewer .code-block[data-lang]:is(:hover, :focus-within)::before { color: var(--code-muted); }
 .markdown-viewer .code-copy {
   position: absolute;
   top: 0.55em;
@@ -1575,6 +1983,150 @@ mark {
   box-shadow: var(--shadow-md);
 }
 .markdown-viewer a img { cursor: pointer; }
+
+/* Image layout: `![alt](src){.wrap-left width=40% rotate=90 tilt=-3}`.
+   The frame moves from the image to its wrapper, so width, tilt and the
+   quarter-turn box all apply to the photo as a whole: a print tucked onto
+   the page, text set around it with a typesetter's gutter. Same classes
+   in the editor, the viewer and backend/app/routers/export.py. */
+.markdown-viewer .jw-img {
+  display: block;
+  box-sizing: border-box;
+  width: var(--jw-img-width, fit-content);
+  max-width: 100%;
+  /* --jw-img-dx/dy/scale/shape 由 lib/imageLayout.js 量出：傾斜後的外接框與斜邊輪廓。
+     傾斜要繞著相片中心轉：靠欄邊那一側斜出去的角先伸進頁緣（主欄左右各留 2rem），
+     超過 1.5rem 的部分才把相片往欄內推；上下的 dy 把前後的文字推開，
+     編輯器拉傾斜時再捲動補回，相片留在原處 */
+  --jw-img-push: max(0px, var(--jw-img-dx, 0px) - 1.5rem);
+  margin: calc(1.25rem + var(--jw-img-dy, 0px)) 0 calc(1.25rem + var(--jw-img-dy, 0px)) var(--jw-img-push);
+  padding: 0.5rem;
+  background: var(--color-surface);
+  border-radius: 2px;
+  box-shadow: var(--shadow-md);
+  rotate: var(--jw-img-tilt, 0deg);
+  scale: var(--jw-img-scale, 1);
+}
+.markdown-viewer .jw-img-box {
+  display: block;
+  position: relative;
+}
+.markdown-viewer .jw-img img {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+  background: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+.markdown-viewer .jw-img--center { margin-inline: auto; }
+.markdown-viewer .jw-img--wrap-left {
+  float: left;
+  width: var(--jw-img-width, 50%);
+  margin: calc(0.3rem + var(--jw-img-dy, 0px)) calc(1.75rem + var(--jw-img-dx, 0px)) calc(1rem + var(--jw-img-dy, 0px)) var(--jw-img-push);
+}
+.markdown-viewer .jw-img--wrap-right {
+  float: right;
+  width: var(--jw-img-width, 50%);
+  margin: calc(0.3rem + var(--jw-img-dy, 0px)) var(--jw-img-push) calc(1rem + var(--jw-img-dy, 0px)) calc(1.75rem + var(--jw-img-dx, 0px));
+}
+/* 斜放的相片讓文字沿著斜邊走，不是繞著外接矩形 */
+.markdown-viewer :is(.jw-img--wrap-left, .jw-img--wrap-right) {
+  shape-outside: var(--jw-img-shape) border-box;
+  shape-margin: 1.5rem;
+}
+.markdown-viewer .jw-img--r180 img { rotate: 180deg; }
+.markdown-viewer .jw-img--r90:not(.is-fitted) img { rotate: 90deg; }
+.markdown-viewer .jw-img--r270:not(.is-fitted) img { rotate: -90deg; }
+/* Quarter turns: the box takes the turned photo's proportions (measured in
+   lib/imageLayout.js), and the image is centred in it and turned. */
+.markdown-viewer .jw-img.is-fitted {
+  width: var(--jw-img-width, calc(var(--jw-img-h) + 1rem));
+}
+.markdown-viewer .jw-img.is-fitted .jw-img-box {
+  aspect-ratio: 1 / var(--jw-img-ratio);
+  overflow: hidden;
+}
+.markdown-viewer .jw-img.is-fitted img {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--jw-img-ratio) * 100%);
+  max-width: none;
+  translate: -50% -50%;
+  rotate: 90deg;
+}
+.markdown-viewer .jw-img--r270.is-fitted img { rotate: -90deg; }
+/* Wide blocks and new sections start below a wrapped photo instead of being
+   squeezed beside it; lists and quotes become their own block so markers and
+   the quote rule stay clear. */
+.markdown-viewer :is(h1, h2, hr, pre, .table-wrap, table, .callout, .mermaid-block, .mindmap-block, .transclusion) {
+  clear: both;
+}
+.markdown-viewer :is(p, li):has(.jw-img--wrap-left, .jw-img--wrap-right) ~ :is(ul, ol, blockquote) {
+  display: flow-root;
+}
+/* Sticky notes: `:::sticky [left|right]` (lib/markdown.js). A square of
+   yellow paper with a faint strip of glue along the top, stuck beside the
+   text at a slight angle; each note on a page leans its own way. Same
+   classes in backend/app/routers/export.py. */
+.markdown-viewer .sticky-note {
+  --sticky-paper: #fbeea0;
+  --sticky-ink: #3b3526;
+  position: relative;
+  box-sizing: border-box;
+  width: min(15rem, 42%);
+  padding: 1.35rem 1.15rem 1.15rem;
+  background: linear-gradient(to bottom, rgb(0 0 0 / 0.05), transparent 1.1rem), var(--sticky-paper);
+  color: var(--sticky-ink);
+  font-family: var(--font-display);
+  font-size: 1.04em;
+  line-height: 1.6;
+  border-bottom-right-radius: 1.4rem 0.45rem;
+  box-shadow: 0 1px 1px rgb(0 0 0 / 0.08), 0 12px 18px -12px rgb(0 0 0 / 0.4);
+  rotate: var(--sticky-tilt, 0deg);
+}
+.markdown-viewer .sticky-note--right { float: right; margin: 0.4rem 0.3rem 1.25rem 1.75rem; }
+.markdown-viewer .sticky-note--left { float: left; margin: 0.4rem 1.75rem 1.25rem 0.3rem; }
+.markdown-viewer .sticky-note--tilt-0 { --sticky-tilt: 2.5deg; }
+.markdown-viewer .sticky-note--tilt-1 { --sticky-tilt: -2deg; }
+.markdown-viewer .sticky-note--tilt-2 { --sticky-tilt: -3deg; }
+.markdown-viewer .sticky-note--tilt-3 { --sticky-tilt: 1.5deg; }
+/* 深色主題的內文色規則較晚出現，這裡用 :is 拉高權重，便利貼上永遠是深色墨水 */
+:is(.markdown-viewer, .dark .markdown-viewer) .sticky-note :is(p, li, strong, em) { color: inherit; }
+.markdown-viewer .sticky-note p { margin: 0; }
+.markdown-viewer .sticky-note p + p { margin-top: 0.5em; }
+.markdown-viewer .sticky-note > :last-child { margin-bottom: 0; }
+.dark .markdown-viewer .sticky-note { --sticky-paper: #e6d77f; --sticky-ink: #2b2618; }
+.markdown-viewer .sticky-note ~ :is(ul, ol, blockquote) { display: flow-root; }
+@media (max-width: 639px) {
+  .markdown-viewer :is(.sticky-note--left, .sticky-note--right) {
+    float: none;
+    width: auto;
+    max-width: 20rem;
+    margin: 1.25rem auto;
+  }
+}
+.markdown-viewer::after {
+  content: '';
+  display: block;
+  clear: both;
+}
+@media (max-width: 639px) {
+  .markdown-viewer .jw-img {
+    rotate: none;
+    scale: none;
+    margin-block: 1.25rem;
+    shape-outside: none;
+  }
+  .markdown-viewer .jw-img:not(.jw-img--center) { margin-inline: 0; }
+  .markdown-viewer .jw-img:is(.jw-img--wrap-left, .jw-img--wrap-right) {
+    float: none;
+    width: 100%;
+  }
+}
 .markdown-viewer a {
   color: var(--color-primary);
   text-decoration-line: underline;
@@ -1703,12 +2255,12 @@ mark {
 }
 
 /* Editor math node views */
+/* 版面和閱讀頁的 .katex-block、.katex-inline 一樣；滑過時的底色是可以點開編輯的提示 */
 .math-block-node {
   display: block;
-  margin: 0.75em 0;
-  padding: 0.5em 0.75em;
+  margin: 1em 0;
+  padding: 0.5em 0;
   border-radius: 6px;
-  background: color-mix(in oklab, var(--color-text) 2.5%, transparent);
   cursor: pointer;
   text-align: center;
   overflow-x: auto;
@@ -1718,7 +2270,6 @@ mark {
 }
 .math-inline-node {
   cursor: pointer;
-  padding: 0 0.1em;
   border-radius: 3px;
 }
 .math-inline-node:hover {
@@ -1763,41 +2314,6 @@ mark {
   box-shadow: 0 0 0 3px var(--color-ring);
 }
 
-/* Draw.io embeds */
-.drawio-embed {
-  margin: 1.5em 0;
-  border: 1px solid var(--color-border);
-  border-radius: 14px;
-  overflow: hidden;
-  background: var(--color-surface);
-}
-.drawio-svg {
-  padding: 1em;
-  text-align: center;
-}
-.drawio-svg svg {
-  max-width: 100%;
-  height: auto;
-}
-.drawio-placeholder {
-  padding: 2em;
-  text-align: center;
-  color: var(--color-text-tertiary);
-  font-size: 0.85em;
-  background: color-mix(in oklab, var(--color-text) 3%, var(--color-surface));
-}
-.drawio-error {
-  color: #c0504a;
-  background: color-mix(in oklab, #e0453a 6%, var(--color-surface));
-}
-.drawio-clickable {
-  cursor: pointer;
-  transition: box-shadow 0.15s;
-}
-.drawio-clickable:hover {
-  box-shadow: 0 0 0 2px var(--color-ring);
-}
-
 /* Image zoom lightbox (mindmap thumbnails + viewer images) */
 .image-lightbox-overlay {
   position: fixed;
@@ -1823,140 +2339,13 @@ mark {
   background: white;
   animation: var(--animate-pop);
 }
-
-/* Draw.io zoom lightbox */
-.drawio-lightbox-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.7);
-  z-index: 1000;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: zoom-out;
+.image-lightbox-image.is-r180 { rotate: 180deg; }
+.image-lightbox-image:is(.is-r90, .is-r270) {
+  max-width: 90vh;
+  max-height: 90vw;
+  rotate: 90deg;
 }
-.drawio-lightbox-content {
-  background: white;
-  border-radius: 12px;
-  padding: 2rem;
-  max-width: 90vw;
-  max-height: 90vh;
-  overflow: auto;
-  cursor: default;
-}
-.drawio-lightbox-content svg {
-  max-width: 100%;
-  height: auto;
-}
-
-/* Draw.io full-screen modal */
-.drawio-modal-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.6);
-  z-index: 1000;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.drawio-modal-iframe {
-  width: 100vw;
-  height: 100vh;
-  border: none;
-}
-
-/* Diagram preview cards in edit mode */
-.diagram-edit-preview {
-  position: relative;
-  background: white;
-  border: 1px solid var(--color-border);
-  border-radius: 14px;
-  overflow: hidden;
-  cursor: pointer;
-  transition: border-color 0.15s, box-shadow 0.15s;
-}
-.diagram-edit-preview:hover {
-  border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px var(--color-ring);
-}
-.diagram-edit-preview-svg {
-  padding: 1em;
-  text-align: center;
-}
-.diagram-edit-preview-svg svg {
-  max-width: 100%;
-  height: auto;
-}
-.diagram-edit-preview-placeholder {
-  padding: 2em;
-  text-align: center;
-  color: var(--color-text-tertiary);
-  font-size: 0.85em;
-}
-.diagram-edit-preview-overlay {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: color-mix(in oklab, var(--color-primary) 10%, transparent);
-  opacity: 0;
-  transition: opacity 0.15s;
-}
-.diagram-edit-preview:hover .diagram-edit-preview-overlay {
-  opacity: 1;
-}
-.diagram-edit-preview-overlay span {
-  background: var(--color-primary);
-  color: var(--color-primary-text);
-  padding: 0.4em 1em;
-  border-radius: 6px;
-  font-size: 0.85em;
-  font-weight: 500;
-}
-
-/* Split-view editor + preview */
-.edit-split-root {
-  max-width: 100%;
-  padding: 0 1rem;
-}
-
-.edit-split-panels {
-  display: flex;
-  gap: 1rem;
-  align-items: flex-start;
-}
-
-.edit-split-editor {
-  flex: 1;
-  min-width: 0;
-}
-
-.edit-split-preview {
-  flex: 1;
-  min-width: 0;
-  position: sticky;
-  top: 1rem;
-  max-height: calc(100vh - 10rem);
-}
-
-.edit-split-preview > div {
-  max-height: calc(100vh - 10rem);
-  overflow-y: auto;
-}
-
-@media (max-width: 900px) {
-  .edit-split-panels {
-    flex-direction: column;
-  }
-  .edit-split-preview {
-    position: static;
-    max-height: none;
-  }
-  .edit-split-preview > div {
-    max-height: 50vh;
-  }
-}
+.image-lightbox-image.is-r270 { rotate: -90deg; }
 
 /* ── RWD Mobile ── */
 @media (max-width: 640px) {
@@ -1964,7 +2353,7 @@ mark {
     padding: 0.5rem 0.65rem;
     font-size: 0.75rem;
   }
-  .markdown-viewer { font-size: 1rem; }
+  :root { --reading-text-size: 1rem; }
   .markdown-viewer h1 { font-size: 2.1em; }
   .markdown-viewer h2 { font-size: 1.7em; }
   .markdown-viewer blockquote { font-size: 1em; }
@@ -1977,7 +2366,7 @@ mark {
    from links that leave it. The thin underline in a darker sage is the cue
    that doesn't rely on colour alone (WCAG 1.4.1); on hover the stroke
    sweeps up over the whole word. */
-.markdown-viewer a.wikilink,
+.markdown-viewer :is(a.wikilink, a.wikilink-node),
 .ink-link {
   color: var(--color-text);
   text-decoration-line: underline;
@@ -1990,7 +2379,7 @@ mark {
   transition: background-size 0.25s var(--ease-out-expo);
   cursor: pointer;
 }
-.markdown-viewer a.wikilink:hover,
+.markdown-viewer :is(a.wikilink, a.wikilink-node):hover,
 .ink-link:hover {
   color: var(--color-text);
   text-decoration-color: var(--marker-ink);
@@ -2151,6 +2540,348 @@ mark {
 .title-field:hover { border-bottom-color: var(--color-border); }
 .title-field:focus { border-bottom-style: solid; border-bottom-color: var(--color-primary); }
 .title-field:focus-visible { outline: none; }
+
+/* 編輯頁的標題就是檢視頁的 h1 換成可編輯，提示線用底線畫，不佔高度，標題才不會比檢視頁高 */
+.page-title-field {
+  outline: none;
+  text-decoration-line: underline;
+  text-decoration-style: dashed;
+  text-decoration-thickness: 1.5px;
+  text-decoration-color: transparent;
+  text-underline-offset: 0.12em;
+  transition: text-decoration-color 0.2s;
+}
+.page-title-field:hover { text-decoration-color: var(--color-border); }
+.page-title-field:focus-visible { text-decoration-style: solid; text-decoration-color: var(--color-primary); }
+.page-title-field:empty::before {
+  content: attr(data-placeholder);
+  color: color-mix(in oklab, var(--color-text-tertiary) 70%, transparent);
+}
+
+/* 每個頁面共用閱讀頁的外框：置中、同一條左緣；有右欄的頁面在右欄放頁面工具或目錄 */
+.page-frame {
+  width: 100%;
+  max-width: 90rem;
+  margin-inline: auto;
+}
+@media (min-width: 1024px) {
+  /* 正文有行寬上限的主題會設 --page-text-column：正文欄收到正文的寬度、整組置中，
+     多出的寬度才會平均分到兩側，而不是全部堆在正文和右欄之間 */
+  .page-frame--rail {
+    display: grid;
+    grid-template-columns: minmax(0, var(--page-text-column, 1fr)) 14rem;
+    column-gap: 3.5rem;
+    justify-content: center;
+  }
+}
+@media (min-width: 1280px) {
+  .page-frame--rail { column-gap: 5rem; }
+}
+
+/* 設定類頁面的分節：像書的章節一樣用一條墨線開頭，不放進卡片；和閱讀頁的表格同一種線 */
+.sheet {
+  border-top: 1.5px solid color-mix(in oklab, var(--color-text) 72%, transparent);
+  padding-top: 1.5rem;
+}
+.sheet-stack > .sheet,
+.sheet-stack > * > .sheet { margin-top: 4rem; }
+.sheet-stack > .page-heading + * > .sheet,
+.sheet-stack > .page-heading + .sheet { margin-top: 0; }
+
+/* 編輯頁找到上次沒存的草稿：用主題的藏青色，和頁面上其他提示同一種語氣 */
+.draft-offer {
+  max-width: var(--reading-measure, none);
+  margin-bottom: 1.5rem;
+  padding: 1rem 1.125rem;
+  border-left: 2px solid var(--color-primary);
+  border-radius: 0 8px 8px 0;
+  background: color-mix(in oklab, var(--color-primary-soft) 70%, transparent);
+  font-size: 0.875rem;
+  line-height: 1.65;
+  color: var(--color-text);
+}
+
+/* 儀表板：儲存空間和系統兩節，寬螢幕並排 */
+.dashboard-sheets { display: grid; gap: 4rem 4rem; }
+@media (min-width: 1024px) { .dashboard-sheets { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.storage-bar {
+  display: flex;
+  height: 0.5rem;
+  border-radius: 2px;
+  overflow: hidden;
+  background: color-mix(in oklab, var(--color-text) 8%, transparent);
+}
+/* 規格表：左邊項目、右邊數值，像版權頁那樣一列一項 */
+.spec-list { margin-top: 1.25rem; }
+.spec-row {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr);
+  gap: 1rem;
+  align-items: baseline;
+  padding: 0.95rem 0;
+}
+.spec-row + .spec-row { border-top: 1px solid var(--color-border); }
+.spec-row dt { font-size: 0.875rem; color: var(--color-text-secondary); }
+.spec-row dd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1rem; }
+.spec-value {
+  font-family: var(--font-display);
+  font-size: 1.625rem;
+  line-height: 1.2;
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+}
+.spec-sub { font-size: 0.8125rem; color: var(--color-text-secondary); }
+
+/* 版本歷史的一列；選來比較的版本左邊一條藏青線 */
+.version-row {
+  position: relative;
+  padding: 0.75rem 0.75rem 0.75rem 0.875rem;
+  transition: background-color 0.18s;
+}
+.version-row:hover { background: color-mix(in oklab, var(--color-surface-hover) 70%, transparent); }
+.version-row.is-selected { background: color-mix(in oklab, var(--color-primary-soft) 70%, transparent); }
+.version-row.is-selected::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 2px;
+  background: var(--color-primary);
+}
+
+/* 新增頁面的範本像一本書的目錄：一列一個範本，名稱、用途，右邊是它的章節 */
+.template-index { border-block: 1.5px solid color-mix(in oklab, var(--color-text) 72%, transparent); }
+.template-index > li + li { border-top: 1px solid var(--color-border); }
+.template-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.25rem 2.5rem;
+  width: 100%;
+  padding: 1.25rem 0.75rem;
+  margin-inline: -0.75rem;
+  box-sizing: content-box;
+  text-align: start;
+  border-radius: 6px;
+  transition: background-color 0.18s;
+}
+@media (min-width: 768px) {
+  .template-row { grid-template-columns: minmax(12rem, 18rem) minmax(0, 1fr); align-items: baseline; }
+  .template-row .template-desc { grid-column: 1; }
+  .template-row .template-outline { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+}
+.template-row:hover { background: color-mix(in oklab, var(--color-surface-hover) 70%, transparent); }
+.template-row:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+.template-name {
+  font-family: var(--font-display);
+  font-size: 1.375rem;
+  line-height: 1.3;
+  color: var(--color-text);
+  transition: color 0.18s;
+}
+.template-row:hover .template-name { color: var(--color-primary); }
+.template-row--blank .template-name { color: var(--color-primary); }
+.template-desc { font-size: 0.875rem; color: var(--color-text-secondary); }
+.template-outline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.1rem;
+  font-size: 0.8125rem;
+  color: var(--color-text-tertiary);
+}
+
+/* 列表（文件複查、回收桶）上下各一條墨線，列與列之間細線，和書裡的表格一樣直接排在紙上 */
+.ruled-list { border-block: 1.5px solid color-mix(in oklab, var(--color-text) 72%, transparent); }
+.ruled-empty {
+  border-top: 1.5px solid color-mix(in oklab, var(--color-text) 72%, transparent);
+  padding: 2.5rem 0;
+  color: var(--color-text-secondary);
+}
+
+/* 側欄各站（最近變更、管理、回收桶…）共用的頁首：標題、說明和頁面自己的動作 */
+.page-heading { margin-bottom: 2.75rem; }
+.page-heading-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+}
+.page-heading-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-bottom: 0.3rem;
+}
+.page-heading-intro {
+  margin-top: 1rem;
+  max-width: 42rem;
+  font-size: 0.9375rem;
+  line-height: 1.75;
+  color: var(--color-text-secondary);
+  text-wrap: pretty;
+}
+
+/* 搜尋頁的輸入框底線、結果分隔線和摘要同寬，不會只有線拉滿整欄 */
+.search-column { max-width: 46rem; }
+
+/* 找不到或載入失敗的頁面：標題和說明放在閱讀欄的位置，和正常頁面的標題同一條左緣 */
+.page-unavailable {
+  padding-top: 3.25rem;
+  max-width: 34rem;
+}
+.page-unavailable-body {
+  margin: 1.25rem 0 2rem;
+  color: var(--color-text-secondary);
+  line-height: 1.75;
+}
+
+/* Editing happens in the reading frame: the text column is the reader's
+   column, and Save sits in the rail where Edit was. */
+.edit-host { container-type: inline-size; }
+/* 編輯欄和閱讀頁的 .markdown-frame 一樣是 reading 容器，依欄寬切換的排版規則（兩端對齊、側注頁邊）
+   在兩邊同時生效 */
+.edit-main { container: reading / inline-size; }
+.edit-rail { display: contents; }
+/* 工具列在文件裡排在內文之後，Tab 才會照「標題、內文、工具列」走；
+   沒有右欄的版面（窄螢幕、預覽分割）用 order 把它放回頂端 */
+.edit-frame {
+  display: flex;
+  flex-direction: column;
+}
+.edit-frame .edit-toolbar { order: -1; }
+@media (min-width: 1024px) {
+  .edit-frame.page-frame--rail { display: grid; }
+}
+/* 狀態文字換到第二行時，按鈕不跟著被擠成直排 */
+.edit-actions { flex: none; }
+.edit-actions button { white-space: nowrap; }
+@media (min-width: 1024px) {
+  .page-frame--rail.edit-frame > .edit-rail {
+    display: block;
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .page-frame--rail.edit-frame > .edit-main {
+    grid-column: 1;
+    grid-row: 1;
+    min-width: 0;
+  }
+  .page-frame--rail .edit-toolbar {
+    top: 2rem;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.875rem;
+    margin: 0;
+    padding: 0;
+    background: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border-bottom: 0;
+  }
+  .page-frame--rail .edit-toolbar > div:last-child {
+    order: -1;
+    margin-left: 0;
+    gap: 0.375rem;
+  }
+  .page-frame--rail .edit-toolbar .btn-primary {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+  .page-frame--rail .edit-hint { text-wrap: balance; }
+}
+/* 編輯區直接寫在頁面上（沒有卡片），文字從欄位左緣開始，和閱讀頁的文字對齊、同寬 */
+.page-frame--rail .editor-paper .milkdown .editor { padding-inline: 0; }
+/* 編輯頁的正文緊接在和檢視頁相同的頁首下面，上方不再留編輯器自己的內距 */
+[data-reading-body] .milkdown .editor { padding-top: 0; }
+
+/* 編輯頁的取消佔檢視頁「收藏、更多」兩顆圖示按鈕的位置，儲存就和「編輯」一樣寬 */
+.page-actions-cancel { width: calc(2 * 2.25rem + 0.5rem); }
+.page-actions-dock .page-actions-cancel { width: calc(2 * 2.25rem + 0.375rem); }
+/* 手機上主按鈕依文字寬度排；「編輯」「儲存」字數不同時也給同一個寬度，切換時按鈕不會縮放 */
+.page-actions-inline .fab-btn-primary { min-width: 4.75rem; }
+/* 手機上存檔狀態不佔作者那一行，改在儲存按鈕角落點一個印泥色的點（和狀態列的點同色） */
+@media (max-width: 639.98px) {
+  .page-actions-inline .has-unsaved { position: relative; }
+  .page-actions-inline .has-unsaved::after {
+    content: "";
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    width: 9px;
+    height: 9px;
+    border-radius: 9999px;
+    background: var(--stamp);
+    box-shadow: 0 0 0 2px var(--color-bg);
+  }
+}
+
+/* 手機上編輯頁沒有右欄：麵包屑和儲存、取消那一列黏在頂端，捲動時還按得到。
+   底色靠內距撐開、再用負外距抵掉，這一列佔的高度和檢視頁一樣 */
+@media (max-width: 1023.98px) {
+  .page-header-bar-editing {
+    position: sticky;
+    top: -1.5rem;
+    z-index: 30;
+    margin-top: -0.5rem;
+    margin-bottom: 0.75rem;
+    padding-block: 0.5rem;
+    background: color-mix(in oklab, var(--color-bg) 88%, transparent);
+    -webkit-backdrop-filter: blur(10px);
+    backdrop-filter: blur(10px);
+    /* 在頂端時和檢視頁一樣沒有邊線；捲動後才浮出一條細線和陰影，和下面的正文分開 */
+    animation: page-header-bar-lift linear both;
+    animation-timeline: scroll(nearest);
+    animation-range: 0 4rem;
+  }
+}
+@media (min-width: 640px) and (max-width: 1023.98px) {
+  .page-header-bar-editing { top: -2.5rem; }
+}
+@keyframes page-header-bar-lift {
+  from { box-shadow: 0 1px 0 transparent; }
+  to { box-shadow: 0 1px 0 var(--color-hairline), 0 10px 18px -16px var(--shadow-ink-soft); }
+}
+
+/* 編輯頁右欄目錄後面的說明：公開頁面的提醒和快捷鍵 */
+.edit-rail-notes {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+  text-wrap: balance;
+}
+.edit-public-note {
+  padding: 0.5rem 0.75rem;
+  border-radius: 10px;
+  background: color-mix(in oklab, var(--stamp) 8%, var(--color-surface));
+  color: color-mix(in oklab, var(--stamp) 70%, var(--color-text));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--stamp) 25%, transparent);
+}
+.edit-public-note-floating {
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding-right: 0.375rem;
+  font-size: 0.8125rem;
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--stamp) 25%, transparent), var(--shadow-xl);
+}
+.edit-public-note-dismiss {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  margin-top: -0.125rem;
+  border-radius: 8px;
+  color: inherit;
+  opacity: 0.7;
+  touch-action: manipulation;
+  transition: opacity 0.15s, background-color 0.15s;
+}
+.edit-public-note-dismiss:hover { opacity: 1; background: color-mix(in oklab, var(--stamp) 12%, transparent); }
+.edit-public-note-dismiss:focus-visible { opacity: 1; outline: 2px solid var(--color-primary); outline-offset: 1px; }
 
 /* Right rail: sticky container for TOC + action dock */
 .page-right-rail {
@@ -2332,6 +3063,11 @@ mark {
   opacity: 0.5;
   cursor: not-allowed;
 }
+/* 正在開啟（例如編輯器還在下載）不是不能按，按鈕保持原色，只換成轉圈 */
+.fab-btn[aria-busy="true"]:disabled {
+  opacity: 1;
+  cursor: progress;
+}
 
 .fab-btn-primary {
   background: var(--color-primary);
@@ -2369,10 +3105,6 @@ mark {
 /* ── Dark Mode ── */
 
 
-/* Milkdown editor */
-.dark .milkdown .editor { color: var(--color-text); }
-.dark .milkdown .editor a { color: var(--color-accent); }
-
 /* Markdown viewer */
 .dark .markdown-viewer h3, .dark .markdown-viewer h4, .dark .markdown-viewer h5, .dark .markdown-viewer h6 { color: var(--color-text); }
 .dark .markdown-viewer p { color: var(--color-text); }
@@ -2389,19 +3121,6 @@ mark {
 
 /* Search highlight */
 .dark mark { background: color-mix(in oklab, #f5c518 42%, transparent); color: var(--color-text); box-shadow: none; }
-
-/* Draw.io */
-.dark .drawio-placeholder { background: var(--color-surface); color: var(--color-text-secondary); }
-.dark .drawio-svg { background: transparent; }
-.dark .drawio-svg svg { filter: invert(1) hue-rotate(180deg); }
-.dark .drawio-lightbox-content { background: var(--color-surface); }
-.dark .drawio-lightbox-content svg { filter: invert(1) hue-rotate(180deg); }
-
-/* Diagram previews */
-.dark .diagram-edit-preview { border-color: var(--color-border); background: var(--color-surface); }
-.dark .diagram-edit-preview:hover { border-color: var(--color-primary); }
-.dark .diagram-edit-preview-svg { background: transparent; }
-.dark .diagram-edit-preview-svg svg { filter: invert(1) hue-rotate(180deg); }
 
 /* Mermaid */
 .dark .mermaid-loading { background: var(--color-surface); border-color: var(--color-border); color: var(--color-text-secondary); }
@@ -2464,12 +3183,12 @@ mark {
 
 /* 夜間的螢光筆收細成貼字底部的一道，避免整塊色帶壓暗文字。
    顏色要壓過上面 .dark .markdown-viewer a 的連結色，wikilink 一律用內文色 */
-.dark .markdown-viewer a.wikilink,
+.dark .markdown-viewer :is(a.wikilink, a.wikilink-node),
 .dark .ink-link {
   color: var(--color-text);
   background-size: 100% 0.32em;
 }
-.dark .markdown-viewer a.wikilink:hover,
+.dark .markdown-viewer :is(a.wikilink, a.wikilink-node):hover,
 .dark .ink-link:hover {
   color: var(--color-text);
   background-size: 100% 1.05em;
@@ -2979,3 +3698,282 @@ mark {
   line-height: 1.6;
 }
 .presence-note .presence-nib { margin-top: 0.3rem; }
+
+/* ── Footnotes and sidenotes ────────────────────────────────────────────
+ * lib/markdown.js renders footnotes twice: the numbered list at the end of
+ * the page, and a copy of each short note beside its first reference
+ * (.sidenote). Every theme reads the list; the notebook themes below move
+ * the copies into the margin when the reading column is wide enough.
+ * Unlayered like the viewer typography it extends, so it can override it. */
+.markdown-frame { container: reading / inline-size; }
+
+.markdown-viewer :is(sup.footnote-ref, sup[data-type="footnote_reference"]) {
+  text-autospace: no-autospace;
+  font-size: 0.72em;
+  line-height: 0;
+  vertical-align: 0.55em;
+  margin-inline: 0.08em 0.12em;
+}
+.markdown-viewer :is(sup.footnote-ref a, sup[data-type="footnote_reference"]) {
+  color: var(--stamp);
+  text-decoration: none;
+  font-weight: 700;
+  font-feature-settings: "tnum";
+}
+.markdown-viewer sup.footnote-ref a:hover { text-decoration: underline; }
+.markdown-viewer .sidenote { display: none; }
+
+.markdown-viewer .footnotes {
+  clear: both;
+  margin-top: 3.5em;
+  padding-top: 1.25em;
+  border-top: 1.5px dashed var(--color-border);
+  font-size: 0.875em;
+  line-height: 1.7;
+  color: var(--color-text-secondary);
+}
+.markdown-viewer .footnotes-list { padding-left: 1.75em; margin: 0; list-style-type: decimal; }
+.markdown-viewer .footnote-item::marker { color: var(--stamp); font-weight: 700; font-feature-settings: "tnum"; }
+.markdown-viewer .footnote-item p { margin: 0 0 0.4em; }
+.markdown-viewer .footnote-item:target {
+  background: color-mix(in oklab, var(--marker) 30%, transparent);
+  border-radius: 2px;
+}
+.markdown-viewer a.footnote-backref {
+  margin-left: 0.3em;
+  text-decoration: none;
+  color: var(--color-text-tertiary);
+}
+.markdown-viewer a.footnote-backref:hover { color: var(--stamp); }
+/* 引用進來的頁面不排邊欄，註一律留在它自己的頁尾 */
+.markdown-viewer .transclusion .sidenote { display: none !important; }
+.markdown-viewer .transclusion .footnote-item.has-sidenote { display: list-item !important; }
+.markdown-viewer .transclusion .footnotes { display: block !important; }
+
+/* ── Manuscript reading: Journal and Lamplight ──────────────────────────
+ * The notebook stays a notebook: dot-grid paper, the handwritten display
+ * face, the vermilion seal. What changes is how the writing sits on it.
+ *  - Body text keeps the system sans of the rest of the app, set with CJK
+ *    spacing rules: a quarter-em between CJK and Latin or numerals,
+ *    compressed adjacent punctuation, strict line breaking, and a measure
+ *    of about 36 characters.
+ *  - Quotations are copied out by hand (霞鶩文楷), as into a techō.
+ *  - Footnotes become an editor's red-pen marginalia (朱入れ): handwritten
+ *    notes in the margin, numbered in seal ink.
+ *  - Tables are ruled like a printed book (top, header and bottom rules
+ *    only) and sit straight on the paper. */
+:is([data-theme="journal"], [data-theme="lamplight"]) {
+  --sidenote-gap: 2.25rem;
+  --sidenote-width: 11.5rem;
+  /* The reading measure: about 35 characters a line, as in a bunkobon page */
+  --reading-measure: calc(36 * var(--reading-text-size));
+}
+/* 寬螢幕上行寬不變、字放大：視窗從 1920 到 2560px，正文從 17px 長到 21px，再寬就停在 21px。
+   2560 寬的螢幕通常是 27 吋，21px 看起來和 1080p 螢幕上的 17px 差不多大。
+   頁邊照 17px 時的比例跟著放大；介面（側欄、頂欄、右欄）不變。
+   字級和頁邊都取整數 px：編輯器的正文寬是「欄寬減頁邊」算出來的，帶小數時會比閱讀頁窄零點零幾 px，
+   剛好排滿的一行在編輯器就會提早換行 */
+@media (min-width: 120rem) {
+  :is([data-theme="journal"], [data-theme="lamplight"]) {
+    --reading-text-size: round(clamp(1.0625rem, 1.0625rem + (100vw - 120rem) / 160, 1.3125rem), 1px);
+    --sidenote-gap: round(calc(var(--reading-text-size) * 36 / 17), 1px);
+    --sidenote-width: round(calc(var(--reading-text-size) * 184 / 17), 1px);
+    --sidenote-text-size: calc(var(--reading-text-size) * 13 / 17);
+  }
+}
+/* 正文欄一律含頁邊（側注與寬區塊用的空間），reading 容器才到得了 48rem、頁邊出得來；
+   沒有側注的頁面頁邊空著，每一頁的標題和正文才會在同一條左緣，換頁時不左右跳 */
+:is([data-theme="journal"], [data-theme="lamplight"]) .page-frame--reading {
+  --page-text-column: calc(var(--reading-measure) + var(--sidenote-gap) + var(--sidenote-width));
+}
+
+:is([data-theme="journal"], [data-theme="lamplight"]) .markdown-viewer {
+  --reading-line-height: 1.85;
+  text-autospace: normal;
+  text-spacing-trim: normal;
+  line-break: strict;
+  hanging-punctuation: allow-end;
+}
+/* 窄欄裡一個英文長字就會把整行字距撐開，所以手機上不左右對齊 */
+@container reading (min-width: 30rem) {
+  :is([data-theme="journal"], [data-theme="lamplight"]) .markdown-viewer :is(p, li) { text-align: justify; }
+}
+/* 中日文沒有斜體：強調改用手寫字直立書寫。英文取系統字體的真斜體；這裡不列
+   -apple-system，因為 Safari 會讓它連中文都用蘋方，輪不到手寫字 */
+:is([data-theme="journal"], [data-theme="lamplight"]) .markdown-viewer em {
+  font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, var(--font-display);
+  font-style: italic;
+  font-synthesis-style: none;
+}
+:is([data-theme="journal"], [data-theme="lamplight"]) .markdown-viewer blockquote {
+  font-family: var(--font-display);
+  font-size: 1.08em;
+  line-height: 1.85;
+  border-left-width: 1.5px;
+  border-left-color: color-mix(in oklab, var(--color-primary) 55%, transparent);
+  color: color-mix(in oklab, var(--color-text) 86%, var(--color-bg));
+}
+:is([data-theme="journal"], [data-theme="lamplight"]) .markdown-viewer blockquote em {
+  font-family: var(--font-display);
+}
+:is([data-theme="journal"], [data-theme="lamplight"]) .markdown-viewer code {
+  box-shadow: none;
+  border-radius: 3px;
+}
+:is([data-theme="journal"], [data-theme="lamplight"]) .markdown-viewer :is(pre, .callout, .table-wrap, table, ul, ol) {
+  text-align: start;
+}
+
+/* Book-ruled tables on the bare paper */
+:is([data-theme="journal"], [data-theme="lamplight"]) .markdown-viewer .table-wrap {
+  border: 0;
+  border-radius: 0;
+  background: none;
+  border-block: 1.5px solid color-mix(in oklab, var(--color-text) 72%, transparent);
+}
+:is([data-theme="journal"], [data-theme="lamplight"]) .markdown-viewer > table {
+  border: 0;
+  border-radius: 0;
+  border-block: 1.5px solid color-mix(in oklab, var(--color-text) 72%, transparent);
+}
+:is([data-theme="journal"], [data-theme="lamplight"]) .markdown-viewer :is(th, td) {
+  border-inline: 0 !important;
+  font-variant-numeric: tabular-nums;
+}
+:is([data-theme="journal"], [data-theme="lamplight"]) .markdown-viewer th {
+  background: none;
+  font-weight: 700;
+  border-bottom: 1px solid color-mix(in oklab, var(--color-text) 45%, transparent);
+}
+:is([data-theme="journal"], [data-theme="lamplight"]) .markdown-viewer tbody tr > * {
+  border-bottom-color: color-mix(in oklab, var(--color-border) 55%, transparent);
+}
+
+:is([data-theme="journal"], [data-theme="lamplight"]) .markdown-viewer { max-width: var(--reading-measure); }
+
+/* 編輯器以內容寬計算（box-sizing: content-box），頁邊的註要留在內距裡：
+   文字欄和閱讀頁一樣是 min(36em, 欄寬 − 頁邊)，頁邊副本由 Editor/footnoteNotes.js 放上 */
+@container reading (min-width: 48rem) {
+  :is([data-theme="journal"], [data-theme="lamplight"]) .page-frame--rail .editor-paper .milkdown .editor:has(> :not(.transclusion) .sidenote, > .is-wide) {
+    max-width: min(var(--reading-measure), 100cqw - var(--sidenote-gap) - var(--sidenote-width));
+    padding-right: calc(var(--sidenote-gap) + var(--sidenote-width));
+  }
+}
+
+/* Marginalia. lib/sidenotes.js nudges notes down so they never overlap each
+   other or a code block or table that reaches into the margin. */
+@container reading (min-width: 48rem) {
+  /* 只有頁面自己有側注或寬區塊時才留出頁邊（引用進來的頁面的註不算） */
+  :is([data-theme="journal"], [data-theme="lamplight"]) .markdown-viewer:has(> :not(.transclusion) .sidenote, > .is-wide) {
+    position: relative;
+    max-width: calc(var(--reading-measure) + var(--sidenote-gap) + var(--sidenote-width));
+    padding-right: calc(var(--sidenote-gap) + var(--sidenote-width));
+  }
+  /* 程式碼、表格、圖片和圖表在正文寬度放不下時（lib/sidenotes.js、Editor/wideBlocks.js 標上 .is-wide），
+     延伸到頁邊。編輯器的 Mermaid 圖畫在收起來的程式碼後面，標記在程式碼上 */
+  :is([data-theme="journal"], [data-theme="lamplight"]) .markdown-viewer > :is(.is-wide, pre.is-wide + .mermaid-block) {
+    clear: both;
+    margin-right: calc(-1 * (var(--sidenote-gap) + var(--sidenote-width)));
+  }
+  /* 編輯器的表格沒有外框，寬度 100% 是相對正文欄，要連頁邊一起算 */
+  :is([data-theme="journal"], [data-theme="lamplight"]) .markdown-viewer > table.is-wide {
+    width: calc(100% + var(--sidenote-gap) + var(--sidenote-width));
+  }
+  :is([data-theme="journal"], [data-theme="lamplight"]) .markdown-viewer .sidenote {
+    /* inline + absolute: the note's static position is the line its mark is
+       on, not the line below */
+    display: inline;
+    position: absolute;
+    right: 0;
+    width: var(--sidenote-width);
+    margin-top: 0.35em;
+    padding-left: 0.75em;
+    border-left: 1.5px solid color-mix(in oklab, var(--stamp) 45%, transparent);
+    font-family: var(--font-display);
+    font-size: var(--sidenote-text-size, 0.8125rem);
+    font-weight: 400;
+    font-style: normal;
+    line-height: 1.65;
+    letter-spacing: 0.01em;
+    text-align: start;
+    text-indent: 0;
+    color: color-mix(in oklab, var(--color-text) 78%, var(--color-bg));
+    translate: 0 var(--sidenote-shift, 0px);
+  }
+  :is([data-theme="journal"], [data-theme="lamplight"]) .markdown-viewer .sidenote code { font-size: 0.85em; }
+  :is([data-theme="journal"], [data-theme="lamplight"]) .markdown-viewer .sidenote-num {
+    margin-right: 0.45em;
+    color: var(--stamp);
+    font-weight: 700;
+    font-feature-settings: "tnum";
+  }
+  :is([data-theme="journal"], [data-theme="lamplight"]) .markdown-viewer .footnote-item.has-sidenote { display: none; }
+  :is([data-theme="journal"], [data-theme="lamplight"]) .markdown-viewer .footnotes:not(:has(.footnote-item:not(.has-sidenote))) { display: none; }
+  /* 滑過正文的註號，對應的邊注跟著亮起 */
+  :is([data-theme="journal"], [data-theme="lamplight"]) .markdown-viewer :is(sup.footnote-ref, sup[data-type="footnote_reference"]):hover + .sidenote {
+    color: var(--color-text);
+    border-left-color: var(--stamp);
+  }
+}
+
+@media print {
+  .markdown-viewer .sidenote { display: none !important; }
+  .markdown-viewer .footnotes,
+  .markdown-viewer .footnote-item.has-sidenote { display: block !important; }
+  .markdown-viewer .footnote-item.has-sidenote { display: list-item !important; }
+  :is([data-theme="journal"], [data-theme="lamplight"]) .markdown-viewer { max-width: none; padding-right: 0; }
+  .markdown-viewer > :is(.is-wide, pre.is-wide + .mermaid-block) { margin-right: 0 !important; }
+}
+
+/* Footnotes in the editor (Editor/footnoteNotes.js): marks are numbered and
+   drawn by the reader's rule above; each definition is a block set like an
+   item of the reader's end-of-page list. The Markdown keeps `[^label]`. */
+/* 閱讀頁在註號前插了 U+2060（不斷行），註號不會和前一個字分到兩行；編輯器用生成內容補上同一個字元 */
+.milkdown .editor sup[data-type="footnote_reference"]::before { content: "\2060"; }
+.milkdown .editor sup[data-type="footnote_reference"] { position: relative; cursor: default; }
+/* 選到註號時，在上方標出它在 Markdown 裡的名稱 */
+.milkdown .editor sup[data-type="footnote_reference"].ProseMirror-selectednode::after {
+  content: attr(data-label);
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  translate: -50% -0.35rem;
+  padding: 0.1rem 0.4rem;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font: 500 0.7rem/1.4 var(--font-mono);
+  white-space: nowrap;
+}
+.milkdown .editor :is(.footnotes, .sidenote) { cursor: pointer; }
+/* 寫在文中的定義是原稿：平常收起來（頁尾清單和頁邊是它的副本），點副本打開來改時才在原處出現 */
+.milkdown .editor dl[data-type="footnote_definition"]:not(.is-editing) { display: none; }
+.milkdown .editor dl[data-type="footnote_definition"] {
+  position: relative;
+  clear: both;
+  margin: 1em 0;
+  padding: 0.5em 0 0.5em 1.75em;
+  border-block: 1.5px dashed var(--color-border);
+  font-size: 0.875em;
+  line-height: 1.7;
+  color: var(--color-text-secondary);
+}
+/* 編號照閱讀頁清單的 ::marker：粗體、朱色、等寬數字，靠右貼著內文 */
+.milkdown .editor dl[data-type="footnote_definition"] > dt {
+  position: absolute;
+  top: 0.5em;
+  left: 0;
+  width: 1.75em;
+  padding-right: 0.35em;
+  box-sizing: border-box;
+  text-align: right;
+  color: var(--stamp);
+  font-weight: 700;
+  font-feature-settings: "tnum";
+  user-select: none;
+}
+.milkdown .editor dl[data-type="footnote_definition"] > dt::after { content: "."; }
+.milkdown .editor dl[data-type="footnote_definition"] > dd { margin: 0; }
+.milkdown .editor dl[data-type="footnote_definition"] > dd > p { margin: 0 0 0.4em; }
+.milkdown .editor dl[data-type="footnote_definition"] > dd > :last-child { margin-bottom: 0; }

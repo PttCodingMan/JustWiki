@@ -36,7 +36,7 @@ Type `/mindmap` in the editor to open the mindmap dialog: source on the left, li
 
 ## Example: a feature overview (lr)
 
-Below is an overview of JustWiki written as Markdown headings. Edit this page and click the map to see its source.
+Below is an overview of JustWiki written as Markdown headings. To see its source, choose **Copy to a new page**, then click the map while editing the copy.
 
 ```mindmap lr
 # JustWiki Feature Overview
@@ -53,7 +53,6 @@ Below is an overview of JustWiki written as Markdown headings. Edit this page an
 ### Callout Blocks
 ### Mermaid Diagrams
 ### KaTeX Math
-### Draw.io Integration
 ### Transclusion
 
 ## Organization & Views

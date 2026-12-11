@@ -6,13 +6,19 @@ import api from '../api/client'
 import useAsync from '../hooks/useAsync'
 import { errDetail } from '../lib/ui'
 import useSettings from '../store/useSettings'
+import usePages from '../store/usePages'
+import { flattenTree } from '../lib/pageTree'
 import ConfirmDialog from '../components/ConfirmDialog'
 import PasswordInput from '../components/PasswordInput'
 import MfaCard from '../components/mfa/MfaCard'
+import SectionRail from '../components/SectionRail'
+import { parseServerTime } from '../lib/format'
+import PageHeading from '../components/PageHeading'
 
 export default function Profile() {
   const { t } = useTranslation()
   const passwordMinLength = useSettings((s) => s.password_min_length)
+  const emailEnabled = useSettings((s) => s.email_enabled)
   const { checkAuth } = useAuth()
   const [profile, setProfile] = useState(null)
   const [form, setForm] = useState({ display_name: '', email: '', bio: '' })
@@ -92,156 +98,182 @@ export default function Profile() {
     return <div className="text-center text-text-tertiary mt-8">{t('common.loading')}</div>
   }
 
+  const sections = [
+    ['profile-account', t('profile.account.title')],
+    ['profile-edit', t('profile.edit.title')],
+    ...(emailEnabled ? [['profile-digest', t('profile.digest.title')]] : []),
+    ['profile-tokens', t('tokens.title')],
+    ['profile-password', t('profile.password.title')],
+    ['profile-mfa', t('mfa.title')],
+  ].map(([id, title]) => ({ id, title }))
+
   return (
-    <div className="max-w-2xl space-y-6">
-      <h1 className="page-title">{t('profile.title')}</h1>
+    <div className="page-frame page-frame--rail">
+      <div className="min-w-0 sheet-stack">
+        <PageHeading title={t('profile.title')} />
 
-      {/* Account Info */}
-      <div className="bg-surface rounded-2xl shadow-sm border border-hairline p-6">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="section-title">{t('profile.account.title')}</h2>
-          <Link
-            to={`/u/${encodeURIComponent(profile.username)}`}
-            className="text-sm text-primary hover:underline"
-          >
-            {t('profile.account.viewPublic')}
-          </Link>
-        </div>
-        <div className="grid grid-cols-2 gap-4 text-sm">
-          <div>
-            <span className="text-text-secondary">{t('profile.account.username')}</span>
-            <p className="font-medium text-text">{profile.username}</p>
-          </div>
-          <div>
-            <span className="text-text-secondary">{t('profile.account.role')}</span>
-            <p className="font-medium text-text capitalize">{profile.role}</p>
-          </div>
-          <div>
-            <span className="text-text-secondary">{t('profile.account.created')}</span>
-            <p className="font-medium text-text">
-              {profile.created_at ? new Date(profile.created_at).toLocaleDateString() : '-'}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Edit Profile */}
-      <div className="bg-surface rounded-2xl shadow-sm border border-hairline p-6">
-        <h2 className="section-title mb-4">{t('profile.edit.title')}</h2>
-        <form onSubmit={handleSave} className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-text mb-1">{t('profile.edit.displayName')}</label>
-            <input
-              type="text"
-              value={form.display_name}
-              maxLength={100}
-              onChange={(e) => setForm({ ...form, display_name: e.target.value })}
-              placeholder={t('profile.edit.displayNamePlaceholder')}
-              className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text focus:outline-none focus:border-primary"
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-text mb-1">{t('profile.edit.email')}</label>
-            <input
-              type="email"
-              value={form.email}
-              maxLength={254}
-              onChange={(e) => setForm({ ...form, email: e.target.value })}
-              placeholder={t('profile.edit.emailPlaceholder')}
-              className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text focus:outline-none focus:border-primary"
-            />
-          </div>
-          <div>
-            <div className="flex items-baseline justify-between mb-1">
-              <label className="block text-sm font-medium text-text">{t('profile.edit.bio')}</label>
-              <span
-                className={`text-xs ${
-                  form.bio.length > BIO_MAX_LEN ? 'text-red-600' : 'text-text-secondary'
-                }`}
+        {/* Account Info */}
+        <div id="profile-account" className="scroll-mt-6">
+          <div className="sheet">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="section-title">{t('profile.account.title')}</h2>
+              <Link
+                to={`/u/${encodeURIComponent(profile.username)}`}
+                className="text-sm text-primary hover:underline"
               >
-                {form.bio.length}/{BIO_MAX_LEN}
-              </span>
+                {t('profile.account.viewPublic')}
+              </Link>
             </div>
-            <textarea
-              value={form.bio}
-              onChange={(e) => setForm({ ...form, bio: e.target.value })}
-              placeholder={t('profile.edit.bioPlaceholder')}
-              rows={4}
-              className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text focus:outline-none focus:border-primary resize-y"
-            />
-            <p className="mt-1 text-xs text-text-secondary">{t('profile.edit.bioHint')}</p>
-          </div>
-          {message && (
-            <div className={`p-3 rounded-lg text-sm ${message.type === 'success' ? 'bg-green-500/10 text-green-700 dark:text-green-300 border border-green-500/25' : 'bg-red-500/10 text-red-600 dark:text-red-300 border border-red-500/25'}`}>
-              {message.text}
+            <div className="grid grid-cols-2 gap-4 text-sm">
+              <div>
+                <span className="text-text-secondary">{t('profile.account.username')}</span>
+                <p className="font-medium text-text">{profile.username}</p>
+              </div>
+              <div>
+                <span className="text-text-secondary">{t('profile.account.role')}</span>
+                <p className="font-medium text-text">{t(`admin.users.role.${profile.role}`)}</p>
+              </div>
+              <div>
+                <span className="text-text-secondary">{t('profile.account.created')}</span>
+                <p className="font-medium text-text">
+                  {parseServerTime(profile.created_at)?.toLocaleDateString() ?? '-'}
+                </p>
+              </div>
             </div>
-          )}
-          <div className="flex justify-end">
-            <button
-              type="submit"
-              disabled={saving}
-              className="px-4 py-2 bg-primary text-primary-text rounded-lg text-sm hover:bg-primary-hover disabled:opacity-50"
-            >
-              {saving ? t('profile.edit.saving') : t('profile.edit.save')}
-            </button>
           </div>
-        </form>
+        </div>
+
+        {/* Edit Profile */}
+        <div id="profile-edit" className="scroll-mt-6">
+          <div className="sheet">
+            <h2 className="section-title mb-4">{t('profile.edit.title')}</h2>
+            <form onSubmit={handleSave} className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-text mb-1">{t('profile.edit.displayName')}</label>
+                <input
+                  type="text"
+                  value={form.display_name}
+                  maxLength={100}
+                  onChange={(e) => setForm({ ...form, display_name: e.target.value })}
+                  placeholder={t('profile.edit.displayNamePlaceholder')}
+                  className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text focus:outline-none focus:border-primary"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-text mb-1">{t('profile.edit.email')}</label>
+                <input
+                  type="email"
+                  value={form.email}
+                  maxLength={254}
+                  onChange={(e) => setForm({ ...form, email: e.target.value })}
+                  placeholder={t('profile.edit.emailPlaceholder')}
+                  className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text focus:outline-none focus:border-primary"
+                />
+              </div>
+              <div>
+                <div className="flex items-baseline justify-between mb-1">
+                  <label className="block text-sm font-medium text-text">{t('profile.edit.bio')}</label>
+                  <span
+                    className={`text-xs ${
+                      form.bio.length > BIO_MAX_LEN ? 'text-red-600' : 'text-text-secondary'
+                    }`}
+                  >
+                    {form.bio.length}/{BIO_MAX_LEN}
+                  </span>
+                </div>
+                <textarea
+                  value={form.bio}
+                  onChange={(e) => setForm({ ...form, bio: e.target.value })}
+                  placeholder={t('profile.edit.bioPlaceholder')}
+                  rows={4}
+                  className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text focus:outline-none focus:border-primary resize-y"
+                />
+                <p className="mt-1 text-xs text-text-secondary">{t('profile.edit.bioHint')}</p>
+              </div>
+              {message && (
+                <div className={`p-3 rounded-lg text-sm ${message.type === 'success' ? 'bg-green-500/10 text-green-700 dark:text-green-300 border border-green-500/25' : 'bg-red-500/10 text-red-600 dark:text-red-300 border border-red-500/25'}`}>
+                  {message.text}
+                </div>
+              )}
+              <div className="flex justify-end">
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="px-4 py-2 bg-primary text-primary-text rounded-lg text-sm hover:bg-primary-hover disabled:opacity-50"
+                >
+                  {saving ? t('profile.edit.saving') : t('profile.edit.save')}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        {emailEnabled && (
+          <div id="profile-digest" className="scroll-mt-6">
+            <DigestCard profile={profile} onSaved={setProfile} />
+          </div>
+        )}
+
+        {/* API Tokens */}
+        <div id="profile-tokens" className="scroll-mt-6">
+          <ApiTokensCard role={profile.role} />
+        </div>
+
+        {/* Change Password */}
+        <div id="profile-password" className="scroll-mt-6">
+          <div className="sheet">
+            <h2 className="section-title mb-4">{t('profile.password.title')}</h2>
+            <form onSubmit={handlePasswordChange} className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-text mb-1">{t('profile.password.current')}</label>
+                <PasswordInput
+                  value={pwForm.old_password}
+                  onChange={(e) => setPwForm({ ...pwForm, old_password: e.target.value })}
+                  required
+                  className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text focus:outline-none focus:border-primary"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-text mb-1">{t('profile.password.new')}</label>
+                <PasswordInput
+                  value={pwForm.new_password}
+                  onChange={(e) => setPwForm({ ...pwForm, new_password: e.target.value })}
+                  required
+                  className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text focus:outline-none focus:border-primary"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-text mb-1">{t('profile.password.confirm')}</label>
+                <PasswordInput
+                  value={pwForm.confirm_password}
+                  onChange={(e) => setPwForm({ ...pwForm, confirm_password: e.target.value })}
+                  required
+                  className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text focus:outline-none focus:border-primary"
+                />
+              </div>
+              {pwMessage && (
+                <div className={`p-3 rounded-lg text-sm ${pwMessage.type === 'success' ? 'bg-green-500/10 text-green-700 dark:text-green-300 border border-green-500/25' : 'bg-red-500/10 text-red-600 dark:text-red-300 border border-red-500/25'}`}>
+                  {pwMessage.text}
+                </div>
+              )}
+              <div className="flex justify-end">
+                <button
+                  type="submit"
+                  disabled={pwSaving}
+                  className="px-4 py-2 bg-primary text-primary-text rounded-lg text-sm hover:bg-primary-hover disabled:opacity-50"
+                >
+                  {pwSaving ? t('profile.password.saving') : t('profile.password.change')}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <div id="profile-mfa" className="scroll-mt-6">
+          <MfaCard username={profile.username} />
+        </div>
       </div>
-
-      <DigestCard profile={profile} onSaved={setProfile} />
-
-      {/* API Tokens */}
-      <ApiTokensCard role={profile.role} />
-
-      {/* Change Password */}
-      <div className="bg-surface rounded-2xl shadow-sm border border-hairline p-6">
-        <h2 className="section-title mb-4">{t('profile.password.title')}</h2>
-        <form onSubmit={handlePasswordChange} className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-text mb-1">{t('profile.password.current')}</label>
-            <PasswordInput
-              value={pwForm.old_password}
-              onChange={(e) => setPwForm({ ...pwForm, old_password: e.target.value })}
-              required
-              className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text focus:outline-none focus:border-primary"
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-text mb-1">{t('profile.password.new')}</label>
-            <PasswordInput
-              value={pwForm.new_password}
-              onChange={(e) => setPwForm({ ...pwForm, new_password: e.target.value })}
-              required
-              className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text focus:outline-none focus:border-primary"
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-text mb-1">{t('profile.password.confirm')}</label>
-            <PasswordInput
-              value={pwForm.confirm_password}
-              onChange={(e) => setPwForm({ ...pwForm, confirm_password: e.target.value })}
-              required
-              className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text focus:outline-none focus:border-primary"
-            />
-          </div>
-          {pwMessage && (
-            <div className={`p-3 rounded-lg text-sm ${pwMessage.type === 'success' ? 'bg-green-500/10 text-green-700 dark:text-green-300 border border-green-500/25' : 'bg-red-500/10 text-red-600 dark:text-red-300 border border-red-500/25'}`}>
-              {pwMessage.text}
-            </div>
-          )}
-          <div className="flex justify-end">
-            <button
-              type="submit"
-              disabled={pwSaving}
-              className="px-4 py-2 bg-primary text-primary-text rounded-lg text-sm hover:bg-primary-hover disabled:opacity-50"
-            >
-              {pwSaving ? t('profile.password.saving') : t('profile.password.change')}
-            </button>
-          </div>
-        </form>
-      </div>
-
-      <MfaCard username={profile.username} />
+      <SectionRail sections={sections} />
     </div>
   )
 }
@@ -280,7 +312,7 @@ export function DigestCard({ profile, onSaved }) {
   }
 
   return (
-    <div className="bg-surface rounded-2xl shadow-sm border border-hairline p-6">
+    <div className="sheet">
       <h2 className="section-title mb-1">{t('profile.digest.title')}</h2>
       <p className="text-sm text-text-secondary mb-4">
         {t('profile.digest.intro', { hour: String(digestHour).padStart(2, '0') })}
@@ -324,6 +356,9 @@ export function ApiTokensCard({ role }) {
   const [newName, setNewName] = useState('')
   const [newExpiry, setNewExpiry] = useState(30)
   const [newScope, setNewScope] = useState('write')
+  const [newRoot, setNewRoot] = useState('')
+  const tree = usePages((s) => s.tree)
+  const fetchTree = usePages((s) => s.fetchTree)
   // The one-shot plaintext token we just minted; cleared when the user
   // dismisses the banner. Never stored — refreshing the page forgets it.
   const [justCreated, setJustCreated] = useState(null)
@@ -331,6 +366,10 @@ export function ApiTokensCard({ role }) {
   const [toRevoke, setToRevoke] = useState(null)
 
   const isViewer = role === 'viewer'
+
+  useEffect(() => {
+    if (!isViewer) fetchTree().catch(() => {})
+  }, [isViewer, fetchTree])
 
   const handleCreate = async (e) => {
     e.preventDefault()
@@ -342,11 +381,13 @@ export function ApiTokensCard({ role }) {
         name: newName.trim(),
         expires_in_days: Number(newExpiry),
         scope: newScope,
+        ...(newRoot ? { root_slug: newRoot } : {}),
       })
       setJustCreated(res.data)
       setNewName('')
       setNewExpiry(30)
       setNewScope('write')
+      setNewRoot('')
       await load()
     } catch (e) {
       setErr(e?.response?.data?.detail || t('tokens.failedCreate'))
@@ -378,10 +419,10 @@ export function ApiTokensCard({ role }) {
     }
   }
 
-  const fmt = (ts) => (ts ? new Date(ts.replace(' ', 'T') + 'Z').toLocaleString() : '—')
+  const fmt = (ts) => parseServerTime(ts)?.toLocaleString() ?? '—'
 
   return (
-    <div className="bg-surface rounded-2xl shadow-sm border border-hairline p-6">
+    <div className="sheet">
       <div className="flex items-start justify-between mb-1">
         <h2 className="section-title">{t('tokens.title')}</h2>
       </div>
@@ -455,6 +496,21 @@ export function ApiTokensCard({ role }) {
               <option value="read">{t('tokens.scopeOption.read')}</option>
             </select>
           </div>
+          <div className="w-56">
+            <label htmlFor="token-root" className="block text-sm font-medium text-text mb-1">{t('tokens.root')}</label>
+            <select
+              id="token-root"
+              value={newRoot}
+              onChange={(e) => setNewRoot(e.target.value)}
+              aria-describedby="token-root-hint"
+              className="w-full px-3 py-2 border border-border rounded-lg text-sm bg-surface text-text focus:outline-none focus:border-primary"
+            >
+              <option value="">{t('tokens.rootAll')}</option>
+              {flattenTree(tree).map((p) => (
+                <option key={p.slug} value={p.slug}>{`${' '.repeat(p.depth)}${p.title}`}</option>
+              ))}
+            </select>
+          </div>
           <button
             type="submit"
             disabled={creating}
@@ -462,6 +518,7 @@ export function ApiTokensCard({ role }) {
           >
             {creating ? t('tokens.creating') : t('tokens.newToken')}
           </button>
+          <p id="token-root-hint" className="basis-full text-xs text-text-secondary">{t('tokens.rootHint')}</p>
         </form>
       )}
       {isViewer && (
@@ -488,6 +545,7 @@ export function ApiTokensCard({ role }) {
                 <th className="py-2 pr-2">{t('tokens.col.name')}</th>
                 <th className="py-2 pr-2">{t('tokens.col.prefix')}</th>
                 <th className="py-2 pr-2">{t('tokens.col.scope')}</th>
+                <th className="py-2 pr-2">{t('tokens.col.root')}</th>
                 <th className="py-2 pr-2">{t('tokens.col.lastUsed')}</th>
                 <th className="py-2 pr-2">{t('tokens.col.expires')}</th>
                 <th className="py-2 pr-2">{t('tokens.col.status')}</th>
@@ -514,6 +572,11 @@ export function ApiTokensCard({ role }) {
                       {tok.prefix || '—'}
                     </td>
                     <td className="py-2 pr-2 text-text-secondary">{t(`tokens.scopeOption.${tok.scope}`)}</td>
+                    <td className="py-2 pr-2 text-text-secondary">
+                      {tok.root_slug ? (
+                        <Link to={`/page/${tok.root_slug}`} className="text-primary hover:underline">{tok.root_title}</Link>
+                      ) : tok.root_page_id != null ? t('tokens.rootDeleted') : t('tokens.rootAll')}
+                    </td>
                     <td className="py-2 pr-2 text-text-secondary">{fmt(tok.last_used)}</td>
                     <td className="py-2 pr-2 text-text-secondary">
                       {tok.expires_at ? fmt(tok.expires_at) : t('tokens.expiresNever')}

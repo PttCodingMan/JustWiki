@@ -27,6 +27,8 @@ Resolution model (see /docs or the original plan for the full rationale):
   ACL, toggling `is_public`, and moves that change which ACL it inherits.
   Open-default write only lets editors edit content, not re-scope a page.
 - `viewer` role is capped at `read` even when an ACL row would grant more.
+- 有根頁面的 API token（`token_root_page_id`）在該頁子樹外最多 `read`；
+  讀取仍照上面的 ACL 規則。
 - Media permission = union of its referencing live pages. Orphan media
   (no live references) is accessible to its uploader and admins only.
 """
@@ -167,7 +169,35 @@ async def resolve_page_permission(db, user: dict, page_id: int) -> str:
 
     if best == "none":
         return "none"
-    return _cap_for_role(role, best)
+    best = _cap_for_role(role, best)
+    root_id = user.get("token_root_page_id")
+    if root_id is not None and not await _in_subtree(db, page_id, root_id):
+        return "read"
+    return best
+
+
+async def _in_subtree(db, page_id: int, root_id: int) -> bool:
+    rows = await db.execute_fetchall(
+        f"""WITH RECURSIVE chain(id, parent_id, depth) AS (
+               SELECT id, parent_id, 0 FROM pages WHERE id = ?
+               UNION ALL
+               SELECT p.id, p.parent_id, c.depth + 1
+               FROM pages p JOIN chain c ON p.id = c.parent_id
+               WHERE c.parent_id IS NOT NULL AND c.depth < {_MAX_CHAIN_DEPTH}
+             )
+             SELECT 1 FROM chain WHERE id = ? LIMIT 1""",
+        (page_id, root_id),
+    )
+    return bool(rows)
+
+
+def require_top_level_allowed(user: dict) -> None:
+    """限定子樹的 token 不能把頁面放到頂層：頂層一定在子樹外。"""
+    if user.get("token_root_page_id") is not None:
+        raise HTTPException(
+            status_code=403,
+            detail="This API token is limited to a page subtree and cannot place pages at the top level",
+        )
 
 
 async def count_ancestors(db, page_id: int) -> int:
@@ -231,6 +261,54 @@ async def find_acl_anchor(db, page_id: int | None) -> int | None:
         (page_id,),
     )
     return rows[0]["id"] if rows else None
+
+
+_RESCOPE_LISTED_PAGES = 5
+
+
+async def require_manage_on_rescoped_pages(db, user: dict, root_id: int, action: str) -> None:
+    """讓 `root_id` 的子樹改由別組規則決定權限前（設第一組 ACL、換 anchor 的移動），
+    呼叫者必須對每一張會被改到的頁都有 manage，否則 403 並列出擋住的頁與作者。
+
+    開放區的 manage 只屬於建立者自己那一頁；只檢查子樹的根，等於讓一頁的 manage
+    決定底下別人的頁誰看得到。自帶規則的子頁不受影響，連同它的子樹略過。已在垃圾桶
+    的頁也算，否則它們會在還原時落進沒有人以 manage 同意過的規則。
+    要在寫入交易內、變更之前呼叫，同時發生的移動或 ACL 變更才插不進檢查與寫入之間。
+    """
+    if user.get("role") == "admin":
+        return
+    rows = await db.execute_fetchall(
+        f"""WITH RECURSIVE sub(id, depth) AS (
+               SELECT id, 0 FROM pages
+               WHERE id = ? AND NOT EXISTS (SELECT 1 FROM page_acl a WHERE a.page_id = pages.id)
+               UNION ALL
+               SELECT p.id, s.depth + 1
+               FROM pages p JOIN sub s ON p.parent_id = s.id
+               WHERE s.depth <= {MAX_PAGE_ANCESTORS}
+                 AND NOT EXISTS (SELECT 1 FROM page_acl a WHERE a.page_id = p.id)
+             )
+             SELECT p.id, p.title, u.username
+             FROM sub JOIN pages p ON p.id = sub.id
+             LEFT JOIN users u ON u.id = p.created_by
+             ORDER BY sub.depth, p.id""",
+        (root_id,),
+    )
+    blocked = [
+        r for r in rows
+        if not has_permission(await resolve_page_permission(db, user, r["id"]), "manage")
+    ]
+    if not blocked:
+        return
+    names = [
+        f"{r['title']} ({r['username']})" if r["username"] else r["title"]
+        for r in blocked[:_RESCOPE_LISTED_PAGES]
+    ]
+    if len(blocked) > _RESCOPE_LISTED_PAGES:
+        names.append(f"and {len(blocked) - _RESCOPE_LISTED_PAGES} more")
+    raise HTTPException(
+        status_code=403,
+        detail=f"{action} would change who can access pages you don't manage: {', '.join(names)}",
+    )
 
 
 async def list_readable_page_ids(db, user: dict) -> set[int]:

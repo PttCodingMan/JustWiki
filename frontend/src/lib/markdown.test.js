@@ -1,5 +1,24 @@
-import { describe, it, expect } from 'vitest'
-import { renderMarkdown, stripBrTags, renderMentionsOnly } from './markdown'
+import { describe, it, expect, beforeAll, vi } from 'vitest'
+import { renderMarkdown, stripBrTags, renderMentionsOnly, loadKatexFor } from './markdown'
+
+beforeAll(() => loadKatexFor('$x$'))
+
+describe('KaTeX on-demand loading', () => {
+  it('shows the raw TeX until KaTeX is loaded, then renders it', async () => {
+    vi.resetModules()
+    const fresh = await import('./markdown')
+    expect(fresh.renderMarkdown('$a<b$')).toContain('<code class="katex-pending">a&lt;b</code>')
+    await fresh.loadKatexFor('$a<b$')
+    expect(fresh.renderMarkdown('$a<b$')).toContain('class="katex"')
+  })
+
+  it('does not load KaTeX for content without math', async () => {
+    vi.resetModules()
+    const fresh = await import('./markdown')
+    await fresh.loadKatexFor('plain text')
+    expect(fresh.isKatexReady()).toBe(false)
+  })
+})
 
 describe('renderMarkdown', () => {
   it('returns empty string for null/undefined/empty', () => {
@@ -72,6 +91,22 @@ describe('renderMarkdown', () => {
     expect(warning).toContain('class="callout callout-warning"')
   })
 
+  it('renders sticky notes on the right by default, or on the side asked for', () => {
+    const right = renderMarkdown(':::sticky\nRun the tests\n:::')
+    expect(right).toContain('<div class="sticky-note sticky-note--right sticky-note--tilt-0" role="note">')
+    expect(right).toContain('<p>Run the tests</p>')
+    expect(renderMarkdown(':::sticky left\nHi\n:::')).toContain('sticky-note--left')
+    // An unknown word falls back to the right; it is never written into the class.
+    const odd = renderMarkdown(':::sticky "><b>x\nHi\n:::')
+    expect(odd).toContain('class="sticky-note sticky-note--right ')
+    expect(odd).not.toContain('<b>x')
+  })
+
+  it('leans each sticky note on a page a little differently', () => {
+    const html = renderMarkdown(':::sticky\na\n:::\n\ntext\n\n:::sticky left\nb\n:::\n\n:::sticky\nc\n:::')
+    expect(html.match(/sticky-note--tilt-\d/g)).toEqual(['sticky-note--tilt-0', 'sticky-note--tilt-1', 'sticky-note--tilt-2'])
+  })
+
   it('renders wikilinks [[slug]] and [[slug|display]]', () => {
     const plain = renderMarkdown('See [[hello]] for more')
     expect(plain).toContain('<a href="/page/hello" class="wikilink">hello</a>')
@@ -101,12 +136,6 @@ describe('renderMarkdown', () => {
     // Inside a code fence, the dollar sign stays literal
     expect(html).toContain('$E=mc^2$')
     expect(html).not.toContain('katex-inline')
-  })
-
-  it('renders draw.io directive', () => {
-    const html = renderMarkdown('::drawio[42]')
-    expect(html).toContain('class="drawio-embed"')
-    expect(html).toContain('data-diagram-id="42"')
   })
 
   it('handles nested lists and bold/italic', () => {
@@ -478,9 +507,9 @@ describe('stripBrTags', () => {
 
 describe('renderMarkdown autolinks', () => {
   it('leaves product names that look like domains as plain text', () => {
-    const html = renderMarkdown('## Draw.io Diagrams\n\nWe use Draw.io and Node.js.')
+    const html = renderMarkdown('## Socket.io Notes\n\nWe use Socket.io and Node.js.')
     expect(html).not.toContain('<a')
-    expect(html).toContain('Draw.io Diagrams')
+    expect(html).toContain('Socket.io Notes')
   })
 
   it('still links full URLs, www addresses and email addresses', () => {
@@ -501,11 +530,125 @@ describe('renderMarkdown wikilink limits', () => {
     timeFor(10000)
     // 4 倍輸入：線性約 4 倍時間，平方級約 16 倍
     expect(timeFor(400000) / timeFor(100000)).toBeLessThan(7)
-  })
+    // 斷言看的是時間比例；覆蓋率插樁（make coverage-frontend）讓整體慢約三倍，預設 5 秒會逾時
+  }, 60_000)
 
   it('still renders ordinary wikilinks next to stray brackets', () => {
     const html = renderMarkdown('[[[[ see [[abc123|Title]] and ![[xyz]]')
     expect(html).toContain('abc123')
     expect(html).toContain('Title')
+  })
+})
+
+describe('renderMarkdown image layout', () => {
+  it('wraps an image with layout attributes in a sized, rotated frame', () => {
+    const html = renderMarkdown('![Cat](/api/media/cat.png){.wrap-left width=40% rotate=90 tilt=-3} Text flows here.')
+    expect(html).toContain(
+      '<span class="jw-img jw-img--wrap-left jw-img--r90" style="--jw-img-width:40%;--jw-img-tilt:-3deg">' +
+        '<span class="jw-img-box"><img src="/api/media/cat.png" alt="Cat"></span></span>',
+    )
+    expect(html).toContain('</span></span> Text flows here.')
+    expect(html).not.toContain('{')
+  })
+
+  it('renders an image without attributes exactly as before', () => {
+    expect(renderMarkdown('![Cat](/api/media/cat.png) {see note}')).toBe(
+      '<p><img src="/api/media/cat.png" alt="Cat"> {see note}</p>\n',
+    )
+  })
+
+  it('drops values outside the whitelist instead of writing them into the page', () => {
+    const html = renderMarkdown('![x](/a.png){width=40%;background:url(evil)}')
+    expect(html).not.toContain('jw-img')
+    expect(html).toContain('{width=40%;background:url(evil)}')
+
+    const ignored = renderMarkdown('![x](/a.png){width=400% color=red}')
+    expect(ignored).toBe('<p><img src="/a.png" alt="x"></p>\n')
+  })
+
+  it('keeps the image title', () => {
+    const html = renderMarkdown('![x](/a.png "A title"){.center}')
+    expect(html).toContain('<span class="jw-img jw-img--center"><span class="jw-img-box"><img src="/a.png" alt="x" title="A title"></span></span>')
+  })
+})
+
+describe('renderMarkdown footnotes and sidenotes', () => {
+  const doc = (html) => {
+    const el = document.createElement('div')
+    el.innerHTML = html
+    return el
+  }
+
+  it('numbers references in order and lists every note at the end', () => {
+    const el = doc(renderMarkdown('一[^b]二[^a]\n\n[^a]: 甲\n[^b]: 乙\n'))
+    const refs = [...el.querySelectorAll('sup.footnote-ref a')]
+    expect(refs.map((a) => a.textContent)).toEqual(['1', '2'])
+    expect(refs[0].getAttribute('href')).toBe('#fn1')
+    const items = el.querySelectorAll('section.footnotes li.footnote-item')
+    expect([...items].map((li) => li.textContent.replace('↩︎', '').trim())).toEqual(['乙', '甲'])
+  })
+
+  it('sets a copy of a short note beside its first reference', () => {
+    const el = doc(renderMarkdown('正文[^n]，再一次[^n]。\n\n[^n]: 有 **粗體** 的註\n'))
+    const notes = el.querySelectorAll('.sidenote')
+    expect(notes).toHaveLength(1)
+    expect(notes[0].previousElementSibling.matches('sup.footnote-ref')).toBe(true)
+    expect(notes[0].querySelector('.sidenote-num').textContent).toBe('1')
+    expect(notes[0].querySelector('strong').textContent).toBe('粗體')
+    expect(el.querySelector('#fn1').classList.contains('has-sidenote')).toBe(true)
+  })
+
+  it('keeps the mark on the line of the word before it', () => {
+    expect(renderMarkdown('格[^1]。\n\n[^1]: x\n')).toContain('格⁠<sup')
+  })
+
+  it('leaves notes with other blocks, or referenced only from headings, tables and callouts, in the list', () => {
+    const src = [
+      '## 標題[^h]',
+      '',
+      '| a |',
+      '|---|',
+      '| 格[^t] |',
+      '',
+      ':::info',
+      '提示[^c]',
+      ':::',
+      '',
+      '段落[^list]',
+      '',
+      '[^h]: 標題註',
+      '[^t]: 表格註',
+      '[^c]: 提示註',
+      '[^list]: 註裡的清單',
+      '',
+      '    - 一',
+      '',
+    ].join('\n')
+    const el = doc(renderMarkdown(src))
+    expect(el.querySelectorAll('.sidenote')).toHaveLength(0)
+    expect(el.querySelectorAll('.footnote-item.has-sidenote')).toHaveLength(0)
+    expect(el.querySelectorAll('.footnote-item')).toHaveLength(4)
+  })
+
+  it('places notes referenced from list items and quotes', () => {
+    const el = doc(renderMarkdown('- 項目[^a]\n\n> 引文[^b]\n\n[^a]: 甲\n[^b]: 乙\n'))
+    expect(el.querySelectorAll('li .sidenote, blockquote .sidenote')).toHaveLength(2)
+  })
+
+  it('leaves footnote marks out of heading ids', () => {
+    const el = doc(renderMarkdown('## 安裝[^1]\n\n[^1]: x\n'))
+    expect(el.querySelector('h2').id).toBe('安裝')
+  })
+
+  it('does not treat ^[text] as an inline footnote, which the editor cannot keep', () => {
+    const html = renderMarkdown('一句話^[不是註]。')
+    expect(html).not.toContain('footnote')
+    expect(html).toContain('^[不是註]')
+  })
+
+  it('prefixes ids with docId so a transcluded page keeps its own notes', () => {
+    const html = renderMarkdown('x[^1]\n\n[^1]: y\n', { docId: 'abc' })
+    expect(html).toContain('href="#fn-abc-1"')
+    expect(html).toContain('id="fn-abc-1"')
   })
 })

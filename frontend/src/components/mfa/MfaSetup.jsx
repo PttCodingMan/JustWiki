@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import QRCode from 'qrcode'
 import api from '../../api/client'
 import { errDetail } from '../../lib/ui'
+import { AppCodeInput } from './CodeInput'
 
 const KEY_GROUP = 4
 
@@ -41,7 +41,9 @@ function ScanStep({ setup }) {
   useEffect(() => {
     let alive = true
     // QR 一律深色點、白底：深色主題下反白的 QR 有些驗證器掃不到。
-    QRCode.toDataURL(setup.otpauth_uri, { margin: 2, width: 360, color: { dark: '#1b1f27', light: '#ffffff' } })
+    // 只有啟用兩步驟驗證時才需要，不放進首次載入的 bundle
+    import('qrcode')
+      .then(({ default: QRCode }) => QRCode.toDataURL(setup.otpauth_uri, { margin: 2, width: 360, color: { dark: '#1b1f27', light: '#ffffff' } }))
       .then((url) => { if (alive) setQr(url) })
       .catch(() => {})
     return () => { alive = false }
@@ -108,18 +110,27 @@ export default function MfaSetup({ onEnabled, autoStart = false }) {
     start()
   }, [autoStart, start])
 
-  const enable = async (e) => {
-    e.preventDefault()
+  // 打滿 6 碼會自動送出；同一時間按下按鈕不要再送一次。
+  const busyRef = useRef(false)
+  const enableWith = async (value) => {
+    if (busyRef.current) return
+    busyRef.current = true
     setBusy(true)
     setError('')
     try {
-      const res = await api.post('/auth/mfa/enable', { code: code.replace(/\s/g, '') })
+      const res = await api.post('/auth/mfa/enable', { code: value.replace(/\s/g, '') })
       onEnabled(res.data.recovery_codes)
     } catch (err) {
       setCode('')
       setError(err?.response?.status === 400 ? t('mfa.invalidApp') : errDetail(err, t('mfa.setup.enableFailed')))
+      busyRef.current = false
       setBusy(false)
     }
+  }
+
+  const enable = (e) => {
+    e.preventDefault()
+    enableWith(code)
   }
 
   const cancel = () => {
@@ -151,17 +162,12 @@ export default function MfaSetup({ onEnabled, autoStart = false }) {
             <label htmlFor="mfa-setup-code" className="block text-[13px] font-medium text-text-secondary mb-1.5">
               {t('mfa.setup.codeLabel')}
             </label>
-            <input
+            <AppCodeInput
               id="mfa-setup-code"
-              type="text"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              maxLength={7}
-              placeholder="000 000"
               value={code}
-              onChange={(e) => setCode(e.target.value)}
-              className={`${CODE_INPUT} mfa-code-input-app`}
-              required
+              onChange={setCode}
+              onComplete={enableWith}
+              invalid={!!error}
             />
           </div>
           <div className="flex items-center gap-2">

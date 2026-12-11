@@ -7,6 +7,7 @@ import { Notice } from '../components/ui'
 import { errDetail } from '../lib/ui'
 import { ReviewStatusChip } from '../components/PageReview'
 import { reviewDueText } from '../lib/review'
+import PageHeading from '../components/PageHeading'
 
 /** Pages with periodic review turned on, most urgent first. */
 export default function Reviews() {
@@ -23,9 +24,8 @@ export default function Reviews() {
     }`
 
   return (
-    <div className="max-w-4xl">
-      <h1 className="page-title mb-2">{t('reviews.title')}</h1>
-      <p className="text-sm text-text-secondary mb-6">{t('reviews.intro')}</p>
+    <div className="page-frame">
+      <PageHeading title={t('reviews.title')} intro={t('reviews.intro')} />
 
       <div className="flex gap-1 mb-4" role="tablist">
         <button role="tab" aria-selected={scope === 'all'} className={tabCls(scope === 'all')} onClick={() => setScope('all')}>
@@ -41,13 +41,13 @@ export default function Reviews() {
       {loading ? (
         <div className="text-text-secondary">{t('common.loading')}</div>
       ) : items.length === 0 ? (
-        <div className="text-center py-12 text-text-secondary bg-surface rounded-2xl border border-hairline shadow-xs">
+        <div className="ruled-empty">
           {scope === 'mine' ? t('reviews.emptyMine') : t('reviews.empty')}
         </div>
       ) : (
-        <ul className="bg-surface rounded-2xl shadow-sm border border-hairline divide-y divide-border overflow-hidden">
+        <ul className="ruled-list divide-y divide-border">
           {items.map((item) => (
-            <li key={item.page_id} className="px-4 py-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+            <li key={item.page_id} className="py-3.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
               <Link to={`/page/${item.slug}`} className="font-medium text-text hover:text-primary min-w-0 flex-1 truncate">
                 {item.title}
               </Link>

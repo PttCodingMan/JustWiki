@@ -1,7 +1,7 @@
 """Regression tests for the internet-exposure security review.
 
 Each test pins one fix: session revocation, API-token-in-cookie, email
-claiming vs. SSO linking, re-parenting permission, diagram visibility,
+claiming vs. SSO linking, re-parenting permission,
 watcher/notification ACL filtering, inherited-ACL redaction, the webhook
 address guard and the security response headers.
 """
@@ -252,47 +252,6 @@ async def test_acl_endpoint_hides_unreadable_ancestor(db):
     assert res.status_code == 200
     assert res.json()["inherited"] == []
     assert "Nightingale" not in res.text
-
-
-@pytest.mark.asyncio
-async def test_diagram_list_ignores_fake_references(db):
-    owner = await _user(db, "sec_diag_owner")
-    snoop = await _user(db, "sec_diag_snoop")
-    secret_page = await _page(db, "sec-diag-secret")
-    await _acl(db, secret_page, owner["id"], "write")
-    cur = await db.execute(
-        "INSERT INTO diagrams (name, xml_data, page_id, created_by) VALUES (?, '', ?, ?)",
-        ("Layoff org chart", secret_page, owner["id"]),
-    )
-    diagram_id = cur.lastrowid
-    await db.execute(
-        "INSERT INTO pages (slug, title, content_md) VALUES (?, ?, ?)",
-        ("sec-diag-probe", "probe", f"::drawio[{diagram_id}]"),
-    )
-    await db.commit()
-
-    async with _bearer(snoop) as c:
-        res = await c.get("/api/diagrams")
-    assert res.status_code == 200
-    assert "Layoff org chart" not in res.text
-
-
-@pytest.mark.asyncio
-async def test_diagram_cannot_be_moved_onto_unwritable_page(db):
-    alice = await _user(db, "sec_diag_alice")
-    owner = await _user(db, "sec_diag_target_owner")
-    alice_page = await _page(db, "sec-diag-alice-page")
-    target = await _page(db, "sec-diag-target")
-    await _acl(db, target, owner["id"], "write")
-    await _acl(db, target, alice["id"], "read")
-    cur = await db.execute(
-        "INSERT INTO diagrams (name, xml_data, page_id, created_by) VALUES ('d', '', ?, ?)",
-        (alice_page, alice["id"]),
-    )
-    await db.commit()
-    async with _bearer(alice) as c:
-        res = await c.put(f"/api/diagrams/{cur.lastrowid}", json={"page_id": target})
-    assert res.status_code == 403
 
 
 @pytest.mark.asyncio

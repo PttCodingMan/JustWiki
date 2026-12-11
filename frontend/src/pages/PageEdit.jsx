@@ -1,22 +1,29 @@
-import { useEffect, useState, useCallback, useRef } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useEffect, useEffectEvent, useState, useCallback, useRef } from 'react'
+import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { sanitizeDiagramSvg } from '../lib/diagramSvg'
 import usePages from '../store/usePages'
+import useTags from '../store/useTags'
 import useAuth from '../store/useAuth'
 import { canEdit } from '../store/usePermissions'
 import Editor from '../components/Editor/Editor'
-import { EditorModals, TitleInput } from '../components/Editor/EditorChrome'
-import MarkdownViewer from '../components/Viewer/MarkdownViewer'
+import { EditorModals } from '../components/Editor/EditorChrome'
 import { Notice } from '../components/ui'
+import MarkdownViewer from '../components/Viewer/MarkdownViewer'
+import TableOfContents from '../components/Viewer/TableOfContents'
+import TocDrawer from '../components/Viewer/TocDrawer'
+import PageHeader, { EditableTitle, ReadingProgress } from '../components/PageHeader'
+import api from '../api/client'
 import useUnsavedWarning, { confirmDiscard } from '../hooks/useUnsavedWarning'
-import { useDrawio, useMediaPicker, useMindmapBlock, useSaveShortcut } from '../hooks/useEditorPage'
+import { useMediaPicker, useMindmapBlock, useSaveShortcut } from '../hooks/useEditorPage'
 import useDraftAutosave from '../hooks/useDraftAutosave'
+import { askConfirm } from '../lib/askConfirm'
 import { useEditingHeartbeat } from '../hooks/usePresence'
 import { EditorsNotice } from '../components/EditingPresence'
 import { clearDraft, loadDraft } from '../lib/drafts'
 import { migrateLegacyDrafts } from '../lib/legacyDrafts'
 import { stripBrTags } from '../lib/markdown'
+import { holdScroll, readReadingAnchor, scrollToReadingAnchor } from '../lib/scrollPosition'
+import { handOffPage, receivePage, showPage } from '../lib/pageHandoff'
 
 // Mirrors MAX_TITLE_LENGTH in backend/app/schemas.py.
 const MAX_TITLE_LENGTH = 500
@@ -27,21 +34,30 @@ const SYNC_NOTE = {
   failed: 'pageEdit.status.unsynced',
 }
 
+// 公開頁面的警告在手機上浮在底部（沒有右欄可放），看過一陣子就收起來，不一直擋住正文
+const PUBLIC_NOTE_MS = 6000
+
 export default function PageEdit() {
   const { t } = useTranslation()
   const { slug } = useParams()
   const navigate = useNavigate()
+  const location = useLocation()
+  // 從檢視頁按編輯進來時，接著停在剛才讀到的段落
+  const [returnTo] = useState(() => location.state?.scrollAnchor)
+  // 檢視頁交過來的頁面直接開始編輯，背景再重新抓，不先閃一下骨架
+  const [arrival] = useState(() => receivePage(location.state?.handoff, slug))
   const getPage = usePages((s) => s.getPage)
   const updatePage = usePages((s) => s.updatePage)
   const fetchTree = usePages((s) => s.fetchTree)
+  const { fetchPageTags } = useTags()
   const { user } = useAuth()
-  const [page, setPage] = useState(null)
-  const [title, setTitle] = useState('')
-  const [content, setContent] = useState('')
+  const [page, setPage] = useState(arrival?.page ?? null)
+  const [title, setTitle] = useState(arrival?.page.title ?? '')
+  const [content, setContent] = useState(arrival?.page.content_md ?? '')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [conflict, setConflict] = useState(null)  // { currentVersion } on 409
-  const [original, setOriginal] = useState({ title: '', content: '' })
+  const [original, setOriginal] = useState({ title: arrival?.page.title ?? '', content: arrival?.page.content_md ?? '' })
   // Local draft found on load that differs from the server copy; the user
   // chooses to restore or discard it. Autosave pauses until they do.
   const [draftOffer, setDraftOffer] = useState(null)
@@ -50,22 +66,29 @@ export default function PageEdit() {
   const [draftCheckedFor, setDraftCheckedFor] = useState(null)
   // Bumped to remount the (uncontrolled) editor with restored content.
   const [editorEpoch, setEditorEpoch] = useState(0)
-  const baseVersionRef = useRef(null)
+  const editorKey = `${slug}:${editorEpoch}`
+  // Milkdown 是非同步建立的；建好前在同一個位置顯示同樣的內文，文字才不會消失一下
+  const [readyEditor, setReadyEditor] = useState(null)
+  const editorReady = readyEditor === editorKey
+  const baseVersionRef = useRef(arrival?.page.version ?? null)
   const editorRef = useRef(null)
-  const saveBtnRef = useRef(null)
+  const dockRef = useRef(null)
+  const inlineActionsRef = useRef(null)
+  const paperRef = useRef(null)
+  const [headings, setHeadings] = useState([])
+  const [tocDrawerOpen, setTocDrawerOpen] = useState(false)
+  const [publicNoteShown, setPublicNoteShown] = useState(true)
+  // 跳出內文後接著到儲存按鈕；寬螢幕在右欄，窄螢幕在頁首那一列
   const handleEditorTabOut = useCallback(() => {
-    saveBtnRef.current?.focus()
+    const toolbar = [dockRef.current, inlineActionsRef.current].find((el) => el?.checkVisibility?.()) ?? dockRef.current
+    toolbar?.querySelector('button')?.focus()
   }, [])
 
   const dirty =
     !!page &&
     (title !== original.title || content !== original.content)
 
-  const [showPreview, setShowPreview] = useState(false)
-
   const mediaPicker = useMediaPicker(editorRef)
-  const drawio = useDrawio(editorRef, { pageId: page?.id, content })
-  const { diagrams, diagramIds } = drawio
   const mindmapBlock = useMindmapBlock(editorRef)
 
   const titleTooLong = title.length > MAX_TITLE_LENGTH
@@ -83,12 +106,15 @@ export default function PageEdit() {
   })
   const otherEditors = useEditingHeartbeat(slug, pageLoaded)
 
-  const handleCancel = useCallback(() => {
-    if (confirmDiscard(dirty, t('pageEdit.unsavedWarning'))) {
+  const handleCancel = useCallback(async () => {
+    if (await confirmDiscard(dirty, t('pageEdit.unsavedWarning'))) {
       discardDraft()
-      navigate(`/page/${slug}`)
+      navigate(`/page/${slug}`, {
+        state: { scrollAnchor: readReadingAnchor(), handoff: handOffPage({ ...arrival, page }) },
+      })
     }
-  }, [dirty, t, navigate, slug, discardDraft])
+  }, [dirty, t, navigate, slug, discardDraft, arrival, page])
+  useEffect(() => showPage(() => ({ ...arrival, page })))
 
   const handleRestoreDraft = useCallback(() => {
     if (!draftOffer) return
@@ -107,24 +133,30 @@ export default function PageEdit() {
     setDraftOffer(null)
   }, [slug])
 
+  // 畫面上已經是這一頁（檢視頁交過來的）時，版本沒變就不必換。已經開始打字也不換：
+  // 存檔照舊帶打字時的版本，伺服器上較新的版本會走 409 衝突流程，不會蓋掉。
+  const applyLoaded = useEffectEvent((p) => {
+    const shown = page?.slug === p.slug
+    setPage(p)
+    if (shown && (page.version === p.version || dirty)) return
+    setTitle(p.title)
+    setContent(p.content_md)
+    setOriginal({ title: p.title, content: p.content_md })
+    baseVersionRef.current = p.version
+    if (shown) setEditorEpoch((n) => n + 1)
+  })
+
   useEffect(() => {
     let current = true
     getPage(slug).then(async (p) => {
-      if (!canEdit(p?.effective_permission, user?.role)) {
+      if (!canEdit(p?.effective_permission, user?.role) || p.is_guide) {
         // Read-only users shouldn't land in the editor at all; bounce
         // them to the view page instead.
         navigate(`/page/${slug}`)
         return
       }
-      setPage(p)
-      setTitle(p.title)
-      setContent(p.content_md)
-      setOriginal({ title: p.title, content: p.content_md })
-      baseVersionRef.current = p.version
+      applyLoaded(p)
       setDraftOffer(null)
-      // React Router keeps PageEdit mounted across slug transitions; start
-      // every page with the preview closed.
-      setShowPreview(false)
       await migrateLegacyDrafts(user?.id)
       // Without the server copy we can't offer it; editing still works and
       // autosave starts a fresh draft.
@@ -139,6 +171,31 @@ export default function PageEdit() {
     })
     return () => { current = false }
   }, [slug])
+
+  useEffect(() => {
+    fetchPageTags(slug)
+  }, [slug, fetchPageTags])
+
+  useEffect(() => {
+    const id = setTimeout(() => setPublicNoteShown(false), PUBLIC_NOTE_MS)
+    return () => clearTimeout(id)
+  }, [])
+
+  // 目錄跟著內文更新；Milkdown 建好前由頂替的靜態內文提供
+  useEffect(() => {
+    if (!editorReady) return
+    const seen = new Set()
+    const next = [...paperRef.current.querySelectorAll('.ProseMirror :is(h1, h2, h3)[id]')]
+      .filter((el) => !seen.has(el.id) && seen.add(el.id))
+      .map((el) => ({ id: el.id, level: Number(el.tagName.slice(1)), text: el.textContent.trim() }))
+    setHeadings((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next))
+  }, [editorReady, content])
+
+  useEffect(() => {
+    if (!pageLoaded || returnTo == null) return
+    const paper = paperRef.current
+    return holdScroll(paper, () => scrollToReadingAnchor(paper, returnTo))
+  }, [pageLoaded, returnTo])
 
   const handleSave = useCallback(async () => {
     if (!title.trim() || title.length > MAX_TITLE_LENGTH || saving) return
@@ -165,7 +222,18 @@ export default function PageEdit() {
       setOriginal({ title, content: cleanContent })
       setSaving(false)
       discardDraft()
-      navigate(`/page/${slug}`)
+      // PUT 只回 pages 那一列，作者、權限、審閱、道謝要沿用 GET 拿到的
+      const saved = {
+        ...page,
+        title: updated.title,
+        content_md: updated.content_md,
+        version: updated.version,
+        updated_at: updated.updated_at,
+      }
+      // 檢視頁靠 saved 提示已儲存，並回到剛才編輯的段落
+      navigate(`/page/${slug}`, {
+        state: { scrollAnchor: readReadingAnchor(), saved: true, handoff: handOffPage({ ...arrival, page: saved }) },
+      })
     } catch (err) {
       console.error('Save failed:', err)
       if (err?.response?.status === 409) {
@@ -187,12 +255,18 @@ export default function PageEdit() {
       }
       setSaving(false)
     }
-  }, [slug, title, content, saving, navigate, fetchTree, updatePage, t, discardDraft])
+  }, [slug, title, content, saving, navigate, fetchTree, updatePage, t, discardDraft, arrival, page])
 
   const handleReloadLatest = useCallback(async () => {
     try {
       const latest = await getPage(slug)
-      if (confirm(t('pageEdit.conflict.confirmDiscard'))) {
+      const discard = await askConfirm({
+        title: t('pageEdit.conflict.confirmDiscard'),
+        confirmLabel: t('pageEdit.conflict.discardMine'),
+        cancelLabel: t('confirm.stay'),
+        variant: 'danger',
+      })
+      if (discard) {
         setTitle(latest.title)
         setContent(latest.content_md)
         setOriginal({ title: latest.title, content: latest.content_md })
@@ -226,7 +300,14 @@ export default function PageEdit() {
       serverContent === localContent
         ? t('pageEdit.conflict.summarySame')
         : t('pageEdit.conflict.summaryDiff', { server: serverContent.length, local: localContent.length })
-    if (!confirm(t('pageEdit.conflict.confirmOverwrite', { summary }))) return
+    const overwrite = await askConfirm({
+      title: t('pageEdit.conflict.overwriteTitle'),
+      message: summary,
+      confirmLabel: t('pageEdit.conflict.overwriteMine'),
+      cancelLabel: t('confirm.stay'),
+      variant: 'danger',
+    })
+    if (!overwrite) return
 
     baseVersionRef.current = latest.version
     setConflict(null)
@@ -239,6 +320,11 @@ export default function PageEdit() {
 
   useSaveShortcut(handleSave)
 
+  const handleVerifyReview = useCallback(async () => {
+    const res = await api.post(`/pages/${slug}/review/verify`)
+    setPage((p) => ({ ...p, review: res.data }))
+  }, [slug])
+
   // Gate on the loaded page matching the current slug. React Router keeps
   // PageEdit mounted across slug transitions, so while navigating A→B the
   // still-loaded page is A (page.slug !== slug); showing the loader unmounts
@@ -247,195 +333,199 @@ export default function PageEdit() {
   // on slug as a second guard.)
   if (!page || page.slug !== slug) {
     return (
-      <div className="max-w-[56rem]" aria-busy="true" aria-label={t('common.loading')}>
-        <div className="skeleton h-12 w-2/3 mb-6 rounded-xl" />
-        <div className="skeleton h-[500px] w-full rounded-2xl" />
+      <div className="page-frame page-frame--rail page-frame--reading" aria-busy="true" aria-label={t('common.loading')}>
+        <div>
+          <div className="skeleton h-12 w-2/3 mb-6 rounded-xl" />
+          <div className="skeleton h-[500px] w-full rounded-2xl" />
+        </div>
       </div>
     )
   }
 
+  // 和檢視頁的按鈕同一個位置：儲存在「編輯」那裡，取消佔「收藏、更多」那兩顆的位置
+  const renderActions = (variant) => (
+    <div
+      ref={variant === 'dock' ? dockRef : inlineActionsRef}
+      role="toolbar"
+      aria-label={t('pageEdit.toolbar')}
+      className={`page-actions page-actions-${variant}`}
+    >
+      <button
+        type="button"
+        onClick={handleSave}
+        disabled={saving || !title.trim() || titleTooLong}
+        className={`fab-btn fab-btn-primary${dirty ? ' has-unsaved' : ''}`}
+      >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M20 6L9 17l-5-5" />
+        </svg>
+        {t('pageEdit.save')}
+      </button>
+      <button type="button" onClick={handleCancel} className="fab-btn fab-btn-secondary page-actions-cancel">
+        {t('pageEdit.cancel')}
+      </button>
+    </div>
+  )
+
   return (
-    <div className={showPreview ? 'edit-split-root' : 'max-w-[56rem]'}>
-      <div role="toolbar" aria-label={t('pageEdit.toolbar')} className="edit-toolbar">
-        <p className="edit-status" aria-live="polite">
-          <span className={`edit-status-dot${dirty ? ' is-dirty' : ''}`} aria-hidden="true" />
-          <span className="edit-status-text">
-            <span>{saving ? t('pageEdit.saving') : dirty ? t('pageEdit.status.unsaved') : t('pageEdit.status.clean')}</span>
-            {!saving && dirty && SYNC_NOTE[syncState] && (
-              <span className={`edit-status-sync${syncState === 'failed' ? ' is-failed' : ''}`}>
-                {t(SYNC_NOTE[syncState])}
+    <div className="edit-host">
+    <ReadingProgress />
+    <div className="page-frame page-frame--rail page-frame--reading">
+      <article className="edit-main min-w-0 w-full">
+        <PageHeader
+          page={page}
+          slug={slug}
+          isGuest={false}
+          editing
+          title={(
+            <EditableTitle
+              value={title}
+              onChange={setTitle}
+              editorRef={editorRef}
+              label={t('pageEdit.titleLabel')}
+              placeholder={t('pageEdit.titlePlaceholder')}
+            />
+          )}
+          actions={renderActions('inline')}
+          review={{ writable: true, onVerify: handleVerifyReview }}
+          meta={(
+            // 手機上作者、日期那一行放不下狀態文字，換行會讓正文往下跳；改由儲存按鈕上的紅點表示，
+            // 文字留給螢幕閱讀器。草稿同步失敗時一定要讓人看到，才照常顯示
+            <span className={`edit-status${dirty && syncState === 'failed' ? '' : ' max-sm:sr-only'}`} aria-live="polite">
+              <span className={`edit-status-dot${dirty ? ' is-dirty' : ''}`} aria-hidden="true" />
+              <span className="edit-status-text">
+                <span>{saving ? t('pageEdit.saving') : dirty ? t('pageEdit.status.unsaved') : t('pageEdit.status.clean')}</span>
+                {!saving && dirty && SYNC_NOTE[syncState] && (
+                  <span className={`edit-status-sync${syncState === 'failed' ? ' is-failed' : ''}`}>
+                    {t(SYNC_NOTE[syncState])}
+                  </span>
+                )}
               </span>
-            )}
-          </span>
-        </p>
-        <span className="max-md:hidden text-xs text-text-secondary">{t('pageEdit.shortcutHint')}</span>
-        <div className="ml-auto flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setShowPreview(v => !v)}
-            aria-pressed={showPreview}
-            aria-label={showPreview ? t('pageEdit.hidePreview') : t('pageEdit.showPreview')}
-            title={showPreview ? t('pageEdit.hidePreview') : t('pageEdit.showPreview')}
-            className="btn-quiet !px-0 w-9"
-          >
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-              <rect x="1" y="2" width="6" height="12" rx="1" stroke="currentColor" strokeWidth="1.5" fill="none"/>
-              <rect x="9" y="2" width="6" height="12" rx="1" stroke="currentColor" strokeWidth="1.5" fill={showPreview ? 'currentColor' : 'none'} fillOpacity="0.15"/>
-            </svg>
-          </button>
-          <button type="button" onClick={handleCancel} className="btn-quiet">
-            {t('pageEdit.cancel')}
-          </button>
-          <button
-            ref={saveBtnRef}
-            type="button"
-            onClick={handleSave}
-            disabled={saving || !title.trim() || titleTooLong}
-            className="btn-primary"
-          >
-            {t('pageEdit.save')}
-          </button>
-        </div>
-      </div>
-      <div className="mb-2">
-        <TitleInput
-          editorRef={editorRef}
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          aria-label={t('pageEdit.titleLabel')}
-          className="w-full"
-          placeholder={t('pageEdit.titlePlaceholder')}
+            </span>
+          )}
         />
-      </div>
-      {page?.is_public && (
-        <div className="mb-3 px-3 py-2 bg-yellow-500/10 dark:bg-yellow-900/30 border border-yellow-500/35 dark:border-yellow-700 text-yellow-800 dark:text-yellow-200 rounded-lg text-sm flex items-center gap-2">
-          <span role="img" aria-hidden="true">⚠</span>
-          <span>{t('pageEdit.publicWarning')}</span>
-        </div>
-      )}
-      <EditorsNotice editors={otherEditors} />
-      {draftOffer && (
-        <div className="mb-3 px-3 py-3 bg-sky-500/10 text-sky-900 dark:text-sky-200 text-sm rounded-lg border border-sky-500/30">
-          <div className="font-semibold mb-1">{t('pageEdit.draft.title')}</div>
-          <div className="mb-2">
-            {t('pageEdit.draft.detail', { time: new Date(draftOffer.savedAt).toLocaleString() })}
-            {draftOffer.baseVersion != null && draftOffer.baseVersion !== page.version && (
-              <> {t('pageEdit.draft.stale', { draftVersion: draftOffer.baseVersion, currentVersion: page.version })}</>
-            )}
+        <EditorsNotice editors={otherEditors} />
+        {draftOffer && (
+          <div className="draft-offer" role="status">
+            <div className="font-semibold mb-1">{t('pageEdit.draft.title')}</div>
+            <div className="mb-2">
+              {t('pageEdit.draft.detail', { time: new Date(draftOffer.savedAt).toLocaleString() })}
+              {draftOffer.baseVersion != null && draftOffer.baseVersion !== page.version && (
+                <> {t('pageEdit.draft.stale', { draftVersion: draftOffer.baseVersion, currentVersion: page.version })}</>
+              )}
+            </div>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={handleRestoreDraft}
+                className="btn-primary"
+              >
+                {t('pageEdit.draft.restore')}
+              </button>
+              <button
+                type="button"
+                onClick={handleDiscardDraft}
+                className="btn-quiet"
+              >
+                {t('pageEdit.draft.discard')}
+              </button>
+            </div>
           </div>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={handleRestoreDraft}
-              className="px-3 py-1 bg-sky-600 text-white rounded hover:bg-sky-700"
-            >
-              {t('pageEdit.draft.restore')}
-            </button>
-            <button
-              type="button"
-              onClick={handleDiscardDraft}
-              className="px-3 py-1 bg-surface border border-sky-500/40 rounded hover:bg-surface-hover"
-            >
-              {t('pageEdit.draft.discard')}
-            </button>
+        )}
+        {titleTooLong && <Notice className="mb-3 px-3 py-2">{t('pageEdit.titleTooLong', { max: MAX_TITLE_LENGTH })}</Notice>}
+        {error && <Notice className="mb-3 px-3 py-2">{error}</Notice>}
+        {conflict && (
+          <div className="mb-3 px-3 py-3 bg-amber-500/10 text-amber-900 dark:text-amber-300 text-sm rounded-lg border border-amber-500/35">
+            <div className="font-semibold mb-1">{t('pageEdit.conflict.title')}</div>
+            <div className="mb-2">
+              {t('pageEdit.conflict.detail', {
+                message: conflict.message,
+                currentVersion: conflict.currentVersion,
+                yourVersion: conflict.yourVersion,
+              })}
+            </div>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={handleReloadLatest}
+                className="px-3 py-1 bg-white border border-amber-400 text-amber-900 dark:text-amber-300 rounded hover:bg-amber-100"
+              >
+                {t('pageEdit.conflict.discardMine')}
+              </button>
+              <button
+                type="button"
+                onClick={handleOverwrite}
+                className="px-3 py-1 bg-amber-600 text-white rounded hover:bg-amber-700"
+              >
+                {t('pageEdit.conflict.overwriteMine')}
+              </button>
+            </div>
           </div>
-        </div>
-      )}
-      {titleTooLong && <Notice className="mb-3 px-3 py-2">{t('pageEdit.titleTooLong', { max: MAX_TITLE_LENGTH })}</Notice>}
-      {error && <Notice className="mb-3 px-3 py-2">{error}</Notice>}
-      {conflict && (
-        <div className="mb-3 px-3 py-3 bg-amber-500/10 text-amber-900 dark:text-amber-300 text-sm rounded-lg border border-amber-500/35">
-          <div className="font-semibold mb-1">{t('pageEdit.conflict.title')}</div>
-          <div className="mb-2">
-            {t('pageEdit.conflict.detail', {
-              message: conflict.message,
-              currentVersion: conflict.currentVersion,
-              yourVersion: conflict.yourVersion,
-            })}
-          </div>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={handleReloadLatest}
-              className="px-3 py-1 bg-white border border-amber-400 text-amber-900 dark:text-amber-300 rounded hover:bg-amber-100"
-            >
-              {t('pageEdit.conflict.discardMine')}
-            </button>
-            <button
-              type="button"
-              onClick={handleOverwrite}
-              className="px-3 py-1 bg-amber-600 text-white rounded hover:bg-amber-700"
-            >
-              {t('pageEdit.conflict.overwriteMine')}
-            </button>
-          </div>
-        </div>
-      )}
-      <div className={`mt-5 ${showPreview ? 'edit-split-panels' : ''}`}>
-        {/* Editor panel */}
-        <div className={showPreview ? 'edit-split-editor' : ''}>
-          <div className="editor-paper bg-surface rounded-2xl shadow-sm border border-hairline min-h-[500px]">
+        )}
+        <div ref={paperRef} data-reading-body className="editor-paper relative min-h-[500px]">
+          {!editorReady && (
+            <div className="milkdown" inert>
+              <div className="editor">
+                <MarkdownViewer content={content} onHeadings={setHeadings} />
+              </div>
+            </div>
+          )}
+          <div className={editorReady ? undefined : 'invisible absolute inset-x-0 top-0'}>
             <Editor
-              key={`${slug}:${editorEpoch}`}
+              key={editorKey}
               ref={editorRef}
               defaultValue={content}
               onChange={setContent}
-              onDrawioOpen={drawio.onOpen}
               onMediaPickerOpen={mediaPicker.onOpen}
               onMindmapOpen={mindmapBlock.onOpen}
               onMindmapEdit={mindmapBlock.edit}
               onTabOut={handleEditorTabOut}
+              onReady={() => setReadyEditor(editorKey)}
               pageSlug={slug}
             />
           </div>
-
-          {/* Diagram previews */}
-          {diagramIds.length > 0 && (
-            <div className="mt-4">
-              <div className="text-sm font-medium text-text-secondary mb-2">
-                {t('pageEdit.diagramsLabel')}
-              </div>
-              <div className="space-y-3">
-                {diagramIds.map(id => (
-                  <div
-                    key={id}
-                    className="diagram-edit-preview"
-                    onClick={() => drawio.edit(id)}
-                  >
-                    {diagrams[id]?.svg_cache ? (
-                      <div
-                        className="diagram-edit-preview-svg"
-                        dangerouslySetInnerHTML={{ __html: sanitizeDiagramSvg(diagrams[id].svg_cache) }}
-                      />
-                    ) : (
-                      <div className="diagram-edit-preview-placeholder">
-                        {diagrams[id] ? t('pageEdit.diagramNoPreview', { id }) : t('pageEdit.diagramLoading', { id })}
-                      </div>
-                    )}
-                    <div className="diagram-edit-preview-overlay">
-                      <span>{t('pageEdit.diagramOverlay')}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
+      </article>
 
-        {/* Live preview panel */}
-        {showPreview && (
-          <div className="edit-split-preview">
-            <div className="bg-surface rounded-2xl shadow-sm border border-hairline min-h-[500px] p-6 sm:p-8 overflow-auto">
-              <div className="flex items-center justify-between mb-4 pb-2 border-b border-border">
-                <span className="eyebrow">{t('pageEdit.preview')}</span>
-              </div>
-              <MarkdownViewer content={content} />
-            </div>
+      {/* 右欄和檢視頁同一套：按鈕在上、目錄在下；狀態以外的說明放在目錄後面，目錄才不會往下移 */}
+      <aside className="hidden lg:block no-print">
+        <div className="page-right-rail">
+          <div className="page-action-dock-wrap">
+            {renderActions('dock')}
           </div>
-        )}
-      </div>
+          <TableOfContents headings={headings} />
+          <div className="edit-rail-notes">
+            {page.is_public && <p className="edit-public-note">{t('pageEdit.publicWarning')}</p>}
+            <p>{t('pageEdit.shortcutHint')}</p>
+          </div>
+        </div>
+      </aside>
 
-      <EditorModals drawio={drawio} mediaPicker={mediaPicker} mindmap={mindmapBlock} />
+      <TocDrawer
+        headings={headings}
+        open={tocDrawerOpen}
+        onOpen={() => setTocDrawerOpen(true)}
+        onClose={() => setTocDrawerOpen(false)}
+      />
+
+      {page.is_public && publicNoteShown && (
+        <div role="status" className="flex lg:hidden fixed bottom-6 left-4 right-20 z-[110] edit-public-note edit-public-note-floating animate-enter">
+          <span>{t('pageEdit.publicWarning')}</span>
+          <button
+            type="button"
+            onClick={() => setPublicNoteShown(false)}
+            className="edit-public-note-dismiss"
+            aria-label={t('pageEdit.dismissPublicWarning')}
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" aria-hidden="true">
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        </div>
+      )}
+    </div>
+
+      <EditorModals mediaPicker={mediaPicker} mindmap={mindmapBlock} />
     </div>
   )
 }

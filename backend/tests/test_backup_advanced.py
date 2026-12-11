@@ -46,3 +46,34 @@ async def test_backup_and_restore(admin_client, db, pre_restore_cleanup):
     # Wait, the welcome page is seeded on init_db, so it might be there.
     # But "After Backup" should be gone.
     assert "After Backup" not in titles
+
+
+@pytest.mark.asyncio
+async def test_restore_does_not_serve_pages_restricted_in_restored_db(
+    admin_client, admin_user, auth_client, db, pre_restore_cleanup
+):
+    created = await admin_client.post("/api/pages", json={
+        "title": "Restricted Later",
+        "content_md": "secret body",
+    })
+    slug = created.json()["slug"]
+    rows = {"rows": [{
+        "principal_type": "user",
+        "principal_id": admin_user["user"]["id"],
+        "permission": "manage",
+    }]}
+    assert (await admin_client.put(f"/api/pages/{slug}/acl", json=rows)).status_code == 200
+
+    # 備份內的頁面對一般使用者是受限的
+    backup_zip = (await admin_client.get("/api/backup")).content
+
+    # 解除限制後讓一般使用者列表，填滿可讀頁面快取
+    assert (await admin_client.delete(f"/api/pages/{slug}/acl")).status_code == 200
+    before = await auth_client.get("/api/pages")
+    assert slug in [p["slug"] for p in before.json()["pages"]]
+
+    files = {"file": ("backup.zip", backup_zip, "application/zip")}
+    assert (await admin_client.post("/api/backup/restore", files=files)).status_code == 200
+
+    after = await auth_client.get("/api/pages")
+    assert slug not in [p["slug"] for p in after.json()["pages"]]

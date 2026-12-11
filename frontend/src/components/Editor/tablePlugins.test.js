@@ -9,7 +9,7 @@ import { commonmark } from '@milkdown/kit/preset/commonmark'
 import { tableTooltip } from './tableTooltip'
 import { tablePasteExpand } from './tablePasteExpand'
 import { calloutDecorations } from './callout'
-import { makeEditor, findNodes } from './__tests__/milkdownTestUtils'
+import { makeEditor, findNodes, giveEditorSize } from './__tests__/milkdownTestUtils'
 
 const LABELS = {
   addRowAbove: 'Row above',
@@ -81,33 +81,76 @@ describe('tableTooltip plugin', () => {
     expect(md.defaultPrevented).toBe(true)
   })
 
-  it('is hidden outside a table and shows inside one', () => {
+  const tableDom = () => env.view.nodeDOM(findNodes(env.view.state.doc, 'table')[0].pos)
+  const placeTable = (left, top) => {
+    tableDom().getBoundingClientRect = () => ({ top, bottom: top + 50, left, right: left + 100, width: 100, height: 50 })
+  }
+
+  it('is hidden outside a table and shows above the table inside one', () => {
+    giveEditorSize(env.view)
+    placeTable(20, 100)
     expect(tip.style.display).toBe('none')
     selectCell(env.view, '1')
     expect(tip.style.display).toBe('')
-    // jsdom rects are all zero: no room above the table → flips below it
-    expect(tip.style.top).toBe('6px')
-    expect(tip.style.left).toBe('0px')
+    expect(tip.style.top).toBe('94px')
+    expect(tip.style.left).toBe('20px')
     selectStart(env.view)
     expect(tip.style.display).toBe('none')
   })
 
-  it('clamps the tooltip to the viewport and follows scroll/resize', () => {
+  it('stays inside the editor and follows scroll/resize', () => {
+    giveEditorSize(env.view, { left: 100, width: 600 })
     selectCell(env.view, '1')
-    const tableDom = env.view.nodeDOM(findNodes(env.view.state.doc, 'table')[0].pos)
-    tableDom.getBoundingClientRect = () => ({ top: 100, bottom: 150, left: 5000, right: 5100, width: 100, height: 50 })
+    placeTable(5000, 100)
     window.dispatchEvent(new Event('resize'))
     expect(tip.style.top).toBe('94px')
-    expect(tip.style.left).toBe(`${window.innerWidth - 4}px`)
-    tableDom.getBoundingClientRect = () => ({ top: 200, bottom: 250, left: 10, right: 20, width: 10, height: 50 })
+    expect(tip.style.left).toBe('700px')
+    placeTable(10, 2)
     document.dispatchEvent(new Event('scroll'))
-    expect(tip.style.top).toBe('194px')
-    expect(tip.style.left).toBe('10px')
+    // No room above the table: goes below it, and not left of the editor
+    expect(tip.style.top).toBe('58px')
+    expect(tip.style.left).toBe('100px')
     // When hidden, scroll does not reposition
     selectStart(env.view)
-    tableDom.getBoundingClientRect = () => ({ top: 400, bottom: 450, left: 30, right: 40, width: 10, height: 50 })
+    placeTable(30, 400)
     window.dispatchEvent(new Event('resize'))
-    expect(tip.style.top).toBe('194px')
+    expect(tip.style.top).toBe('58px')
+  })
+
+  it('goes out of sight while the table is scrolled out of view', () => {
+    giveEditorSize(env.view)
+    selectCell(env.view, '1')
+    placeTable(20, -300)
+    document.dispatchEvent(new Event('scroll'))
+    expect(tip.style.visibility).toBe('hidden')
+    placeTable(20, 100)
+    document.dispatchEvent(new Event('scroll'))
+    expect(tip.style.visibility).toBe('')
+  })
+
+  it('Escape closes the toolbar until the cursor moves to another cell', () => {
+    giveEditorSize(env.view)
+    placeTable(20, 100)
+    selectCell(env.view, '1')
+    const focus = vi.spyOn(env.view, 'focus')
+    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    expect(env.view.someProp('handleKeyDown', (f) => f(env.view, event))).toBe(true)
+    expect(tip.style.display).toBe('none')
+    expect(focus).toHaveBeenCalled()
+
+    env.view.dispatch(env.view.state.tr.insertText('x'))
+    expect(tip.style.display).toBe('none')
+    selectCell(env.view, '2')
+    expect(tip.style.display).toBe('')
+
+    // Escape from a focused toolbar button does the same
+    btn('Row above').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    expect(tip.style.display).toBe('none')
+  })
+
+  it('leaves Escape alone outside a table', () => {
+    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    expect(env.view.someProp('handleKeyDown', (f) => f(env.view, event))).toBeFalsy()
   })
 
   it('hides when the table has no element DOM', () => {
@@ -239,18 +282,38 @@ describe('tablePasteExpand plugin', () => {
 })
 
 describe('calloutDecorations plugin', () => {
-  it('decorates callout paragraphs and rebuilds on doc changes only', async () => {
-    const env = await makeEditor(':::info\nhello\n:::\n\nplain', [calloutDecorations])
+  it('opens a page that starts with a callout looking like the page until someone types', async () => {
+    const env = await makeEditor(':::info\nhello\n:::', [calloutDecorations])
+    const dom = env.view.dom
+    env.view.dispatch(env.view.state.tr.setSelection(TextSelection.create(env.view.state.doc, 1)))
+    expect(dom.querySelector('.callout-editor-title')?.textContent).toContain('Info')
+    expect([...dom.querySelectorAll('.callout-marker')].every((el) => el.classList.contains('callout-marker-hidden'))).toBe(true)
+
+    env.view.dom.dispatchEvent(new FocusEvent('focus'))
+    expect(dom.querySelector('.callout-editor-title')).toBeNull()
+    await env.destroy()
+  })
+
+  it('shows callouts like the viewer, and the raw markers only where the cursor is', async () => {
+    const env = await makeEditor('plain\n\n:::info\nhello\n:::', [calloutDecorations])
+    env.view.dom.dispatchEvent(new FocusEvent('focus'))
     const dom = env.view.dom
     expect(dom.querySelector('p.callout-block.callout-info.callout-block-first.callout-block-last')).not.toBeNull()
-    expect(dom.querySelectorAll('.callout-marker')).toHaveLength(2)
-
-    // Selection-only transaction keeps the same decorations
+    // Cursor elsewhere: a label like the viewer's, markers tucked away
     env.view.dispatch(env.view.state.tr.setSelection(TextSelection.create(env.view.state.doc, 2)))
-    expect(dom.querySelector('.callout-info')).not.toBeNull()
+    expect(dom.querySelector('.callout-editor-title')?.textContent).toContain('Info')
+    expect([...dom.querySelectorAll('.callout-marker')].every((el) => el.classList.contains('callout-marker-hidden'))).toBe(true)
+
+    // Cursor on the opening marker: it shows as text again and the label steps aside
+    const open = env.view.state.doc.firstChild.nodeSize + 2
+    env.view.dispatch(env.view.state.tr.setSelection(TextSelection.create(env.view.state.doc, open)))
+    expect(dom.querySelector('.callout-editor-title')).toBeNull()
+    const shown = [...dom.querySelectorAll('.callout-marker:not(.callout-marker-hidden)')]
+    expect(shown.map((el) => el.textContent)).toEqual([':::info'])
 
     // Turning the opener into an unknown type drops the decoration
-    env.view.dispatch(env.view.state.tr.insertText('x', 4, 8))
+    const start = env.view.state.doc.firstChild.nodeSize + 1
+    env.view.dispatch(env.view.state.tr.insertText('x', start + 3, start + 7))
     expect(dom.querySelector('.callout-block')).toBeNull()
     await env.destroy()
   })

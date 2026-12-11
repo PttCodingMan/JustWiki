@@ -272,6 +272,111 @@ async def test_moves_that_keep_the_acl_only_need_write(db):
         assert (await c.put("/api/pages/mg-same-open-1", json={"parent_id": open2})).status_code == 200
 
 
+# ── Restricting or moving a subtree re-scopes every page in it ─────────────
+
+
+def _manage_rows(user: dict) -> dict:
+    return {"rows": [{"principal_type": "user", "principal_id": user["id"], "permission": "manage"}]}
+
+
+@pytest.mark.asyncio
+async def test_writer_cannot_hide_someone_elses_page_by_restricting_its_new_parent(db):
+    victim = await _user(db, "mg_sub_victim")
+    eve = await _user(db, "mg_sub_eve")
+    trap = await _page(db, "mg-sub-trap", created_by=eve["id"])
+    victim_page = await _page(db, "mg-sub-victim-page", created_by=victim["id"])
+
+    async with _client(eve) as c:
+        assert (await c.patch("/api/pages/mg-sub-victim-page/move", json={"parent_id": trap})).status_code == 200
+        res = await c.put("/api/pages/mg-sub-trap/acl", json=_manage_rows(eve))
+    assert res.status_code == 403
+    assert "mg-sub-victim-page (mg_sub_victim)" in res.json()["detail"]
+    assert not await db.execute_fetchall("SELECT 1 FROM page_acl WHERE page_id = ?", (trap,))
+    assert await resolve_page_permission(db, victim, victim_page) == "manage"
+
+
+@pytest.mark.asyncio
+async def test_restricting_a_page_skips_subpages_with_their_own_rules(db):
+    owner = await _user(db, "mg_sub_owner")
+    other = await _user(db, "mg_sub_other")
+    space = await _page(db, "mg-sub-space", created_by=owner["id"])
+    await _page(db, "mg-sub-own-child", parent_id=space, created_by=owner["id"])
+    ruled = await _page(db, "mg-sub-ruled", parent_id=space, created_by=other["id"])
+    await _acl(db, ruled, other["id"], "manage")
+    await _page(db, "mg-sub-under-ruled", parent_id=ruled, created_by=other["id"])
+
+    async with _client(owner) as c:
+        assert (await c.put("/api/pages/mg-sub-space/acl", json=_manage_rows(owner))).status_code == 200
+    assert await find_acl_anchor(db, ruled) == ruled
+
+
+@pytest.mark.asyncio
+async def test_restricting_a_page_counts_someone_elses_trashed_subpage(db):
+    owner = await _user(db, "mg_sub_trash_owner")
+    other = await _user(db, "mg_sub_trash_other")
+    space = await _page(db, "mg-sub-trash-space", created_by=owner["id"])
+    trashed = await _page(db, "mg-sub-trashed", parent_id=space, created_by=other["id"])
+    await db.execute("UPDATE pages SET deleted_at = CURRENT_TIMESTAMP WHERE id = ?", (trashed,))
+    await db.commit()
+
+    async with _client(owner) as c:
+        res = await c.put("/api/pages/mg-sub-trash-space/acl", json=_manage_rows(owner))
+    assert res.status_code == 403
+    assert "mg-sub-trashed" in res.json()["detail"]
+
+
+@pytest.mark.asyncio
+async def test_admin_can_restrict_a_page_holding_others_subpages(db):
+    admin = await _user(db, "mg_sub_admin", "admin")
+    owner = await _user(db, "mg_sub_admin_owner")
+    other = await _user(db, "mg_sub_admin_other")
+    space = await _page(db, "mg-sub-admin-space", created_by=owner["id"])
+    await _page(db, "mg-sub-admin-child", parent_id=space, created_by=other["id"])
+
+    async with _client(admin) as c:
+        assert (await c.put("/api/pages/mg-sub-admin-space/acl", json=_manage_rows(owner))).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_writer_cannot_carry_someone_elses_page_into_their_restricted_page(db):
+    victim = await _user(db, "mg_box_victim")
+    eve = await _user(db, "mg_box_eve")
+    trap = await _page(db, "mg-box-trap", created_by=eve["id"])
+    await _acl(db, trap, eve["id"], "manage")
+    box = await _page(db, "mg-box-box", created_by=eve["id"])
+    victim_page = await _page(db, "mg-box-victim-page", created_by=victim["id"])
+
+    async with _client(eve) as c:
+        assert (await c.patch("/api/pages/mg-box-victim-page/move", json={"parent_id": box})).status_code == 200
+        res = await c.patch("/api/pages/mg-box-box/move", json={"parent_id": trap})
+        assert res.status_code == 403
+        assert "mg-box-victim-page (mg_box_victim)" in res.json()["detail"]
+        assert (await c.put("/api/pages/mg-box-box", json={"parent_id": trap})).status_code == 403
+    rows = await db.execute_fetchall("SELECT parent_id FROM pages WHERE id = ?", (box,))
+    assert rows[0]["parent_id"] is None
+    assert await find_acl_anchor(db, victim_page) is None
+
+
+@pytest.mark.asyncio
+async def test_writer_cannot_carry_someone_elses_page_into_a_restricted_space(db):
+    victim = await _user(db, "mg_carry_victim")
+    eve = await _user(db, "mg_carry_eve")
+    lead = await _user(db, "mg_carry_lead")
+    space = await _page(db, "mg-carry-space", created_by=lead["id"])
+    await _acl(db, space, lead["id"], "manage")
+    await _acl(db, space, eve["id"], "write")
+    folder = await _page(db, "mg-carry-folder", created_by=eve["id"])
+    await _page(db, "mg-carry-victim-page", parent_id=folder, created_by=victim["id"])
+    own_folder = await _page(db, "mg-carry-own-folder", created_by=eve["id"])
+    await _page(db, "mg-carry-own-page", parent_id=own_folder, created_by=eve["id"])
+
+    async with _client(eve) as c:
+        assert (await c.patch("/api/pages/mg-carry-folder/move", json={"parent_id": space})).status_code == 403
+        # A subtree of her own pages is hers to re-scope.
+        assert (await c.patch("/api/pages/mg-carry-own-folder/move", json={"parent_id": space})).status_code == 200
+    assert await find_acl_anchor(db, folder) is None
+
+
 # ── Migration ──────────────────────────────────────────────────────────────
 
 

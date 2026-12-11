@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { askConfirm } from '../lib/askConfirm'
 import api from '../api/client'
 import useAsync from '../hooks/useAsync'
 import { Notice } from '../components/ui'
@@ -9,6 +10,8 @@ import { PageBody } from '../components/Viewer/PageParts'
 import { errDetail } from '../lib/ui'
 import useAuth from '../store/useAuth'
 import usePages from '../store/usePages'
+import { parseServerTime } from '../lib/format'
+import PageHeading from '../components/PageHeading'
 
 export default function Trash() {
   const { t } = useTranslation()
@@ -20,7 +23,6 @@ export default function Trash() {
   const [preview, setPreview] = useState(null)
   const { user } = useAuth()
   const fetchTree = usePages((s) => s.fetchTree)
-  const navigate = useNavigate()
 
   const error = actionError || (loadError && errDetail(loadError, loadError.message || t('trash.failedLoad')))
 
@@ -43,7 +45,7 @@ export default function Trash() {
     const message = count
       ? t('trash.confirmPurgeTree', { title, count })
       : t('trash.confirmPurge', { title })
-    if (!confirm(message)) return
+    if (!(await askConfirm({ title: message, confirmLabel: t('trash.deleteForever'), variant: 'danger' }))) return
     setBusySlug(slug)
     setActionError('')
     try {
@@ -58,43 +60,33 @@ export default function Trash() {
   }
 
   return (
-    <div className="max-w-4xl">
-      <div className="flex items-center justify-between mb-4">
-        <h1 className="page-title">{t('trash.title')}</h1>
-        <button
-          onClick={() => navigate(-1)}
-          className="text-sm text-text-secondary hover:text-text"
-        >
-          {t('trash.back')}
-        </button>
-      </div>
-
-      <p className="text-sm text-text-secondary mb-6">
-        {t('trash.intro')}
-        {user?.role === 'admin' ? t('trash.introAdmin') : t('trash.introOthers')}
-      </p>
+    <div className="page-frame">
+      <PageHeading
+        title={t('trash.title')}
+        intro={<>{t('trash.intro')}{user?.role === 'admin' ? t('trash.introAdmin') : t('trash.introOthers')}</>}
+      />
 
       {error && <Notice className="mb-4 px-3 py-2">{error}</Notice>}
 
       {loading ? (
         <div className="text-text-secondary">{t('common.loading')}</div>
       ) : items.length === 0 ? (
-        <p className="py-16 border-t border-border text-text-secondary">{t('trash.empty')}</p>
+        <p className="ruled-empty">{t('trash.empty')}</p>
       ) : (
-        <div className="bg-surface rounded-2xl shadow-sm border border-hairline overflow-hidden">
+        <div className="ruled-list overflow-x-auto">
           <table className="w-full">
-            <thead className="border-b border-border bg-surface-hover">
+            <thead className="border-b border-border">
               <tr className="text-left text-xs font-semibold text-text-secondary">
-                <th className="px-4 py-3">{t('trash.col.title')}</th>
-                <th className="px-4 py-3">{t('trash.col.author')}</th>
-                <th className="px-4 py-3">{t('trash.col.deleted')}</th>
-                <th className="px-4 py-3 text-right">{t('trash.col.actions')}</th>
+                <th className="px-3 py-3 first:pl-0 last:pr-0">{t('trash.col.title')}</th>
+                <th className="px-3 py-3 first:pl-0 last:pr-0 max-sm:hidden">{t('trash.col.author')}</th>
+                <th className="px-3 py-3 first:pl-0 last:pr-0">{t('trash.col.deleted')}</th>
+                <th className="px-3 py-3 first:pl-0 last:pr-0 text-right">{t('trash.col.actions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
               {items.map((item) => (
                 <tr key={item.id} className="text-sm">
-                  <td className="px-4 py-3">
+                  <td className="px-3 py-3 first:pl-0 last:pr-0">
                     <button
                       type="button"
                       onClick={() => setPreview(item)}
@@ -109,7 +101,7 @@ export default function Trash() {
                       </span>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-text-secondary">
+                  <td className="px-3 py-3 first:pl-0 last:pr-0 text-text-secondary max-sm:hidden">
                     {item.author_name ? (
                       item.author_username ? (
                         <Link
@@ -123,10 +115,10 @@ export default function Trash() {
                       )
                     ) : '—'}
                   </td>
-                  <td className="px-4 py-3 text-text-secondary">
-                    {item.deleted_at ? new Date(item.deleted_at).toLocaleString() : '—'}
+                  <td className="px-3 py-3 first:pl-0 last:pr-0 text-text-secondary">
+                    {parseServerTime(item.deleted_at)?.toLocaleString() ?? '—'}
                   </td>
-                  <td className="px-4 py-3 text-right">
+                  <td className="px-3 py-3 first:pl-0 last:pr-0 text-right">
                     <button
                       onClick={() => handleRestore(item.slug)}
                       disabled={busySlug === item.slug}
@@ -164,7 +156,7 @@ export default function Trash() {
             </h2>
             <p className="text-xs text-text-secondary mt-1">
               {preview.author_name && <>{preview.author_name} · </>}
-              {t('trash.col.deleted')}: {preview.deleted_at ? new Date(preview.deleted_at).toLocaleString() : '—'}
+              {t('trash.col.deleted')}: {parseServerTime(preview.deleted_at)?.toLocaleString() ?? '—'}
             </p>
           </div>
           <div className="px-6 py-4 overflow-y-auto flex-1 min-h-0">

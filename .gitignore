@@ -17,3 +17,9 @@ dist/
 backend/static/
 htmlcov/
 frontend/coverage/
+frontend/e2e/.data-*/
+frontend/e2e/.auth/
+frontend/e2e/.bench/
+frontend/e2e/.bench-data/
+frontend/playwright-report/
+frontend/test-results/
