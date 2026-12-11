@@ -712,7 +712,7 @@
     "open": "開啟"
   },
   "graph": {
-    "title": "知識圖譜",
+    "title": "關係圖",
     "stats": "{{pages}} 個頁面 · {{links}} 條連結",
     "emptyTitle": "目前沒有可視化的頁面",
     "emptyHint": "在頁面中加入 [[wikilink]] 即可建立知識圖譜",
@@ -829,8 +829,8 @@
     }
   },
   "versions": {
+    "intro": "<page>{{title}}</page> 的舊版本。選兩個版本比較差異，或還原其中一個。",
     "title": "版本歷史",
-    "back": "回到頁面",
     "empty": "尚未有版本歷史",
     "emptyHint": "每次編輯頁面時都會建立新版本",
     "list": "版本（共 {{count}} 筆）",
@@ -1021,7 +1021,6 @@
   },
   "trash": {
     "title": "回收桶",
-    "back": "← 返回",
     "intro": "已刪除的頁面會保留在這裡，需要時可還原。",
     "introAdmin": "身為管理員，你可以永久刪除任何在回收桶的頁面。",
     "introOthers": "只有原作者（或管理員）才能還原回收桶內的頁面。",
@@ -1062,20 +1061,16 @@
     "failedLoad": "讀取統計資料失敗",
     "loading": "載入中…",
     "na": "無",
+    "wikiDataLabel": "wiki 資料：資料庫與媒體",
+    "diskLine": "這顆磁碟還有 {{free}} 可用，共 {{total}}（已使用 {{percent}}）",
+    "system": "系統",
     "storage": "儲存空間",
-    "usedSuffix": "已使用 {{percent}}",
-    "wikiData": "{{size}} 的 wiki 資料",
-    "diskTotalUnavailable": "無法取得磁碟總容量",
     "noData": "無資料",
     "legend": {
       "db": "資料庫 {{size}}",
       "media": "媒體 {{size}}",
-      "other": "其他 {{size}}",
-      "free": "可用 {{size}}",
       "dbTitle": "資料庫：{{size}}",
-      "mediaTitle": "媒體：{{size}}",
-      "otherTitle": "其他已使用：{{size}}",
-      "freeTitle": "可用：{{size}}"
+      "mediaTitle": "媒體：{{size}}"
     },
     "card": {
       "pages": "頁面",

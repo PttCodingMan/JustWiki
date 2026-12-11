@@ -721,7 +721,7 @@
     "open": "open"
   },
   "graph": {
-    "title": "Knowledge Graph",
+    "title": "Graph View",
     "stats": "{{pages}} pages · {{links}} links",
     "emptyTitle": "No pages to visualize",
     "emptyHint": "Create pages with [[wikilinks]] to build your knowledge graph",
@@ -838,8 +838,8 @@
     }
   },
   "versions": {
+    "intro": "Earlier versions of <page>{{title}}</page>. Pick two to compare them, or restore one.",
     "title": "Version History",
-    "back": "Back to page",
     "empty": "No version history yet",
     "emptyHint": "Versions are created each time you edit a page",
     "list": "Versions ({{count}})",
@@ -1030,7 +1030,6 @@
   },
   "trash": {
     "title": "Trash",
-    "back": "← Back",
     "intro": "Deleted pages are kept here so you can restore them if needed.",
     "introAdmin": " As an admin you can permanently purge any trashed page.",
     "introOthers": " Only the original creator (or an admin) can restore a trashed page.",
@@ -1071,20 +1070,16 @@
     "failedLoad": "Failed to load stats",
     "loading": "Loading…",
     "na": "N/A",
+    "wikiDataLabel": "Wiki data: database and media",
+    "diskLine": "{{free}} free of {{total}} on this disk ({{percent}} used)",
+    "system": "System",
     "storage": "Storage",
-    "usedSuffix": "{{percent}} used",
-    "wikiData": "{{size}} wiki data",
-    "diskTotalUnavailable": "disk total unavailable",
     "noData": "No data",
     "legend": {
       "db": "DB {{size}}",
       "media": "Media {{size}}",
-      "other": "Other {{size}}",
-      "free": "Free {{size}}",
       "dbTitle": "DB: {{size}}",
-      "mediaTitle": "Media: {{size}}",
-      "otherTitle": "Other used: {{size}}",
-      "freeTitle": "Free: {{size}}"
+      "mediaTitle": "Media: {{size}}"
     },
     "card": {
       "pages": "Pages",

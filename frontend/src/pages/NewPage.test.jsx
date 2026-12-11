@@ -114,6 +114,18 @@ describe('NewPage template picker', () => {
     expect(api.get).toHaveBeenCalledWith('/templates')
   })
 
+  it('shows each template\'s sections so templates can be told apart', async () => {
+    api.get.mockResolvedValue({ data: [
+      { id: 8, name: 'ADR', description: 'Decision record', content_md: '# ADR-{n}: {title}\n\n## Status\nx\n\n## Context\n\n### Detail\n\n## Decision\n' },
+    ] })
+    renderNew()
+    const row = (await screen.findByText('ADR')).closest('button')
+    expect(row).toHaveTextContent('Status')
+    expect(row).toHaveTextContent('Context')
+    expect(row).toHaveTextContent('Decision')
+    expect(row).not.toHaveTextContent('Detail')
+  })
+
   it('starts the editor with the chosen template and lets the user switch back', async () => {
     renderNew()
     fireEvent.click(await screen.findByText('Meeting notes'))

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { Trans, useTranslation } from 'react-i18next'
 import useActivity from '../store/useActivity'
 import { parseServerTime } from '../lib/format'
+import PageHeading from '../components/PageHeading'
 
 function dayKey(date) {
   return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`
@@ -103,7 +104,7 @@ export default function Activity() {
 
   return (
     <div className="page-frame">
-      <h1 className="page-title mb-10">{t('activity.title')}</h1>
+      <PageHeading title={t('activity.title')} />
 
       <div className="page-frame--rail">
         <div className="min-w-0">

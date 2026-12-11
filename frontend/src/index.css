@@ -2578,6 +2578,149 @@ mark {
   .page-frame--rail { column-gap: 5rem; }
 }
 
+/* 設定類頁面的分節：像書的章節一樣用一條墨線開頭，不放進卡片；和閱讀頁的表格同一種線 */
+.sheet {
+  border-top: 1.5px solid color-mix(in oklab, var(--color-text) 72%, transparent);
+  padding-top: 1.5rem;
+}
+.sheet-stack > .sheet,
+.sheet-stack > * > .sheet { margin-top: 4rem; }
+.sheet-stack > .page-heading + * > .sheet,
+.sheet-stack > .page-heading + .sheet { margin-top: 0; }
+
+/* 編輯頁找到上次沒存的草稿：用主題的藏青色，和頁面上其他提示同一種語氣 */
+.draft-offer {
+  max-width: var(--reading-measure, none);
+  margin-bottom: 1.5rem;
+  padding: 1rem 1.125rem;
+  border-left: 2px solid var(--color-primary);
+  border-radius: 0 8px 8px 0;
+  background: color-mix(in oklab, var(--color-primary-soft) 70%, transparent);
+  font-size: 0.875rem;
+  line-height: 1.65;
+  color: var(--color-text);
+}
+
+/* 儀表板：儲存空間和系統兩節，寬螢幕並排 */
+.dashboard-sheets { display: grid; gap: 4rem 4rem; }
+@media (min-width: 1024px) { .dashboard-sheets { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.storage-bar {
+  display: flex;
+  height: 0.5rem;
+  border-radius: 2px;
+  overflow: hidden;
+  background: color-mix(in oklab, var(--color-text) 8%, transparent);
+}
+/* 規格表：左邊項目、右邊數值，像版權頁那樣一列一項 */
+.spec-list { margin-top: 1.25rem; }
+.spec-row {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr);
+  gap: 1rem;
+  align-items: baseline;
+  padding: 0.95rem 0;
+}
+.spec-row + .spec-row { border-top: 1px solid var(--color-border); }
+.spec-row dt { font-size: 0.875rem; color: var(--color-text-secondary); }
+.spec-row dd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1rem; }
+.spec-value {
+  font-family: var(--font-display);
+  font-size: 1.625rem;
+  line-height: 1.2;
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+}
+.spec-sub { font-size: 0.8125rem; color: var(--color-text-secondary); }
+
+/* 版本歷史的一列；選來比較的版本左邊一條藏青線 */
+.version-row {
+  position: relative;
+  padding: 0.75rem 0.75rem 0.75rem 0.875rem;
+  transition: background-color 0.18s;
+}
+.version-row:hover { background: color-mix(in oklab, var(--color-surface-hover) 70%, transparent); }
+.version-row.is-selected { background: color-mix(in oklab, var(--color-primary-soft) 70%, transparent); }
+.version-row.is-selected::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 2px;
+  background: var(--color-primary);
+}
+
+/* 新增頁面的範本像一本書的目錄：一列一個範本，名稱、用途，右邊是它的章節 */
+.template-index { border-block: 1.5px solid color-mix(in oklab, var(--color-text) 72%, transparent); }
+.template-index > li + li { border-top: 1px solid var(--color-border); }
+.template-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.25rem 2.5rem;
+  width: 100%;
+  padding: 1.25rem 0.75rem;
+  margin-inline: -0.75rem;
+  box-sizing: content-box;
+  text-align: start;
+  border-radius: 6px;
+  transition: background-color 0.18s;
+}
+@media (min-width: 768px) {
+  .template-row { grid-template-columns: minmax(12rem, 18rem) minmax(0, 1fr); align-items: baseline; }
+  .template-row .template-desc { grid-column: 1; }
+  .template-row .template-outline { grid-column: 2; grid-row: 1 / span 2; align-self: center; }
+}
+.template-row:hover { background: color-mix(in oklab, var(--color-surface-hover) 70%, transparent); }
+.template-row:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+.template-name {
+  font-family: var(--font-display);
+  font-size: 1.375rem;
+  line-height: 1.3;
+  color: var(--color-text);
+  transition: color 0.18s;
+}
+.template-row:hover .template-name { color: var(--color-primary); }
+.template-row--blank .template-name { color: var(--color-primary); }
+.template-desc { font-size: 0.875rem; color: var(--color-text-secondary); }
+.template-outline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.1rem;
+  font-size: 0.8125rem;
+  color: var(--color-text-tertiary);
+}
+
+/* 列表（文件複查、回收桶）上下各一條墨線，列與列之間細線，和書裡的表格一樣直接排在紙上 */
+.ruled-list { border-block: 1.5px solid color-mix(in oklab, var(--color-text) 72%, transparent); }
+.ruled-empty {
+  border-top: 1.5px solid color-mix(in oklab, var(--color-text) 72%, transparent);
+  padding: 2.5rem 0;
+  color: var(--color-text-secondary);
+}
+
+/* 側欄各站（最近變更、管理、回收桶…）共用的頁首：標題、說明和頁面自己的動作 */
+.page-heading { margin-bottom: 2.75rem; }
+.page-heading-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+}
+.page-heading-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding-bottom: 0.3rem;
+}
+.page-heading-intro {
+  margin-top: 1rem;
+  max-width: 42rem;
+  font-size: 0.9375rem;
+  line-height: 1.75;
+  color: var(--color-text-secondary);
+  text-wrap: pretty;
+}
+
 /* 搜尋頁的輸入框底線、結果分隔線和摘要同寬，不會只有線拉滿整欄 */
 .search-column { max-width: 46rem; }
 

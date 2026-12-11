@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import api from '../api/client'
 import useTheme from '../store/useTheme'
 import { drawInkNode, paintInkPointer, readInk, withAlpha } from '../lib/inkGraph'
+import PageHeading from '../components/PageHeading'
 
 const ForceGraph2D = lazy(() => import('react-force-graph-2d'))
 
@@ -162,12 +163,10 @@ export default function GraphView() {
 
   return (
     <div className="page-frame">
-      <div className="mb-6">
-        <h1 className="page-title">{t('graph.title')}</h1>
-        <p className="mt-3 text-sm text-text-secondary tabular-nums">
-          {t('graph.stats', { pages: graphData?.nodes?.length || 0, links: graphData?.links?.length || 0 })}
-        </p>
-      </div>
+      <PageHeading
+        title={t('graph.title')}
+        intro={<span className="tabular-nums">{t('graph.stats', { pages: graphData?.nodes?.length || 0, links: graphData?.links?.length || 0 })}</span>}
+      />
 
       {!hasData ? (
         <div className="py-20 border-t border-border">

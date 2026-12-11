@@ -406,7 +406,7 @@ export default function PageEdit() {
         />
         <EditorsNotice editors={otherEditors} />
         {draftOffer && (
-          <div className="mb-3 px-3 py-3 bg-sky-500/10 text-sky-900 dark:text-sky-200 text-sm rounded-lg border border-sky-500/30">
+          <div className="draft-offer" role="status">
             <div className="font-semibold mb-1">{t('pageEdit.draft.title')}</div>
             <div className="mb-2">
               {t('pageEdit.draft.detail', { time: new Date(draftOffer.savedAt).toLocaleString() })}
@@ -418,14 +418,14 @@ export default function PageEdit() {
               <button
                 type="button"
                 onClick={handleRestoreDraft}
-                className="px-3 py-1 bg-sky-600 text-white rounded hover:bg-sky-700"
+                className="btn-primary"
               >
                 {t('pageEdit.draft.restore')}
               </button>
               <button
                 type="button"
                 onClick={handleDiscardDraft}
-                className="px-3 py-1 bg-surface border border-sky-500/40 rounded hover:bg-surface-hover"
+                className="btn-quiet"
               >
                 {t('pageEdit.draft.discard')}
               </button>

@@ -22,6 +22,7 @@ import ConfirmDialog from '../components/ConfirmDialog'
 import { askConfirm } from '../lib/askConfirm'
 import SectionRail from '../components/SectionRail'
 import { parseServerTime } from '../lib/format'
+import PageHeading from '../components/PageHeading'
 
 const list = (res) => (Array.isArray(res.data) ? res.data : [])
 
@@ -2452,8 +2453,8 @@ export default function Admin() {
 
   return (
     <div className="page-frame page-frame--rail">
-      <div className="min-w-0 space-y-6">
-        <h1 className="page-title">{t('admin.title')}</h1>
+      <div className="min-w-0 sheet-stack">
+        <PageHeading title={t('admin.title')} />
         {sections.map((section) => (
           <div key={section.id} id={section.id} className="scroll-mt-6">
             <section.Section />

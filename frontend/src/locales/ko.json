@@ -712,7 +712,7 @@
     "open": "열기"
   },
   "graph": {
-    "title": "지식 그래프",
+    "title": "그래프 뷰",
     "stats": "페이지 {{pages}}개 · 링크 {{links}}개",
     "emptyTitle": "시각화할 페이지가 없습니다",
     "emptyHint": "[[wikilink]]가 포함된 페이지를 만들어 지식 그래프를 구성하세요",
@@ -829,8 +829,8 @@
     }
   },
   "versions": {
+    "intro": "<page>{{title}}</page>의 이전 버전입니다. 두 버전을 골라 비교하거나 하나를 복원하세요.",
     "title": "버전 기록",
-    "back": "페이지로 돌아가기",
     "empty": "아직 버전 기록이 없습니다",
     "emptyHint": "페이지를 수정할 때마다 버전이 생성됩니다",
     "list": "버전 ({{count}}개)",
@@ -1021,7 +1021,6 @@
   },
   "trash": {
     "title": "휴지통",
-    "back": "← 뒤로",
     "intro": "삭제된 페이지는 여기에 보관되어 필요할 때 복원할 수 있습니다.",
     "introAdmin": "관리자는 휴지통의 어떤 페이지든 영구 삭제할 수 있습니다.",
     "introOthers": "원래 작성자(또는 관리자)만 휴지통의 페이지를 복원할 수 있습니다.",
@@ -1062,20 +1061,16 @@
     "failedLoad": "통계를 불러오지 못했습니다",
     "loading": "불러오는 중…",
     "na": "해당 없음",
+    "wikiDataLabel": "위키 데이터: 데이터베이스와 미디어",
+    "diskLine": "이 디스크의 여유 공간 {{free}} / 전체 {{total}} ({{percent}} 사용)",
+    "system": "시스템",
     "storage": "저장소",
-    "usedSuffix": "{{percent}} 사용 중",
-    "wikiData": "{{size}}의 위키 데이터",
-    "diskTotalUnavailable": "디스크 총량을 가져올 수 없습니다",
     "noData": "데이터 없음",
     "legend": {
       "db": "DB {{size}}",
       "media": "미디어 {{size}}",
-      "other": "기타 {{size}}",
-      "free": "여유 {{size}}",
       "dbTitle": "DB: {{size}}",
-      "mediaTitle": "미디어: {{size}}",
-      "otherTitle": "기타 사용: {{size}}",
-      "freeTitle": "여유: {{size}}"
+      "mediaTitle": "미디어: {{size}}"
     },
     "card": {
       "pages": "페이지",

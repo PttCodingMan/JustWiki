@@ -107,7 +107,7 @@ function BioCard({ initialBio, isOwner, onSaved }) {
   if (editing) {
     const tooLong = draft.length > BIO_MAX_LEN
     return (
-      <div className="bg-surface rounded-2xl shadow-sm border border-hairline p-6">
+      <div className="sheet">
         <div className="flex items-baseline justify-between mb-2">
           <h2 className="section-title">{t('userProfile.about')}</h2>
           <span className={`text-xs ${tooLong ? 'text-red-600' : 'text-text-secondary'}`}>
@@ -148,7 +148,7 @@ function BioCard({ initialBio, isOwner, onSaved }) {
   }
 
   return (
-    <div className="bg-surface rounded-2xl shadow-sm border border-hairline p-6">
+    <div className="sheet">
       <div className="flex items-center justify-between mb-3">
         <h2 className="section-title">{t('userProfile.about')}</h2>
         {isOwner && hasBio && (
@@ -219,9 +219,9 @@ function UserProfileFor({ username }) {
   const showBio = isOwner || Boolean(profile.bio && profile.bio.trim())
 
   return (
-    <div className="page-frame space-y-6">
+    <div className="page-frame sheet-stack">
       {/* Identity card */}
-      <div className="bg-surface rounded-2xl shadow-sm border border-hairline p-6 flex items-center gap-5">
+      <div className="flex items-center gap-5">
         <div className="w-16 h-16 rounded-full bg-primary/10 text-primary flex items-center justify-center text-xl font-semibold flex-shrink-0">
           {initials(profile.display_name, profile.username)}
         </div>
@@ -232,14 +232,14 @@ function UserProfileFor({ username }) {
           <div className="text-sm text-text-secondary mt-1 flex items-center gap-2 flex-wrap">
             <span>@{profile.username}</span>
             <span aria-hidden>·</span>
-            <span className="capitalize">{profile.role}</span>
+            <span>{t(`admin.users.role.${profile.role}`)}</span>
             <span aria-hidden>·</span>
             <span>{t('userProfile.joinedOn', { date: joined })}</span>
           </div>
         </div>
       </div>
 
-      <div className="grid gap-6 items-start lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+      <div className="grid gap-x-12 items-start lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
         {/* Bio: visitors see it only if non-empty; owner always sees the card
             (with a "click to add" prompt when empty) so they can write one. */}
         {showBio && (
@@ -251,7 +251,7 @@ function UserProfileFor({ username }) {
         )}
 
         {/* Activity timeline */}
-        <div className={`bg-surface rounded-2xl shadow-sm border border-hairline p-6${showBio ? '' : ' lg:col-span-2'}`}>
+        <div className={`sheet${showBio ? '' : ' lg:col-span-2'}`}>
           <h2 className="section-title mb-4">{t('userProfile.recentActivity')}</h2>
           {profile.recent_activity.length === 0 ? (
             <p className="text-text-secondary text-sm">{t('userProfile.noActivity')}</p>
