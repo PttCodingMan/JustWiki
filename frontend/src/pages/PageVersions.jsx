@@ -186,7 +186,7 @@ export default function PageVersions() {
           <p className="text-sm">{t('versions.emptyHint')}</p>
         </div>
       ) : (
-        <div className="grid grid-cols-[280px_1fr] gap-6">
+        <div className="grid gap-x-6 gap-y-10 md:grid-cols-[280px_minmax(0,1fr)]">
           {/* Timeline */}
           <div>
             <div className="text-xs font-semibold text-text-secondary mb-3">
@@ -250,8 +250,8 @@ export default function PageVersions() {
             </div>
           </div>
 
-          {/* Diff panel：和左欄的線對齊，左欄的線在「版本（共 n 筆）」那行下面 */}
-          <div className="mt-7">
+          {/* Diff panel：寬螢幕和左欄的線對齊，左欄的線在「版本（共 n 筆）」那行下面 */}
+          <div className="min-w-0 md:mt-7">
             {diffData ? (
               <DiffViewer
                 oldText={diffData.v1.content_md}

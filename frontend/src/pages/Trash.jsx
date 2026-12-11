@@ -78,7 +78,7 @@ export default function Trash() {
             <thead className="border-b border-border">
               <tr className="text-left text-xs font-semibold text-text-secondary">
                 <th className="px-3 py-3 first:pl-0 last:pr-0">{t('trash.col.title')}</th>
-                <th className="px-3 py-3 first:pl-0 last:pr-0">{t('trash.col.author')}</th>
+                <th className="px-3 py-3 first:pl-0 last:pr-0 max-sm:hidden">{t('trash.col.author')}</th>
                 <th className="px-3 py-3 first:pl-0 last:pr-0">{t('trash.col.deleted')}</th>
                 <th className="px-3 py-3 first:pl-0 last:pr-0 text-right">{t('trash.col.actions')}</th>
               </tr>
@@ -101,7 +101,7 @@ export default function Trash() {
                       </span>
                     )}
                   </td>
-                  <td className="px-3 py-3 first:pl-0 last:pr-0 text-text-secondary">
+                  <td className="px-3 py-3 first:pl-0 last:pr-0 text-text-secondary max-sm:hidden">
                     {item.author_name ? (
                       item.author_username ? (
                         <Link
