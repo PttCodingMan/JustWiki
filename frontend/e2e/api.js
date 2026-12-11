@@ -17,9 +17,12 @@ export function uniqueName(prefix) {
   return `${prefix}-${randomBytes(4).toString('hex')}`
 }
 
+// request.newContext 會沿用 config 的 storageState（admin 的 cookie），沒登入的連線要明確清空
+const NO_COOKIES = { cookies: [], origins: [] }
+
 // 沒登入的連線；寫入要帶 Origin 才過得了 CSRF 檢查
 export function anonymous(extraHeaders = {}) {
-  return request.newContext({ baseURL: baseURL(), extraHTTPHeaders: { Origin: baseURL(), 'X-Forwarded-For': clientIp(), ...extraHeaders } })
+  return request.newContext({ baseURL: baseURL(), storageState: NO_COOKIES, extraHTTPHeaders: { Origin: baseURL(), 'X-Forwarded-For': clientIp(), ...extraHeaders } })
 }
 
 // 用 global-setup 已登入的 admin cookie，不再佔登入次數
@@ -67,7 +70,7 @@ export function totp(base32Secret, time = Date.now()) {
 
 // MCP（Streamable HTTP）：只收個人 API token
 export async function mcp(token, method, params = {}) {
-  const ctx = await request.newContext({ baseURL: baseURL(), extraHTTPHeaders: { Origin: baseURL() } })
+  const ctx = await request.newContext({ baseURL: baseURL(), storageState: NO_COOKIES, extraHTTPHeaders: { Origin: baseURL() } })
   try {
     const res = await ctx.post('/mcp', {
       headers: { Authorization: `Bearer ${token}`, Accept: 'application/json, text/event-stream', 'Content-Type': 'application/json' },
