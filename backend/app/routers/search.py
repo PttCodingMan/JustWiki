@@ -13,14 +13,21 @@ router = APIRouter(prefix="/api/search", tags=["search"])
 # 每筆結果都要把整頁 Markdown 轉成純文字（linkify 的正規式很貴），是搜尋最重的一步；
 # 常見頁面會反覆出現在結果裡，以內容本身為鍵，頁面一改內容就換鍵，不會拿到舊文字
 @lru_cache(maxsize=256)
-def _plain_text(markdown: str) -> str:
-    return markdown_to_plain(markdown)
+def _plain_text(markdown: str, code: bool) -> str:
+    return markdown_to_plain(markdown, code=code)
 
 
 def make_snippet(text: str, query: str, max_len: int = 200) -> str:
-    """Extract a snippet around the first match and wrap matches in <mark>."""
+    """Extract a snippet around the first match and wrap matches in <mark>.
+
+    The window comes from the prose when a query word appears there; code
+    blocks (diagram sources included) are only shown when the match is
+    nowhere else, since their syntax reads as noise in a result list."""
     query_words = [w for w in query.split() if w]
-    snippet = snippet_text(_plain_text(text), query, max_len)
+    prose = _plain_text(text, False)
+    lowered = prose.casefold()
+    source = prose if any(w.casefold() in lowered for w in query_words) else _plain_text(text, True)
+    snippet = snippet_text(source, query, max_len)
 
     # Escape first so the snippet is safe to render as HTML, then highlight.
     snippet = html.escape(snippet)

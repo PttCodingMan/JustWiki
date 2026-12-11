@@ -102,10 +102,10 @@ def link_targets(text: str) -> list[str]:
 _LIST_ITEM_SEPARATOR = " · "
 
 
-def markdown_to_plain(text: str) -> str:
+def markdown_to_plain(text: str, *, code: bool = True) -> str:
     """Readable text of a page: markup removed, link and image labels kept,
     whitespace collapsed to single spaces, and consecutive list items
-    separated by a middle dot."""
+    separated by a middle dot. ``code=False`` leaves out code blocks."""
     out = []
     list_depth = 0
     previous_was_item = False
@@ -119,6 +119,8 @@ def markdown_to_plain(text: str) -> str:
         if token.type == "inline":
             part = _inline_text(token)
         elif token.type in ("fence", "code_block"):
+            if not code:
+                continue
             part = token.content
         else:
             continue
