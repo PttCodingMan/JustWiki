@@ -123,6 +123,20 @@ describe('App routes for signed-in users', () => {
     expect(screen.getByTestId('layout')).toContainElement(screen.getByTestId('screen'))
   })
 
+  // 路由參數已經解碼，這些 slug 接進 /api/pages/<slug>/… 會變成別支 API 的路徑
+  it.each([
+    '/page/abc%23',
+    '/page/abc%23/edit',
+    '/page/abc%3F/edit',
+    '/page/abc%2F..%2Fx/edit',
+    '/page/abc%23/versions',
+  ])('sends a malformed page slug in %s home instead of opening the page', (url) => {
+    auth.user = admin
+    renderAt(url)
+    expect(screen.getByTestId('where')).toHaveTextContent(/^\/$/)
+    expect(screen.getByTestId('screen')).toHaveTextContent('Home')
+  })
+
   it('lazy-loads the graph view', async () => {
     renderAt('/graph')
     expect(await screen.findByText('GraphView')).toBeInTheDocument()
@@ -155,6 +169,12 @@ describe('App routes for signed-in users', () => {
     renderAt('/public/page/abc')
     expect(screen.getByTestId('screen')).toHaveTextContent('PublicPageView:abc')
     expect(screen.queryByTestId('layout')).not.toBeInTheDocument()
+  })
+
+  it('does not open the legacy public link with a malformed slug', () => {
+    auth.user = null
+    renderAt('/public/page/abc%23')
+    expect(screen.getByTestId('screen')).not.toHaveTextContent('PublicPageView')
   })
 })
 
