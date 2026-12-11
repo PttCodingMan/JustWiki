@@ -187,6 +187,17 @@ test.describe('slash commands', () => {
 })
 
 test.describe('leaving with unsaved changes', () => {
+  // 載入時 Milkdown 補標題 id、編輯器在結尾的程式碼後補空段落，都不是使用者的編輯；
+  // 換行寫成行尾兩個空白，存回去會變成反斜線，被誤算成改動時一看就看得出來
+  test('opening a page with headings that ends in a code block is not an edit', async ({ page }) => {
+    const slug = await createPage(page, 'Untouched page', '## Notes\n\nFirst line  \nsecond line\n\n```bash\necho hi\n```\n')
+    await openEditor(page, slug)
+    await expect(page.locator('.edit-status')).toContainText('No changes yet')
+    await page.waitForTimeout(3000)
+    await expect(page.locator('.edit-status')).toContainText('No changes yet')
+    expect((await page.request.get(`/api/pages/${slug}/draft`)).status()).toBe(404)
+  })
+
   test('asks in an in-app dialog that starts on Keep editing and holds a sidebar link until discarded', async ({ page }) => {
     const errors = collectErrors(page)
     const slug = await createPage(page, 'Unsaved changes', 'First paragraph.')
