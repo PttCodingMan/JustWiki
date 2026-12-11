@@ -19,6 +19,7 @@ make test-backend   # Run backend tests with pytest
 make test-frontend  # Run frontend tests with vitest
 make test-e2e       # Build the frontend and run the browser tests (Playwright), skipping the slow @full ones
 make test-e2e-full  # Same plus the @full tests; run before every release
+make bench-baseline # Stress-test the current commit into docs/bench/baselines/ (before a release)
 make bench-smooth   # Smoothness benchmark (frontend/e2e/bench, headed system Chrome; see docs/bench/README.md)
 make bench-compare BASE=… NEW=…  # Compare two benchmark results (docs/bench/compare.py)
 make coverage       # Backend (pytest-cov) + frontend (vitest v8) coverage reports

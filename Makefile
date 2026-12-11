@@ -59,6 +59,11 @@ test-e2e-full:
 bench-smooth:
 	cd frontend && npm run build && npm run bench:smooth
 
+# 對目前的 commit 跑壓力測試，存進 docs/bench/baselines/<日期>-<版本>-<commit>/（發版前跑，見 docs/bench/README.md）
+bench-baseline:
+	cd frontend && npm run build
+	docs/bench/baseline.sh
+
 # 比對兩次基準：make bench-compare BASE=docs/bench/baselines/<名稱> NEW=frontend/test-results/bench/smoothness.json
 bench-compare:
 	python3 docs/bench/compare.py "$(BASE)" "$(NEW)"
