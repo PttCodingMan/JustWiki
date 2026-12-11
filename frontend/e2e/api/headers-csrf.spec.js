@@ -1,7 +1,7 @@
 import { test, expect, request } from '@playwright/test'
-import { asAdmin, newToken, uniqueName } from '../api.js'
+import { anonymous, asAdmin, newToken, uniqueName } from '../api.js'
 import { STORAGE_STATE } from '../../playwright.config.js'
-import { baseURL, createPage, visitor } from './lib.js'
+import { baseURL, createPage } from './lib.js'
 
 let admin
 test.beforeEach(async () => { admin = await asAdmin() })
@@ -16,7 +16,7 @@ test.describe('security headers', () => {
   ]
   for (const [label, fetchIt] of targets) {
     test(`are sent on ${label}`, async () => {
-      const anon = await visitor()
+      const anon = await anonymous()
       const h = (await fetchIt(anon)).headers()
       expect(h['x-content-type-options']).toBe('nosniff')
       expect(h['referrer-policy']).toBeTruthy()
@@ -26,7 +26,7 @@ test.describe('security headers', () => {
   }
 
   test('the SPA shell forbids framing', async () => {
-    const anon = await visitor()
+    const anon = await anonymous()
     expect((await anon.get('/')).headers()['x-frame-options']).toBe('DENY')
     await anon.dispose()
   })

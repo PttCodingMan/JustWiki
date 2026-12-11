@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
-import { asAdmin, newUser, uniqueName } from '../api.js'
-import { PNG, uploadMedia, visitor } from './lib.js'
+import { anonymous, asAdmin, newUser, uniqueName } from '../api.js'
+import { PNG, uploadMedia } from './lib.js'
 
 let admin
 test.beforeEach(async () => { admin = await asAdmin() })
@@ -46,7 +46,7 @@ test.describe('media files', () => {
   test('media a signed-in user viewed is not served to an anonymous visitor', async () => {
     const up = await uploadMedia(admin, `${uniqueName('img')}.png`, PNG, 'image/png')
     expect((await admin.get(up.url)).status()).toBe(200)
-    const anon = await visitor()
+    const anon = await anonymous()
     expect([401, 403, 404]).toContain((await anon.get(up.url)).status())
     await anon.dispose()
   })

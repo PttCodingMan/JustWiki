@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
-import { asAdmin, login, newUser, totp, uniqueName } from '../api.js'
-import { createPage, visitor } from './lib.js'
+import { anonymous, asAdmin, login, newUser, totp, uniqueName } from '../api.js'
+import { createPage } from './lib.js'
 
 let admin
 test.beforeEach(async () => { admin = await asAdmin() })
@@ -97,7 +97,7 @@ test.describe('users', () => {
     expect([400, 401, 403]).toContain(wrong.status())
     expect((await editor.ctx.put('/api/auth/password', { data: { old_password: editor.password, new_password: newPassword } })).status()).toBe(200)
 
-    const anon = await visitor()
+    const anon = await anonymous()
     expect((await anon.post('/api/auth/login', { data: { username: editor.username, password: editor.password } })).status()).toBe(401)
     await anon.dispose()
     const again = await login(editor.username, newPassword)
@@ -139,7 +139,7 @@ test.describe('users', () => {
 
 test.describe('sign-in providers, digest and email', () => {
   test('login providers are listed and unknown OAuth providers are 404', async () => {
-    const anon = await visitor()
+    const anon = await anonymous()
     expect((await anon.get('/api/auth/providers')).status()).toBe(200)
     expect((await anon.get('/api/auth/oauth/nosuch/login', { maxRedirects: 0 })).status()).toBe(404)
     expect((await anon.get('/api/auth/oauth/nosuch/callback', { maxRedirects: 0 })).status()).toBe(404)
@@ -147,7 +147,7 @@ test.describe('sign-in providers, digest and email', () => {
   })
 
   test('digest unsubscribe rejects a bad token', async () => {
-    const anon = await visitor()
+    const anon = await anonymous()
     expect([400, 404]).toContain((await anon.post('/api/digest/unsubscribe', { params: { token: 'not-a-token' } })).status())
     await anon.dispose()
   })

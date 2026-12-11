@@ -1,8 +1,8 @@
-import { expect, request, test } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { clientIp, mcpTool, newToken, newUser, uniqueName } from '../api.js'
+import { mcpTool, newToken, newUser, uniqueName } from '../api.js'
 import { STORAGE_STATE } from '../../playwright.config.js'
 
 // 1x1 透明 PNG
@@ -54,15 +54,6 @@ export function adminCookieHeader() {
 }
 
 export const baseURL = () => test.info().project.use.baseURL
-
-// api.js 的 anonymous() 會沿用設定檔 use.storageState 的 admin cookie，所以未登入的請求要明確給空的 storageState
-export function visitor(extraHeaders = {}) {
-  return request.newContext({
-    baseURL: baseURL(),
-    storageState: { cookies: [], origins: [] },
-    extraHTTPHeaders: { Origin: baseURL(), 'X-Forwarded-For': clientIp(), ...extraHeaders },
-  })
-}
 
 // 內建導覽：每次啟動照 backend/app/seed/guide/<語言>/<名稱>.md 寫進導覽頁（第一行 `# ` 是標題）
 const GUIDE_DIR = fileURLToPath(new URL('../../../backend/app/seed/guide/', import.meta.url))

@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
-import { asAdmin, newToken, newUser, uniqueName } from '../api.js'
-import { createPage, visitor } from './lib.js'
+import { anonymous, asAdmin, newToken, newUser, uniqueName } from '../api.js'
+import { createPage } from './lib.js'
 
 let admin
 test.beforeEach(async () => { admin = await asAdmin() })
@@ -24,7 +24,7 @@ test.describe('page views and token use', () => {
     const lastUsed = async () => (await (await admin.get('/api/auth/tokens')).json()).find((t) => t.id === token.id).last_used
     expect(await lastUsed()).toBeNull()
 
-    const bearer = await visitor({ Authorization: `Bearer ${token.token}` })
+    const bearer = await anonymous({ Authorization: `Bearer ${token.token}` })
     expect((await bearer.get('/api/auth/me')).status()).toBe(200)
     const first = await lastUsed()
     expect(first).not.toBeNull()

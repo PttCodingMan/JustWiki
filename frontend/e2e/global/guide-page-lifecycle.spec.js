@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
-import { asAdmin, uniqueName } from '../api.js'
-import { createPage, getPage, guidePage, visitor } from '../api/lib.js'
+import { anonymous, asAdmin, uniqueName } from '../api.js'
+import { createPage, getPage, guidePage } from '../api/lib.js'
 
 // 搬移、刪除、公開導覽頁會改到大家都看得到的導覽樹，所以放在 global 一個一個跑
 let admin
@@ -14,7 +14,7 @@ test.describe('guide pages can still be shared, moved and deleted', () => {
       const res = await admin.put(`/api/pages/${g.slug}`, { data: { is_public: true, base_version: g.version } })
       expect(res.status(), await res.text()).toBe(200)
       expect([1, true]).toContain((await res.json()).is_public)
-      const anon = await visitor()
+      const anon = await anonymous()
       expect((await anon.get(`/api/public/pages/${g.slug}`)).status()).toBe(200)
       await anon.dispose()
     } finally {

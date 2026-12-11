@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
-import { asAdmin, newUser, uniqueName } from '../api.js'
-import { adminCookieHeader, baseURL, createPage, getPage, hideFromOthers, visitor } from './lib.js'
+import { anonymous, asAdmin, newUser, uniqueName } from '../api.js'
+import { adminCookieHeader, baseURL, createPage, getPage, hideFromOthers } from './lib.js'
 
 let admin
 test.beforeEach(async () => { admin = await asAdmin() })
@@ -8,7 +8,7 @@ test.afterEach(async () => { await admin.dispose() })
 
 test.describe('health and stats', () => {
   test('health answers GET and HEAD without signing in', async () => {
-    const anon = await visitor()
+    const anon = await anonymous()
     expect((await (await anon.get('/api/health')).json()).status).toBe('ok')
     expect((await anon.head('/api/health')).status()).toBe(200)
     await anon.dispose()

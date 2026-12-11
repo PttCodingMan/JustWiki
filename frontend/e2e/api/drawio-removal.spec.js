@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
-import { asAdmin, uniqueName } from '../api.js'
-import { createPage, visitor } from './lib.js'
+import { anonymous, asAdmin, uniqueName } from '../api.js'
+import { createPage } from './lib.js'
 
 let admin
 test.beforeEach(async () => { admin = await asAdmin() })
@@ -15,7 +15,7 @@ test.describe('Draw.io is gone', () => {
   }
 
   test('the CSP no longer allows frames from diagrams.net and still forbids framing the site', async () => {
-    const anon = await visitor()
+    const anon = await anonymous()
     const csp = (await anon.get('/')).headers()['content-security-policy'] || ''
     expect(csp).not.toContain('frame-src')
     expect(csp).not.toContain('diagrams.net')
@@ -28,7 +28,7 @@ test.describe('Draw.io is gone', () => {
     const html = await (await admin.get(`/api/export/page/${page.slug}`)).text()
     expect(html).not.toContain('diagrams.net')
     expect(html.toLowerCase()).not.toContain('<iframe')
-    const anon = await visitor()
+    const anon = await anonymous()
     const pub = await anon.get(`/api/public/pages/${page.slug}`)
     expect(pub.status()).toBe(200)
     expect(await pub.text()).not.toContain('<svg')
