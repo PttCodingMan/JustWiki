@@ -1,4 +1,6 @@
-import { test, expect } from '@playwright/test'
+import { expect } from '@playwright/test'
+// 原本的手動腳本也檢查頁面沒有錯誤：用會檢查主控台錯誤與失敗請求的 test
+import { test } from './ui/lib.js'
 import { createPage, markdownOf, openEditor, useTheme } from './helpers.js'
 
 // callout 的 `:::type` 與 `:::` 標記平常藏起來；Home / End 不能把游標帶到標記外面，
