@@ -12,6 +12,7 @@ import { Decoration, DecorationSet } from '@milkdown/kit/prose/view'
 import { $prose } from '@milkdown/kit/utils'
 import { CALLOUT_ICONS, CALLOUT_TITLES } from '../../lib/calloutTitles'
 import i18n from '../../i18n'
+import { leavesEditor } from './blockHints'
 
 // 與 lib/markdown.js 註冊的 container 種類一致；其他名稱閱讀模式不會畫成 callout
 export const CALLOUT_TYPES = ['info', 'warning', 'tip', 'danger', 'sticky']
@@ -316,15 +317,24 @@ export const calloutDecorations = $prose(() => {
   const menu = new TypeMenu()
   return new Plugin({
     key,
+    // 沒有焦點時（剛打開頁面，選取停在文件開頭）不顯示標記，提示框和閱讀頁一樣；切換到編輯時才不會多冒出 `:::`
     state: {
-      init: (_, state) => buildDecorations(state.doc, state.selection),
-      apply: (tr, previous, _old, state) =>
-        (tr.docChanged || tr.selectionSet ? buildDecorations(state.doc, state.selection) : previous),
+      init: (_, state) => ({ focused: false, decorations: buildDecorations(state.doc) }),
+      apply: (tr, previous, _old, state) => {
+        const focused = tr.getMeta(key)?.focused ?? previous.focused
+        if (!tr.docChanged && !tr.selectionSet && focused === previous.focused) return previous
+        return { focused, decorations: buildDecorations(state.doc, focused ? state.selection : null) }
+      },
     },
     props: {
-      decorations: (state) => key.getState(state),
+      decorations: (state) => key.getState(state).decorations,
       handleKeyDown: moveToTextEdge,
       handleDOMEvents: {
+        focus: (view) => { view.dispatch(view.state.tr.setMeta(key, { focused: true })); return false },
+        blur: (view, event) => {
+          if (leavesEditor(view, event)) view.dispatch(view.state.tr.setMeta(key, { focused: false }))
+          return false
+        },
         mousedown: (view, event) => {
           const title = event.target.closest?.('.callout-editor-title')
           if (!title || !view.dom.contains(title)) return false

@@ -1,6 +1,6 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, within, act } from '@testing-library/react'
+import { render, screen, fireEvent, act } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 
 const page = {
@@ -21,9 +21,11 @@ const pagesStore = {
   fetchTree: async () => {},
 }
 const authStore = { user: { id: 1, role: 'editor' } }
+const tagsStore = { pageTags: [], fetchPageTags: async () => [], addTag: async () => {}, removeTag: async () => {} }
 
 vi.mock('../store/usePages', () => ({ default: (sel) => (sel ? sel(pagesStore) : pagesStore) }))
 vi.mock('../store/useAuth', () => ({ default: () => authStore }))
+vi.mock('../store/useTags', () => ({ default: () => tagsStore }))
 vi.mock('../components/Editor/Editor', () => ({
   default: React.forwardRef(() => React.createElement('div', { 'data-testid': 'editor' })),
 }))
@@ -50,22 +52,26 @@ function renderEditor() {
   )
 }
 
-async function renderWithTitle(title) {
-  renderEditor()
-  fireEvent.change(await screen.findByPlaceholderText('Page title'), { target: { value: title } })
+function typeTitle(value) {
+  const title = screen.getByRole('textbox', { name: 'Title' })
+  title.textContent = value
+  fireEvent.input(title)
 }
 
-describe('PageEdit toolbar', () => {
-  it('keeps save, cancel and the save state together at the top of the editor', async () => {
+async function renderWithTitle(title) {
+  renderEditor()
+  await screen.findByRole('textbox', { name: 'Title' })
+  typeTitle(title)
+}
+
+describe('PageEdit save state', () => {
+  it('shows whether there are unsaved changes next to the date', async () => {
     renderEditor()
-    const toolbar = await screen.findByRole('toolbar')
-    expect(within(toolbar).getByRole('button', { name: 'Save' })).toBeInTheDocument()
-    expect(within(toolbar).getByRole('button', { name: 'Cancel' })).toBeInTheDocument()
-    expect(toolbar).toHaveTextContent('No changes yet')
+    expect(await screen.findByText('No changes yet')).toBeInTheDocument()
 
-    fireEvent.change(screen.getByDisplayValue('Deploy guide'), { target: { value: 'Deploy guide v2' } })
+    typeTitle('Deploy guide v2')
 
-    expect(toolbar).toHaveTextContent('Unsaved changes')
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument()
   })
 })
 
@@ -88,7 +94,7 @@ describe('PageEdit blank title', () => {
 
   it('disables Save while the title is blank', async () => {
     await renderWithTitle('   ')
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
+    expect(screen.getAllByRole('button', { name: 'Save' })[0]).toBeDisabled()
   })
 
   it('does not save a blank title through the keyboard shortcut', async () => {
@@ -117,21 +123,22 @@ describe('PageEdit leaving for the page view', () => {
 
   it('saves and opens the page at the reading position so the viewer can confirm the save', async () => {
     renderWithView()
-    fireEvent.change(await screen.findByDisplayValue('Deploy guide'), { target: { value: 'Deploy guide v2' } })
+    await screen.findByRole('textbox', { name: 'Title' })
+    typeTitle('Deploy guide v2')
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Save' }))
+      fireEvent.click(screen.getAllByRole('button', { name: 'Save' })[0])
     })
 
-    expect(await screen.findByText('viewing {"scrollRatio":0,"saved":true}')).toBeInTheDocument()
+    expect(await screen.findByText(/^viewing \{"scrollAnchor":\{"offset":0,"blocks":\[\]\},"saved":true,"handoff":\d+\}$/)).toBeInTheDocument()
   })
 
   it('cancels back to the reading position without claiming a save', async () => {
     renderWithView()
-    await screen.findByDisplayValue('Deploy guide')
+    await screen.findByRole('textbox', { name: 'Title' })
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+      fireEvent.click(screen.getAllByRole('button', { name: 'Cancel' })[0])
     })
 
-    expect(await screen.findByText('viewing {"scrollRatio":0}')).toBeInTheDocument()
+    expect(await screen.findByText(/^viewing \{"scrollAnchor":\{"offset":0,"blocks":\[\]\},"handoff":\d+\}$/)).toBeInTheDocument()
   })
 })

@@ -742,6 +742,7 @@
       "unsynced": "下書き未同期"
     },
     "publicWarning": "このページは公開されています。編集内容は誰でも閲覧できます。",
+    "dismissPublicWarning": "閉じる",
     "shortcutHint": "Ctrl+S で保存 · / でコマンド",
     "draft": {
       "title": "未保存の下書きがあります",

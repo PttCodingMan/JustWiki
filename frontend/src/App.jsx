@@ -19,9 +19,7 @@ const GraphView = lazy(() => import('./pages/GraphView'))
 // Admin.jsx is large (~50 KB) and only usable by admins; lazy-load so viewers
 // and editors never pull it down.
 const Admin = lazy(() => import('./pages/Admin'))
-// 編輯器（Milkdown / ProseMirror）很大，只有編輯與新增頁面才需要
-const loadPageEdit = () => import('./pages/PageEdit')
-const loadNewPage = () => import('./pages/NewPage')
+import { loadNewPage, loadPageEdit } from './lib/editorEntry'
 const PageEdit = lazy(loadPageEdit)
 const NewPage = lazy(loadNewPage)
 import Dashboard from './pages/Dashboard'
@@ -86,7 +84,11 @@ function AuthGate() {
     }
     return (
       <Layout>
-        <Outlet />
+        {/* 編輯頁要下載編輯器才能顯示。這個邊界在檢視頁時就已經掛著，換到編輯頁屬於路由的
+            transition，React 會留著原本的頁面直到下載完，不會整頁換成「載入中」 */}
+        <Suspense fallback={<div className="text-text-secondary">{t('common.loading')}</div>}>
+          <Outlet />
+        </Suspense>
       </Layout>
     )
   }
@@ -199,11 +201,7 @@ export default function App() {
           <Route path="/trash" element={<Trash />} />
           <Route path="/reviews" element={<Reviews />} />
           <Route path="/page/:slug" element={<PageOrPublicView />} />
-          <Route path="/page/:slug/edit" element={
-              <Suspense fallback={<div className="text-text-secondary">{t('common.loading')}</div>}>
-                <PageEdit />
-              </Suspense>
-            } />
+          <Route path="/page/:slug/edit" element={<PageEdit />} />
           <Route path="/page/:slug/versions" element={<PageVersions />} />
         </Route>
       </Routes>

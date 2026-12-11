@@ -572,12 +572,13 @@ function EditorMindmap({ block, onEdit }) {
   )
 }
 
-const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeDelay, onMediaPickerOpen, onMindmapOpen, onMindmapEdit, onTabOut, pageSlug = null }, ref) {
+const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeDelay, onMediaPickerOpen, onMindmapOpen, onMindmapEdit, onTabOut, onReady, pageSlug = null }, ref) {
   const { t } = useTranslation()
   const editorRef = useRef(null)
   const containerRef = useRef(null)
   const onChangeRef = useRef(onChange)
   const changeDelayRef = useRef(changeDelay)
+  const onReadyRef = useRef(onReady)
   const mediaHandlerRef = useRef(onMediaPickerOpen)
   const mindmapHandlerRef = useRef(onMindmapOpen)
   const onMindmapEditRef = useRef(onMindmapEdit)
@@ -652,6 +653,7 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
   useEffect(() => {
     onChangeRef.current = onChange
     changeDelayRef.current = changeDelay
+    onReadyRef.current = onReady
   })
 
   useEffect(() => {
@@ -1013,6 +1015,7 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
         return
       }
       editorRef.current = editor
+      onReadyRef.current?.()
     }
 
     init()
