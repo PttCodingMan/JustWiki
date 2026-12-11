@@ -187,6 +187,14 @@ What 1.x will not break:
 
 **Downgrading is not supported**: an older version can't read a database a newer one has migrated. To go back, restore the backup taken before the upgrade (see "Upgrading" above).
 
+## Out of scope
+
+JustWiki is built for a small team self-hosting it on one machine. The following won't be added to this project, so check the list before opening a feature request:
+
+- **Scaling out to several machines or workers**: the data is a single SQLite file, and some state lives in memory (who is editing a page, a two-step sign-in halfway through, live comment updates), so JustWiki runs as one worker.
+- **Several sites that sync with each other and all accept edits**: sync targets only push part of the wiki one way, to a git repository.
+- **Official editor plugins, browser extensions or chat bots**: a VS Code extension, a web clipper or a bot that searches the wiki from Slack needs nothing more than the REST API or MCP and a personal API token, so it fits better as a separate project.
+
 ## Building from source
 
 ```bash
