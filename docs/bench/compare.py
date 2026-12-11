@@ -19,7 +19,8 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from soak_report import slope_per_hour  # noqa: E402
 
-# 門檻是第一版的估計；同一個版本重跑幾次、看過自然波動後再調
+# 壓力測試的門檻在 2026-12-11 用同一個 commit 連跑 3 次驗過：100 人以內波動 5% 以內，200、400 人時
+# 延遲差到 10%、每秒請求數差到 6%，都在門檻內，兩兩互比沒有誤判。長時間測試和流暢度的門檻還沒驗過
 LATENCY_SLOWER = 0.15      # p95 慢 15% 以上
 LATENCY_FLOOR_MS = 5       # 而且至少慢 5 ms：幾 ms 的請求差 1 ms 就超過 15%，那是雜訊
 RPS_LOWER = 0.10           # 每秒請求數少 10% 以上

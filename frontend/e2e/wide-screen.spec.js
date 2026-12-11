@@ -40,6 +40,18 @@ async function open(page, width, slug) {
   await page.locator('[data-reading-body] .markdown-viewer').waitFor()
 }
 
+// 圖畫完之後才決定要不要延伸到頁邊，寬度會再變一次；連續兩次量到一樣才算定下來
+async function settledBoxes(page, rootSel) {
+  let last = null
+  await expect.poll(async () => {
+    const now = JSON.stringify(await blockBoxes(page, rootSel))
+    const same = now === last
+    last = now
+    return same
+  }, { intervals: [250] }).toBe(true)
+  return JSON.parse(last)
+}
+
 // 每個最外層區塊相對於正文第一段的左緣與寬度
 function blockBoxes(page, rootSel) {
   return page.evaluate((rootSel) => {
@@ -312,17 +324,18 @@ test.describe('wide blocks reach into the margin', () => {
   test('the editor gives each block the same width as the page', async ({ page }) => {
     await useTheme(page, 'journal')
     await open(page, 2560, slug)
-    await expect(page.locator(`${VIEWER} .mermaid-block svg`).last()).toBeVisible()
+    // 三張圖各自非同步畫完，最後一張先好的時候前面的可能還沒畫、還沒判斷要不要延伸到頁邊
+    await expect(page.locator(`${VIEWER} .mermaid-block svg`)).toHaveCount(3)
     await imagesLoaded(page, VIEWER)
     await expect.poll(async () => (await blockBoxes(page, VIEWER)).blocks.table[0].width).toBeGreaterThan(wideWidth(21) - 2)
-    const onPage = await blockBoxes(page, VIEWER)
+    const onPage = await settledBoxes(page, VIEWER)
 
     await openEditor(page, slug)
-    await expect(page.locator('.ProseMirror .mermaid-block svg').last()).toBeVisible()
+    await expect(page.locator('.ProseMirror .mermaid-block svg')).toHaveCount(3)
     await expect(page.locator('.ProseMirror .mindmap-block svg')).toBeVisible()
     await imagesLoaded(page, '.ProseMirror')
     await expect.poll(async () => (await blockBoxes(page, '.ProseMirror')).blocks.table[0].width).toBeGreaterThan(wideWidth(21) - 2)
-    const inEditor = await blockBoxes(page, '.ProseMirror')
+    const inEditor = await settledBoxes(page, '.ProseMirror')
 
     expect(inEditor.textWidth).toBe(onPage.textWidth)
     for (const name of ['table', 'image', 'mermaid', 'mindmap']) {

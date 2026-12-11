@@ -17,7 +17,9 @@ make build          # Build frontend for production (vite build)
 make test           # Run all backend and frontend tests
 make test-backend   # Run backend tests with pytest
 make test-frontend  # Run frontend tests with vitest
-make test-e2e       # Build the frontend and run the browser tests (Playwright)
+make test-e2e       # Build the frontend and run the browser tests (Playwright), skipping the slow @full ones
+make test-e2e-full  # Same plus the @full tests; run before every release
+make bench-baseline # Stress-test the current commit into docs/bench/baselines/ (before a release)
 make bench-smooth   # Smoothness benchmark (frontend/e2e/bench, headed system Chrome; see docs/bench/README.md)
 make bench-compare BASE=… NEW=…  # Compare two benchmark results (docs/bench/compare.py)
 make coverage       # Backend (pytest-cov) + frontend (vitest v8) coverage reports
@@ -29,6 +31,7 @@ Frontend linting: `cd frontend && npm run lint`
 Backend tests location: `backend/tests/`
 Frontend tests location: `frontend/src/**/*.test.{js,jsx}`
 Browser tests location: `frontend/e2e/*.spec.js`, for layout, focus and redraws that jsdom can't check. They start the backend on a fresh database and serve the built `frontend/dist`. Run `npx playwright install chromium` once.
+End-to-end API tests: `frontend/e2e/api/*.spec.js`, plain HTTP against the same server (helpers in `frontend/e2e/api.js`; each login gets its own `X-Forwarded-For`, so the login rate limit doesn't apply). Tests that change site-wide settings go in `frontend/e2e/global/`, which runs one test at a time after everything else and must put the setting back.
 
 Single-test commands:
 ```bash
