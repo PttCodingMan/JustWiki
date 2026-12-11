@@ -3,6 +3,7 @@ import { useParams, useNavigate, Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import api from '../api/client'
 import ConfirmDialog from '../components/ConfirmDialog'
+import { parseServerTime } from '../lib/format'
 
 function DiffViewer({ oldText, newText, v1, v2 }) {
   const { t } = useTranslation()
@@ -246,7 +247,7 @@ export default function PageVersions() {
                     t('versions.unknownAuthor')
                   )}
                   {' '}&middot;{' '}
-                  {new Date(v.edited_at).toLocaleString()}
+                  {parseServerTime(v.edited_at)?.toLocaleString()}
                 </div>
                 <div className="text-xs text-text-secondary mt-0.5 truncate">{v.title}</div>
               </div>

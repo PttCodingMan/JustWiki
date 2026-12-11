@@ -3,6 +3,7 @@ import { useGuardedNavigate } from '../../hooks/useUnsavedWarning'
 import { useTranslation } from 'react-i18next'
 import useNotifications from '../../store/useNotifications'
 import useDismiss from '../../hooks/useDismiss'
+import { parseServerTime } from '../../lib/format'
 
 export default function NotificationBell() {
   const { t } = useTranslation()
@@ -100,7 +101,7 @@ export default function NotificationBell() {
                   {!n.read_at && <span className="absolute left-3 top-[1.05rem] w-1.5 h-1.5 rounded-full bg-primary" />}
                   <div className="text-[13px] leading-snug text-text">{label(n)}</div>
                   <div className="text-[11px] text-text-tertiary mt-0.5">
-                    {new Date(n.created_at).toLocaleString()}
+                    {parseServerTime(n.created_at)?.toLocaleString()}
                   </div>
                 </button>
               ))

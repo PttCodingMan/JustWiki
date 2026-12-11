@@ -21,6 +21,7 @@ import PasswordInput from '../components/PasswordInput'
 import ConfirmDialog from '../components/ConfirmDialog'
 import { askConfirm } from '../lib/askConfirm'
 import SectionRail from '../components/SectionRail'
+import { parseServerTime } from '../lib/format'
 
 const list = (res) => (Array.isArray(res.data) ? res.data : [])
 
@@ -268,7 +269,7 @@ function BackupStatus({ status, now }) {
   if (!status.last_success_at) {
     return <p className="text-sm text-text-secondary">{t('admin.backup.auto.noneYet')}</p>
   }
-  const last = new Date(status.last_success_at)
+  const last = parseServerTime(status.last_success_at)
   const next = new Date(last.getTime() + status.interval_hours * 3600 * 1000)
   const sinceLast = now - last.getTime() < 60 * 1000
     ? t('admin.backup.auto.justNow')
@@ -299,7 +300,7 @@ function BackupLedger({ backups, freshName, labelledBy }) {
     <div data-scroll tabIndex={0} role="region" aria-labelledby={labelledBy} className="backup-ledger-scroll max-h-72 overflow-y-auto">
       <ol aria-labelledby={labelledBy} className="backup-ledger">
         {backups.map((b, i) => {
-          const at = new Date(b.created_at)
+          const at = parseServerTime(b.created_at)
           return (
             <li key={b.name} className={`backup-ledger-row${i === 0 ? ' is-latest' : ''}${b.name === freshName ? ' is-fresh' : ''}`}>
               <span className="backup-ledger-date">{dateFmt.format(at)}</span>
@@ -540,7 +541,7 @@ function GitBackupStatus({ status, now }) {
   if (!status.remote) {
     return <p className="text-sm text-text-secondary">{t('admin.backup.git.notConnected')}</p>
   }
-  const last = status.last_success_at ? new Date(status.last_success_at) : null
+  const last = parseServerTime(status.last_success_at)
   let upcoming = t('admin.backup.git.off')
   if (status.enabled) {
     const next = last && new Date(last.getTime() + status.interval_hours * 3600 * 1000)
@@ -1164,7 +1165,7 @@ function SyncTargetRow({ target, now, editing, tree, onEdit, onCancel, onChanged
     : t('admin.backup.sync.scopePublic', { count: target.exported_count })
   const last = target.last_success_at
     ? t('admin.backup.sync.lastSuccess', {
-      relative: now - new Date(target.last_success_at).getTime() < 60 * 1000
+      relative: now - parseServerTime(target.last_success_at)?.getTime() < 60 * 1000
         ? t('admin.backup.auto.justNow')
         : relativeTime(target.last_success_at, i18n.language, now),
     })
@@ -1662,7 +1663,7 @@ function SetupLinkNotice({ link, onClose }) {
     <div className={SUB_FORM} role="status">
       <p className="text-sm text-text font-medium">{t('admin.users.setupLinkFor', { username: link.username })}</p>
       <p className="text-xs text-text-secondary mt-1 mb-2">
-        {t('admin.users.setupLinkHint', { expires: new Date(link.setup_expires_at).toLocaleString() })}
+        {t('admin.users.setupLinkHint', { expires: parseServerTime(link.setup_expires_at)?.toLocaleString() })}
       </p>
       <div className="flex flex-col sm:flex-row gap-2">
         <input
@@ -1933,7 +1934,7 @@ function UsersSection() {
               <td className={`${TD} text-text`}>{u.original_username || t('admin.users.userNumber', { id: u.id })}</td>
               <td className={`${TD} text-text-secondary`}>{u.display_name || '—'}</td>
               <td className={`${TD} text-text-secondary`}>{u.role}</td>
-              <td className={`${TD} text-text-secondary`}>{u.deleted_at ? new Date(u.deleted_at).toLocaleString() : '—'}</td>
+              <td className={`${TD} text-text-secondary`}>{parseServerTime(u.deleted_at)?.toLocaleString() ?? '—'}</td>
               <td className={`${TD} text-right`}>
                 <button
                   onClick={() => handleRestore(u)}

@@ -12,6 +12,7 @@ import ConfirmDialog from '../components/ConfirmDialog'
 import PasswordInput from '../components/PasswordInput'
 import MfaCard from '../components/mfa/MfaCard'
 import SectionRail from '../components/SectionRail'
+import { parseServerTime } from '../lib/format'
 
 export default function Profile() {
   const { t } = useTranslation()
@@ -134,7 +135,7 @@ export default function Profile() {
               <div>
                 <span className="text-text-secondary">{t('profile.account.created')}</span>
                 <p className="font-medium text-text">
-                  {profile.created_at ? new Date(profile.created_at).toLocaleDateString() : '-'}
+                  {parseServerTime(profile.created_at)?.toLocaleDateString() ?? '-'}
                 </p>
               </div>
             </div>
@@ -417,7 +418,7 @@ export function ApiTokensCard({ role }) {
     }
   }
 
-  const fmt = (ts) => (ts ? new Date(ts.replace(' ', 'T') + 'Z').toLocaleString() : '—')
+  const fmt = (ts) => parseServerTime(ts)?.toLocaleString() ?? '—'
 
   return (
     <div className="bg-surface rounded-2xl shadow-sm border border-hairline p-6">

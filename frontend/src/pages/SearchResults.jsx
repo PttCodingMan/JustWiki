@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import DOMPurify from 'dompurify'
 import useSearch from '../store/useSearch'
 import useTags from '../store/useTags'
+import { parseServerTime } from '../lib/format'
 
 // Defense-in-depth: even though the backend HTML-escapes snippet text before
 // wrapping matches in <mark>, we sanitize again here so a future bug in the
@@ -118,7 +119,7 @@ export default function SearchResults() {
                 />
                 <div className="flex gap-4 text-xs text-text-secondary mt-2.5 tabular-nums">
                   <span>{t('common.views', { count: r.view_count })}</span>
-                  <time dateTime={r.updated_at}>{new Date(r.updated_at).toLocaleDateString()}</time>
+                  <time dateTime={r.updated_at}>{parseServerTime(r.updated_at)?.toLocaleDateString()}</time>
                 </div>
               </Link>
             </li>

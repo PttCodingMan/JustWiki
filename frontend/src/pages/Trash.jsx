@@ -10,6 +10,7 @@ import { PageBody } from '../components/Viewer/PageParts'
 import { errDetail } from '../lib/ui'
 import useAuth from '../store/useAuth'
 import usePages from '../store/usePages'
+import { parseServerTime } from '../lib/format'
 
 export default function Trash() {
   const { t } = useTranslation()
@@ -125,7 +126,7 @@ export default function Trash() {
                     ) : '—'}
                   </td>
                   <td className="px-4 py-3 text-text-secondary">
-                    {item.deleted_at ? new Date(item.deleted_at).toLocaleString() : '—'}
+                    {parseServerTime(item.deleted_at)?.toLocaleString() ?? '—'}
                   </td>
                   <td className="px-4 py-3 text-right">
                     <button
@@ -165,7 +166,7 @@ export default function Trash() {
             </h2>
             <p className="text-xs text-text-secondary mt-1">
               {preview.author_name && <>{preview.author_name} · </>}
-              {t('trash.col.deleted')}: {preview.deleted_at ? new Date(preview.deleted_at).toLocaleString() : '—'}
+              {t('trash.col.deleted')}: {parseServerTime(preview.deleted_at)?.toLocaleString() ?? '—'}
             </p>
           </div>
           <div className="px-6 py-4 overflow-y-auto flex-1 min-h-0">

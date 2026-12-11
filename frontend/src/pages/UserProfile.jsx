@@ -5,6 +5,7 @@ import api from '../api/client'
 import useAsync from '../hooks/useAsync'
 import MarkdownViewer from '../components/Viewer/MarkdownViewer'
 import useAuth from '../store/useAuth'
+import { parseServerTime } from '../lib/format'
 
 // Mirrors BIO_MAX_LEN in backend/app/routers/auth_router.py.
 const BIO_MAX_LEN = 1000
@@ -52,17 +53,16 @@ function initials(displayName, username) {
 
 function relativeTime(iso, t) {
   if (!iso) return ''
-  // SQLite returns "YYYY-MM-DD HH:MM:SS" (UTC, no timezone). Normalize to ISO.
-  const ts = iso.includes('T') ? iso : iso.replace(' ', 'T') + 'Z'
-  const then = new Date(ts).getTime()
-  if (Number.isNaN(then)) return ''
+  const date = parseServerTime(iso)
+  if (!date) return ''
+  const then = date.getTime()
   const diff = Math.max(0, Date.now() - then) / 1000
   if (diff < 60) return t('userProfile.time.justNow')
   if (diff < 3600) return t('userProfile.time.minutesAgo', { count: Math.floor(diff / 60) })
   if (diff < 86400) return t('userProfile.time.hoursAgo', { count: Math.floor(diff / 3600) })
   if (diff < 86400 * 30) return t('userProfile.time.daysAgo', { count: Math.floor(diff / 86400) })
   // Beyond ~a month, switch to absolute calendar date — relative gets fuzzy.
-  return new Date(ts).toLocaleDateString()
+  return date.toLocaleDateString()
 }
 
 // Bio block: read-only for visitors, owner gets an inline editor with
@@ -213,11 +213,7 @@ function UserProfileFor({ username }) {
   }
 
   const joined = profile.created_at
-    ? new Date(
-        profile.created_at.includes('T')
-          ? profile.created_at
-          : profile.created_at.replace(' ', 'T') + 'Z'
-      ).toLocaleDateString()
+    ? parseServerTime(profile.created_at)?.toLocaleDateString() ?? '—'
     : '—'
 
   const showBio = isOwner || Boolean(profile.bio && profile.bio.trim())

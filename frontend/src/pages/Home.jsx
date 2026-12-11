@@ -5,6 +5,7 @@ import usePages from '../store/usePages'
 import useTags from '../store/useTags'
 import useSettings from '../store/useSettings'
 import useHomeSlug from '../hooks/useHomeSlug'
+import { parseServerTime } from '../lib/format'
 
 const PER_PAGE = 20
 
@@ -85,7 +86,7 @@ export default function Home() {
                   <span className="font-semibold text-[17px] text-text group-hover:text-primary transition-colors">{p.title}</span>
                   <span className="flex gap-4 text-xs text-text-secondary tabular-nums">
                     <span>{t('common.views', { count: p.view_count })}</span>
-                    <time dateTime={p.updated_at}>{new Date(p.updated_at).toLocaleDateString()}</time>
+                    <time dateTime={p.updated_at}>{parseServerTime(p.updated_at)?.toLocaleDateString()}</time>
                   </span>
                 </Link>
               </li>

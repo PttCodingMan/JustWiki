@@ -2,7 +2,7 @@ import { useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import api from '../api/client'
 import useDismiss from '../hooks/useDismiss'
-import { parseUtc } from '../lib/review'
+import { parseServerTime } from '../lib/format'
 
 // 超過這個人數，作者看到的句子只列前兩個名字，其餘收進可展開的名單。
 const MAX_INLINE_NAMES = 3
@@ -119,7 +119,7 @@ function ThanksReceived({ users }) {
               <li key={u.id} className="flex items-baseline justify-between gap-4 px-3 py-1.5 text-[13px]">
                 <span className="text-text truncate">{nameOf(u)}</span>
                 <time dateTime={u.created_at} className="shrink-0 text-xs text-text-secondary tabular-nums">
-                  {parseUtc(u.created_at)?.toLocaleDateString(lang, { year: 'numeric', month: 'short', day: 'numeric' })}
+                  {parseServerTime(u.created_at)?.toLocaleDateString(lang, { year: 'numeric', month: 'short', day: 'numeric' })}
                 </time>
               </li>
             ))}
