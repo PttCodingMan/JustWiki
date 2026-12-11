@@ -36,6 +36,8 @@ A common setup is a top-level "HR" or "Finance" page with permissions set, and e
 
 Moving a page under a different parent can change the permissions it inherits, so it requires Manage.
 
+Setting a page's first permissions, or moving it somewhere it inherits different ones, also changes who can see the pages under it, so you need Manage on each of those pages too. Under an unrestricted page, sub-pages someone else created stop the change, and the message names them. Move them elsewhere first, or ask their creators or an admin. Sub-pages with permissions of their own don't count.
+
 ## Groups
 
 Admins create groups and add members in **Admin → Groups**, then grant a whole group access in one entry. Deleting a group also removes every permission entry that referenced it.

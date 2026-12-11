@@ -17,6 +17,7 @@ from app.services.acl import (
     find_acl_anchor,
     has_permission,
     invalidate_readable_cache,
+    require_manage_on_rescoped_pages,
     require_top_level_allowed,
     resolve_page_permission,
     subtree_height,
@@ -77,13 +78,13 @@ async def would_create_parent_cycle(db, page_id: int, new_parent_id: int | None)
     return bool(rows)
 
 
-async def check_new_parent(
-    db, user: dict, page_id: int, page_perm: str, parent_id: int | None
-) -> None:
+async def check_new_parent(db, user: dict, page_id: int, parent_id: int | None) -> None:
     """Validate re-parenting `page_id` under `parent_id` (None = top level).
 
     Shared by `PUT /pages/{slug}` and `PATCH /pages/{slug}/move` so neither
-    can skip a check the other enforces:
+    can skip a check the other enforces. Call inside the write transaction
+    that moves the page, so a concurrent move or ACL change can't slip in
+    between the check and the move:
 
     * The destination must exist, be live and be writable by the caller —
       otherwise a read-only member could plant pages inside a restricted
@@ -92,8 +93,10 @@ async def check_new_parent(
     * If the move changes which ACL the page inherits (it has no rules of
       its own and the old and new parents sit under different anchors), it
       changes who can see the page and its subtree, so it needs `manage` on
-      the page — plain write must not be able to pull a page out of a
-      restricted space or hide someone else's page in a private one.
+      every page it re-scopes — plain write must not be able to pull a page
+      out of a restricted space or hide someone else's page in a private one,
+      and neither may manage on the moved page alone carry along other
+      people's pages beneath it.
     """
     if parent_id is None:
         require_top_level_allowed(user)
@@ -122,17 +125,11 @@ async def check_new_parent(
                 detail="You do not have permission to move pages under this parent",
             )
 
-    if has_permission(page_perm, "manage"):
-        return
     current_anchor = await find_acl_anchor(db, page_id)
     if current_anchor == page_id:
         return  # the page carries its own rules; they move with it
     if current_anchor != await find_acl_anchor(db, parent_id):
-        raise HTTPException(
-            status_code=403,
-            detail="Moving this page would change who can access it; "
-                   "that needs manage permission on the page",
-        )
+        await require_manage_on_rescoped_pages(db, user, page_id, "Moving this page")
 
 
 async def _would_manage_new_page(db, user: dict, parent_id: int | None) -> bool:
@@ -278,8 +275,7 @@ async def update_page(db, ctx: PageAccess, body: PageUpdate) -> dict:
     parent_id = body.parent_id if "parent_id" in body.model_fields_set else current["parent_id"]
     sort_order = body.sort_order if body.sort_order is not None else current["sort_order"]
 
-    if "parent_id" in body.model_fields_set and parent_id != current["parent_id"]:
-        await check_new_parent(db, user, current["id"], ctx.permission, parent_id)
+    parent_changed = "parent_id" in body.model_fields_set and parent_id != current["parent_id"]
     current_is_public = bool(current.get("is_public", 0))
     is_public = body.is_public if body.is_public is not None else current_is_public
     # Publishing bypasses the ACL for anonymous internet readers, so it is a
@@ -296,6 +292,8 @@ async def update_page(db, ctx: PageAccess, body: PageUpdate) -> dict:
 
     versioned_edit = content_changed or title_changed
     async with write_transaction(db):
+        if parent_changed:
+            await check_new_parent(db, user, current["id"], parent_id)
         # Save current state as a version before updating (only if content/title actually changed).
         # Publicity toggles are metadata, not content, so they don't create a version.
         if versioned_edit:
@@ -348,7 +346,7 @@ async def update_page(db, ctx: PageAccess, body: PageUpdate) -> dict:
         if public_changed:
             action = "made_public" if is_public else "made_private"
             await log_activity(db, user["id"], action, "page", current["id"], {"title": title, "slug": slug})
-    if "parent_id" in body.model_fields_set and parent_id != current["parent_id"]:
+    if parent_changed:
         invalidate_readable_cache()  # parent change alters inherited ACL
 
     rows = await db.execute_fetchall("SELECT * FROM pages WHERE slug = ?", (slug,))
@@ -380,9 +378,8 @@ async def move_page(db, ctx: PageAccess, body: PageMoveRequest) -> None:
 
     updates = []
     params = []
+    parent_changed = "parent_id" in body.model_fields_set and body.parent_id != ctx.page["parent_id"]
     if "parent_id" in body.model_fields_set:
-        if body.parent_id != ctx.page["parent_id"]:
-            await check_new_parent(db, user, page_id, ctx.permission, body.parent_id)
         updates.append("parent_id = ?")
         params.append(body.parent_id)
     if "sort_order" in body.model_fields_set:
@@ -394,6 +391,8 @@ async def move_page(db, ctx: PageAccess, body: PageMoveRequest) -> None:
 
     params.append(page_id)
     async with write_transaction(db):
+        if parent_changed:
+            await check_new_parent(db, user, page_id, body.parent_id)
         await db.execute(f"UPDATE pages SET {', '.join(updates)} WHERE id = ?", params)
     if "parent_id" in body.model_fields_set:
         invalidate_readable_cache()  # parent change alters inherited ACL

@@ -54,6 +54,12 @@ JustWiki follows [Semantic Versioning](https://semver.org/). See "Versioning" in
 - Tilting an image turns it about its own centre. The photo used to slide sideways and down as it tilted; now its corners reach a little into the margin, and in the editor the page scrolls so the photo stays under the slider.
 - Dragging an image in the editor moves it. Chrome hands the dragged image over as a file, so the drop uploaded a copy and left the original where it was.
 
+### Security
+
+- An editor could hide someone else's page and take control of it: moving the page under a page of their own needed only edit access, and restricting that page, or moving it into a restricted area, then decided who could see the moved page. Setting a page's first permissions, and any move that changes the permissions a page inherits, now need Manage on every page they affect, down to sub-pages with permissions of their own. Pages in the trash count too, and admins are not limited. The error names the pages that stop the change.
+- A login link with `?redirect=/\example.com`, or a tab after the slash, sent the user to another site after a password or two-step sign-in. Only paths on this wiki are accepted now.
+- Someone who knew a password could keep guessing the 6-digit code by signing in again from other IP addresses, since each sign-in allowed 5 wrong codes and the rate limit counts per address. After 10 wrong codes in 15 minutes, the account's second step is refused until the oldest of them is 15 minutes old, and the sign-in page asks the user to wait.
+
 ## 1.3.0
 
 Upgrading from 1.2 needs only the new image. The one database migration runs on startup, after the usual pre-upgrade backup.

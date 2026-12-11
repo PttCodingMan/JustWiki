@@ -263,6 +263,54 @@ async def find_acl_anchor(db, page_id: int | None) -> int | None:
     return rows[0]["id"] if rows else None
 
 
+_RESCOPE_LISTED_PAGES = 5
+
+
+async def require_manage_on_rescoped_pages(db, user: dict, root_id: int, action: str) -> None:
+    """讓 `root_id` 的子樹改由別組規則決定權限前（設第一組 ACL、換 anchor 的移動），
+    呼叫者必須對每一張會被改到的頁都有 manage，否則 403 並列出擋住的頁與作者。
+
+    開放區的 manage 只屬於建立者自己那一頁；只檢查子樹的根，等於讓一頁的 manage
+    決定底下別人的頁誰看得到。自帶規則的子頁不受影響，連同它的子樹略過。已在垃圾桶
+    的頁也算，否則它們會在還原時落進沒有人以 manage 同意過的規則。
+    要在寫入交易內、變更之前呼叫，同時發生的移動或 ACL 變更才插不進檢查與寫入之間。
+    """
+    if user.get("role") == "admin":
+        return
+    rows = await db.execute_fetchall(
+        f"""WITH RECURSIVE sub(id, depth) AS (
+               SELECT id, 0 FROM pages
+               WHERE id = ? AND NOT EXISTS (SELECT 1 FROM page_acl a WHERE a.page_id = pages.id)
+               UNION ALL
+               SELECT p.id, s.depth + 1
+               FROM pages p JOIN sub s ON p.parent_id = s.id
+               WHERE s.depth <= {MAX_PAGE_ANCESTORS}
+                 AND NOT EXISTS (SELECT 1 FROM page_acl a WHERE a.page_id = p.id)
+             )
+             SELECT p.id, p.title, u.username
+             FROM sub JOIN pages p ON p.id = sub.id
+             LEFT JOIN users u ON u.id = p.created_by
+             ORDER BY sub.depth, p.id""",
+        (root_id,),
+    )
+    blocked = [
+        r for r in rows
+        if not has_permission(await resolve_page_permission(db, user, r["id"]), "manage")
+    ]
+    if not blocked:
+        return
+    names = [
+        f"{r['title']} ({r['username']})" if r["username"] else r["title"]
+        for r in blocked[:_RESCOPE_LISTED_PAGES]
+    ]
+    if len(blocked) > _RESCOPE_LISTED_PAGES:
+        names.append(f"and {len(blocked) - _RESCOPE_LISTED_PAGES} more")
+    raise HTTPException(
+        status_code=403,
+        detail=f"{action} would change who can access pages you don't manage: {', '.join(names)}",
+    )
+
+
 async def list_readable_page_ids(db, user: dict) -> set[int]:
     """Return the set of live page IDs the user can read.
 

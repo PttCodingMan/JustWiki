@@ -823,6 +823,24 @@ async def test_move_page_under_a_parent_without_write_access_fails(auth_client, 
     assert (await auth_client.get(f"/api/pages/{page['slug']}")).json()["parent_id"] is None
 
 
+@pytest.mark.asyncio
+async def test_move_page_cannot_carry_someone_elses_page_into_a_restricted_page(auth_client, auth_user, db):
+    async with await _other_user_client(db, "mcp_rescope_victim") as victim:
+        victim_page = await _create_page(victim, "Victim page")
+    trap = await _create_page(auth_client, "Trap")
+    rows = [{"principal_type": "user", "principal_id": auth_user["user"]["id"], "permission": "manage"}]
+    assert (await auth_client.put(f"/api/pages/{trap['slug']}/acl", json={"rows": rows})).status_code == 200
+    box = await _create_page(auth_client, "Box")
+    moved = await auth_client.patch(f"/api/pages/{victim_page['slug']}/move", json={"parent_id": box["id"]})
+    assert moved.status_code == 200
+    token = await _api_token(auth_client)
+    async with _mcp_client(token) as mc:
+        result = await _call_tool(mc, "move_page", {"slug": box["slug"], "parent_slug": trap["slug"]})
+
+    assert "Victim page (mcp_rescope_victim)" in _error_text(result)
+    assert (await auth_client.get(f"/api/pages/{box['slug']}")).json()["parent_id"] is None
+
+
 async def _page_with_history(client: AsyncClient) -> dict:
     page = await _create_page(client, "First title", "one")
     for version, (title, body) in enumerate((("Second title", "two"), ("Third title", "three")), start=1):

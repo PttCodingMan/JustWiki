@@ -71,7 +71,7 @@ describe('Login', () => {
     }
   })
 
-  it.each(['//evil.example', 'https://evil.example', 'page/abc'])(
+  it.each(['//evil.example', 'https://evil.example', 'page/abc', '/\\evil.example', '/\t/evil.example'])(
     'refuses an off-site redirect %s and goes home instead',
     async (target) => {
       authStore.login.mockResolvedValue({})
@@ -180,6 +180,23 @@ describe('Login', () => {
       expect(field).toHaveFocus()
       fireEvent.change(field, { target: { value: '1' } })
       expect(field).not.toHaveAttribute('aria-invalid')
+    })
+
+    it('goes home after the second step when the redirect points off-site', async () => {
+      const field = await reachCodeStep(`/login?redirect=${encodeURIComponent('/\\evil.example')}`)
+      authStore.loginMfa.mockResolvedValue({})
+      fireEvent.change(field, { target: { value: '123456' } })
+      await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent(/^\/$/))
+    })
+
+    it('asks the user to wait after too many wrong codes', async () => {
+      const field = await reachCodeStep()
+      authStore.loginMfa.mockRejectedValue({
+        response: { status: 429, data: { detail: 'Too many wrong codes. Please wait before trying again.' } },
+      })
+      fireEvent.change(field, { target: { value: '000000' } })
+      expect(await screen.findByRole('alert')).toHaveTextContent('Wait a few minutes')
+      expect(screen.getByLabelText('Authenticator code')).toBeInTheDocument()
     })
 
     it('keeps the code step open after a wrong code', async () => {

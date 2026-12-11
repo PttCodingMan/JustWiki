@@ -357,6 +357,77 @@ async def test_too_many_wrong_codes_void_the_challenge(db, clock):
     assert res.json()["detail"] == "MFA challenge expired"
 
 
+async def test_wrong_codes_across_sign_ins_lock_the_second_step(db, clock):
+    from app.routers import auth_router
+
+    user, secret, _ = await mfa_user(db, clock)
+    wrong = "000000" if code_at(secret, clock["t"]) != "000000" else "111111"
+    statuses = []
+    async with browser() as client:
+        # 每次重新輸入密碼都拿到新的 challenge，每個只猜 4 次，不會碰到單一 challenge 的上限。
+        for attempt in range(12):
+            if attempt % 4 == 0:
+                await password_login(client, user)
+            statuses.append((await client.post("/api/auth/login/mfa", json={"code": wrong})).status_code)
+        await password_login(client, user)
+        locked = await client.post("/api/auth/login/mfa", json={"code": code_at(secret, clock["t"])})
+    assert statuses == [401] * 10 + [429] * 2
+    assert locked.status_code == 429
+    assert int(locked.headers["Retry-After"]) > 0
+
+    clock["t"] += auth_router.MFA_USER_LOCKOUT_WINDOW
+    async with browser() as client:
+        await password_login(client, user)
+        res = await client.post("/api/auth/login/mfa", json={"code": code_at(secret, clock["t"])})
+    assert res.status_code == 200
+
+
+async def test_concurrent_wrong_codes_cannot_outrun_the_account_lock(db, clock, monkeypatch):
+    import asyncio
+
+    from app import database
+
+    # 寫入鎖是模組層級的 asyncio.Lock，第一次有人排隊時會綁定當下的 event loop；
+    # 每個測試各有自己的 loop，前面測試綁過的鎖在這裡一排隊就會出錯。
+    monkeypatch.setattr(database, "_writer_lock", asyncio.Lock())
+
+    user, secret, _ = await mfa_user(db, clock)
+    wrong = "000000" if code_at(secret, clock["t"]) != "000000" else "111111"
+    clients = [browser() for _ in range(3)]
+    try:
+        for client in clients:
+            await password_login(client, user)
+        responses = await asyncio.gather(*(
+            client.post("/api/auth/login/mfa", json={"code": wrong})
+            for client in clients
+            for _ in range(5)
+        ))
+    finally:
+        for client in clients:
+            await client.aclose()
+    assert sorted(r.status_code for r in responses) == [401] * 10 + [429] * 5
+
+
+async def test_signing_in_clears_earlier_wrong_codes(db, clock):
+    user, secret, _ = await mfa_user(db, clock)
+    wrong = "000000" if code_at(secret, clock["t"]) != "000000" else "111111"
+    async with browser() as client:
+        for attempt in range(9):
+            if attempt % 3 == 0:
+                await password_login(client, user)
+            await client.post("/api/auth/login/mfa", json={"code": wrong})
+        await password_login(client, user)
+        ok = await client.post("/api/auth/login/mfa", json={"code": code_at(secret, clock["t"])})
+    assert ok.status_code == 200
+    async with browser() as client:
+        await password_login(client, user)
+        statuses = [
+            (await client.post("/api/auth/login/mfa", json={"code": wrong})).status_code
+            for _ in range(2)
+        ]
+    assert statuses == [401, 401]
+
+
 async def test_second_step_is_rate_limited_per_ip(db, clock, monkeypatch):
     from app.routers import auth_router
 

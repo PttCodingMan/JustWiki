@@ -14,10 +14,18 @@ import { formatRecoveryCode } from '../components/mfa/codeFormat'
 // Only same-origin paths are allowed as a post-login destination. Refuse
 // protocol-relative ("//evil.com") or absolute URLs so a crafted link can't
 // redirect the user off-site after login.
+// 用瀏覽器自己的 URL 規則解析：它會把 "/\evil.com" 的反斜線當成斜線、去掉 tab，
+// 只比對字首擋不住這類寫法。
 function safeRedirect(raw) {
-  if (!raw || typeof raw !== 'string') return '/'
-  if (!raw.startsWith('/') || raw.startsWith('//')) return '/'
-  return raw
+  if (!raw || typeof raw !== 'string' || !raw.startsWith('/')) return '/'
+  let url
+  try {
+    url = new URL(raw, window.location.origin)
+  } catch {
+    return '/'
+  }
+  if (url.origin !== window.location.origin) return '/'
+  return url.pathname + url.search + url.hash
 }
 
 const SSO_ERROR_CODES = new Set([
@@ -61,7 +69,8 @@ function MfaStep({ inputClass, onVerify, onStartOver }) {
         return
       }
       setCode('')
-      setError(t(isApp ? 'login.mfa.invalidApp' : 'login.mfa.invalidRecovery'))
+      if (err?.response?.status === 429) setError(t('login.mfa.tooManyAttempts'))
+      else setError(t(isApp ? 'login.mfa.invalidApp' : 'login.mfa.invalidRecovery'))
     } finally {
       busyRef.current = false
       setBusy(false)
