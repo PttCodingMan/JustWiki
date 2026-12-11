@@ -37,4 +37,29 @@ test.describe('reading frame', () => {
     const m = await frame(page, 'plain', 1600)
     expect(m.textWidth).toBeGreaterThan(700)
   })
+
+  // 有沒有側注、寬區塊，標題和正文都從同一條左緣開始，換頁時不會左右跳
+  for (const [theme, width] of [['journal', 1440], ['lamplight', 1440], ['journal', 1920]]) {
+    test(`${theme} at ${width}px starts every page on the same left edge`, async ({ page }) => {
+      await useTheme(page, theme)
+      await page.setViewportSize({ width, height: 900 })
+      const pages = {
+        plain: await createPage(page, `Plain ${theme} ${width}`, LONG),
+        sidenote: await createPage(page, `Sidenote ${theme} ${width}`, `A sentence with a note.[^1]\n\n${LONG}\n\n[^1]: The note in the margin.`),
+        wide: await createPage(page, `Wide ${theme} ${width}`, `${LONG}\n\n\`\`\`text\n${'x'.repeat(160)}\n\`\`\`\n`),
+      }
+      const edges = {}
+      for (const [name, slug] of Object.entries(pages)) {
+        await page.goto(`/page/${slug}`)
+        await page.locator('[data-reading-body] .markdown-viewer').waitFor()
+        edges[name] = await page.locator('h1').first().evaluate((el) => Math.round(el.getBoundingClientRect().left))
+        edges[`${name} text`] = await page.locator('.markdown-viewer > :is(p, h2)').first().evaluate((el) => Math.round(el.getBoundingClientRect().left))
+      }
+      await page.goto(`/page/${pages.plain}/edit`)
+      await page.locator('.ProseMirror').waitFor()
+      edges['plain editor'] = await page.locator('.ProseMirror > :is(p, h2)').first().evaluate((el) => Math.round(el.getBoundingClientRect().left))
+      const values = Object.values(edges)
+      expect(Math.max(...values) - Math.min(...values), JSON.stringify(edges)).toBeLessThanOrEqual(1)
+    })
+  }
 })

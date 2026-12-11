@@ -3638,11 +3638,9 @@ mark {
     --sidenote-text-size: calc(var(--reading-text-size) * 13 / 17);
   }
 }
+/* 正文欄一律含頁邊（側注與寬區塊用的空間），reading 容器才到得了 48rem、頁邊出得來；
+   沒有側注的頁面頁邊空著，每一頁的標題和正文才會在同一條左緣，換頁時不左右跳 */
 :is([data-theme="journal"], [data-theme="lamplight"]) .page-frame--reading {
-  --page-text-column: var(--reading-measure);
-}
-/* 有側注或有延伸到頁邊的區塊時，頁邊也算在正文欄裡，否則 reading 容器不到 48rem，頁邊出不來 */
-:is([data-theme="journal"], [data-theme="lamplight"]) .page-frame--reading:has(.markdown-viewer > :not(.transclusion) .sidenote, .markdown-viewer > .is-wide) {
   --page-text-column: calc(var(--reading-measure) + var(--sidenote-gap) + var(--sidenote-width));
 }
 
