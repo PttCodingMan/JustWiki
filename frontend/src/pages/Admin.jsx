@@ -2306,7 +2306,7 @@ function LibraryPanel({ kind }) {
                     select={
                       <SelectBox
                         aria-label={t('selection.selectRow', { name: cfg.nameOf(item) })}
-                        checked={!hasRefs && selection.isSelected(item.id)}
+                        checked={selection.isSelected(item.id)}
                         disabled={hasRefs || busy}
                         title={hasRefs ? t(k('deleteRefsTip')) : undefined}
                         onChange={(e) => selection.toggle(item.id, e.nativeEvent.shiftKey)}

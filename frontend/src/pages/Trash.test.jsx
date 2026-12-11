@@ -367,6 +367,26 @@ describe('Trash', () => {
       await waitFor(() => expect(box('Orphan')).toBeEnabled())
     })
 
+    it('does not reselect a page that leaves the list and comes back', async () => {
+      api.post.mockResolvedValue({})
+      renderTrash()
+      await screen.findByText('Old plan')
+      fireEvent.click(box('Old plan'))
+      fireEvent.click(box('Imported'))
+
+      api.get.mockResolvedValue({ data: { items: items.slice(1) } })
+      fireEvent.click(within(row('Old plan')).getByRole('button', { name: 'Restore' }))
+      await waitFor(() => expect(screen.queryByText('Old plan')).not.toBeInTheDocument())
+      expect(screen.getByText('1 selected')).toBeInTheDocument()
+
+      // 這一頁之後又被刪進回收桶，下次重新讀取清單時回來了
+      api.get.mockResolvedValue({ data: { items } })
+      fireEvent.click(within(row('Orphan')).getByRole('button', { name: 'Restore' }))
+      expect(await screen.findByText('Old plan')).toBeInTheDocument()
+      expect(box('Old plan')).not.toBeChecked()
+      expect(screen.getByText('1 selected')).toBeInTheDocument()
+    })
+
     it('lets non-admins restore but not purge in bulk', async () => {
       authStore = { user: { id: 2, role: 'editor' } }
       renderTrash()
