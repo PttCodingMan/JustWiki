@@ -127,6 +127,18 @@ describe('MfaCard', () => {
     expect(await screen.findByRole('region', { name: 'Recovery codes' })).toBeInTheDocument()
   })
 
+  it('asks the user to wait after too many wrong codes', async () => {
+    status = { enabled: true, recovery_codes_remaining: 7, required: false }
+    const err = new Error('locked')
+    err.response = { status: 429, data: { detail: 'Too many wrong codes. Please wait before trying again.' } }
+    api.post.mockRejectedValue(err)
+    renderCard()
+    fireEvent.click(await screen.findByRole('button', { name: 'Turn off' }))
+    fireEvent.change(screen.getByLabelText('Authenticator or recovery code'), { target: { value: '654321' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Turn off two-step verification' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Wait a few minutes')
+  })
+
   it('does not offer to turn off when the administrator requires it', async () => {
     status = { enabled: true, recovery_codes_remaining: 10, required: true }
     renderCard()

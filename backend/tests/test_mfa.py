@@ -234,6 +234,44 @@ async def test_regenerating_recovery_codes_invalidates_the_old_set(db, clock):
         assert (await client.post("/api/auth/login/mfa", json={"code": new_codes[0]})).status_code == 200
 
 
+async def test_turning_mfa_off_is_refused_after_too_many_wrong_codes(db, clock):
+    from app.services import mfa as mfa_service
+
+    user, secret, _ = await mfa_user(db, clock)
+    wrong = "000000" if code_at(secret, clock["t"]) != "000000" else "111111"
+    async with browser() as client:
+        await password_login(client, user)
+        await client.post("/api/auth/login/mfa", json={"code": code_at(secret, clock["t"])})
+        clock["t"] += 30
+        statuses = [
+            (await client.post("/api/auth/mfa/disable", json={"code": wrong})).status_code
+            for _ in range(mfa_service.SECOND_FACTOR_MAX_FAILURES)
+        ]
+        locked = await client.post("/api/auth/mfa/disable", json={"code": code_at(secret, clock["t"])})
+        status = (await client.get("/api/auth/mfa")).json()
+    assert statuses == [400] * mfa_service.SECOND_FACTOR_MAX_FAILURES
+    assert locked.status_code == 429
+    assert int(locked.headers["Retry-After"]) > 0
+    assert status["enabled"] is True
+
+
+async def test_wrong_codes_while_replacing_recovery_codes_also_lock_sign_in(db, clock):
+    from app.services import mfa as mfa_service
+
+    user, secret, _ = await mfa_user(db, clock)
+    wrong = "000000" if code_at(secret, clock["t"]) != "000000" else "111111"
+    async with browser() as client:
+        await password_login(client, user)
+        await client.post("/api/auth/login/mfa", json={"code": code_at(secret, clock["t"])})
+        clock["t"] += 30
+        for _ in range(mfa_service.SECOND_FACTOR_MAX_FAILURES):
+            await client.post("/api/auth/mfa/recovery-codes", json={"code": wrong})
+    async with browser() as client:
+        await password_login(client, user)
+        res = await client.post("/api/auth/login/mfa", json={"code": code_at(secret, clock["t"])})
+    assert res.status_code == 429
+
+
 async def test_api_tokens_cannot_manage_mfa(db, clock):
     user = await make_user(db)
     async with browser() as client:
@@ -358,7 +396,7 @@ async def test_too_many_wrong_codes_void_the_challenge(db, clock):
 
 
 async def test_wrong_codes_across_sign_ins_lock_the_second_step(db, clock):
-    from app.routers import auth_router
+    from app.services import mfa as mfa_service
 
     user, secret, _ = await mfa_user(db, clock)
     wrong = "000000" if code_at(secret, clock["t"]) != "000000" else "111111"
@@ -375,7 +413,7 @@ async def test_wrong_codes_across_sign_ins_lock_the_second_step(db, clock):
     assert locked.status_code == 429
     assert int(locked.headers["Retry-After"]) > 0
 
-    clock["t"] += auth_router.MFA_USER_LOCKOUT_WINDOW
+    clock["t"] += mfa_service.SECOND_FACTOR_LOCKOUT_WINDOW
     async with browser() as client:
         await password_login(client, user)
         res = await client.post("/api/auth/login/mfa", json={"code": code_at(secret, clock["t"])})

@@ -299,6 +299,7 @@ async def test_authenticate_runs_sync_flow_off_thread(directory):
 @pytest.mark.asyncio
 async def test_group_name_collision_gets_suffixed(db, monkeypatch):
     monkeypatch.setattr(settings, "LDAP_SYNC_GROUPS", True)
+    monkeypatch.setattr(settings, "LDAP_GROUP_BASE", "ou=groups,dc=ex,dc=com")
     monkeypatch.setattr(settings, "LDAP_ADMIN_GROUPS", "")
     monkeypatch.setattr(settings, "LDAP_DEFAULT_ROLE", "editor")
 
@@ -336,6 +337,7 @@ async def test_group_name_collision_gets_suffixed(db, monkeypatch):
 @pytest.mark.asyncio
 async def test_existing_ldap_group_is_reused(db, monkeypatch):
     monkeypatch.setattr(settings, "LDAP_SYNC_GROUPS", True)
+    monkeypatch.setattr(settings, "LDAP_GROUP_BASE", "ou=groups,dc=ex,dc=com")
     monkeypatch.setattr(settings, "LDAP_ADMIN_GROUPS", "")
     dn = "cn=cov-reuse,ou=groups,dc=ex,dc=com"
     cur = await db.execute(

@@ -470,3 +470,25 @@ async def test_pull_forgets_a_page_deleted_on_both_sides(auth_client, jw, tree, 
     assert code == 0, out
     code, out = await jw("status")
     assert out.strip() == "nothing to sync"
+
+
+# ── 伺服器給的 slug 不能把檔案寫到工作區之外 ──
+
+
+@pytest.mark.parametrize("slug", ["../escape", "sub/dir", "/tmp/jw-abs"])
+def test_page_path_rejects_slugs_that_are_not_plain_alphanumerics(tmp_path, slug):
+    from justwiki_cli.workspace import WorkspaceError, page_path
+
+    with pytest.raises(WorkspaceError, match="invalid page slug"):
+        page_path(tmp_path, slug)
+
+
+async def test_pull_refuses_a_server_slug_that_escapes_the_workspace(db, jw, tree, ws, tmp_path):
+    await db.execute("UPDATE pages SET slug = ? WHERE id = ?", ("../escape", tree["b"]["id"]))
+    await db.commit()
+
+    code, out = await jw("pull")
+
+    assert code != 0
+    assert "invalid page slug" in out
+    assert not (tmp_path / "escape.md").exists()
