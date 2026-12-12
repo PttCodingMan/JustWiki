@@ -371,7 +371,7 @@ export default function PageEdit() {
     <div className="edit-host">
     <ReadingProgress />
     <div className="page-frame page-frame--rail page-frame--reading">
-      <article className="edit-main min-w-0 w-full">
+      <article className="edit-main toc-fab-clearance min-w-0 w-full">
         <PageHeader
           page={page}
           slug={slug}
