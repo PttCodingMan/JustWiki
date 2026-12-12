@@ -27,6 +27,7 @@ import { EditorsInline } from '../components/EditingPresence'
 import { holdScroll, readReadingAnchor, scrollToReadingAnchor } from '../lib/scrollPosition'
 import { handOffPage, receivePage, showPage } from '../lib/pageHandoff'
 import { loadPageEdit, provideEditorOpener } from '../lib/editorEntry'
+import { formatShortcut } from '../lib/shortcut'
 import PageHeader, { PageTitle, ReadingProgress } from '../components/PageHeader'
 
 // Rough reading-time estimate: ~230 wpm for space-delimited scripts and
@@ -377,7 +378,7 @@ export default function PageView() {
         disabled={openingEditor}
         aria-busy={openingEditor}
         className="fab-btn fab-btn-primary"
-        title={t('pageView.editTitle')}
+        title={t('pageView.editTitle', { shortcut: formatShortcut('Mod-e') })}
       >
         {openingEditor ? (
           <span className="w-4 h-4 rounded-full border-2 border-current/30 border-t-current animate-spin" aria-hidden="true" />

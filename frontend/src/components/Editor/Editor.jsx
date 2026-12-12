@@ -41,6 +41,7 @@ import { footnoteNotes } from './footnoteNotes'
 import { wideBlocks } from './wideBlocks'
 import { mermaidPreview } from './mermaidPreview'
 import { transclusionView } from './transclusionView'
+import { formatShortcut } from '../../lib/shortcut'
 import MindmapView from '../MindmapView'
 
 const SLASH_ITEM_DEFS = [
@@ -616,11 +617,11 @@ const Editor = forwardRef(function Editor({ defaultValue = '', onChange, changeD
     mentionEmptyRef.current = t('mention.empty', 'No matches')
     formatLabelsRef.current = {
       toolbar: t('formatToolbar.toolbar'),
-      bold: t('formatToolbar.bold'),
-      italic: t('formatToolbar.italic'),
-      strike: t('formatToolbar.strike'),
-      code: t('formatToolbar.code'),
-      link: t('formatToolbar.link'),
+      bold: t('formatToolbar.bold', { shortcut: formatShortcut('Mod-b') }),
+      italic: t('formatToolbar.italic', { shortcut: formatShortcut('Mod-i') }),
+      strike: t('formatToolbar.strike', { shortcut: formatShortcut('Mod-Alt-x') }),
+      code: t('formatToolbar.code', { shortcut: formatShortcut('Mod-e') }),
+      link: t('formatToolbar.link', { shortcut: formatShortcut('Mod-k') }),
       linkPlaceholder: t('formatToolbar.linkPlaceholder'),
       apply: t('formatToolbar.apply'),
       removeLink: t('formatToolbar.removeLink'),

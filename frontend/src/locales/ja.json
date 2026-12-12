@@ -34,7 +34,7 @@
   "nav": {
     "toggleSidebar": "サイドバーを切り替え",
     "newPage": "新規ページ (Ctrl+N)",
-    "search": "検索 (Ctrl+K)",
+    "search": "検索 ({{shortcut}})",
     "notifications": "通知",
     "language": "言語",
     "changeLanguage": "言語を変更"
@@ -629,11 +629,11 @@
   },
   "formatToolbar": {
     "toolbar": "文字の書式",
-    "bold": "太字（Ctrl+B）",
-    "italic": "斜体（Ctrl+I）",
-    "strike": "取り消し線（Ctrl+Alt+X）",
-    "code": "インラインコード（Ctrl+E）",
-    "link": "リンク（Ctrl+K）",
+    "bold": "太字（{{shortcut}}）",
+    "italic": "斜体（{{shortcut}}）",
+    "strike": "取り消し線（{{shortcut}}）",
+    "code": "インラインコード（{{shortcut}}）",
+    "link": "リンク（{{shortcut}}）",
     "linkPlaceholder": "URL を貼り付けまたは入力",
     "apply": "適用",
     "removeLink": "リンクを解除"
@@ -754,7 +754,7 @@
     },
     "publicWarning": "このページは公開されています。編集内容は誰でも閲覧できます。",
     "dismissPublicWarning": "閉じる",
-    "shortcutHint": "Ctrl+S で保存 · / でコマンド",
+    "shortcutHint": "{{shortcut}} で保存 · / でコマンド",
     "draft": {
       "title": "未保存の下書きがあります",
       "detail": "{{time}} に保存されていない変更が残っています。",
@@ -790,7 +790,7 @@
       "retry": "再試行"
     },
     "edit": "編集",
-    "editTitle": "編集 (Ctrl+E)",
+    "editTitle": "編集 ({{shortcut}})",
     "moreActions": "その他の操作",
     "history": "履歴",
     "watch": "ページを購読",
