@@ -118,9 +118,19 @@ function compare(read, edit) {
   return { breaks, unmatched }
 }
 
+// 說明頁的連結目標是頁面名稱，demo 建站時才換成 slug；嵌入的頁面要先建好換上 slug，
+// 否則只畫出「Page not found」：嵌入內容沒比到，這行提示在兩邊也分屬不同的文字區塊
+const TRANSCLUSION = /!\[\[([^\]|\n]+)/g
+
 // 說明頁的內容照原文建成一般頁面再比
-function pageOfGuide(page, { title, content }) {
-  return createPage(page, `${title} (line breaks)`, content)
+async function pageOfGuide(page, { lang, title, content }) {
+  const slugs = {}
+  for (const [, name] of content.matchAll(TRANSCLUSION)) {
+    const embedded = GUIDE.find((g) => g.lang === lang && g.name === name)
+    if (embedded && !slugs[name]) slugs[name] = await createPage(page, `${embedded.title} (line breaks)`, embedded.content)
+  }
+  const linked = content.replace(TRANSCLUSION, (whole, name) => (slugs[name] ? `![[${slugs[name]}` : whole))
+  return createPage(page, `${title} (line breaks)`, linked)
 }
 
 const QUICK = { lang: 'zh-TW', name: 'typesetting', theme: 'journal', widths: [1440, 390] }
