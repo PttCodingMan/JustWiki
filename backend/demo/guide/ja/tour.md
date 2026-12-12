@@ -10,7 +10,7 @@ JustWiki は、チームのための**軽量でセルフホスト型**の Wiki �
 |----------|-----------------|
 | Outline | PostgreSQL・Redis・MinIO も、4 CPU / 8 GB のマシンも不要 |
 | Wiki.js | PostgreSQL 不要で、コンテナ 1 つ、メモリは約 6 分の 1。スペースのない文中の日本語・中国語のキーワードや、助詞が付いた韓国語の単語も見つかります。Wiki.js v3 の標準の検索ではこれらを見落とします |
-| BookStack | Book → Chapter → Page で止まらず、ページを好きなだけ深く入れ子にできる |
+| BookStack | Book → Chapter → Page で止まらず、ページを最大 50 階層まで入れ子にできる |
 | Notion、Obsidian | セルフホストでデータは自分のマシンに。複数人での共同作業にも完全対応 |
 
 ## できること

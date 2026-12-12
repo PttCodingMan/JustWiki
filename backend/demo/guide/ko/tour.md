@@ -10,7 +10,7 @@ JustWiki는 팀을 위한 **가볍고 직접 호스팅하는** 위키입니다. 
 |-----------|-------------------|
 | Outline | PostgreSQL, Redis, MinIO도, 4 CPU / 8 GB 서버도 필요 없습니다 |
 | Wiki.js | PostgreSQL 없이 컨테이너 하나, 메모리는 약 6분의 1입니다. 조사가 붙은 한국어 단어나 띄어쓰기 없는 문장 속 중국어·일본어 키워드도 찾을 수 있지만, Wiki.js v3 기본 검색은 이를 놓칩니다 |
-| BookStack | Book → Chapter → Page에서 멈추지 않고, 원하는 만큼 깊이 중첩할 수 있습니다 |
+| BookStack | Book → Chapter → Page에서 멈추지 않고, 최대 50단계까지 중첩할 수 있습니다 |
 | Notion, Obsidian | 직접 호스팅하므로 데이터가 내 서버에 남고, 여러 사람이 온전히 협업할 수 있습니다 |
 
 ## 설치하면 바로

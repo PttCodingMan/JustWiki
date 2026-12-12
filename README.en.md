@@ -49,7 +49,20 @@ docker compose up -d --build
 
 ## Contributing
 
-For local development, test commands and the project layout, see the [Developer Guide](https://codingman.cc/JustWiki/page/g2G5CdAM) in the documentation.
+The backend is FastAPI on Python 3.11+ with a single SQLite file; the frontend is React 19, Vite and Tailwind CSS 4, with Milkdown as the editor. The architecture, what each module does and the conventions are in [CLAUDE.md](CLAUDE.md).
+
+You need Python 3.11+, Node.js 20+ and [uv](https://docs.astral.sh/uv/):
+
+```bash
+make setup   # install backend and frontend dependencies, create .env
+make dev     # backend on http://localhost:8000, frontend on http://localhost:5173 (open this one)
+make test    # every backend and frontend test
+make lint    # frontend lint
+```
+
+The other targets (backend-only or frontend-only tests, browser tests, builds) are in the [Makefile](Makefile).
+
+The user documentation's Markdown is in `backend/demo/guide/`. It is published only on the online demo and isn't added to installed wikis; a new wiki gets only the letter in `backend/app/seed/welcome/`. The demo rebuilds itself after every push to `main`.
 
 Branches:
 

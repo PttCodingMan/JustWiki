@@ -1,69 +1,6 @@
 # 개발자 가이드
 
-## 기술 스택
-
-| 계층 | 기술 |
-|------|------|
-| 백엔드 | Python 3.11+, FastAPI, aiosqlite, Pydantic |
-| 프런트엔드 | React 19, Vite, Tailwind CSS 4, Zustand |
-| 편집기 | Milkdown (ProseMirror) |
-| 데이터베이스 | SQLite 파일 하나(WAL 모드, FTS5 전문 인덱스) |
-| 배포 | Docker 이미지 하나. FastAPI가 API와 프런트엔드를 함께 제공 |
-
-## 로컬 개발
-
-필요한 것: Python 3.11+, Node.js 20+, [uv](https://docs.astral.sh/uv/).
-
-```bash
-git clone https://github.com/PttCodingMan/JustWiki.git
-cd JustWiki
-make setup   # 백엔드 + 프런트엔드 의존성 설치, .env 생성
-make dev     # 백엔드 http://localhost:8000 + 프런트엔드 http://localhost:5173
-```
-
-개발 중에는 http://localhost:5173 을 여세요. Vite가 `/api`를 백엔드로 프록시합니다.
-
-## Makefile 타깃
-
-| 타깃 | 하는 일 |
-|------|---------|
-| `make setup` | 최초 설정(의존성 설치, .env 생성) |
-| `make dev` | 백엔드와 프런트엔드를 함께 시작 |
-| `make dev-backend` | 백엔드만(uvicorn --reload, 포트 8000) |
-| `make dev-frontend` | 프런트엔드만(Vite, 포트 5173) |
-| `make build` | 프런트엔드 프로덕션 빌드 |
-| `make test` | 백엔드와 프런트엔드 테스트 전체 |
-| `make test-backend` / `make test-frontend` | 백엔드(pytest) 또는 프런트엔드(vitest) 테스트만 |
-| `make lint` | 프런트엔드 린트 |
-| `make backup` | SQLite 데이터베이스를 타임스탬프와 함께 복사 |
-| `make clean` | 데이터베이스, 미디어, 프런트엔드 dist 삭제 |
-| `make docker-up` / `make docker-down` | Docker Compose 시작 / 중지 |
-
-## 프로젝트 구조
-
-```
-JustWiki/
-├── backend/            # FastAPI
-│   ├── app/
-│   │   ├── main.py     # 앱 생성, 미들웨어, 라우터 등록
-│   │   ├── routers/    # 도메인별 파일 하나: pages, search, media, acl…
-│   │   ├── services/   # 검색 인덱스, 위키링크, ACL, 알림, OIDC, LDAP…
-│   │   └── seed/       # 새 위키에 들어가는 편지(welcome/)와 기본 템플릿, Markdown 형식
-│   ├── demo/           # 온라인 데모 전용 문서(guide/)
-│   ├── scripts/        # build_static_demo.py 같은 도구
-│   └── tests/
-├── frontend/           # React SPA (Vite)
-│   └── src/
-│       ├── components/ # Editor (Milkdown), Viewer (markdown-it), Layout…
-│       ├── pages/
-│       ├── store/      # Zustand
-│       └── lib/markdown.js  # 뷰어의 Markdown 파이프라인
-├── docs/
-│   └── images/         # README에서 쓰는 스크린샷
-├── Dockerfile
-├── docker-compose.yml
-└── .env.example
-```
+이 페이지는 다른 도구를 JustWiki에 연결하는 방법을 다룹니다. REST API, MCP로 연결하는 AI 도구, 명령줄 클라이언트 `jw`가 그 대상입니다. JustWiki 자체를 개발하려면 [README](https://github.com/PttCodingMan/JustWiki/blob/main/README.en.md#contributing)(영어)의 "Contributing"을 참고하세요.
 
 ## REST API
 
@@ -185,9 +122,3 @@ jobs:
 마지막 동기화 이후 누군가 브라우저에서 그중 한 페이지를 고쳤다면, 작업은 그 페이지에서 실패하고 나머지 페이지는 전송됩니다. 내 컴퓨터에서 `jw pull`을 실행해 병합 결과를 commit하고 pull request를 다시 여세요.
 
 파일 형식은 저장소의 `docs/sync-format.md`에 설명되어 있습니다.
-
-## 이 문서와 온라인 데모
-
-이 문서는 [온라인 데모](https://codingman.cc/JustWiki/)에만 있고, 설치한 위키에는 들어가지 않습니다. 내용은 최신 버전을 기준으로 합니다. 원본 Markdown은 저장소의 `backend/demo/guide/`에 있습니다. 새 위키에는 UI 언어마다 편지가 한 통씩만 만들어집니다(`backend/app/seed/welcome/`). 일반 페이지이므로 팀에서 고쳐 쓰거나 지워도 됩니다.
-
-데모는 실제 프런트엔드를 데모 모드(`VITE_DEMO=true`)로 빌드한 것입니다. `backend/scripts/build_static_demo.py`가 임시 JustWiki를 띄워 편지와 문서를 써 넣고(편지가 루트이고 문서는 그 아래), UI가 호출하는 모든 읽기 API의 응답을 JSON으로 저장합니다. 프런트엔드는 서버 대신 이 파일들을 읽으므로 GitHub Pages 같은 정적 호스팅에서 돌아가며, main에 push할 때마다 다시 배포됩니다. 데모의 첫 화면은 JustWiki 가이드입니다.

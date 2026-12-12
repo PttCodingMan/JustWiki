@@ -2,7 +2,7 @@
 
 ## Page hierarchy
 
-Pages nest as deep as you like — no fixed Book → Chapter → Page levels as in BookStack. The left page tree shows every page you can read:
+Pages nest up to 50 levels below a top-level page, instead of a fixed Book → Chapter → Page as in BookStack. The left page tree shows every page you can read:
 
 - Choose **New subpage** in a page's **Page actions** to create a page under it
 - Drag pages in the tree to reorder them or move them under a different parent

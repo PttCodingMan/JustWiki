@@ -10,7 +10,7 @@ JustWiki is a **lightweight, self-hosted** wiki for teams. All of its data is *o
 |---------------|--------------------------------|
 | Outline | No PostgreSQL, Redis or MinIO, and no 4 CPU / 8 GB machine |
 | Wiki.js | No PostgreSQL: one container and about a sixth of the memory. Chinese and Japanese keywords inside unspaced sentences, and Korean words with particles attached, are found; Wiki.js v3's default search misses them |
-| BookStack | Pages nest as deep as you like instead of stopping at Book → Chapter → Page |
+| BookStack | Pages nest up to 50 levels deep instead of stopping at Book → Chapter → Page |
 | Notion, Obsidian | Self-hosted, your data stays on your machine, with full multi-user collaboration |
 
 ## What you get

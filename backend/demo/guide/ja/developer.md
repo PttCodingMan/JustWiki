@@ -1,69 +1,6 @@
 # 開発者ガイド
 
-## 技術スタック
-
-| レイヤー | 技術 |
-|----------|------|
-| バックエンド | Python 3.11+、FastAPI、aiosqlite、Pydantic |
-| フロントエンド | React 19、Vite、Tailwind CSS 4、Zustand |
-| エディター | Milkdown（ProseMirror） |
-| データベース | 単一の SQLite ファイル（WAL モード、FTS5 全文インデックス） |
-| デプロイ | Docker イメージ 1 つ。FastAPI が API とフロントエンドの両方を配信します |
-
-## ローカル開発
-
-必要なもの：Python 3.11+、Node.js 20+、[uv](https://docs.astral.sh/uv/)。
-
-```bash
-git clone https://github.com/PttCodingMan/JustWiki.git
-cd JustWiki
-make setup   # バックエンドとフロントエンドの依存関係をインストールし、.env を作成
-make dev     # バックエンドは http://localhost:8000、フロントエンドは http://localhost:5173
-```
-
-開発中は http://localhost:5173 を開きます。Vite が `/api` をバックエンドへプロキシします。
-
-## Makefile のターゲット
-
-| ターゲット | 内容 |
-|------------|------|
-| `make setup` | 初回セットアップ（依存関係のインストール、.env の作成） |
-| `make dev` | バックエンドとフロントエンドを同時に起動 |
-| `make dev-backend` | バックエンドのみ（uvicorn --reload、ポート 8000） |
-| `make dev-frontend` | フロントエンドのみ（Vite、ポート 5173） |
-| `make build` | フロントエンドの本番ビルド |
-| `make test` | バックエンドとフロントエンドのすべてのテスト |
-| `make test-backend` / `make test-frontend` | バックエンド（pytest）またはフロントエンド（vitest）のテストのみ |
-| `make lint` | フロントエンドの lint |
-| `make backup` | SQLite データベースのタイムスタンプ付きコピー |
-| `make clean` | データベース、メディア、フロントエンドの dist を削除 |
-| `make docker-up` / `make docker-down` | Docker Compose の起動 / 停止 |
-
-## プロジェクト構成
-
-```
-JustWiki/
-├── backend/            # FastAPI
-│   ├── app/
-│   │   ├── main.py     # アプリの作成、ミドルウェア、ルーターのマウント
-│   │   ├── routers/    # ドメインごとに 1 ファイル：pages、search、media、acl…
-│   │   ├── services/   # 検索インデックス、Wikiリンク、ACL、通知、OIDC、LDAP…
-│   │   └── seed/       # 新しい Wiki に入る手紙（welcome/）と既定のテンプレート（Markdown）
-│   ├── demo/           # オンラインデモ専用のドキュメント（guide/）
-│   ├── scripts/        # build_static_demo.py などのツール
-│   └── tests/
-├── frontend/           # React SPA（Vite）
-│   └── src/
-│       ├── components/ # Editor（Milkdown）、Viewer（markdown-it）、Layout…
-│       ├── pages/
-│       ├── store/      # Zustand
-│       └── lib/markdown.js  # ビューアーの Markdown パイプライン
-├── docs/
-│   └── images/         # README で使うスクリーンショット
-├── Dockerfile
-├── docker-compose.yml
-└── .env.example
-```
+このページは、JustWiki に外部のツールをつなぐための内容です。REST API、MCP 経由の AI ツール、コマンドラインクライアント `jw` を扱います。JustWiki 自体の開発に参加するには、[README](https://github.com/PttCodingMan/JustWiki/blob/main/README.en.md#contributing)（英語）の「Contributing」を参照してください。
 
 ## REST API
 
@@ -185,9 +122,3 @@ jobs:
 前回の同期後に誰かがブラウザでいずれかのページを編集していると、ジョブはそのページで失敗し、残りのページは送信されます。手元で `jw pull` を実行してマージ結果を commit し、もう一度 pull request を出してください。
 
 ファイル形式はリポジトリの `docs/sync-format.md` に書いてあります。
-
-## このドキュメントとオンラインデモ
-
-このドキュメントは[オンラインデモ](https://codingman.cc/JustWiki/)にだけ置かれ、インストールした Wiki には入りません。内容は最新バージョンに合わせています。元の Markdown はリポジトリの `backend/demo/guide/` にあります。新しい Wiki には UI の言語ごとに手紙が 1 通だけ作られます（`backend/app/seed/welcome/`）。これは通常のページなので、チームで書き換えても削除してもかまいません。
-
-デモは本物のフロントエンドをデモモード（`VITE_DEMO=true`）でビルドしたものです。`backend/scripts/build_static_demo.py` が使い捨ての JustWiki を起動して手紙とドキュメントを書き込み（手紙がルートで、ドキュメントはその下）、UI が呼び出す読み取り系 API のレスポンスをすべて JSON として保存します。フロントエンドはサーバーの代わりにそれらのファイルを読むので、GitHub Pages のような静的ホスティングで動作し、main へ push するたびに再デプロイされます。デモのトップページは JustWiki ガイドです。

@@ -33,13 +33,9 @@ Click the bookmark icon on any page and it appears under **Bookmarks** in the si
 
 When a page helps you, click **Thank (author name)** at the end of it and the author gets a notification. Changed your mind? Click **Withdraw**. Thanks are private to the author: other readers see no count or names, while the author sees who thanked them in the same spot on their own page.
 
-## Themes and fonts
+## Themes and language
 
-The theme menu (top right) has 4 themes: **Journal** and **Lamplight**, a light and a dark notebook look, and **Plain** and **Plain dark**, the same colors without the handwritten headings and dot grid. You can also switch the body font to monospace. Your choice is remembered in the browser.
-
-## Interface language
-
-The language menu (top right) switches between **English, 繁體中文, 日本語 and 한국어**. It changes the interface only; page content isn't translated.
+Themes, the body font and the interface language are covered in [[profile|Your Profile]].
 
 ## Exporting a page
 

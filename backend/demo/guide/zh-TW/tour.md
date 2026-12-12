@@ -10,7 +10,7 @@ JustWiki 是一套**輕量、自架**的團隊 Wiki。所有資料就是*一個 
 |----------|-----------------|
 | Outline | 不用 PostgreSQL、Redis、MinIO，也不用 4 CPU / 8 GB 的機器 |
 | Wiki.js | 不用 PostgreSQL，一個容器、約六分之一的記憶體；中日文關鍵字夾在沒有空白的句子裡、韓文單字後面接著助詞，都搜得到，Wiki.js v3 預設的搜尋會漏掉 |
-| BookStack | 頁面可以無限巢狀，不是 Book → Chapter → Page 三層到底 |
+| BookStack | 頁面最多可以巢狀 50 層，不是 Book → Chapter → Page 三層到底 |
 | Notion、Obsidian | 自架，資料在自己的機器上，並有完整的多人協作 |
 
 ## 裝好就有

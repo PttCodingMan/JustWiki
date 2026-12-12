@@ -1,69 +1,6 @@
 # Developer Guide
 
-## Tech stack
-
-| Layer | Technology |
-|-------|-----------|
-| Backend | Python 3.11+, FastAPI, aiosqlite, Pydantic |
-| Frontend | React 19, Vite, Tailwind CSS 4, Zustand |
-| Editor | Milkdown (ProseMirror) |
-| Database | A single SQLite file (WAL mode, FTS5 full-text index) |
-| Deployment | One Docker image; FastAPI serves both the API and the frontend |
-
-## Local development
-
-Requirements: Python 3.11+, Node.js 20+, [uv](https://docs.astral.sh/uv/).
-
-```bash
-git clone https://github.com/PttCodingMan/JustWiki.git
-cd JustWiki
-make setup   # install backend + frontend deps, create .env
-make dev     # backend on http://localhost:8000 + frontend on http://localhost:5173
-```
-
-Open http://localhost:5173 while developing; Vite proxies `/api` to the backend.
-
-## Makefile targets
-
-| Target | What it does |
-|--------|--------------|
-| `make setup` | First-time setup (install deps, create .env) |
-| `make dev` | Start backend and frontend together |
-| `make dev-backend` | Backend only (uvicorn --reload, port 8000) |
-| `make dev-frontend` | Frontend only (Vite, port 5173) |
-| `make build` | Production build of the frontend |
-| `make test` | All backend and frontend tests |
-| `make test-backend` / `make test-frontend` | Backend (pytest) or frontend (vitest) tests only |
-| `make lint` | Frontend lint |
-| `make backup` | Timestamped copy of the SQLite database |
-| `make clean` | Remove the database, media and frontend dist |
-| `make docker-up` / `make docker-down` | Start / stop Docker Compose |
-
-## Project layout
-
-```
-JustWiki/
-├── backend/            # FastAPI
-│   ├── app/
-│   │   ├── main.py     # app creation, middleware, router mounting
-│   │   ├── routers/    # one file per domain: pages, search, media, acl…
-│   │   ├── services/   # search index, wikilinks, ACL, notifications, OIDC, LDAP…
-│   │   └── seed/       # the letter a new wiki starts with (welcome/) and default templates, as Markdown
-│   ├── demo/           # the documentation, used only by the online demo (guide/)
-│   ├── scripts/        # tools such as build_static_demo.py
-│   └── tests/
-├── frontend/           # React SPA (Vite)
-│   └── src/
-│       ├── components/ # Editor (Milkdown), Viewer (markdown-it), Layout…
-│       ├── pages/
-│       ├── store/      # Zustand
-│       └── lib/markdown.js  # the viewer's Markdown pipeline
-├── docs/
-│   └── images/         # screenshots used by the README
-├── Dockerfile
-├── docker-compose.yml
-└── .env.example
-```
+This page is for connecting other tools to JustWiki: the REST API, AI tools over MCP and the `jw` command-line client. To work on JustWiki itself, see "Contributing" in the [README](https://github.com/PttCodingMan/JustWiki/blob/main/README.en.md#contributing).
 
 ## REST API
 
@@ -185,9 +122,3 @@ jobs:
 If someone edited one of the pages in the browser after the last sync, the job fails on that page and pushes the rest. Run `jw pull` on your computer, commit the merge, and open another pull request.
 
 The file format is described in `docs/sync-format.md` in the repository.
-
-## This documentation and the online demo
-
-This documentation lives only on the [online demo](https://codingman.cc/JustWiki/) and describes the latest release; it is not added to installed wikis. Its Markdown is in `backend/demo/guide/` in the repository. A new wiki starts with one letter per UI language (`backend/app/seed/welcome/`), an ordinary page your team can rewrite or delete.
-
-The demo is the real frontend built in demo mode (`VITE_DEMO=true`): `backend/scripts/build_static_demo.py` boots a throwaway JustWiki, writes the letter and the documentation into it (the letter is the root, the documentation sits under it), and saves the response of every read API the UI calls as JSON. The frontend reads those files instead of a server, so it runs on a static host like GitHub Pages and redeploys on every push to main. The demo opens on the JustWiki Guide page.

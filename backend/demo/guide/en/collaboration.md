@@ -22,7 +22,7 @@ You are notified when:
 If a page is later restricted and you can no longer read it, you stop getting notifications for it, so its title doesn't leak.
 :::
 
-**Email digest**: once an admin has set up outgoing email, you can pick daily or weekly under **Profile → Email digest** to get your unread notifications in one email. Each digest only lists notifications that arrived since the previous one, and leaves out anything you've already read on the site; every email has an unsubscribe link at the bottom.
+**Email digest**: to get your unread notifications in a daily or weekly email, see [[profile|Your Profile]].
 
 ## Version history
 

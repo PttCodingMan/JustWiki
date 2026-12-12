@@ -30,6 +30,7 @@ GUIDE_PAGES = [
     ("mindmap", "rich-content"),
     ("organize", "index"),
     ("browse", "index"),
+    ("profile", "index"),
     ("collaboration", "index"),
     ("permissions", "index"),
     ("install", "index"),

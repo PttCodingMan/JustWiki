@@ -1,69 +1,6 @@
 # 開發者指南
 
-## 技術堆疊
-
-| 層級 | 技術 |
-|------|------|
-| 後端 | Python 3.11+、FastAPI、aiosqlite、Pydantic |
-| 前端 | React 19、Vite、Tailwind CSS 4、Zustand |
-| 編輯器 | Milkdown（ProseMirror） |
-| 資料庫 | SQLite 單一檔案（WAL 模式、FTS5 全文索引） |
-| 部署 | 單一 Docker image，FastAPI 同時提供 API 與前端 |
-
-## 本地開發
-
-需求：Python 3.11+、Node.js 20+、[uv](https://docs.astral.sh/uv/)。
-
-```bash
-git clone https://github.com/PttCodingMan/JustWiki.git
-cd JustWiki
-make setup   # 安裝後端與前端依賴、建立 .env
-make dev     # 後端 http://localhost:8000 + 前端 http://localhost:5173
-```
-
-開發時開 http://localhost:5173，Vite 會把 `/api` 轉給後端。
-
-## Makefile 指令
-
-| 指令 | 說明 |
-|------|------|
-| `make setup` | 首次設定（安裝依賴、建立 .env） |
-| `make dev` | 同時啟動後端與前端 |
-| `make dev-backend` | 只啟動後端（uvicorn --reload，port 8000） |
-| `make dev-frontend` | 只啟動前端（Vite，port 5173） |
-| `make build` | 建置前端 production 版本 |
-| `make test` | 執行所有後端與前端測試 |
-| `make test-backend` / `make test-frontend` | 只跑後端（pytest）或前端（vitest）測試 |
-| `make lint` | 前端 lint |
-| `make backup` | 依時間戳備份 SQLite 資料庫 |
-| `make clean` | 清除資料庫、媒體檔與前端 dist |
-| `make docker-up` / `make docker-down` | 啟動 / 停止 Docker Compose |
-
-## 專案結構
-
-```
-JustWiki/
-├── backend/            # FastAPI
-│   ├── app/
-│   │   ├── main.py     # 建立 app、middleware、掛載 router
-│   │   ├── routers/    # 每個領域一個檔案：pages、search、media、acl…
-│   │   ├── services/   # 搜尋索引、wikilink、ACL、通知、OIDC、LDAP…
-│   │   └── seed/       # 新安裝的那封信（welcome/）與預設範本（Markdown）
-│   ├── demo/           # 只給線上 demo 用的說明文件（guide/）
-│   ├── scripts/        # build_static_demo.py 等工具腳本
-│   └── tests/
-├── frontend/           # React SPA（Vite）
-│   └── src/
-│       ├── components/ # Editor（Milkdown）、Viewer（markdown-it）、Layout…
-│       ├── pages/
-│       ├── store/      # Zustand
-│       └── lib/markdown.js  # 檢視端的 Markdown 管線
-├── docs/
-│   └── images/         # README 用的截圖
-├── Dockerfile
-├── docker-compose.yml
-└── .env.example
-```
+這一頁是給想把其他工具接上 JustWiki 的人看的：REST API、透過 MCP 連接的 AI 工具，以及命令列用戶端 `jw`。想參與 JustWiki 本身的開發，請看 [README](https://github.com/PttCodingMan/JustWiki#參與開發) 的「參與開發」。
 
 ## REST API
 
@@ -185,9 +122,3 @@ jobs:
 如果上次同步後有人在網頁上改了其中某頁，這個 job 會在那一頁失敗，其他頁照常推送。這時在自己電腦上執行 `jw pull`，commit 合併結果，再開一個 pull request。
 
 檔案格式的說明在 repo 裡的 `docs/sync-format.md`。
-
-## 這份說明文件與線上 demo
-
-這份說明文件只放在[線上 demo](https://codingman.cc/JustWiki/)，不會種進安裝好的 wiki，內容以最新版為準。原始 Markdown 在 repo 的 `backend/demo/guide/`。新安裝的 wiki 只會為每種介面語言建立一封信（`backend/app/seed/welcome/`），它是一般頁面，團隊可以直接改寫或刪掉。
-
-demo 是把真正的前端以 demo 模式建置（`VITE_DEMO=true`），再由 `backend/scripts/build_static_demo.py` 啟動一個暫時的 JustWiki，寫入那封信和說明文件（信是根頁，說明文件掛在底下），把介面會呼叫的每個讀取 API 回應存成 JSON。前端改從這些 JSON 讀資料，所以能放在 GitHub Pages 這種純靜態主機上，每次 push 到 main 都會自動更新。demo 的首頁是 JustWiki 導覽。

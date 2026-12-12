@@ -45,7 +45,20 @@ docker compose up -d --build
 
 ## 參與開發
 
-本地開發、測試指令與專案結構請看說明文件的[開發者指南](https://codingman.cc/JustWiki/page/7Jx7n0Zl)。
+後端是 Python 3.11+ 的 FastAPI 加一個 SQLite 檔，前端是 React 19、Vite 與 Tailwind CSS 4，編輯器用 Milkdown。架構、各模組的分工與慣例寫在 [CLAUDE.md](CLAUDE.md)。
+
+需要 Python 3.11+、Node.js 20+ 與 [uv](https://docs.astral.sh/uv/)：
+
+```bash
+make setup   # 安裝後端與前端依賴、建立 .env
+make dev     # 後端 http://localhost:8000，前端 http://localhost:5173（開發時開這個）
+make test    # 後端與前端的全部測試
+make lint    # 前端 lint
+```
+
+其他指令（只跑後端或前端的測試、瀏覽器測試、建置）列在 [Makefile](Makefile)。
+
+使用說明的原始 Markdown 在 `backend/demo/guide/`，只發佈在線上 demo，不會種進安裝好的 wiki；新安裝的 wiki 只有 `backend/app/seed/welcome/` 的那封信。push 到 `main` 後，demo 會自動重新建置。
 
 分支流程：
 

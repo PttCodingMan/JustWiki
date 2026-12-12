@@ -16,7 +16,7 @@ Admins reach the following from **Admin** in the sidebar.
 | Keep active users signed in | Extends the session on each visit |
 | Max upload size | Per-file media limit (1–100 MB, default 20) |
 | Minimum password length | Applied when creating users, resetting or changing passwords (8–128) |
-| Require two-step verification | No one, admins, or everyone. Applies to password and LDAP sign-in; anyone required who hasn't set it up is sent to setup right after signing in. SSO relies on the identity provider's own checks |
+| Require two-step verification | No one, admins, or everyone. Applies to password and LDAP sign-in; anyone required who hasn't set it up is sent to setup right after signing in. SSO relies on the identity provider's own checks. How people set it up: [[profile|Your Profile]] |
 
 Leave a field blank to restore the built-in default.
 
@@ -27,7 +27,7 @@ Leave a field blank to restore the built-in default.
 - **Deactivate** — signs the user out and blocks sign-in; their pages and history stay, and they can be reactivated
 - **Delete** — frees the username and keeps the person's pages and authorship. Deleted accounts are listed under the "Deleted" tab, where **Restore** brings one back; if someone has taken the username since, you pick a new one
 - **Confirm email** — shown when an account's email address isn't confirmed, for example because the person changed it in their own profile. SSO links a sign-in to an existing account by email only when that address is confirmed; addresses an admin sets, invites and LDAP accounts are confirmed already
-- **Reset two-step** — for someone who lost both their phone and their recovery codes: removes their two-step verification and signs them out everywhere, so their next sign-in needs only the password
+- **Reset two-step** — for someone who lost both their phone and their recovery codes: removes their two-step verification and signs them out everywhere, so their next sign-in needs only the password; they can then set it up again in [[profile|Your Profile]]
 - Resetting a password or deactivating an account signs that user out everywhere
 
 ## Groups
@@ -121,7 +121,7 @@ These live in the server's `.env` and take effect after a restart. This is the o
 | `EXPOSE_API_DOCS` | Serve the API docs (`/docs`, `/redoc`) and `/openapi.json`; `true` by default, set to `false` on an exposed site that doesn't need them |
 | `COOKIE_SECURE` | Force secure cookies; `false` by default and automatic with an https public URL |
 | `HSTS_INCLUDE_SUBDOMAINS` | Over HTTPS, extend HSTS to every subdomain (browsers then refuse plain HTTP on them for a year); `false` by default, turn it on only if all subdomains serve valid HTTPS |
-| `ANONYMOUS_READ` | Let signed-out visitors read the whole wiki; `false` by default |
+| `ANONYMOUS_READ` | Let signed-out visitors read the whole wiki; `false` by default. What they can and can't do: [[permissions|Permissions & Accounts]] |
 | `CHECK_UPDATES` | Let the dashboard check ghcr.io for new versions; `false` by default, so an offline install never calls out |
 | `UPDATE_CHECK_IMAGE` | The image whose tags the update check reads; `pttcodingman/justwiki` by default |
 | `VIEW_DEDUP_MINUTES` | Repeat views of a page by the same person within this many minutes count once; `30` by default |
