@@ -75,18 +75,6 @@ describe('PageEdit save state', () => {
   })
 })
 
-describe('PageEdit on a built-in guide page', () => {
-  it('sends the reader back to the page', async () => {
-    loaded = { ...page, is_guide: true }
-    try {
-      renderEditor()
-      expect(await screen.findByText('viewing')).toBeInTheDocument()
-    } finally {
-      loaded = page
-    }
-  })
-})
-
 describe('PageEdit blank title', () => {
   beforeEach(() => {
     pagesStore.updatePage.mockClear()

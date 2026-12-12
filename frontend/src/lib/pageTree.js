@@ -22,7 +22,3 @@ export function flattenTree(nodes, depth = 0, out = []) {
 export function countDescendants(nodes, slug) {
   return countAll(findNode(nodes, slug)?.children)
 }
-
-export function isGuidePage(nodes, slug) {
-  return Boolean(findNode(nodes, slug)?.is_guide)
-}

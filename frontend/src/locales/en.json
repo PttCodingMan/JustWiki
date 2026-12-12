@@ -207,7 +207,7 @@
       "homeSlug": "Home page",
       "homeSlugPlaceholder": "Page code, e.g. AbCd1234",
       "homeSlugHintBefore": "Use the code after /page/ in the page's address. Visiting",
-      "homeSlugHintAfter": "redirects to this page. Leave empty to open the built-in guide in the visitor's language, or the page list once the guide is deleted.",
+      "homeSlugHintAfter": "redirects to this page. Leave empty to open the welcome letter in the visitor's language, or the page list once the letter is deleted.",
       "loginTitle": "Login title",
       "loginSubtitle": "Login subtitle",
       "loginSubtitlePlaceholder": "Just clone, run, and write.",
@@ -812,8 +812,6 @@
     "downloadMarkdown": "Download .md",
     "exportHtml": "Export HTML",
     "printOrPdf": "Print / Save as PDF",
-    "copyToNewPage": "Copy to a new page",
-    "copyTitle": "{{title}} (copy)",
     "delete": "Delete",
     "removeBookmark": "Remove bookmark",
     "addBookmark": "Add bookmark",
@@ -833,7 +831,6 @@
       "nowPrivate": "Page is now private",
       "nowPublic": "Page is now public",
       "visibilityFailed": "Failed to update visibility",
-      "copyPageFailed": "Couldn't copy the page",
       "saved": "Saved"
     },
     "confirm": {

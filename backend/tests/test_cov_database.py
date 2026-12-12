@@ -16,8 +16,8 @@ import pytest
 
 from app import database
 from app.auth import anonymous_user
-from app.guide import GUIDE_LANGUAGES, GUIDE_MEDIA_DIR, GUIDE_PAGES
 from app.services.acl import can_read_media
+from app.welcome import WELCOME_LANGUAGES, WELCOME_MEDIA_DIR, read_welcome_page
 from app.config import settings
 from app.database import (
     ConnectionPool,
@@ -56,38 +56,24 @@ def media_dir(tmp_path, monkeypatch):
 # ── First-launch seeding ─────────────────────────────────────────────────
 
 
-def _shape(pages, root):
-    """The (name-free) tree under `root` as nested lists of child counts."""
-    children = sorted((p for p in pages if p["parent_id"] == root["id"]), key=lambda p: p["sort_order"])
-    return [_shape(pages, c) for c in children]
-
-
-def _manifest_shape(parent=None):
-    return [_manifest_shape(name) for name, p in GUIDE_PAGES if p == parent]
-
-
 @pytest.mark.asyncio
-async def test_seed_creates_one_guide_tree_per_language(tmp_path, monkeypatch, media_dir):
+async def test_seed_creates_one_letter_per_language(tmp_path, monkeypatch, media_dir):
     async with fresh_db(tmp_path / "fresh.db", monkeypatch) as db:
         await seed_welcome_page(db)
 
         pages = [dict(r) for r in await db.execute_fetchall(
-            "SELECT id, slug, title, parent_id, sort_order FROM pages ORDER BY id"
+            "SELECT id, slug, title, parent_id, sort_order FROM pages ORDER BY sort_order"
         )]
-        assert len(pages) == len(GUIDE_LANGUAGES) * len(GUIDE_PAGES)
-        roots = sorted((p for p in pages if p["parent_id"] is None), key=lambda p: p["sort_order"])
-        assert len(roots) == len(GUIDE_LANGUAGES)
-        (manifest_root,) = _manifest_shape()
-        for root in roots:
-            assert _shape(pages, root) == manifest_root
+        assert [p["title"] for p in pages] == [read_welcome_page(lang)[0] for lang in WELCOME_LANGUAGES]
+        assert all(p["parent_id"] is None for p in pages)
 
-        # The guide in each language opens at that language's root.
-        guide_homes = await db.execute_fetchall(
-            "SELECT value FROM site_settings WHERE key = 'guide_home_slugs'"
+        # The letter in each language is that language's home.
+        welcome = await db.execute_fetchall(
+            "SELECT value FROM site_settings WHERE key = 'welcome_page_slugs'"
         )
-        homes = json.loads(guide_homes[0]["value"])
-        assert list(homes) == list(GUIDE_LANGUAGES)
-        assert list(homes.values()) == [r["slug"] for r in roots]
+        slugs = json.loads(welcome[0]["value"])
+        assert list(slugs) == list(WELCOME_LANGUAGES)
+        assert list(slugs.values()) == [p["slug"] for p in pages]
         # ...instead of pinning one page as everyone's home.
         assert await db.execute_fetchall(
             "SELECT 1 FROM site_settings WHERE key = 'home_page_slug'"
@@ -101,20 +87,6 @@ async def test_seed_creates_one_guide_tree_per_language(tmp_path, monkeypatch, m
         indexed = await db.execute_fetchall("SELECT page_id FROM search_index")
         assert {int(r["page_id"]) for r in indexed} == {p["id"] for p in pages}
 
-        # Links between guide pages resolve inside the same language's tree.
-        links = await db.execute_fetchall(
-            "SELECT source_page_id, target_page_id FROM backlinks"
-        )
-        assert links
-        tree_of = {}
-        for root in roots:
-            stack = [root["id"]]
-            while stack:
-                pid = stack.pop()
-                tree_of[pid] = root["id"]
-                stack += [p["id"] for p in pages if p["parent_id"] == pid]
-        assert all(tree_of[r["source_page_id"]] == tree_of[r["target_page_id"]] for r in links)
-
         # The logo is copied into the media dir and made world-readable.
         logo = media_dir / "logo.png"
         assert logo.exists() and logo.stat().st_size > 0
@@ -127,15 +99,15 @@ async def test_seed_creates_one_guide_tree_per_language(tmp_path, monkeypatch, m
 
 
 @pytest.mark.asyncio
-async def test_seed_puts_the_guide_photos_in_the_media_library_for_every_reader(
+async def test_seed_puts_the_letter_photos_in_the_media_library_for_every_reader(
     tmp_path, monkeypatch, media_dir
 ):
-    photos = [p.name for p in GUIDE_MEDIA_DIR.glob("*.jpg")]
+    photos = [p.name for p in WELCOME_MEDIA_DIR.glob("*.jpg")]
     assert photos
     async with fresh_db(tmp_path / "photos.db", monkeypatch) as db:
         await seed_welcome_page(db)
         for filename in photos:
-            assert (media_dir / filename).read_bytes() == (GUIDE_MEDIA_DIR / filename).read_bytes()
+            assert (media_dir / filename).read_bytes() == (WELCOME_MEDIA_DIR / filename).read_bytes()
             rows = await db.execute_fetchall(
                 "SELECT id, mime_type FROM media WHERE filename = ?", (filename,)
             )
@@ -168,7 +140,7 @@ async def test_seed_keeps_existing_home_override_and_survives_logo_failure(
         )
         assert home[0]["value"] == ""  # operator's blank override kept
         count = await db.execute_fetchall("SELECT COUNT(*) AS c FROM pages")
-        assert count[0]["c"] == len(GUIDE_LANGUAGES) * len(GUIDE_PAGES)
+        assert count[0]["c"] == len(WELCOME_LANGUAGES)
         assert not (media_dir / "logo.png").exists()
 
 
@@ -194,11 +166,20 @@ async def test_startup_rebuild_helpers_backfill_existing_pages(tmp_path, monkeyp
         rows = await db.execute_fetchall("SELECT page_id FROM search_index")
         assert {int(r["page_id"]) for r in rows} == page_ids
 
-        # Backlinks: the seeded pages link to each other.
+        # Backlinks: a page that links to another one.
+        first, second = sorted(page_ids)[:2]
+        target = await db.execute_fetchall("SELECT slug FROM pages WHERE id = ?", (second,))
+        await db.execute(
+            "UPDATE pages SET content_md = ? WHERE id = ?", (f"See [[{target[0]['slug']}]].", first)
+        )
+        await db.commit()
+        await db.execute("DELETE FROM backlinks")
+        await db.commit()
+        await rebuild_all_backlinks(db)
         before = await db.execute_fetchall(
             "SELECT source_page_id, target_page_id FROM backlinks ORDER BY 1, 2"
         )
-        assert before, "seed pages are expected to cross-link"
+        assert [tuple(r) for r in before] == [(first, second)]
         await db.execute("DELETE FROM backlinks")
         await db.commit()
         await rebuild_all_backlinks(db)

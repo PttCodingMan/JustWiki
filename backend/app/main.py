@@ -16,7 +16,6 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from app import __version__
 from app.config import Settings, settings
-from app.guide import update_guide
 from app.database import (
     boot_db_context,
     close_db,
@@ -308,22 +307,6 @@ def end_comment_streams_on_exit():
             signal.signal(sig, previous)
 
 
-async def _update_guide(db) -> None:
-    """Bring the guide pages nobody has edited up to this release (app/guide.py).
-
-    The guide is a convenience: if updating it fails, the wiki still starts.
-    """
-    try:
-        changed = await update_guide(db)
-        await db.commit()
-    except Exception:
-        await db.rollback()
-        logger.exception("Updating the built-in guide failed")
-        return
-    if changed:
-        logger.info("Updated %d built-in guide pages", changed)
-
-
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     _check_security()
@@ -336,7 +319,6 @@ async def lifespan(app: FastAPI):
         await _enforce_admin_password()
         await ensure_admin_exists()
         await seed_welcome_page(db)
-        await _update_guide(db)
     background = [
         asyncio.create_task(review_reminder_loop()),
         asyncio.create_task(digest_loop()),

@@ -149,7 +149,7 @@ export default function PageEdit() {
   useEffect(() => {
     let current = true
     getPage(slug).then(async (p) => {
-      if (!canEdit(p?.effective_permission, user?.role) || p.is_guide) {
+      if (!canEdit(p?.effective_permission, user?.role)) {
         // Read-only users shouldn't land in the editor at all; bounce
         // them to the view page instead.
         navigate(`/page/${slug}`)

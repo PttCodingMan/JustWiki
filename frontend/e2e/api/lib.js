@@ -1,7 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { readdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { readFileSync } from 'node:fs'
 import { mcpTool, newToken, newUser, uniqueName } from '../api.js'
 import { STORAGE_STATE } from '../../playwright.config.js'
 
@@ -54,32 +52,6 @@ export function adminCookieHeader() {
 }
 
 export const baseURL = () => test.info().project.use.baseURL
-
-// 內建導覽：每次啟動照 backend/app/seed/guide/<語言>/<名稱>.md 寫進導覽頁（第一行 `# ` 是標題）
-const GUIDE_DIR = fileURLToPath(new URL('../../../backend/app/seed/guide/', import.meta.url))
-export const GUIDE_LANGUAGES = ['en', 'zh-TW', 'ja', 'ko']
-
-export function guideSource(lang) {
-  return readdirSync(join(GUIDE_DIR, lang)).filter((f) => f.endsWith('.md')).map((f) => {
-    const text = readFileSync(join(GUIDE_DIR, lang, f), 'utf8')
-    const newline = text.indexOf('\n')
-    return { name: f.slice(0, -3), title: text.slice(2, newline).trim(), content: `${text.slice(newline + 1).trim()}\n` }
-  })
-}
-
-// 某語言導覽樹裡的所有頁面（從那個語言的導覽首頁往下走）
-export async function guideTree(ctx, lang) {
-  const homes = (await (await ctx.get('/api/settings')).json()).guide_home_slugs
-  const tree = await (await ctx.get('/api/pages/tree')).json()
-  const [home] = [...walkTree(tree)].find(([n]) => n.slug === homes[lang])
-  return [...walkTree([home])].map(([n]) => n)
-}
-
-export async function guidePage(ctx, lang, name) {
-  const { title } = guideSource(lang).find((p) => p.name === name)
-  const node = (await guideTree(ctx, lang)).find((n) => n.title === title)
-  return getPage(ctx, node.slug)
-}
 
 // MCP 權限情境：admin 的讀寫／唯讀 token、編輯者的 token、限定子樹 root 的 token，
 // root 底下的 a、b，root 外的 outside，只有 admin 看得到的 hidden

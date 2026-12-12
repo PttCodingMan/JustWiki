@@ -8,6 +8,8 @@ JustWiki follows [Semantic Versioning](https://semver.org/). See "Versioning" in
 
 - Behind a reverse proxy that sets only `X-Real-IP`, set `TRUST_PROXY_HEADER=x-real-ip`. With `TRUST_PROXY` on, JustWiki now reads only the header that setting names, `X-Forwarded-For` by default; otherwise every visitor shares the proxy's sign-in rate limit.
 - Tag responses no longer include `id`. A client that used it should use the tag's name.
+- New wikis no longer get the built-in guide; the documentation is on the [online demo](https://codingman.cc/JustWiki/) and follows the latest release. The guide pages an existing wiki already has stay where they are as ordinary pages, and upgrading no longer changes them.
+- `GET /api/settings` returns `welcome_page_slugs` instead of `guide_home_slugs`. It maps each UI language to its letter, the page that was the guide's home in an upgraded wiki.
 
 ### Added
 
@@ -19,8 +21,7 @@ JustWiki follows [Semantic Versioning](https://semver.org/). See "Versioning" in
 - `/table` in the editor inserts a 3 × 3 table with the cursor in the first cell, inside lists too. Typing a Markdown table line by line never turned into a table, so pasting one was the only way before.
 - Callouts look in the editor the way they do on the page, with the same label in place of the `:::type` and `:::` markers. Moving the cursor onto a marker shows it as text again. Clicking the label switches the callout to info, warning, tip or danger, or removes the callout and keeps its text.
 - Sticky notes: `:::sticky` sticks a short note of yellow paper beside the text, on the right, or on the left with `:::sticky left`. Each note on a page leans a little differently. On a phone the note sits between paragraphs. `/callout-sticky` in the editor inserts one, and the HTML and PDF exports show it too.
-- The guide's first page is now a letter from the colleague who left, with sticky notes and a photo of the coffee machine.
-- Upgrading updates the built-in guide. Guide pages nobody has edited become this release's guide, as a new version in their history, and pages the new guide adds appear in their place in its tree. Edited, trashed and deleted guide pages are left alone.
+- A new wiki starts with a letter from the colleague who left, one per UI language, with sticky notes and a photo of the coffee machine. It's an ordinary page: rewrite it into your team's own or delete it.
 - Dropping an image file onto the editor uploads it where it lands, as pasting one always did. While it uploads, a note in the text shows which file is on its way and you can keep typing; if the upload fails, the note says why and stays until you close it. Before, a failed paste left no trace on the page. The image's alt text is now the file's name instead of the word "image". A paste that carries text along with a picture of it, as a spreadsheet's does, goes in as text.
 - Code blocks show their language in the editor, in the corner where the page prints it. Click it to type another one, with the languages the page can highlight as suggestions, and press Enter.
 - An API token can be limited to one page and its subpages with **Limited to** in Profile → API Tokens (`root_slug` in `POST /api/auth/tokens`). It can only edit inside that subtree, through REST and MCP alike: it can't create top-level pages or move pages out, and it reads other pages as its owner can. A limited token never acts as an admin, even when its owner is one. Purging the root page from the trash revokes the token. This keeps an AI agent inside its own part of the wiki without setting permissions on every other top-level page.

@@ -109,8 +109,8 @@ def main(base, admin_pass, out):
     admin.post("/api/users", json={**WRITER, "role": "editor"}).raise_for_status()
     writer = login(base, WRITER["username"], WRITER["password"])
 
-    guides = admin.get("/api/settings").raise_for_status().json()["guide_home_slugs"]
-    for slug in guides.values():
+    letters = admin.get("/api/settings").raise_for_status().json()["welcome_page_slugs"]
+    for slug in letters.values():
         admin.delete(f"/api/pages/{slug}").raise_for_status()
 
     corpus = build(PAGES_PER_LANG)

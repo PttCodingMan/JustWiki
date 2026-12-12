@@ -11,7 +11,7 @@ const h = vi.hoisted(() => {
 })
 
 const auth = { user: { id: 1, role: 'editor' }, loading: false, checkAuth: vi.fn() }
-const settings = { loaded: true, home_page_slug: '', guide_home_slugs: {}, site_name: 'Team Wiki', fetch: vi.fn() }
+const settings = { loaded: true, home_page_slug: '', welcome_page_slugs: {}, site_name: 'Team Wiki', fetch: vi.fn() }
 vi.mock('./store/useAuth', () => ({ default: (sel) => (sel ? sel(auth) : auth) }))
 vi.mock('./store/useTheme', () => ({ default: (sel) => (sel ? sel({ init: vi.fn() }) : { init: vi.fn() }) }))
 vi.mock('./store/useSettings', () => ({ default: (sel) => (sel ? sel(settings) : settings) }))

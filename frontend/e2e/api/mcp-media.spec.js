@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { asAdmin, mcpTool, uniqueName } from '../api.js'
 import { PNG, callTool, getPage, mcpWorld } from './lib.js'
 
-const JPEG = readFileSync(fileURLToPath(new URL('../../../backend/app/seed/guide/media/guide-story-coffee-machine.jpg', import.meta.url)))
+const JPEG = readFileSync(fileURLToPath(new URL('../../../backend/app/seed/welcome/media/guide-story-coffee-machine.jpg', import.meta.url)))
 const SVG = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"><rect width="4" height="4"/></svg>')
 const PDF = Buffer.from('%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n')
 const TEXT = '中文內容 txt\n'
