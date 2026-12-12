@@ -3277,6 +3277,9 @@ mark {
    正文後面還有道謝、反向連結和留言，留在正文底下只會撐開中間，最後的內容照樣被蓋住 */
 @media (max-width: 1023px) {
   .toc-fab-clearance { padding-bottom: 5rem; }
+  /* 用 Tab 移動焦點時，瀏覽器把捲動容器底部這段當成看不到的範圍，才不會把焦點捲到按鈕底下。
+     應用程式裡捲動的是 <main>，公開頁捲動的是整份文件 */
+  :is(html, main):has(.toc-fab) { scroll-padding-bottom: 5rem; }
 }
 
 /* 文末的道謝區：緊接正文的一行附記，不加分隔線，免得和反向連結、留言區的細線疊成好幾條。 */

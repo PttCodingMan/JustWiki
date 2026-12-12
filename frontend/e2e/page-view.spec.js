@@ -177,6 +177,27 @@ test.describe('page view', () => {
       await context.close()
     })
 
+    test('moving through links with Tab never leaves the focused link under the table of contents button', async ({ page }) => {
+      // 每個連結寫得夠長，在手機上佔滿好幾行，右下角一定會碰到按鈕的位置
+      const links = Array.from({ length: 30 }, (_, i) => `[${'很長的連結文字'.repeat(8)}${i}](https://example.com/${i})`).join('\n\n')
+      const slug = await createPage(page, 'Many links', `## 連結\n\n${links}\n\n## 結尾\n\n結束。\n`)
+      await page.goto(`/page/${slug}`)
+      await page.locator('.toc-fab').waitFor()
+      await page.locator(`${VIEWER} a`).first().focus()
+      const coveredLinks = []
+      for (let i = 0; i < 29; i++) {
+        await page.keyboard.press('Tab')
+        const covered = await page.evaluate(() => {
+          const fab = document.querySelector('.toc-fab').getBoundingClientRect()
+          const link = document.activeElement
+          return [...link.getClientRects()].some((r) => r.left < fab.right && fab.left < r.right && r.top < fab.bottom && fab.top < r.bottom)
+            ? link.getAttribute('href') : null
+        })
+        if (covered) coveredLinks.push(covered)
+      }
+      expect(coveredLinks).toEqual([])
+    })
+
     test('sticky notes sit between paragraphs and nothing scrolls sideways', async ({ page }) => {
       const slug = await createPage(page, 'Phone page', `${RICH}\n${STICKY_NOTES}\n${await photos(page)}`)
       await page.goto(`/page/${slug}`)
