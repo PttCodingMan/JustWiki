@@ -1,0 +1,563 @@
+{
+ "kind": "smoothness",
+ "env": {
+  "captured_at": "2026-12-12T06:39:50+00:00",
+  "version": "1.4.0",
+  "git": {
+   "commit": "dbab7eb88da039e3363b64afcdce12c0f58c4b65",
+   "branch": "release/1.4.0",
+   "dirty": false
+  },
+  "host": {
+   "model": "Mac15,13",
+   "cpu": "Apple M3",
+   "logical_cpus": 8,
+   "memory_gib": 24,
+   "os": "Darwin 27.2.0",
+   "arch": "arm64"
+  },
+  "python": "3.12.9",
+  "browser": {
+   "channel": "chrome",
+   "version": "158.0.8127.108"
+  },
+  "viewport": {
+   "width": 1280,
+   "height": 800
+  },
+  "device_scale_factor": 2,
+  "headless": false,
+  "runs": 5,
+  "pages": 10000
+ },
+ "scenarios": [
+  {
+   "scenario": "graph-view",
+   "cpu_throttle": 1,
+   "median": {
+    "dropped_pct": 71,
+    "longest_frame_ms": 266.7,
+    "frames_over_33ms": 161,
+    "frames_over_50ms": 50,
+    "expected_frames": 641,
+    "loaf_count": 115,
+    "loaf_blocking_ms": 873.1,
+    "longest_loaf_ms": 236.1,
+    "inp_ms": 144,
+    "duration_ms": 11192
+   },
+   "runs": [
+    {
+     "vsync_ms": 16.7,
+     "expected_frames": 641,
+     "dropped_pct": 71,
+     "longest_frame_ms": 266.7,
+     "frames_over_33ms": 161,
+     "frames_over_50ms": 50,
+     "loaf_count": 117,
+     "loaf_blocking_ms": 610.5,
+     "longest_loaf_ms": 219.1,
+     "interactions": 1,
+     "inp_ms": 144,
+     "duration_ms": 11255
+    },
+    {
+     "vsync_ms": 16.7,
+     "expected_frames": 657,
+     "dropped_pct": 71.2,
+     "longest_frame_ms": 266.7,
+     "frames_over_33ms": 163,
+     "frames_over_50ms": 52,
+     "loaf_count": 132,
+     "loaf_blocking_ms": 927.5,
+     "longest_loaf_ms": 250.2,
+     "interactions": 1,
+     "inp_ms": 136,
+     "duration_ms": 11192
+    },
+    {
+     "vsync_ms": 16.7,
+     "expected_frames": 639,
+     "dropped_pct": 70.9,
+     "longest_frame_ms": 266.7,
+     "frames_over_33ms": 163,
+     "frames_over_50ms": 45,
+     "loaf_count": 115,
+     "loaf_blocking_ms": 873.1,
+     "longest_loaf_ms": 235.9,
+     "interactions": 1,
+     "inp_ms": 136,
+     "duration_ms": 11208
+    },
+    {
+     "vsync_ms": 16.7,
+     "expected_frames": 638,
+     "dropped_pct": 71,
+     "longest_frame_ms": 283.3,
+     "frames_over_33ms": 161,
+     "frames_over_50ms": 42,
+     "loaf_count": 112,
+     "loaf_blocking_ms": 1201,
+     "longest_loaf_ms": 265.7,
+     "interactions": 1,
+     "inp_ms": 184,
+     "duration_ms": 10947
+    },
+    {
+     "vsync_ms": 16.7,
+     "expected_frames": 641,
+     "dropped_pct": 70.8,
+     "longest_frame_ms": 250,
+     "frames_over_33ms": 160,
+     "frames_over_50ms": 160,
+     "loaf_count": 113,
+     "loaf_blocking_ms": 866.8,
+     "longest_loaf_ms": 236.1,
+     "interactions": 1,
+     "inp_ms": 144,
+     "duration_ms": 11002
+    }
+   ]
+  },
+  {
+   "scenario": "graph-view",
+   "cpu_throttle": 4,
+   "median": {
+    "dropped_pct": 95.4,
+    "longest_frame_ms": 1500,
+    "frames_over_33ms": 48,
+    "frames_over_50ms": 48,
+    "expected_frames": 1562,
+    "loaf_count": 57,
+    "loaf_blocking_ms": 20068.3,
+    "longest_loaf_ms": 1474.4,
+    "inp_ms": 848,
+    "duration_ms": 38779
+   },
+   "runs": [
+    {
+     "vsync_ms": 16.7,
+     "expected_frames": 1516,
+     "dropped_pct": 95.3,
+     "longest_frame_ms": 1483.4,
+     "frames_over_33ms": 47,
+     "frames_over_50ms": 47,
+     "loaf_count": 55,
+     "loaf_blocking_ms": 20068.3,
+     "longest_loaf_ms": 1474.4,
+     "interactions": 1,
+     "inp_ms": 848,
+     "duration_ms": 38517
+    },
+    {
+     "vsync_ms": 16.7,
+     "expected_frames": 1474,
+     "dropped_pct": 95.4,
+     "longest_frame_ms": 1500,
+     "frames_over_33ms": 48,
+     "frames_over_50ms": 48,
+     "loaf_count": 57,
+     "loaf_blocking_ms": 19852,
+     "longest_loaf_ms": 1489.4,
+     "interactions": 1,
+     "inp_ms": 840,
+     "duration_ms": 37567
+    },
+    {
+     "vsync_ms": 16.7,
+     "expected_frames": 1720,
+     "dropped_pct": 95.8,
+     "longest_frame_ms": 1466.7,
+     "frames_over_33ms": 50,
+     "frames_over_50ms": 50,
+     "loaf_count": 58,
+     "loaf_blocking_ms": 22292.3,
+     "longest_loaf_ms": 1439.9,
+     "interactions": 1,
+     "inp_ms": 840,
+     "duration_ms": 41530
+    },
+    {
+     "vsync_ms": 16.7,
+     "expected_frames": 1562,
+     "dropped_pct": 95.3,
+     "longest_frame_ms": 1500,
+     "frames_over_33ms": 47,
+     "frames_over_50ms": 47,
+     "loaf_count": 55,
+     "loaf_blocking_ms": 20602,
+     "longest_loaf_ms": 1483.2,
+     "interactions": 1,
+     "inp_ms": 848,
+     "duration_ms": 38779
+    },
+    {
+     "vsync_ms": 16.7,
+     "expected_frames": 1672,
+     "dropped_pct": 95.5,
+     "longest_frame_ms": 2050,
+     "frames_over_33ms": 49,
+     "frames_over_50ms": 49,
+     "loaf_count": 58,
+     "loaf_blocking_ms": 8389.4,
+     "longest_loaf_ms": 1425.7,
+     "interactions": 1,
+     "inp_ms": 848,
+     "duration_ms": 40693
+    }
+   ]
+  },
+  {
+   "scenario": "graph-view",
+   "cpu_throttle": 6,
+   "median": {
+    "dropped_pct": 96.9,
+    "longest_frame_ms": 2416.9,
+    "frames_over_33ms": 45,
+    "frames_over_50ms": 45,
+    "expected_frames": 2229,
+    "loaf_count": 50,
+    "loaf_blocking_ms": 25313.3,
+    "longest_loaf_ms": 2345,
+    "inp_ms": 1296,
+    "duration_ms": 64167
+   },
+   "runs": [
+    {
+     "vsync_ms": 16.7,
+     "expected_frames": 2240,
+     "dropped_pct": 96.9,
+     "longest_frame_ms": 2416.9,
+     "frames_over_33ms": 45,
+     "frames_over_50ms": 45,
+     "loaf_count": 50,
+     "loaf_blocking_ms": 16944.6,
+     "longest_loaf_ms": 2348.9,
+     "interactions": 1,
+     "inp_ms": 1328,
+     "duration_ms": 64376
+    },
+    {
+     "vsync_ms": 16.7,
+     "expected_frames": 2229,
+     "dropped_pct": 96.9,
+     "longest_frame_ms": 2416.9,
+     "frames_over_33ms": 45,
+     "frames_over_50ms": 45,
+     "loaf_count": 50,
+     "loaf_blocking_ms": 28593.5,
+     "longest_loaf_ms": 2334.6,
+     "interactions": 1,
+     "inp_ms": 1296,
+     "duration_ms": 64167
+    },
+    {
+     "vsync_ms": 16.7,
+     "expected_frames": 2128,
+     "dropped_pct": 96.8,
+     "longest_frame_ms": 2416.7,
+     "frames_over_33ms": 44,
+     "frames_over_50ms": 44,
+     "loaf_count": 50,
+     "loaf_blocking_ms": 25313.3,
+     "longest_loaf_ms": 2226,
+     "interactions": 1,
+     "inp_ms": 1280,
+     "duration_ms": 62362
+    },
+    {
+     "vsync_ms": 16.7,
+     "expected_frames": 2229,
+     "dropped_pct": 97,
+     "longest_frame_ms": 2416.7,
+     "frames_over_33ms": 46,
+     "frames_over_50ms": 46,
+     "loaf_count": 50,
+     "loaf_blocking_ms": 29701.4,
+     "longest_loaf_ms": 2345,
+     "interactions": 1,
+     "inp_ms": 1272,
+     "duration_ms": 66809
+    },
+    {
+     "vsync_ms": 16.7,
+     "expected_frames": 1814,
+     "dropped_pct": 96.5,
+     "longest_frame_ms": 2433.5,
+     "frames_over_33ms": 42,
+     "frames_over_50ms": 42,
+     "loaf_count": 47,
+     "loaf_blocking_ms": 21787,
+     "longest_loaf_ms": 2360.9,
+     "interactions": 1,
+     "inp_ms": 1352,
+     "duration_ms": 57103
+    }
+   ]
+  },
+  {
+   "scenario": "sidebar-tree",
+   "cpu_throttle": 1,
+   "median": {
+    "dropped_pct": 0.4,
+    "longest_frame_ms": 33.3,
+    "frames_over_33ms": 0,
+    "frames_over_50ms": 0,
+    "expected_frames": 236,
+    "loaf_count": 0,
+    "loaf_blocking_ms": 0,
+    "longest_loaf_ms": 0,
+    "inp_ms": 64,
+    "duration_ms": 4656
+   },
+   "runs": [
+    {
+     "vsync_ms": 16.7,
+     "expected_frames": 234,
+     "dropped_pct": 0.4,
+     "longest_frame_ms": 33.3,
+     "frames_over_33ms": 0,
+     "frames_over_50ms": 0,
+     "loaf_count": 0,
+     "loaf_blocking_ms": 0,
+     "longest_loaf_ms": 0,
+     "interactions": 5,
+     "inp_ms": 64,
+     "duration_ms": 4656
+    },
+    {
+     "vsync_ms": 16.7,
+     "expected_frames": 236,
+     "dropped_pct": 0.4,
+     "longest_frame_ms": 33.3,
+     "frames_over_33ms": 0,
+     "frames_over_50ms": 0,
+     "loaf_count": 0,
+     "loaf_blocking_ms": 0,
+     "longest_loaf_ms": 0,
+     "interactions": 5,
+     "inp_ms": 64,
+     "duration_ms": 4704
+    },
+    {
+     "vsync_ms": 16.7,
+     "expected_frames": 237,
+     "dropped_pct": 0.4,
+     "longest_frame_ms": 33.3,
+     "frames_over_33ms": 0,
+     "frames_over_50ms": 0,
+     "loaf_count": 0,
+     "loaf_blocking_ms": 0,
+     "longest_loaf_ms": 0,
+     "interactions": 5,
+     "inp_ms": 64,
+     "duration_ms": 4726
+    },
+    {
+     "vsync_ms": 16.7,
+     "expected_frames": 236,
+     "dropped_pct": 0.4,
+     "longest_frame_ms": 33.3,
+     "frames_over_33ms": 0,
+     "frames_over_50ms": 0,
+     "loaf_count": 0,
+     "loaf_blocking_ms": 0,
+     "longest_loaf_ms": 0,
+     "interactions": 5,
+     "inp_ms": 64,
+     "duration_ms": 4655
+    },
+    {
+     "vsync_ms": 16.7,
+     "expected_frames": 234,
+     "dropped_pct": 0.9,
+     "longest_frame_ms": 33.3,
+     "frames_over_33ms": 0,
+     "frames_over_50ms": 0,
+     "loaf_count": 0,
+     "loaf_blocking_ms": 0,
+     "longest_loaf_ms": 0,
+     "interactions": 5,
+     "inp_ms": 64,
+     "duration_ms": 4655
+    }
+   ]
+  },
+  {
+   "scenario": "sidebar-tree",
+   "cpu_throttle": 4,
+   "median": {
+    "dropped_pct": 28.5,
+    "longest_frame_ms": 133.6,
+    "frames_over_33ms": 17,
+    "frames_over_50ms": 16,
+    "expected_frames": 282,
+    "loaf_count": 6,
+    "loaf_blocking_ms": 242.4,
+    "longest_loaf_ms": 116.2,
+    "inp_ms": 184,
+    "duration_ms": 5851
+   },
+   "runs": [
+    {
+     "vsync_ms": 16.7,
+     "expected_frames": 284,
+     "dropped_pct": 28.5,
+     "longest_frame_ms": 133.6,
+     "frames_over_33ms": 55,
+     "frames_over_50ms": 16,
+     "loaf_count": 6,
+     "loaf_blocking_ms": 236.5,
+     "longest_loaf_ms": 118.9,
+     "interactions": 5,
+     "inp_ms": 192,
+     "duration_ms": 5901
+    },
+    {
+     "vsync_ms": 16.7,
+     "expected_frames": 278,
+     "dropped_pct": 28.4,
+     "longest_frame_ms": 133.6,
+     "frames_over_33ms": 16,
+     "frames_over_50ms": 16,
+     "loaf_count": 5,
+     "loaf_blocking_ms": 242.4,
+     "longest_loaf_ms": 116.2,
+     "interactions": 5,
+     "inp_ms": 184,
+     "duration_ms": 5851
+    },
+    {
+     "vsync_ms": 16.7,
+     "expected_frames": 271,
+     "dropped_pct": 26.2,
+     "longest_frame_ms": 116.7,
+     "frames_over_33ms": 15,
+     "frames_over_50ms": 15,
+     "loaf_count": 5,
+     "loaf_blocking_ms": 221,
+     "longest_loaf_ms": 113.6,
+     "interactions": 5,
+     "inp_ms": 168,
+     "duration_ms": 5733
+    },
+    {
+     "vsync_ms": 16.7,
+     "expected_frames": 292,
+     "dropped_pct": 31.2,
+     "longest_frame_ms": 133.3,
+     "frames_over_33ms": 18,
+     "frames_over_50ms": 18,
+     "loaf_count": 6,
+     "loaf_blocking_ms": 244.3,
+     "longest_loaf_ms": 115.5,
+     "interactions": 5,
+     "inp_ms": 192,
+     "duration_ms": 5816
+    },
+    {
+     "vsync_ms": 16.7,
+     "expected_frames": 282,
+     "dropped_pct": 28.7,
+     "longest_frame_ms": 150,
+     "frames_over_33ms": 17,
+     "frames_over_50ms": 17,
+     "loaf_count": 7,
+     "loaf_blocking_ms": 247,
+     "longest_loaf_ms": 119.4,
+     "interactions": 5,
+     "inp_ms": 184,
+     "duration_ms": 5901
+    }
+   ]
+  },
+  {
+   "scenario": "sidebar-tree",
+   "cpu_throttle": 6,
+   "median": {
+    "dropped_pct": 42.9,
+    "longest_frame_ms": 216.7,
+    "frames_over_33ms": 44,
+    "frames_over_50ms": 44,
+    "expected_frames": 337,
+    "loaf_count": 8,
+    "loaf_blocking_ms": 539.8,
+    "longest_loaf_ms": 182.8,
+    "inp_ms": 280,
+    "duration_ms": 7198
+   },
+   "runs": [
+    {
+     "vsync_ms": 16.7,
+     "expected_frames": 341,
+     "dropped_pct": 44.3,
+     "longest_frame_ms": 233.4,
+     "frames_over_33ms": 39,
+     "frames_over_50ms": 39,
+     "loaf_count": 9,
+     "loaf_blocking_ms": 556.8,
+     "longest_loaf_ms": 195.5,
+     "interactions": 5,
+     "inp_ms": 296,
+     "duration_ms": 7232
+    },
+    {
+     "vsync_ms": 16.7,
+     "expected_frames": 334,
+     "dropped_pct": 42.8,
+     "longest_frame_ms": 216.7,
+     "frames_over_33ms": 45,
+     "frames_over_50ms": 45,
+     "loaf_count": 8,
+     "loaf_blocking_ms": 513.2,
+     "longest_loaf_ms": 172.5,
+     "interactions": 5,
+     "inp_ms": 272,
+     "duration_ms": 7137
+    },
+    {
+     "vsync_ms": 16.7,
+     "expected_frames": 331,
+     "dropped_pct": 42.9,
+     "longest_frame_ms": 200.1,
+     "frames_over_33ms": 44,
+     "frames_over_50ms": 44,
+     "loaf_count": 8,
+     "loaf_blocking_ms": 539.8,
+     "longest_loaf_ms": 182.8,
+     "interactions": 5,
+     "inp_ms": 264,
+     "duration_ms": 7130
+    },
+    {
+     "vsync_ms": 16.7,
+     "expected_frames": 337,
+     "dropped_pct": 42.7,
+     "longest_frame_ms": 216.7,
+     "frames_over_33ms": 40,
+     "frames_over_50ms": 40,
+     "loaf_count": 7,
+     "loaf_blocking_ms": 554.1,
+     "longest_loaf_ms": 187.8,
+     "interactions": 5,
+     "inp_ms": 280,
+     "duration_ms": 7201
+    },
+    {
+     "vsync_ms": 16.7,
+     "expected_frames": 345,
+     "dropped_pct": 45.2,
+     "longest_frame_ms": 216.7,
+     "frames_over_33ms": 45,
+     "frames_over_50ms": 45,
+     "loaf_count": 9,
+     "loaf_blocking_ms": 526.4,
+     "longest_loaf_ms": 179.5,
+     "interactions": 5,
+     "inp_ms": 280,
+     "duration_ms": 7198
+    }
+   ]
+  }
+ ]
+}
