@@ -1,7 +1,7 @@
 """新 wiki 一開始就有的頁面：每種介面語言一封信，是可以直接編輯的一般頁面。
 
 首次啟動時由 database.seed_welcome_page 種下，之後不會再被改寫。使用說明只放在
-靜態 demo（backend/demo/），demo 的導覽樹用 insert_welcome_pages 種信，再把說明頁掛在信底下。
+靜態 demo（backend/demo/），demo 不種這封信，各語言的說明樹以導覽頁為根頁。
 """
 import json
 import logging

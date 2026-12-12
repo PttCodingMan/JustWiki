@@ -1,12 +1,12 @@
-"""demo 站的使用說明：每種介面語言一棵樹，掛在新 wiki 第一頁的信底下。
+"""demo 站的使用說明：每種介面語言一棵樹，根頁是導覽頁（"tour"）。
 
 只有靜態 demo（scripts/build_static_demo.py）會種這些頁面；新安裝的 wiki 只有
-app/welcome.py 的那封信。樹的根就是那封信（"index"），其餘頁面是它的子頁。
+app/welcome.py 的那封信，demo 不種那封信。
 """
 from pathlib import Path
 from typing import Callable
 
-from app.welcome import WELCOME_LANGUAGES, insert_welcome_pages, read_welcome_page
+from app.welcome import WELCOME_LANGUAGES
 
 GUIDE_DIR = Path(__file__).parent / "guide"
 
@@ -15,37 +15,34 @@ GUIDE_LANGUAGES = WELCOME_LANGUAGES
 
 # (name, parent name): the same tree in every language, parents before
 # children, siblings in this order. Files live at <GUIDE_DIR>/<lang>/<name>.md
-# and link to each other as [[name]] or [[name|text]]. "index" is the letter
-# (app/seed/welcome/<lang>.md), the root the others hang under.
+# and link to each other as [[name]] or [[name|text]]. "tour" is the root the
+# others hang under.
 GUIDE_PAGES = [
-    ("index", None),
-    ("tour", "index"),
-    ("quick-start", "index"),
+    ("tour", None),
+    ("quick-start", "tour"),
     ("shortcuts", "quick-start"),
-    ("editor", "index"),
-    ("links", "index"),
-    ("rich-content", "index"),
+    ("editor", "tour"),
+    ("links", "tour"),
+    ("rich-content", "tour"),
     ("typesetting", "rich-content"),
     ("mermaid", "rich-content"),
     ("mindmap", "rich-content"),
-    ("organize", "index"),
-    ("browse", "index"),
-    ("profile", "index"),
-    ("collaboration", "index"),
-    ("permissions", "index"),
-    ("install", "index"),
-    ("migrate", "index"),
-    ("admin", "index"),
+    ("organize", "tour"),
+    ("browse", "tour"),
+    ("profile", "tour"),
+    ("collaboration", "tour"),
+    ("permissions", "tour"),
+    ("install", "tour"),
+    ("migrate", "tour"),
+    ("admin", "tour"),
     ("backup", "admin"),
-    ("mcp", "index"),
-    ("developer", "index"),
+    ("mcp", "tour"),
+    ("developer", "tour"),
 ]
 
 
 def read_guide_page(lang: str, name: str) -> tuple[str, str]:
     """(title, content) of a guide page; the file's leading `# ` line is the title."""
-    if name == "index":
-        return read_welcome_page(lang)
     text = (GUIDE_DIR / lang / f"{name}.md").read_text(encoding="utf-8")
     first, _, rest = text.partition("\n")
     if not first.startswith("# "):
@@ -62,32 +59,28 @@ def render_guide_page(lang: str, name: str, slugs: dict[str, str]) -> tuple[str,
 
 
 async def insert_demo_guide(db, admin_id, slug_for: Callable[[str, str], str]) -> None:
-    """Insert every language's letter as a root page, then its guide pages under it.
+    """Insert every language's guide tree, its root a top-level page in GUIDE_LANGUAGES order.
 
     `slug_for(lang, name)` gives each page its slug. Does not commit.
     """
     from app.services.search import rebuild_search_index
 
-    await insert_welcome_pages(db, admin_id, lambda lang: slug_for(lang, "index"))
-
     written: list[tuple[int, str]] = []
-    for lang in GUIDE_LANGUAGES:
+    for lang_order, lang in enumerate(GUIDE_LANGUAGES):
         slug_map = {name: slug_for(lang, name) for name, _ in GUIDE_PAGES}
-        root = await db.execute_fetchall(
-            "SELECT id FROM pages WHERE slug = ?", (slug_map["index"],)
-        )
-        page_ids: dict[str, int] = {"index": root[0]["id"]}
+        page_ids: dict[str, int] = {}
         next_sort: dict[str, int] = {}
         for name, parent in GUIDE_PAGES:
-            if parent is None:
-                continue
             title, content = render_guide_page(lang, name, slug_map)
-            page_sort = next_sort.get(parent, 0)
-            next_sort[parent] = page_sort + 1
+            if parent is None:
+                parent_id, page_sort = None, lang_order
+            else:
+                parent_id, page_sort = page_ids[parent], next_sort.get(parent, 0)
+                next_sort[parent] = page_sort + 1
             cursor = await db.execute(
                 """INSERT INTO pages (slug, title, content_md, parent_id, sort_order, created_by)
                    VALUES (?, ?, ?, ?, ?, ?)""",
-                (slug_map[name], title, content, page_ids[parent], page_sort, admin_id),
+                (slug_map[name], title, content, parent_id, page_sort, admin_id),
             )
             page_ids[name] = cursor.lastrowid
             await db.execute(

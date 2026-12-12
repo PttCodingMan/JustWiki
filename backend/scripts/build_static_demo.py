@@ -6,7 +6,7 @@ Run from ``backend/`` after building the frontend with ``VITE_DEMO=true``:
 
 The script boots JustWiki against a throwaway data directory with
 ANONYMOUS_READ on, inserts the demo guide (``demo/guide.py``, one tree per UI
-language under that language's letter), then calls every read endpoint the
+language rooted at that language's tour), then calls every read endpoint the
 guest UI uses (in-process, no server) and writes each response to
 ``<out>/demo-api/<path>.json`` as ``{"status": ..., "data": ...}``.
 ``frontend/src/lib/demoApi.js`` serves those files in place of the backend.
@@ -16,11 +16,11 @@ page text for the client-side search.
 Each guide page's slug is derived from its language and name, so page URLs
 stay the same from one build to the next even as pages are added.
 
-使用說明只存在於 demo：新安裝的 wiki 只有 ``app/seed/welcome/<lang>.md`` 那封信，demo 把
-那封信當每種語言的根頁，``backend/demo/guide/<lang>/`` 的使用說明掛在它底下
+使用說明只存在於 demo：新安裝的 wiki 只有 ``app/seed/welcome/<lang>.md`` 那封信，demo 不種
+那封信；``backend/demo/guide/<lang>/`` 的使用說明以導覽頁為每種語言的根頁
 （``demo/guide.py``，與新 wiki 無關）。導覽頁自己帶著給評估者的開場（比較表、截圖、賣點），
 它用到的截圖從 ``docs/images/`` 複製進 media；``/settings`` 快照另外帶 ``demo_home_slugs``
-（語言 → 導覽頁 slug），讓 demo 的首頁打開導覽頁而不是那封信。
+（語言 → 導覽頁 slug），讓 demo 的首頁打開訪客語言的導覽頁，側欄也只展開那一棵樹。
 """
 import asyncio
 import hashlib
@@ -75,7 +75,7 @@ async def _seed_guide(db) -> dict[str, str]:
     await insert_demo_guide(db, admin_id, _guide_slug)
     await db.commit()
 
-    # 頁面用到的 docs/images 截圖；信的照片與 logo 由種子流程自己放進 media
+    # 頁面用到的 docs/images 截圖；logo 由種子流程自己放進 media
     media_dir = Path(settings.MEDIA_DIR)
     media_dir.mkdir(parents=True, exist_ok=True)
     for lang in GUIDE_LANGUAGES:
@@ -142,7 +142,7 @@ async def _snapshot(out_dir: Path) -> None:
         await ensure_admin_exists()
         demo_homes = await _seed_guide(db)
         # Pages now exist, so this only copies the logo into media/ and
-        # skips the first-launch letter.
+        # skips the first-launch letter: the letter belongs to installed wikis.
         await seed_welcome_page(db)
         pages = [dict(r) for r in await db.execute_fetchall(
             """SELECT p.id, p.slug, p.title, p.content_md, p.updated_at, p.view_count,

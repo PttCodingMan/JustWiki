@@ -26,7 +26,7 @@ JustWiki 是一套**輕量、自架**的團隊 Wiki。所有資料就是*一個 
 本站唯讀，編輯、版本歷史、留言等功能請自架一份來試，步驟在 [[install|安裝與部署]]。這份說明文件以最新版為準，各版的變更記在 [CHANGELOG](https://github.com/PttCodingMan/JustWiki/blob/main/CHANGELOG.md)。
 :::
 
-想知道團隊 wiki 寫起來是什麼感覺，讀讀 [[index|留給你看的]]，新安裝的 wiki 一開始就有這一頁。想從頭學起，從 [[quick-start|快速上手]] 開始。
+想從頭學起，從 [[quick-start|快速上手]] 開始。
 
 ---
 

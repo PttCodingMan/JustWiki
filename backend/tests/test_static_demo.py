@@ -1,4 +1,4 @@
-"""The static demo: the guide under each language's letter, opening on the tour."""
+"""The static demo: one guide tree per language, rooted at and opening on its tour."""
 import json
 import os
 import subprocess
@@ -29,15 +29,21 @@ def build_demo(out):
     )
 
 
-def test_the_demo_opens_on_the_tour_and_keeps_the_letters_as_roots(tmp_path):
+def test_the_demo_opens_on_the_tour_at_the_root_without_the_letters(tmp_path):
     build_demo(tmp_path)
     api_root = tmp_path / "demo-api"
     settings = read_snapshot(api_root, "settings")
     searchable = {p["slug"]: p for p in json.loads((api_root / "_search.json").read_text(encoding="utf-8"))}
     names = {name for name, _ in GUIDE_PAGES}
 
+    # 那封信只屬於安裝好的 wiki，demo 不種
+    assert settings["welcome_page_slugs"] == {}
+    letters = {read_welcome_page(lang)[0] for lang in GUIDE_LANGUAGES}
+    assert not letters & {p["title"] for p in searchable.values()}
+    tree = read_snapshot(api_root, "pages/tree")
+    assert [node["slug"] for node in tree] == [guide_slug(lang, "tour") for lang in GUIDE_LANGUAGES]
+
     assert set(settings["demo_home_slugs"]) == set(GUIDE_LANGUAGES)
-    assert set(settings["welcome_page_slugs"]) == set(GUIDE_LANGUAGES)
     for lang in GUIDE_LANGUAGES:
         slug = settings["demo_home_slugs"][lang]
         assert slug == guide_slug(lang, "tour")
@@ -47,11 +53,6 @@ def test_the_demo_opens_on_the_tour_and_keeps_the_letters_as_roots(tmp_path):
         assert "Outline" in searchable[slug]["content_md"], lang
         assert link_targets(tour["content_md"]) <= set(searchable), lang
         assert not link_targets(tour["content_md"]) & names, lang
-
-        # 根頁仍是那封信，側欄才會照舊收合其他語言的導覽樹
-        letter_slug = settings["welcome_page_slugs"][lang]
-        assert letter_slug == guide_slug(lang, "index") != slug
-        assert read_snapshot(api_root, f"pages/{letter_slug}")["title"] == read_welcome_page(lang)[0]
 
     for page in searchable.values():
         for name in extract_media_filenames(CODE.sub("", page["content_md"])):
