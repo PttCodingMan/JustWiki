@@ -34,7 +34,7 @@
   "nav": {
     "toggleSidebar": "サイドバーを切り替え",
     "newPage": "新規ページ (Ctrl+N)",
-    "search": "検索 (Ctrl+K)",
+    "search": "検索 ({{shortcut}})",
     "notifications": "通知",
     "language": "言語",
     "changeLanguage": "言語を変更"
@@ -81,6 +81,12 @@
     "title": "すべてのページ",
     "pageCount": "{{count}} ページ",
     "browserTitle": "ホーム"
+  },
+  "selection": {
+    "count": "{{count}} 件選択中",
+    "clear": "選択を解除",
+    "selectAll": "すべて選択",
+    "selectRow": "「{{name}}」を選択"
   },
   "confirm": {
     "confirm": "確定",
@@ -198,7 +204,7 @@
       "homeSlug": "ホームページ",
       "homeSlugPlaceholder": "ページコード（例：AbCd1234）",
       "homeSlugHintBefore": "ページのアドレスで /page/ の後に続くコードを入力します。アクセスすると",
-      "homeSlugHintAfter": "がこのページへリダイレクトされます。空欄なら訪問者の言語の組み込みガイドを開き、ガイドを削除した後はページ一覧を表示します。",
+      "homeSlugHintAfter": "がこのページへリダイレクトされます。空欄なら訪問者の言語のウェルカムレターを開き、レターを削除した後はページ一覧を表示します。",
       "loginTitle": "ログインタイトル",
       "loginSubtitle": "ログインサブタイトル",
       "loginSubtitlePlaceholder": "Just clone, run, and write.",
@@ -580,6 +586,11 @@
       "deleteFailed": "メディアの削除に失敗しました",
       "confirmDelete": "「{{name}}」を削除しますか？取り消せません。",
       "referencedBy": "参照中のページ:",
+      "deleteSelected": "選択したファイルを削除",
+      "deleting": "削除中 {{done}}/{{total}}…",
+      "confirmDeleteMany_one": "{{count}} 件のファイルを削除しますか？この操作は取り消せません。",
+      "confirmDeleteMany_other": "{{count}} 件のファイルを削除しますか？この操作は取り消せません。",
+      "bulkDeleteFailed": "削除できなかったもの（{{failed}}/{{total}}）：",
       "fileFallback": "ファイル"
     },
     "templates": {
@@ -618,11 +629,11 @@
   },
   "formatToolbar": {
     "toolbar": "文字の書式",
-    "bold": "太字（Ctrl+B）",
-    "italic": "斜体（Ctrl+I）",
-    "strike": "取り消し線（Ctrl+Alt+X）",
-    "code": "インラインコード（Ctrl+E）",
-    "link": "リンク（Ctrl+K）",
+    "bold": "太字（{{shortcut}}）",
+    "italic": "斜体（{{shortcut}}）",
+    "strike": "取り消し線（{{shortcut}}）",
+    "code": "インラインコード（{{shortcut}}）",
+    "link": "リンク（{{shortcut}}）",
     "linkPlaceholder": "URL を貼り付けまたは入力",
     "apply": "適用",
     "removeLink": "リンクを解除"
@@ -743,7 +754,7 @@
     },
     "publicWarning": "このページは公開されています。編集内容は誰でも閲覧できます。",
     "dismissPublicWarning": "閉じる",
-    "shortcutHint": "Ctrl+S で保存 · / でコマンド",
+    "shortcutHint": "{{shortcut}} で保存 · / でコマンド",
     "draft": {
       "title": "未保存の下書きがあります",
       "detail": "{{time}} に保存されていない変更が残っています。",
@@ -779,7 +790,7 @@
       "retry": "再試行"
     },
     "edit": "編集",
-    "editTitle": "編集 (Ctrl+E)",
+    "editTitle": "編集 ({{shortcut}})",
     "moreActions": "その他の操作",
     "history": "履歴",
     "watch": "ページを購読",
@@ -792,8 +803,6 @@
     "downloadMarkdown": ".md をダウンロード",
     "exportHtml": "HTML としてエクスポート",
     "printOrPdf": "印刷 / PDF 保存",
-    "copyToNewPage": "新しいページにコピー",
-    "copyTitle": "{{title}}（コピー）",
     "delete": "削除",
     "removeBookmark": "ブックマーク解除",
     "addBookmark": "ブックマークに追加",
@@ -813,7 +822,6 @@
       "nowPrivate": "ページをプライベートに変更しました",
       "nowPublic": "ページを公開に変更しました",
       "visibilityFailed": "公開設定の更新に失敗しました",
-      "copyPageFailed": "ページをコピーできませんでした",
       "saved": "保存しました"
     },
     "confirm": {
@@ -1042,6 +1050,20 @@
     "restore": "復元",
     "deleteForever": "完全に削除",
     "preview": "プレビュー",
+    "summary_one": "{{count}} ページ",
+    "summary_other": "{{count}} ページ",
+    "restoreSelected": "選択したページを復元",
+    "purgeSelected": "選択したページを完全に削除",
+    "restoring": "復元中 {{done}}/{{total}}…",
+    "purging": "削除中 {{done}}/{{total}}…",
+    "confirmPurgeMany_one": "{{count}} ページを完全に削除しますか？この操作は取り消せません。",
+    "confirmPurgeMany_other": "{{count}} ページを完全に削除しますか？この操作は取り消せません。",
+    "confirmPurgeManyTree_one": "{{count}} ページと配下の {{subpages}}を完全に削除しますか？この操作は取り消せません。",
+    "confirmPurgeManyTree_other": "{{count}} ページと配下の {{subpages}}を完全に削除しますか？この操作は取り消せません。",
+    "subpageCount_one": "{{count}} ページ",
+    "subpageCount_other": "{{count}} ページ",
+    "bulkRestoreFailed": "復元できなかったもの（{{failed}}/{{total}}）：",
+    "bulkPurgeFailed": "削除できなかったもの（{{failed}}/{{total}}）：",
     "previewEmpty": "このページには内容がありません。",
     "close": "閉じる"
   },

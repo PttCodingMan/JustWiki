@@ -117,13 +117,11 @@ async def page_tree(user=Depends(get_current_user)):
     db = await get_db()
     readable = await list_readable_page_ids(db, user)
     rows = await db.execute_fetchall(
-        "SELECT id, slug, title, parent_id, sort_order, is_guide FROM pages "
+        "SELECT id, slug, title, parent_id, sort_order FROM pages "
         "WHERE deleted_at IS NULL ORDER BY sort_order, title"
     )
     # 在 Python 用集合過濾：把幾千個 id 經 json_each 交給 SQLite 比對，比整張表掃一遍還慢
-    all_pages = [
-        {**dict(r), "is_guide": bool(r["is_guide"])} for r in rows if r["id"] in readable
-    ]
+    all_pages = [dict(r) for r in rows if r["id"] in readable]
 
     # Reparent: if a page's parent is filtered out (not readable), promote
     # the page to a tree root so the user can still find it. Otherwise the

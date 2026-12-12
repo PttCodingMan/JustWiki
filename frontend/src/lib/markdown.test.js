@@ -115,6 +115,10 @@ describe('renderMarkdown', () => {
     expect(aliased).toContain('<a href="/page/hello" class="wikilink">Hello Page</a>')
   })
 
+  it('reads [[slug\\|display]] like [[slug|display]] outside tables too', () => {
+    expect(renderMarkdown('See [[hello\\|Hello Page]]')).toContain('<a href="/page/hello" class="wikilink">Hello Page</a>')
+  })
+
   it('renders transclusion ![[slug]]', () => {
     const html = renderMarkdown('![[embedded-page]]')
     expect(html).toContain('class="transclusion"')

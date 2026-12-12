@@ -2,8 +2,6 @@ import React, { useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useGuardedNavigate } from './useUnsavedWarning'
 import useAuth from '../store/useAuth'
-import usePages from '../store/usePages'
-import { isGuidePage } from '../lib/pageTree'
 import { readReadingAnchor } from '../lib/scrollPosition'
 import { handOffShownPage } from '../lib/pageHandoff'
 import { openEditor } from '../lib/editorEntry'
@@ -57,7 +55,7 @@ export default function KeyboardShortcuts({ onOpenSearch }) {
           const state = () => ({ scrollAnchor: readReadingAnchor(), handoff: handOffShownPage(slug) })
           if (location.pathname.endsWith('/edit')) {
             navigate(`/page/${slug}`, { state: state() })
-          } else if (!openEditor() && !isGuidePage(usePages.getState().tree, slug)) {
+          } else if (!openEditor()) {
             // 檢視頁還沒載入好、沒登記開啟動作時，直接換頁
             navigate(`/page/${slug}/edit`, { state: state() })
           }

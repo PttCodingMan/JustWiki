@@ -22,6 +22,7 @@ import { EditorsNotice } from '../components/EditingPresence'
 import { clearDraft, loadDraft } from '../lib/drafts'
 import { migrateLegacyDrafts } from '../lib/legacyDrafts'
 import { stripBrTags } from '../lib/markdown'
+import { formatShortcut } from '../lib/shortcut'
 import { holdScroll, readReadingAnchor, scrollToReadingAnchor } from '../lib/scrollPosition'
 import { handOffPage, receivePage, showPage } from '../lib/pageHandoff'
 
@@ -149,7 +150,7 @@ export default function PageEdit() {
   useEffect(() => {
     let current = true
     getPage(slug).then(async (p) => {
-      if (!canEdit(p?.effective_permission, user?.role) || p.is_guide) {
+      if (!canEdit(p?.effective_permission, user?.role)) {
         // Read-only users shouldn't land in the editor at all; bounce
         // them to the view page instead.
         navigate(`/page/${slug}`)
@@ -371,7 +372,7 @@ export default function PageEdit() {
     <div className="edit-host">
     <ReadingProgress />
     <div className="page-frame page-frame--rail page-frame--reading">
-      <article className="edit-main min-w-0 w-full">
+      <article className="edit-main toc-fab-clearance min-w-0 w-full">
         <PageHeader
           page={page}
           slug={slug}
@@ -496,7 +497,7 @@ export default function PageEdit() {
           <TableOfContents headings={headings} />
           <div className="edit-rail-notes">
             {page.is_public && <p className="edit-public-note">{t('pageEdit.publicWarning')}</p>}
-            <p>{t('pageEdit.shortcutHint')}</p>
+            <p>{t('pageEdit.shortcutHint', { shortcut: formatShortcut('Mod-s') })}</p>
           </div>
         </div>
       </aside>

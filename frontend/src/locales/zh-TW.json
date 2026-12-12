@@ -34,7 +34,7 @@
   "nav": {
     "toggleSidebar": "切換側邊欄",
     "newPage": "新增頁面 (Ctrl+N)",
-    "search": "搜尋 (Ctrl+K)",
+    "search": "搜尋 ({{shortcut}})",
     "notifications": "通知",
     "language": "語言",
     "changeLanguage": "切換語言"
@@ -81,6 +81,12 @@
     "title": "所有頁面",
     "pageCount": "共 {{count}} 頁",
     "browserTitle": "首頁"
+  },
+  "selection": {
+    "count": "已選取 {{count}} 項",
+    "clear": "取消選取",
+    "selectAll": "全選",
+    "selectRow": "選取「{{name}}」"
   },
   "confirm": {
     "confirm": "確認",
@@ -198,7 +204,7 @@
       "homeSlug": "首頁",
       "homeSlugPlaceholder": "頁面代碼，例如 AbCd1234",
       "homeSlugHintBefore": "填入頁面網址中 /page/ 後面的代碼。造訪",
-      "homeSlugHintAfter": "會導向此頁面。留空時開啟訪客語言的內建導覽，導覽刪除後則顯示頁面列表。",
+      "homeSlugHintAfter": "會導向此頁面。留空時開啟訪客語言的歡迎信，歡迎信刪除後則顯示頁面列表。",
       "loginTitle": "登入頁標題",
       "loginSubtitle": "登入頁副標題",
       "loginSubtitlePlaceholder": "Just clone, run, and write.",
@@ -580,6 +586,11 @@
       "deleteFailed": "刪除媒體失敗",
       "confirmDelete": "刪除「{{name}}」？此動作無法復原。",
       "referencedBy": "被以下頁面引用：",
+      "deleteSelected": "刪除已選取",
+      "deleting": "正在刪除 {{done}}/{{total}}…",
+      "confirmDeleteMany_one": "刪除 {{count}} 個檔案？此動作無法復原。",
+      "confirmDeleteMany_other": "刪除 {{count}} 個檔案？此動作無法復原。",
+      "bulkDeleteFailed": "未能刪除（{{failed}}/{{total}}）：",
       "fileFallback": "檔案"
     },
     "templates": {
@@ -618,11 +629,11 @@
   },
   "formatToolbar": {
     "toolbar": "文字格式",
-    "bold": "粗體（Ctrl+B）",
-    "italic": "斜體（Ctrl+I）",
-    "strike": "刪除線（Ctrl+Alt+X）",
-    "code": "行內程式碼（Ctrl+E）",
-    "link": "連結（Ctrl+K）",
+    "bold": "粗體（{{shortcut}}）",
+    "italic": "斜體（{{shortcut}}）",
+    "strike": "刪除線（{{shortcut}}）",
+    "code": "行內程式碼（{{shortcut}}）",
+    "link": "連結（{{shortcut}}）",
     "linkPlaceholder": "貼上或輸入網址",
     "apply": "套用",
     "removeLink": "移除連結"
@@ -743,7 +754,7 @@
     },
     "publicWarning": "此頁面為公開頁面，任何編輯都會被全世界看到。",
     "dismissPublicWarning": "關閉",
-    "shortcutHint": "按 Ctrl+S 儲存 · 輸入 / 開啟指令",
+    "shortcutHint": "按 {{shortcut}} 儲存 · 輸入 / 開啟指令",
     "draft": {
       "title": "找到未儲存的草稿",
       "detail": "你在 {{time}} 留下了未儲存的變更。",
@@ -779,7 +790,7 @@
       "retry": "重試"
     },
     "edit": "編輯",
-    "editTitle": "編輯 (Ctrl+E)",
+    "editTitle": "編輯 ({{shortcut}})",
     "moreActions": "更多操作",
     "history": "歷史",
     "watch": "追蹤頁面",
@@ -792,8 +803,6 @@
     "downloadMarkdown": "下載 .md",
     "exportHtml": "匯出 HTML",
     "printOrPdf": "列印 / 另存為 PDF",
-    "copyToNewPage": "複製成新頁面",
-    "copyTitle": "{{title}}（副本）",
     "delete": "刪除",
     "removeBookmark": "移除書籤",
     "addBookmark": "加入書籤",
@@ -813,7 +822,6 @@
       "nowPrivate": "頁面已設為私人",
       "nowPublic": "頁面已設為公開",
       "visibilityFailed": "更新可見性失敗",
-      "copyPageFailed": "無法複製頁面",
       "saved": "已儲存"
     },
     "confirm": {
@@ -1042,6 +1050,20 @@
     "restore": "還原",
     "deleteForever": "永久刪除",
     "preview": "預覽",
+    "summary_one": "{{count}} 個頁面",
+    "summary_other": "{{count}} 個頁面",
+    "restoreSelected": "還原已選取",
+    "purgeSelected": "永久刪除已選取",
+    "restoring": "正在還原 {{done}}/{{total}}…",
+    "purging": "正在刪除 {{done}}/{{total}}…",
+    "confirmPurgeMany_one": "永久刪除 {{count}} 個頁面？此動作無法復原。",
+    "confirmPurgeMany_other": "永久刪除 {{count}} 個頁面？此動作無法復原。",
+    "confirmPurgeManyTree_one": "永久刪除 {{count}} 個頁面和底下 {{subpages}}？此動作無法復原。",
+    "confirmPurgeManyTree_other": "永久刪除 {{count}} 個頁面和底下 {{subpages}}？此動作無法復原。",
+    "subpageCount_one": "{{count}} 個子頁面",
+    "subpageCount_other": "{{count}} 個子頁面",
+    "bulkRestoreFailed": "未能還原（{{failed}}/{{total}}）：",
+    "bulkPurgeFailed": "未能永久刪除（{{failed}}/{{total}}）：",
     "previewEmpty": "此頁面沒有內容。",
     "close": "關閉"
   },

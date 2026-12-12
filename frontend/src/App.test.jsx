@@ -4,7 +4,7 @@ import { MemoryRouter, useLocation, useParams } from 'react-router-dom'
 
 const auth = { user: null, loading: false, checkAuth: vi.fn() }
 const theme = { init: vi.fn() }
-const settings = { loaded: true, home_page_slug: '', guide_home_slugs: {}, site_name: 'Team Wiki', fetch: vi.fn() }
+const settings = { loaded: true, home_page_slug: '', welcome_page_slugs: {}, site_name: 'Team Wiki', fetch: vi.fn() }
 
 vi.mock('./store/useAuth', () => ({ default: (sel) => (sel ? sel(auth) : auth) }))
 vi.mock('./store/useTheme', () => ({ default: (sel) => (sel ? sel(theme) : theme) }))
@@ -66,7 +66,7 @@ const guest = { id: 0, role: 'viewer', anonymous: true }
 
 beforeEach(() => {
   Object.assign(auth, { user: null, loading: false })
-  Object.assign(settings, { loaded: true, home_page_slug: '', guide_home_slugs: {}, site_name: 'Team Wiki' })
+  Object.assign(settings, { loaded: true, home_page_slug: '', welcome_page_slugs: {}, site_name: 'Team Wiki' })
   auth.checkAuth.mockClear()
   theme.init.mockClear()
   settings.fetch.mockClear()
@@ -123,6 +123,20 @@ describe('App routes for signed-in users', () => {
     expect(screen.getByTestId('layout')).toContainElement(screen.getByTestId('screen'))
   })
 
+  // 路由參數已經解碼，這些 slug 接進 /api/pages/<slug>/… 會變成別支 API 的路徑
+  it.each([
+    '/page/abc%23',
+    '/page/abc%23/edit',
+    '/page/abc%3F/edit',
+    '/page/abc%2F..%2Fx/edit',
+    '/page/abc%23/versions',
+  ])('sends a malformed page slug in %s home instead of opening the page', (url) => {
+    auth.user = admin
+    renderAt(url)
+    expect(screen.getByTestId('where')).toHaveTextContent(/^\/$/)
+    expect(screen.getByTestId('screen')).toHaveTextContent('Home')
+  })
+
   it('lazy-loads the graph view', async () => {
     renderAt('/graph')
     expect(await screen.findByText('GraphView')).toBeInTheDocument()
@@ -155,6 +169,12 @@ describe('App routes for signed-in users', () => {
     renderAt('/public/page/abc')
     expect(screen.getByTestId('screen')).toHaveTextContent('PublicPageView:abc')
     expect(screen.queryByTestId('layout')).not.toBeInTheDocument()
+  })
+
+  it('does not open the legacy public link with a malformed slug', () => {
+    auth.user = null
+    renderAt('/public/page/abc%23')
+    expect(screen.getByTestId('screen')).not.toHaveTextContent('PublicPageView')
   })
 })
 
@@ -199,8 +219,8 @@ describe('App routes for anonymous visitors', () => {
     expect(screen.queryByTestId('layout')).not.toBeInTheDocument()
   })
 
-  it('lets them reach / when the guide is their home', () => {
-    settings.guide_home_slugs = { en: 'guideEn1' }
+  it('lets them reach / when the letter is their home', () => {
+    settings.welcome_page_slugs = { en: 'letterEn' }
     renderAt('/')
     expect(screen.getByTestId('screen')).toHaveTextContent('Home')
   })

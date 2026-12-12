@@ -1,6 +1,8 @@
 """Markdown parsing shared by the backend: the wikilink inline rule and a
 plain-text flattener for places that show page content outside the viewer."""
 import re
+from bisect import bisect_right
+from collections.abc import Callable
 
 from markdown_it import MarkdownIt
 from markdown_it.rules_inline import StateInline
@@ -38,6 +40,9 @@ def wikilink_rule(state: StateInline, silent: bool) -> bool:
     inside = src[body_start:close]
     if not silent:
         slug, sep, display = inside.partition("|")
+        if sep:
+            # 表格外手寫的 `[[slug\|標題]]` 也指向 slug；表格裡的 `\|` 在拆欄時就被拿掉了
+            slug = slug.removesuffix("\\")
         token = state.push("wikilink", "", 0)
         token.meta = {"slug": slug.strip(), "display": (display if sep else slug).strip()}
     state.pos = close + 2
@@ -84,6 +89,14 @@ def wikilink_targets(text: str) -> list[str]:
         for child in token.children or []
         if child.type == "wikilink" and child.meta["slug"]
     ]
+
+
+def on_table_row(text: str) -> Callable[[int], bool]:
+    """Whether a character offset of ``text`` lies on a GFM table row, where
+    ``|`` separates cells and a wikilink label has to follow ``\\|``."""
+    rows = {line for token in _parser.parse(text) if token.type == "table_open" for line in range(*token.map)}
+    line_starts = [0, *(m.end() for m in re.finditer("\n", text))]
+    return lambda offset: bisect_right(line_starts, offset) - 1 in rows
 
 
 def link_targets(text: str) -> list[str]:

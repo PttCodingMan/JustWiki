@@ -13,6 +13,7 @@ const here = dirname(fileURLToPath(import.meta.url))
 const PORT = 8299
 const DATA_DIR = resolve(here, 'e2e/.bench-data')
 const PYTHON = process.env.E2E_PYTHON || resolve(here, '../backend/.venv/bin/python')
+export const DEFAULT_PAGES = 300
 
 export const BENCH = {
   python: PYTHON,
@@ -28,6 +29,8 @@ export const BENCH = {
   // 每個情境在這些 CPU 降速倍數下各跑一輪（1 = 不降速）
   throttles: (process.env.BENCH_THROTTLES || '1,4,6').split(',').map(Number),
   runs: Number(process.env.BENCH_RUNS || 5),
+  // 灌幾頁（docs/bench/seed_ui.py）；不是預設頁數時只跑標了 scale 的情境
+  pages: Number(process.env.BENCH_PAGES || DEFAULT_PAGES),
 }
 
 export default defineConfig({

@@ -4,9 +4,10 @@
   python3 compare.py BASE NEW [--force]
 
 BASE、NEW 可以是：
-  - 一個結果檔：stress.py、soak.py 或流暢度測試（frontend/e2e/bench）輸出的 JSON
-  - 一個基準資料夾（docs/bench/baselines/<名稱>/），裡面的 stress.json、soak.json、smoothness.json
-    兩邊都有的才比
+  - 一個結果檔：stress.py、soak.py、流暢度測試（frontend/e2e/bench）或 backend/scripts/bench.py
+    輸出的 JSON
+  - 一個基準資料夾（docs/bench/baselines/<名稱>/），裡面每個認得的 JSON 檔
+    同一種結果、同樣頁數的兩邊都有才比
 
 輸出 Markdown；有任何一項退步就以 1 結束。兩邊的機器（CPU、核心數、記憶體）或測試條件不同，
 數字不能比，以 2 結束；確定要比的話加 --force。舊的結果沒有 env 區塊，只會提醒，照樣比。
@@ -20,18 +21,27 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from soak_report import slope_per_hour  # noqa: E402
 
 # 壓力測試的門檻在 2026-12-11 用同一個 commit 連跑 3 次驗過：100 人以內波動 5% 以內，200、400 人時
-# 延遲差到 10%、每秒請求數差到 6%，都在門檻內，兩兩互比沒有誤判。長時間測試和流暢度的門檻還沒驗過
+# 延遲差到 10%、每秒請求數差到 6%，都在門檻內，兩兩互比沒有誤判。長時間測試的門檻還沒驗過，仍是估計
 LATENCY_SLOWER = 0.15      # p95 慢 15% 以上
 LATENCY_FLOOR_MS = 5       # 而且至少慢 5 ms：幾 ms 的請求差 1 ms 就超過 15%，那是雜訊
 RPS_LOWER = 0.10           # 每秒請求數少 10% 以上
 MEMORY_TREND_MIB_H = 5     # 長時間測試後半段記憶體每小時上升超過 5 MiB
+
+# 流暢度的門檻在 2026-12-12 用同一個 commit 在 MacBook Air（M3）連跑 3 次驗過：同一情境、同一降速的
+# 中位數，掉幀比例最多差 4.2 個百分點；最長一幀常在 16.7 和 33.3 ms 之間跳一個 vsync，超過 50 ms 的
+# 最多差 12.5%；INP 超過 100 ms 的最多差 18%
 DROPPED_POINTS = 5         # 掉幀比例增加 5 個百分點以上
 FRAME_SLOWER = 0.20        # 最長一幀慢 20% 以上
-FRAME_FLOOR_MS = 33        # 而且超過 33 ms（60 Hz 下連掉兩幀）
-INP_SLOWER = 0.20
+FRAME_FLOOR_MS = 50        # 而且超過 50 ms（60 Hz 下連掉三幀）
+INP_SLOWER = 0.30
 INP_FLOOR_MS = 100
 
-FILES = ("stress.json", "soak.json", "smoothness.json")
+# backend/scripts/bench.py 的門檻，2026-12-12 在同一台 MacBook Air 用 3000 頁連跑 5 次、10000 頁連跑 3 次驗過：
+# p95 兩兩最多差 27%（並行 10 個連線，排隊的時間跟著抖），每秒請求數最多差 13%，重啟最多差 3%
+BENCH_LATENCY_SLOWER = 0.30
+BENCH_LATENCY_FLOOR_MS = 5
+BENCH_RPS_LOWER = 0.20
+RESTART_SLOWER = 0.15
 
 
 def kind_of(data):
@@ -39,27 +49,37 @@ def kind_of(data):
         return "stress"
     if "memory_samples" in data:
         return "soak"
-    if data.get("kind") == "smoothness":
-        return "smoothness"
+    if data.get("kind") in ("smoothness", "latency"):
+        return data["kind"]
     return None
+
+
+def key_of(data):
+    """同一種結果在不同頁數下量的數字不能互比，頁數也是比對的鍵。"""
+    return kind_of(data), (data.get("env") or {}).get("pages")
 
 
 def load_side(path):
     if os.path.isdir(path):
         out = {}
-        for name in FILES:
-            p = os.path.join(path, name)
-            if os.path.exists(p):
-                with open(p) as f:
-                    data = json.load(f)
-                out[kind_of(data)] = data
+        for name in sorted(os.listdir(path)):
+            if not name.endswith(".json"):
+                continue
+            with open(os.path.join(path, name)) as f:
+                data = json.load(f)
+            key = key_of(data)
+            if key[0] is None:
+                continue
+            if key in out:
+                sys.exit(f"{path}: 有兩個檔案都是 {key[0]}（{key[1]} 頁）的結果")
+            out[key] = data
         return out
     with open(path) as f:
         data = json.load(f)
-    k = kind_of(data)
-    if k is None:
+    key = key_of(data)
+    if key[0] is None:
         sys.exit(f"{path}: 認不出是哪一種結果")
-    return {k: data}
+    return {key: data}
 
 
 def comparable(kind, base, new):
@@ -73,6 +93,8 @@ def comparable(kind, base, new):
     if kind == "smoothness":
         keys += [("browser", "channel"), ("browser", "version"), ("viewport",), ("device_scale_factor",),
                  ("headless",)]
+    if kind == "latency":
+        keys += [("python",), ("requests",), ("concurrency",)]
     diffs = []
     for path in keys:
         va, vb = a, b
@@ -186,8 +208,32 @@ def compare_smoothness(base, new):
     return rows, bad
 
 
+def compare_latency(base, new):
+    rows, bad = [], 0
+    for name, b in new["scenarios"].items():
+        a = base["scenarios"].get(name)
+        if a is None:
+            rows.append((name, "基準沒有這個情境", "", ""))
+            continue
+        checks = [
+            ("p95", fmt_change(a["p95_ms"], b["p95_ms"], " ms"),
+             slower(a["p95_ms"], b["p95_ms"], BENCH_LATENCY_SLOWER, BENCH_LATENCY_FLOOR_MS)),
+            ("每秒請求數", fmt_change(a["rps"], b["rps"]), pct(a["rps"], b["rps"]) < -BENCH_RPS_LOWER),
+        ]
+        for metric, change, regressed in checks:
+            rows.append((name, metric, change, "退步" if regressed else ""))
+            bad += regressed
+    r0, r1 = base["restart_s"]["median"], new["restart_s"]["median"]
+    regressed = slower(r0, r1, RESTART_SLOWER, 0)
+    rows.append(("重啟（已有資料）", "中位數", fmt_change(r0, r1, " 秒"), "退步" if regressed else ""))
+    bad += regressed
+    rows.append(("資料庫", "大小", fmt_change(base["db_mib"], new["db_mib"], " MiB"), ""))
+    rows.append(("伺服器", "RSS 最高", fmt_change(base["rss_mib"]["max"], new["rss_mib"]["max"], " MiB"), ""))
+    return rows, bad
+
+
 COMPARERS = {"stress": ("壓力測試", compare_stress), "soak": ("長時間測試", compare_soak),
-             "smoothness": ("流暢度", compare_smoothness)}
+             "smoothness": ("流暢度", compare_smoothness), "latency": ("API 延遲", compare_latency)}
 
 
 def main():
@@ -198,16 +244,18 @@ def main():
     args = ap.parse_args()
 
     base, new = load_side(args.base), load_side(args.new)
-    kinds = [k for k in COMPARERS if k in base and k in new]
-    if not kinds:
+    order = list(COMPARERS)
+    keys = sorted((k for k in base if k in new), key=lambda k: (order.index(k[0]), k[1] or 0))
+    if not keys:
         print("兩邊沒有同一種結果可以比", file=sys.stderr)
         sys.exit(2)
 
     out, total_bad, mismatch = [f"# 基準比對\n\n基準：`{args.base}`\n\n新結果：`{args.new}`\n"], 0, False
-    for kind in kinds:
+    for key in keys:
+        kind, pages = key
         title, fn = COMPARERS[kind]
-        out.append(f"\n## {title}\n\n")
-        diffs, warning = comparable(kind, base[kind], new[kind])
+        out.append(f"\n## {title}{f'（{pages} 頁）' if pages else ''}\n\n")
+        diffs, warning = comparable(kind, base[key], new[key])
         if warning:
             out.append(f"> 注意：{warning}。\n")
         if diffs:
@@ -215,7 +263,7 @@ def main():
             if not args.force:
                 mismatch = True
                 continue
-        rows, bad = fn(base[kind], new[kind])
+        rows, bad = fn(base[key], new[key])
         total_bad += bad
         out.append("\n| 項目 | 指標 | 基準 → 新結果 | |\n| --- | --- | --- | --- |\n")
         out.extend(f"| {a} | {b} | {c} | {d} |\n" for a, b, c, d in rows)

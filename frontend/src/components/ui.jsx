@@ -51,6 +51,57 @@ export function DataTable({ cols, children }) {
   )
 }
 
+/** Row or header checkbox; `indeterminate` shows the "some selected" dash. */
+export function SelectBox({ indeterminate = false, ...props }) {
+  return (
+    <input
+      type="checkbox"
+      ref={(el) => { if (el) el.indeterminate = indeterminate }}
+      className="size-4 align-middle cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
+      {...props}
+    />
+  )
+}
+
+/**
+ * Header row of a selectable list: `children` while nothing is selected, then
+ * the selected count, a clear button and the bulk `actions` in their place.
+ */
+export function SelectionBar({ count, onClear, busy, actions, className = '', children }) {
+  const { t } = useTranslation()
+  return (
+    <div className={`flex items-center justify-between gap-3 flex-wrap min-h-9 ${className}`}>
+      {count > 0 ? <>
+        <div className="flex items-center gap-3">
+          <span className="text-sm font-medium text-text tabular-nums">{t('selection.count', { count })}</span>
+          <button
+            type="button"
+            onClick={onClear}
+            disabled={busy}
+            className="text-sm text-text-secondary hover:text-text hover:underline disabled:opacity-50 disabled:no-underline"
+          >
+            {t('selection.clear')}
+          </button>
+        </div>
+        <div className="flex items-center gap-2">{actions}</div>
+      </> : children}
+    </div>
+  )
+}
+
+/** What a bulk action left undone: `failures` is `[{ key, name, reason }]`. */
+export function BulkFailures({ title, failures }) {
+  if (failures.length === 0) return null
+  return (
+    <Notice className="mb-4 px-3 py-2">
+      <p className="font-medium">{title}</p>
+      <ul className="mt-1 list-disc pl-5 space-y-0.5">
+        {failures.map(({ key, name, reason }) => <li key={key}>{name} — {reason}</li>)}
+      </ul>
+    </Notice>
+  )
+}
+
 /** Green / red status pill. */
 export function Badge({ ok, children }) {
   return (

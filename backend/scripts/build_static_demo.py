@@ -1,13 +1,13 @@
-"""Snapshot the built-in guide into static files for the read-only demo.
+"""Snapshot the demo guide into static files for the read-only demo.
 
 Run from ``backend/`` after building the frontend with ``VITE_DEMO=true``:
 
     PYTHONPATH=. python scripts/build_static_demo.py ../frontend/dist
 
 The script boots JustWiki against a throwaway data directory with
-ANONYMOUS_READ on, inserts the same guide a new wiki starts with
-(``app/guide.py``, one tree per UI language), then calls every read endpoint
-the guest UI uses (in-process, no server) and writes each response to
+ANONYMOUS_READ on, inserts the demo guide (``demo/guide.py``, one tree per UI
+language under that language's letter), then calls every read endpoint the
+guest UI uses (in-process, no server) and writes each response to
 ``<out>/demo-api/<path>.json`` as ``{"status": ..., "data": ...}``.
 ``frontend/src/lib/demoApi.js`` serves those files in place of the backend.
 Media files are copied to ``<out>/api/media/``, and ``_search.json`` holds the
@@ -15,6 +15,12 @@ page text for the client-side search.
 
 Each guide page's slug is derived from its language and name, so page URLs
 stay the same from one build to the next even as pages are added.
+
+使用說明只存在於 demo：新安裝的 wiki 只有 ``app/seed/welcome/<lang>.md`` 那封信，demo 把
+那封信當每種語言的根頁，``backend/demo/guide/<lang>/`` 的使用說明掛在它底下
+（``demo/guide.py``，與新 wiki 無關）。導覽頁自己帶著給評估者的開場（比較表、截圖、賣點），
+它用到的截圖從 ``docs/images/`` 複製進 media；``/settings`` 快照另外帶 ``demo_home_slugs``
+（語言 → 導覽頁 slug），讓 demo 的首頁打開導覽頁而不是那封信。
 """
 import asyncio
 import hashlib
@@ -25,6 +31,10 @@ import sys
 import tempfile
 from pathlib import Path
 from urllib.parse import quote
+
+BACKEND_DIR = Path(__file__).resolve().parents[1]
+DOCS_IMAGES_DIR = BACKEND_DIR.parent / "docs" / "images"
+DEMO_HOME_PAGE = "tour"
 
 
 def _configure_env(tmp: Path) -> None:
@@ -50,8 +60,11 @@ def _guide_slug(lang: str, name: str) -> str:
     return "".join(PAGE_SLUG_ALPHABET[b % len(PAGE_SLUG_ALPHABET)] for b in digest[:PAGE_SLUG_LENGTH])
 
 
-async def _seed_guide(db) -> None:
-    from app.guide import GUIDE_LANGUAGES, GUIDE_PAGES, insert_guide
+async def _seed_guide(db) -> dict[str, str]:
+    """Insert the demo guide and copy the screenshots it shows; returns {language: tour slug}."""
+    from app.config import settings
+    from app.services.media_ref import extract_media_filenames
+    from demo.guide import GUIDE_LANGUAGES, GUIDE_PAGES, insert_demo_guide, read_guide_page
 
     slugs = [_guide_slug(lang, name) for lang in GUIDE_LANGUAGES for name, _ in GUIDE_PAGES]
     if len(set(slugs)) != len(slugs):
@@ -59,8 +72,18 @@ async def _seed_guide(db) -> None:
     admin_id = (await db.execute_fetchall(
         "SELECT id FROM users WHERE role = 'admin' LIMIT 1"
     ))[0]["id"]
-    await insert_guide(db, admin_id, _guide_slug)
+    await insert_demo_guide(db, admin_id, _guide_slug)
     await db.commit()
+
+    # 頁面用到的 docs/images 截圖；信的照片與 logo 由種子流程自己放進 media
+    media_dir = Path(settings.MEDIA_DIR)
+    media_dir.mkdir(parents=True, exist_ok=True)
+    for lang in GUIDE_LANGUAGES:
+        for name, _ in GUIDE_PAGES:
+            for filename in extract_media_filenames(read_guide_page(lang, name)[1]):
+                if (DOCS_IMAGES_DIR / filename).is_file():
+                    shutil.copyfile(DOCS_IMAGES_DIR / filename, media_dir / filename)
+    return {lang: _guide_slug(lang, DEMO_HOME_PAGE) for lang in GUIDE_LANGUAGES}
 
 
 # Endpoints the guest UI calls that don't depend on a page. Query params are
@@ -117,9 +140,9 @@ async def _snapshot(out_dir: Path) -> None:
     async with boot_db_context() as db:
         await init_db()
         await ensure_admin_exists()
-        await _seed_guide(db)
+        demo_homes = await _seed_guide(db)
         # Pages now exist, so this only copies the logo into media/ and
-        # skips the first-launch guide.
+        # skips the first-launch letter.
         await seed_welcome_page(db)
         pages = [dict(r) for r in await db.execute_fetchall(
             """SELECT p.id, p.slug, p.title, p.content_md, p.updated_at, p.view_count,
@@ -144,6 +167,8 @@ async def _snapshot(out_dir: Path) -> None:
                 data = res.json()
             except ValueError:
                 data = None
+            if ep == "/settings":
+                data = {**res.json(), "demo_home_slugs": demo_homes}
             target = _out_path(api_root, ep)
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(

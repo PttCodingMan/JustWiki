@@ -245,32 +245,32 @@ async def test_password_min_length_applies_everywhere(admin_client, client, db, 
 
 
 @pytest.mark.asyncio
-async def test_guide_homes_list_only_guide_roots_still_in_the_wiki(db, auth_client, client):
+async def test_welcome_slugs_list_only_letters_still_in_the_wiki(db, auth_client, client):
     import json
 
-    kept = (await auth_client.post("/api/pages", json={"title": "Guide EN", "content_md": "x"})).json()
-    gone = (await auth_client.post("/api/pages", json={"title": "Guide JA", "content_md": "x"})).json()
+    kept = (await auth_client.post("/api/pages", json={"title": "Letter EN", "content_md": "x"})).json()
+    gone = (await auth_client.post("/api/pages", json={"title": "Letter JA", "content_md": "x"})).json()
     await auth_client.delete(f"/api/pages/{gone['slug']}")
     await db.execute(
-        "INSERT OR REPLACE INTO site_settings (key, value) VALUES ('guide_home_slugs', ?)",
+        "INSERT OR REPLACE INTO site_settings (key, value) VALUES ('welcome_page_slugs', ?)",
         (json.dumps({"en": kept["slug"], "ja": gone["slug"], "ko": "purged00"}),),
     )
     await db.commit()
     try:
         res = await client.get("/api/settings")
-        assert res.json()["guide_home_slugs"] == {"en": kept["slug"]}
+        assert res.json()["welcome_page_slugs"] == {"en": kept["slug"]}
     finally:
-        await db.execute("DELETE FROM site_settings WHERE key = 'guide_home_slugs'")
+        await db.execute("DELETE FROM site_settings WHERE key = 'welcome_page_slugs'")
         await db.commit()
 
 
 @pytest.mark.asyncio
-async def test_guide_homes_are_empty_without_a_guide(client):
+async def test_welcome_slugs_are_empty_without_letters(client):
     res = await client.get("/api/settings")
-    assert res.json()["guide_home_slugs"] == {}
+    assert res.json()["welcome_page_slugs"] == {}
 
 
 @pytest.mark.asyncio
-async def test_guide_homes_cannot_be_set_through_the_api(admin_client):
-    res = await admin_client.put("/api/settings", json={"guide_home_slugs": {"en": "x"}})
-    assert res.json()["guide_home_slugs"] == {}
+async def test_welcome_slugs_cannot_be_set_through_the_api(admin_client):
+    res = await admin_client.put("/api/settings", json={"welcome_page_slugs": {"en": "x"}})
+    assert res.json()["welcome_page_slugs"] == {}

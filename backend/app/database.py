@@ -124,7 +124,6 @@ CREATE TABLE IF NOT EXISTS pages (
     is_public   INTEGER NOT NULL DEFAULT 0,
     deleted_at  TIMESTAMP,
     deleted_with_id INTEGER,
-    is_guide    INTEGER NOT NULL DEFAULT 0,
     created_by  INTEGER REFERENCES users(id),
     created_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at  TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -887,7 +886,7 @@ async def rebuild_all_media_refs(db):
 
 
 async def seed_welcome_page(db):
-    """Create the built-in guide (app/guide.py) on first launch when no pages exist."""
+    """Create the welcome letters (app/welcome.py) on first launch when no pages exist."""
     # Ensure logo.png exists in media directory (independent of whether pages exist)
     import shutil
     import os
@@ -933,10 +932,10 @@ async def seed_welcome_page(db):
     )
     admin_id = admin_rows[0]["id"] if admin_rows else None
 
-    from app.guide import insert_guide
     from app.services.page_slug import new_page_slug
+    from app.welcome import insert_welcome_pages
 
-    await insert_guide(db, admin_id, lambda lang, name: new_page_slug())
+    await insert_welcome_pages(db, admin_id, lambda lang: new_page_slug())
     await db.commit()
 
 

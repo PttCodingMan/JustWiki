@@ -16,13 +16,13 @@ from pydantic import BaseModel, Field
 from app.auth import require_admin
 from app.config import settings as app_settings
 from app.database import get_db, write_transaction
-from app.guide import read_guide_homes
 from app.services import mailer
 from app.services.site_settings import (
     BOOL_SETTINGS,
     INT_SETTINGS,
     read_all,
 )
+from app.welcome import read_welcome_slugs
 
 router = APIRouter(prefix="/api/settings", tags=["settings"])
 
@@ -49,10 +49,10 @@ class SettingsResponse(BaseModel):
     # (Layout + read-only UI) or bounced to /login. Driven by the
     # ANONYMOUS_READ env var, not stored in site_settings.
     anonymous_read: bool
-    # {UI language: slug} of the built-in guide trees still in the wiki.
-    # With no home_page_slug, `/` opens the guide in the visitor's language.
+    # {UI language: slug} of the welcome letters still in the wiki.
+    # With no home_page_slug, `/` opens the letter in the visitor's language.
     # Written by first-launch seeding, not editable through PUT.
-    guide_home_slugs: dict[str, str]
+    welcome_page_slugs: dict[str, str]
     # SMTP is configured, so the profile can offer email digests.
     email_enabled: bool
 
@@ -75,7 +75,7 @@ async def _response() -> dict:
     return {
         **(await read_all()),
         "anonymous_read": app_settings.ANONYMOUS_READ,
-        "guide_home_slugs": await read_guide_homes(await get_db()),
+        "welcome_page_slugs": await read_welcome_slugs(await get_db()),
         "email_enabled": mailer.email_enabled(),
     }
 

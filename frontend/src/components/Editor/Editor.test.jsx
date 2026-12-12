@@ -129,6 +129,15 @@ describe('Editor imperative handle', () => {
     expect(focus).toHaveBeenCalled()
   })
 
+  it('saves a labelled wikilink in a table cell with an escaped pipe, so the row keeps its columns', async () => {
+    const md = '| Page | Note |\n| --- | --- |\n| [[aaa11111\\|Alpha]] | ![[bbb22222\\|Be\\|ta]] |\n\nsee [[ccc33333|Alpine]]'
+    const { ref } = await mount({ defaultValue: md })
+    const out = ref.current.getMarkdown()
+    expect(out).toContain('[[aaa11111\\|Alpha]]')
+    expect(out).toContain('![[bbb22222\\|Be\\|ta]]')
+    expect(out).toContain('see [[ccc33333|Alpine]]')
+  })
+
   it('renders custom nodes from markdown', async () => {
     const { container } = await mount({ defaultValue: 'see [[aaa11111|Alpha]] @bob $x$\n\n:::tip\nhi\n:::' })
     expect(container.querySelector('a.wikilink-node').textContent).toBe('Alpha')

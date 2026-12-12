@@ -16,8 +16,7 @@ import LanguageSwitcher from '../LanguageSwitcher'
 import BrandMark from '../BrandMark'
 import { IS_DEMO } from '../../lib/demoApi'
 import useDismiss from '../../hooks/useDismiss'
-
-const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || '')
+import { formatShortcut, isMac } from '../../lib/shortcut'
 
 function UserMenu({ user, onLogout }) {
   const { t } = useTranslation()
@@ -156,7 +155,7 @@ export default function Layout({ children }) {
           <button
             onClick={() => setSearchOpen(true)}
             className="group hidden md:flex items-center gap-2.5 w-full max-w-md h-9 pl-3 pr-1.5 rounded-xl text-sm text-text-tertiary bg-surface/70 border border-border hover:border-text-tertiary/40 hover:text-text-secondary shadow-xs transition-all duration-200"
-            title={t('nav.search')}
+            title={t('nav.search', { shortcut: formatShortcut('Mod-k') })}
           >
             <svg className="w-4 h-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" viewBox="0 0 24 24">
               <circle cx="11" cy="11" r="7" />
@@ -164,7 +163,7 @@ export default function Layout({ children }) {
             </svg>
             <span className="flex-1 text-left truncate">{t('searchModal.placeholder')}</span>
             <kbd className="flex items-center gap-0.5 text-[11px] font-medium text-text-secondary bg-bg border border-border rounded-md px-1.5 h-6">
-              {isMac ? '⌘' : 'Ctrl'} K
+              {isMac() ? '⌘' : 'Ctrl'} K
             </kbd>
           </button>
         </div>
@@ -172,7 +171,7 @@ export default function Layout({ children }) {
         <button
           onClick={() => setSearchOpen(true)}
           className="icon-btn md:hidden"
-          title={t('nav.search')}
+          title={t('nav.search', { shortcut: formatShortcut('Mod-k') })}
           aria-label={t('common.search')}
         >
           <svg className="w-[18px] h-[18px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" viewBox="0 0 24 24">

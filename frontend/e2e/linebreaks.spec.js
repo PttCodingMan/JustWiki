@@ -1,21 +1,12 @@
 import { test, expect } from '@playwright/test'
-import { readdirSync, readFileSync } from 'node:fs'
-import { resolve, dirname } from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { createPage, useTheme } from './helpers.js'
+import { GUIDE_LANGUAGES, createPage, guideSource, useTheme } from './helpers.js'
 
 // 編輯器直接套閱讀頁的排版，存檔前後每一行的斷行要一樣：逐個文字區塊、逐行比對起始的字
 
-const here = dirname(fileURLToPath(import.meta.url))
-const GUIDE_DIR = resolve(here, '../../backend/app/seed/guide')
-const LANGUAGES = ['en', 'zh-TW', 'ja', 'ko']
 const THEMES = ['journal', 'lamplight', 'plain', 'plain-dark']
 const WIDTHS = [1920, 1440, 1280, 1024, 800, 390]
 
-const titleOf = (lang, file) => readFileSync(resolve(GUIDE_DIR, lang, file), 'utf8').split('\n')[0].replace(/^# /, '').trim()
-const GUIDE = LANGUAGES.flatMap((lang) => readdirSync(resolve(GUIDE_DIR, lang))
-  .filter((f) => f.endsWith('.md'))
-  .map((f) => ({ lang, name: f.replace(/\.md$/, ''), title: titleOf(lang, f), root: titleOf(lang, 'index.md') })))
+const GUIDE = GUIDE_LANGUAGES.flatMap(guideSource)
 
 const VIEWER = '[data-reading-body] .markdown-viewer'
 // 兩邊各自多出的介面元素（標籤、按鈕、語言欄、圖表）不算正文
@@ -127,14 +118,19 @@ function compare(read, edit) {
   return { breaks, unmatched }
 }
 
-async function copyOfGuidePage(page, { title, root }) {
-  const tree = await (await page.request.get('/api/pages/tree')).json()
-  const flat = (nodes) => nodes.flatMap((n) => [n, ...flat(n.children || [])])
-  const lang = tree.find((n) => n.is_guide && n.title === root)
-  const guide = flat([lang]).find((n) => n.title === title)
-  // #151 起導覽頁唯讀、打不開編輯器，所以複製成一般頁面再比
-  const src = await (await page.request.get(`/api/pages/${guide.slug}`)).json()
-  return createPage(page, `${title} (line breaks)`, src.content_md)
+// 說明頁的連結目標是頁面名稱，demo 建站時才換成 slug；嵌入的頁面要先建好換上 slug，
+// 否則只畫出「Page not found」：嵌入內容沒比到，這行提示在兩邊也分屬不同的文字區塊
+const TRANSCLUSION = /!\[\[([^\]|\n]+)/g
+
+// 說明頁的內容照原文建成一般頁面再比
+async function pageOfGuide(page, { lang, title, content }) {
+  const slugs = {}
+  for (const [, name] of content.matchAll(TRANSCLUSION)) {
+    const embedded = GUIDE.find((g) => g.lang === lang && g.name === name)
+    if (embedded && !slugs[name]) slugs[name] = await createPage(page, `${embedded.title} (line breaks)`, embedded.content)
+  }
+  const linked = content.replace(TRANSCLUSION, (whole, name) => (slugs[name] ? `![[${slugs[name]}` : whole))
+  return createPage(page, `${title} (line breaks)`, linked)
 }
 
 const QUICK = { lang: 'zh-TW', name: 'typesetting', theme: 'journal', widths: [1440, 390] }
@@ -144,7 +140,7 @@ const isQuick = (guide, theme) => guide.lang === QUICK.lang && guide.name === QU
 const timeoutFor = (widths) => widths.length * 20_000
 
 async function expectSameBreaks(page, guide, widths) {
-  const slug = await copyOfGuidePage(page, guide)
+  const slug = await pageOfGuide(page, guide)
   const problems = {}
   for (const width of widths) {
     await page.setViewportSize({ width, height: 900 })

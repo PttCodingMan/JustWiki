@@ -35,7 +35,7 @@
   "nav": {
     "toggleSidebar": "Toggle sidebar",
     "newPage": "New page (Ctrl+N)",
-    "search": "Search (Ctrl+K)",
+    "search": "Search ({{shortcut}})",
     "notifications": "Notifications",
     "language": "Language",
     "changeLanguage": "Change language"
@@ -83,6 +83,12 @@
     "pageCount_one": "{{count}} page",
     "pageCount": "{{count}} pages",
     "browserTitle": "Home"
+  },
+  "selection": {
+    "count": "{{count}} selected",
+    "clear": "Clear selection",
+    "selectAll": "Select all",
+    "selectRow": "Select {{name}}"
   },
   "confirm": {
     "confirm": "Confirm",
@@ -201,7 +207,7 @@
       "homeSlug": "Home page",
       "homeSlugPlaceholder": "Page code, e.g. AbCd1234",
       "homeSlugHintBefore": "Use the code after /page/ in the page's address. Visiting",
-      "homeSlugHintAfter": "redirects to this page. Leave empty to open the built-in guide in the visitor's language, or the page list once the guide is deleted.",
+      "homeSlugHintAfter": "redirects to this page. Leave empty to open the welcome letter in the visitor's language, or the page list once the letter is deleted.",
       "loginTitle": "Login title",
       "loginSubtitle": "Login subtitle",
       "loginSubtitlePlaceholder": "Just clone, run, and write.",
@@ -589,6 +595,11 @@
       "deleteFailed": "Failed to delete media",
       "confirmDelete": "Delete \"{{name}}\"? This cannot be undone.",
       "referencedBy": "Referenced by:",
+      "deleteSelected": "Delete selected",
+      "deleting": "Deleting {{done}}/{{total}}…",
+      "confirmDeleteMany_one": "Delete {{count}} file? This cannot be undone.",
+      "confirmDeleteMany_other": "Delete {{count}} files? This cannot be undone.",
+      "bulkDeleteFailed": "Not deleted ({{failed}}/{{total}}):",
       "fileFallback": "file"
     },
     "templates": {
@@ -627,11 +638,11 @@
   },
   "formatToolbar": {
     "toolbar": "Text formatting",
-    "bold": "Bold (Ctrl+B)",
-    "italic": "Italic (Ctrl+I)",
-    "strike": "Strikethrough (Ctrl+Alt+X)",
-    "code": "Inline code (Ctrl+E)",
-    "link": "Link (Ctrl+K)",
+    "bold": "Bold ({{shortcut}})",
+    "italic": "Italic ({{shortcut}})",
+    "strike": "Strikethrough ({{shortcut}})",
+    "code": "Inline code ({{shortcut}})",
+    "link": "Link ({{shortcut}})",
     "linkPlaceholder": "Paste or type a URL",
     "apply": "Apply",
     "removeLink": "Remove link"
@@ -752,7 +763,7 @@
     },
     "publicWarning": "This page is publicly accessible. Any edit will be visible to the world.",
     "dismissPublicWarning": "Dismiss",
-    "shortcutHint": "Press Ctrl+S to save · Type / for commands",
+    "shortcutHint": "Press {{shortcut}} to save · Type / for commands",
     "draft": {
       "title": "Unsaved draft found",
       "detail": "You left unsaved changes on {{time}}.",
@@ -788,7 +799,7 @@
       "retry": "Try again"
     },
     "edit": "Edit",
-    "editTitle": "Edit (Ctrl+E)",
+    "editTitle": "Edit ({{shortcut}})",
     "moreActions": "More actions",
     "history": "History",
     "watch": "Watch page",
@@ -801,8 +812,6 @@
     "downloadMarkdown": "Download .md",
     "exportHtml": "Export HTML",
     "printOrPdf": "Print / Save as PDF",
-    "copyToNewPage": "Copy to a new page",
-    "copyTitle": "{{title}} (copy)",
     "delete": "Delete",
     "removeBookmark": "Remove bookmark",
     "addBookmark": "Add bookmark",
@@ -822,7 +831,6 @@
       "nowPrivate": "Page is now private",
       "nowPublic": "Page is now public",
       "visibilityFailed": "Failed to update visibility",
-      "copyPageFailed": "Couldn't copy the page",
       "saved": "Saved"
     },
     "confirm": {
@@ -1051,6 +1059,20 @@
     "restore": "Restore",
     "deleteForever": "Delete forever",
     "preview": "Preview",
+    "summary_one": "{{count}} page",
+    "summary_other": "{{count}} pages",
+    "restoreSelected": "Restore selected",
+    "purgeSelected": "Delete selected forever",
+    "restoring": "Restoring {{done}}/{{total}}…",
+    "purging": "Deleting {{done}}/{{total}}…",
+    "confirmPurgeMany_one": "Permanently delete {{count}} page? This cannot be undone.",
+    "confirmPurgeMany_other": "Permanently delete {{count}} pages? This cannot be undone.",
+    "confirmPurgeManyTree_one": "Permanently delete {{count}} page and {{subpages}} under it? This cannot be undone.",
+    "confirmPurgeManyTree_other": "Permanently delete {{count}} pages and {{subpages}} under them? This cannot be undone.",
+    "subpageCount_one": "{{count}} subpage",
+    "subpageCount_other": "{{count}} subpages",
+    "bulkRestoreFailed": "Not restored ({{failed}}/{{total}}):",
+    "bulkPurgeFailed": "Not deleted ({{failed}}/{{total}}):",
     "previewEmpty": "This page has no content.",
     "close": "Close"
   },

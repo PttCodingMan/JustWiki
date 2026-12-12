@@ -8,7 +8,7 @@ import { test, expect } from '@playwright/test'
 import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { gzipSync } from 'node:zlib'
-import { BENCH } from '../../playwright.bench.config.js'
+import { BENCH, DEFAULT_PAGES } from '../../playwright.bench.config.js'
 import { startTrace, stopTrace } from './lib/trace.js'
 import { frameStats, observerScript, pageStats } from './lib/metrics.js'
 
@@ -182,6 +182,50 @@ const SCENARIOS = [
     },
   },
   {
+    name: 'graph-view',
+    // 關係圖：力導向排版的每一幀都在畫布上重畫全部頁面和連線；排版跑一陣子後用滾輪縮放、拖曳平移
+    scale: true,
+    prepare: homeReady,
+    act: async (page) => {
+      await navigate(page, '/graph')
+      const canvas = page.locator('.paper canvas').first()
+      await canvas.waitFor({ timeout: 120_000 })
+      await page.waitForTimeout(3000)
+      const box = await canvas.boundingBox()
+      const x = box.x + box.width / 2
+      const y = box.y + box.height / 2
+      await page.mouse.move(x, y)
+      for (let i = 0; i < 10; i++) {
+        await page.mouse.wheel(0, -120)
+        await page.waitForTimeout(50)
+      }
+      await page.mouse.down()
+      for (let i = 1; i <= 20; i++) await page.mouse.move(x + i * 10, y + i * 5)
+      await page.mouse.up()
+      await page.waitForTimeout(1000)
+    },
+  },
+  {
+    name: 'sidebar-tree',
+    // 側欄目錄樹：展開幾個收合的節點（箭頭轉動、多出一批列），再用滾輪捲過整棵樹
+    scale: true,
+    prepare: homeReady,
+    act: async (page) => {
+      const collapsed = page.locator('aside button[aria-expanded="false"]:not([aria-haspopup])')
+      for (let i = 0; i < 5; i++) {
+        await collapsed.first().click()
+        await page.waitForTimeout(350)
+      }
+      const box = await page.locator('aside').boundingBox()
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+      for (let i = 0; i < 30; i++) {
+        await page.mouse.wheel(0, 400)
+        await page.waitForTimeout(30)
+      }
+      await page.waitForTimeout(500)
+    },
+  },
+  {
     name: 'scroll-heavy-page',
     // 用滑鼠滾輪捲過重頁面：點格紙、KaTeX、mermaid、圖片的繪製成本
     prepare: async (page, fx) => {
@@ -231,7 +275,10 @@ async function measure(page, browser, scenario, throttle, run) {
   if (scenario.animated !== false) expect(metrics.expected_frames, 'no animated frames were recorded').toBeGreaterThan(0)
 }
 
-for (const scenario of SCENARIOS) {
+// 大量頁面只用來看隨頁數變慢的情境；其他情境的資料量固定在預設頁數
+const scenarios = BENCH.pages === DEFAULT_PAGES ? SCENARIOS : SCENARIOS.filter((s) => s.scale)
+
+for (const scenario of scenarios) {
   test.describe(scenario.name, () => {
     if (scenario.viewport) test.use({ viewport: scenario.viewport })
     for (const throttle of BENCH.throttles) {
