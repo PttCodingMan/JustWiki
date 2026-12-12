@@ -13,6 +13,7 @@ import SearchModal from '../Search/SearchModal'
 import NotificationBell from './NotificationBell'
 import ThemeSwitcher from '../ThemeSwitcher'
 import LanguageSwitcher from '../LanguageSwitcher'
+import { SUPPORTED_LANGUAGES } from '../../i18n'
 import BrandMark from '../BrandMark'
 import { IS_DEMO } from '../../lib/demoApi'
 import useDismiss from '../../hooks/useDismiss'
@@ -85,7 +86,7 @@ function UserMenu({ user, onLogout }) {
 }
 
 export default function Layout({ children }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { user, logout } = useAuth()
   const fetchTree = usePages((s) => s.fetchTree)
   const { fetchBookmarks } = useBookmarks()
@@ -114,6 +115,17 @@ export default function Layout({ children }) {
     const id = setInterval(() => fetchNotifications(), 60000)
     return () => clearInterval(id)
   }, [isGuest])
+
+  // demo 每頁開頭的語言列連到 /page/<slug>?lang=<語言>：點下去介面也換成那個語言，再把參數拿掉
+  const langParam = IS_DEMO ? new URLSearchParams(location.search).get('lang') : null
+  useEffect(() => {
+    if (langParam === null) return
+    if (SUPPORTED_LANGUAGES.some((l) => l.code === langParam)) i18n.changeLanguage(langParam)
+    const params = new URLSearchParams(location.search)
+    params.delete('lang')
+    const search = params.toString()
+    navigate({ search: search ? `?${search}` : '', hash: location.hash }, { replace: true })
+  }, [langParam, location.search, location.hash, i18n, navigate])
 
   const handleLogout = async () => {
     if (!(await confirmLeave())) return

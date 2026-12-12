@@ -13,6 +13,9 @@ GUIDE_DIR = Path(__file__).parent / "guide"
 # Must match the UI languages in frontend/src/locales (tests/test_demo_guide.py).
 GUIDE_LANGUAGES = WELCOME_LANGUAGES
 
+# 每頁開頭的語言列用的名稱，跟介面的語言選單（frontend/src/i18n.js）一致
+LANGUAGE_LABELS = {"en": "English", "zh-TW": "正體中文", "ja": "日本語", "ko": "한국어"}
+
 # (name, parent name): the same tree in every language, parents before
 # children, siblings in this order. Files live at <GUIDE_DIR>/<lang>/<name>.md
 # and link to each other as [[name]] or [[name|text]]. "tour" is the root the
@@ -58,6 +61,19 @@ def render_guide_page(lang: str, name: str, slugs: dict[str, str]) -> tuple[str,
     return title, rewrite_page_slugs(content, slugs)
 
 
+def language_bar(lang: str, name: str, slug_for: Callable[[str, str], str]) -> str:
+    """One line naming every language, linking the same page in the other three.
+
+    `?lang=` makes the demo switch its interface to that language too (Layout.jsx).
+    """
+    items = [
+        LANGUAGE_LABELS[other] if other == lang
+        else f"[{LANGUAGE_LABELS[other]}](/page/{slug_for(other, name)}?lang={other})"
+        for other in GUIDE_LANGUAGES
+    ]
+    return " · ".join(items) + "\n\n"
+
+
 async def insert_demo_guide(db, admin_id, slug_for: Callable[[str, str], str]) -> None:
     """Insert every language's guide tree, its root a top-level page in GUIDE_LANGUAGES order.
 
@@ -71,7 +87,8 @@ async def insert_demo_guide(db, admin_id, slug_for: Callable[[str, str], str]) -
         page_ids: dict[str, int] = {}
         next_sort: dict[str, int] = {}
         for name, parent in GUIDE_PAGES:
-            title, content = render_guide_page(lang, name, slug_map)
+            title, body = render_guide_page(lang, name, slug_map)
+            content = language_bar(lang, name, slug_for) + body
             if parent is None:
                 parent_id, page_sort = None, lang_order
             else:
@@ -89,7 +106,8 @@ async def insert_demo_guide(db, admin_id, slug_for: Callable[[str, str], str]) -
                 (cursor.lastrowid, title, content, admin_id),
             )
             await rebuild_search_index(db, cursor.lastrowid, title, content)
-            written.append((cursor.lastrowid, content))
+            # 語言列不算進反向連結：不然每頁的「被連結自」與關聯圖都會多出另外三種語言的同一頁
+            written.append((cursor.lastrowid, body))
 
     # 全部寫完才解析連結，指向後面頁面的連結才找得到
     await _update_links(db, written)
