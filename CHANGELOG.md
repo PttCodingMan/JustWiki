@@ -2,7 +2,9 @@
 
 JustWiki follows [Semantic Versioning](https://semver.org/). See "Versioning" in the README for what 1.x promises not to break.
 
-## Unreleased
+## 1.4.0
+
+Upgrading from 1.3 needs only the new image. Five database migrations run on startup, after the usual pre-upgrade backup. This release removes `/api/diagrams`, the `id` of tags and `guide_home_slugs`; check the notes below if a script uses them.
 
 ### Upgrading
 
@@ -26,6 +28,7 @@ JustWiki follows [Semantic Versioning](https://semver.org/). See "Versioning" in
 - Code blocks show their language in the editor, in the corner where the page prints it. Click it to type another one, with the languages the page can highlight as suggestions, and press Enter.
 - An API token can be limited to one page and its subpages with **Limited to** in Profile → API Tokens (`root_slug` in `POST /api/auth/tokens`). It can only edit inside that subtree, through REST and MCP alike: it can't create top-level pages or move pages out, and it reads other pages as its owner can. A limited token never acts as an admin, even when its owner is one. Purging the root page from the trash revokes the token. This keeps an AI agent inside its own part of the wiki without setting permissions on every other top-level page.
 - Admin → Media has a **Show unused only** filter, which only the Diagrams tab had before.
+- The media library and the trash can select several rows at once: a checkbox on each row, select all, and Shift-click for a range. Media can delete the selected unused files; the trash can restore the selected pages, and admins can delete them forever, with the confirmation counting the subpages that go too. Files the server refuses to delete stay selected, each with the reason.
 
 ### Changed
 
@@ -76,6 +79,8 @@ JustWiki follows [Semantic Versioning](https://semver.org/). See "Versioning" in
 - On a Mac, the format toolbar, the save hint and the search and edit buttons named their shortcuts with Ctrl, but in the editor Ctrl+K deletes to the end of the line there and Ctrl+B and Ctrl+E move the cursor. On a Mac they now show ⌘K, ⌘B, ⌥⌘X and so on.
 - In the admin guide's settings tables, the links to Your Profile and Permissions & Accounts cut the row short and showed a stray `[[profile` or `[[permissions`.
 - A page link with a label in a table cell, as the editor's `[[` search inserts it, split the table row when the page was saved: the page dropped the label and showed a stray `[[`, and the editor grew an extra column. The editor now writes such links as `[[slug\|label]]`, and importing a table with Obsidian or Markdown page links does too.
+- Opening a link like `/page/<slug>%23/edit` and leaving the editor moved the page and its subpages to the trash. A page address whose code has anything but letters and digits now goes to the home page.
+- On a narrow screen the floating table of contents button covered the comment form at the end of the page, and a link reached with Tab could stop right under it. The space for the button is now kept below the whole page, and focus stops above the button.
 
 ### Security
 
