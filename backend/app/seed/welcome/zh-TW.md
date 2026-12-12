@@ -65,5 +65,5 @@
 :::info
 這封信是 JustWiki 附的範例，示範一份團隊 wiki 寫起來可以是什麼樣子；信裡的咖啡機、會議室和部署腳本都是虛構的。它是一般頁面，可以直接改寫成你們團隊的版本，用不到就刪掉。
 
-JustWiki 的使用說明在[線上說明文件](https://codingman.cc/JustWiki/page/FZVzLM2p)。
+JustWiki 的使用說明在[線上說明文件](https://justwiki.cc/page/FZVzLM2p)。
 :::
