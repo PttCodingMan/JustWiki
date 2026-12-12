@@ -459,7 +459,7 @@ export default function PageView() {
     <>
     <ReadingProgress />
     <div className="page-frame page-frame--rail page-frame--reading">
-      <article className={`min-w-0 w-full${arrival?.page.slug === slug ? '' : ' animate-enter'}`}>
+      <article className={`toc-fab-clearance min-w-0 w-full${arrival?.page.slug === slug ? '' : ' animate-enter'}`}>
         <PageHeader
           page={page}
           slug={slug}

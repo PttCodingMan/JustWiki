@@ -54,6 +54,21 @@ ${'段落文字。'.repeat(40)}
 
 const imagesLoaded = (locator) => expect.poll(() => locator.locator('img').evaluateAll((imgs) => imgs.every((i) => i.complete && i.naturalWidth > 0))).toBe(true)
 
+// 有標題才會出現目錄按鈕；夠長才捲得動
+const LONG_WITH_HEADINGS = `## 第一節\n\n${'段落文字。'.repeat(120)}\n\n## 第二節\n\n${'段落文字。'.repeat(120)}\n\n- 最後一項\n`
+
+// 捲到底後，最後一個內容區塊的下緣到目錄按鈕上緣的距離；負的代表按鈕蓋住了內容。
+// 應用程式裡捲動的是 <main>，公開頁捲動的是整份文件
+async function clearanceAboveTocButton(page, contentSel) {
+  const fab = page.locator('.toc-fab')
+  await fab.waitFor()
+  return page.evaluate((sel) => {
+    for (const el of [document.scrollingElement, ...document.querySelectorAll('main')]) el.scrollTop = el.scrollHeight
+    const last = [...document.querySelectorAll(sel)].at(-1).getBoundingClientRect().bottom
+    return document.querySelector('.toc-fab').getBoundingClientRect().top - last
+  }, contentSel)
+}
+
 test.describe('page view', () => {
   test('draws math, Mermaid diagrams, callouts and tables', async ({ page }) => {
     const slug = await createPage(page, 'Rendering', RICH)
@@ -119,6 +134,69 @@ test.describe('page view', () => {
 
   test.describe('on a phone', () => {
     test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+
+    test('the gap above Linked from is only the section spacing', async ({ page }) => {
+      const target = await createPage(page, 'Linked page', LONG_WITH_HEADINGS)
+      await createPage(page, 'Linking page', `[[${target}]]`)
+      await page.goto(`/page/${target}`)
+      const linkedFrom = page.locator('section', { has: page.getByRole('heading', { name: /^Linked from/ }) })
+      await linkedFrom.waitFor()
+      const { gap, spacing } = await linkedFrom.evaluate((section, viewerSel) => {
+        const lastBlock = document.querySelector(viewerSel).lastElementChild
+        return {
+          gap: section.getBoundingClientRect().top - lastBlock.getBoundingClientRect().bottom,
+          spacing: parseFloat(getComputedStyle(section).marginTop),
+        }
+      }, VIEWER)
+      // 最後一個清單項目自己的下邊距會穿出正文，多出幾 px 是正常的
+      expect(gap).toBeGreaterThanOrEqual(spacing)
+      expect(gap).toBeLessThan(spacing + 16)
+    })
+
+    test('the table of contents button covers nothing at the end of a page', async ({ page }) => {
+      const slug = await createPage(page, 'Long page', LONG_WITH_HEADINGS)
+      await page.goto(`/page/${slug}`)
+      expect(await clearanceAboveTocButton(page, 'article > *')).toBeGreaterThanOrEqual(0)
+    })
+
+    test('the table of contents button covers nothing at the end of the editor', async ({ page }) => {
+      const slug = await createPage(page, 'Long page in editor', LONG_WITH_HEADINGS)
+      await page.goto(`/page/${slug}/edit`)
+      await page.locator('.ProseMirror').waitFor()
+      expect(await clearanceAboveTocButton(page, '.ProseMirror > *')).toBeGreaterThanOrEqual(0)
+    })
+
+    test('the table of contents button covers nothing at the end of a public page', async ({ page, browser }) => {
+      const slug = await createPage(page, 'Long public page', LONG_WITH_HEADINGS)
+      const res = await page.request.put(`/api/pages/${slug}`, { headers: { Origin: test.info().project.use.baseURL }, data: { is_public: true } })
+      expect(res.ok()).toBe(true)
+      const context = await freshContext(browser, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+      const visitor = await context.newPage()
+      await visitor.goto(`/public/page/${slug}`)
+      expect(await clearanceAboveTocButton(visitor, '.markdown-viewer > *')).toBeGreaterThanOrEqual(0)
+      await context.close()
+    })
+
+    test('moving through links with Tab never leaves the focused link under the table of contents button', async ({ page }) => {
+      // 每個連結寫得夠長，在手機上佔滿好幾行，右下角一定會碰到按鈕的位置
+      const links = Array.from({ length: 30 }, (_, i) => `[${'很長的連結文字'.repeat(8)}${i}](https://example.com/${i})`).join('\n\n')
+      const slug = await createPage(page, 'Many links', `## 連結\n\n${links}\n\n## 結尾\n\n結束。\n`)
+      await page.goto(`/page/${slug}`)
+      await page.locator('.toc-fab').waitFor()
+      await page.locator(`${VIEWER} a`).first().focus()
+      const coveredLinks = []
+      for (let i = 0; i < 29; i++) {
+        await page.keyboard.press('Tab')
+        const covered = await page.evaluate(() => {
+          const fab = document.querySelector('.toc-fab').getBoundingClientRect()
+          const link = document.activeElement
+          return [...link.getClientRects()].some((r) => r.left < fab.right && fab.left < r.right && r.top < fab.bottom && fab.top < r.bottom)
+            ? link.getAttribute('href') : null
+        })
+        if (covered) coveredLinks.push(covered)
+      }
+      expect(coveredLinks).toEqual([])
+    })
 
     test('sticky notes sit between paragraphs and nothing scrolls sideways', async ({ page }) => {
       const slug = await createPage(page, 'Phone page', `${RICH}\n${STICKY_NOTES}\n${await photos(page)}`)

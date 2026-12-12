@@ -112,7 +112,7 @@ export default function PublicPageView({ notFound }) {
       </header>
       <main className="paper flex-1 w-full px-4 sm:px-8 py-10 sm:py-14">
         <div className="max-w-[76rem] mx-auto lg:grid lg:grid-cols-[minmax(0,1fr)_14rem] lg:gap-14 xl:gap-20">
-          <article className="min-w-0 w-full animate-enter">
+          <article className="toc-fab-clearance min-w-0 w-full animate-enter">
             <header className="mb-10 sm:mb-12">
               <h1 className="font-display text-[2.6rem] sm:text-[3.6rem] leading-[1.02] tracking-[-0.025em] text-text text-balance break-words">{page.title}</h1>
               <div className="mt-6 flex items-center flex-wrap gap-x-5 gap-y-2 text-[13px] text-text-secondary">
