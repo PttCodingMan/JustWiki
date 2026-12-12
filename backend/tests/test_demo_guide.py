@@ -1,10 +1,10 @@
-"""The demo's guide: one tree per UI language, all with the same pages, under that language's letter."""
+"""The demo's guide: one tree per UI language, all with the same pages, rooted at that language's tour."""
 import importlib.util
 import re
 from pathlib import Path
 
 from app.services.media_ref import extract_media_filenames
-from app.welcome import WELCOME_MEDIA_DIR, read_welcome_page
+from app.welcome import read_welcome_page
 from demo.guide import GUIDE_DIR, GUIDE_LANGUAGES, GUIDE_PAGES, read_guide_page
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
@@ -46,8 +46,7 @@ def test_every_ui_language_has_a_guide_tree():
 
 
 def test_every_language_has_exactly_the_guide_pages():
-    # "index" is the letter, kept with the app's welcome pages
-    names = sorted(name for name, _ in GUIDE_PAGES if name != "index")
+    names = sorted(name for name, _ in GUIDE_PAGES)
     for lang in GUIDE_LANGUAGES:
         files = sorted(p.stem for p in (GUIDE_DIR / lang).glob("*.md"))
         assert files == names, lang
@@ -65,14 +64,13 @@ def test_guide_pages_have_a_title_and_link_only_to_guide_pages():
             assert targets <= names, (lang, name, targets - names)
 
 
-def test_the_root_of_each_tree_is_the_letter():
-    for lang in GUIDE_LANGUAGES:
-        assert read_guide_page(lang, "index") == read_welcome_page(lang), lang
+def test_the_tour_is_the_root_of_each_tree():
+    assert [name for name, parent in GUIDE_PAGES if parent is None] == ["tour"]
 
 
 def test_each_letter_links_to_its_language_tour_on_the_demo_site():
     for lang in GUIDE_LANGUAGES:
-        content = read_guide_page(lang, "index")[1]
+        content = read_welcome_page(lang)[1]
         assert DEMO_SITE_PAGE + guide_slug(lang, "tour") in content, lang
 
 
@@ -101,11 +99,7 @@ def test_parents_come_before_their_children():
 
 
 def test_guide_pages_show_only_media_the_demo_has():
-    available = (
-        {p.name for p in WELCOME_MEDIA_DIR.glob("*.jpg")}
-        | {"logo.png"}
-        | {p.name for p in DOCS_IMAGES_DIR.iterdir() if p.is_file()}
-    )
+    available = {"logo.png"} | {p.name for p in DOCS_IMAGES_DIR.iterdir() if p.is_file()}
     for lang in GUIDE_LANGUAGES:
         for name, _ in GUIDE_PAGES:
             shown = shown_media(lang, name)

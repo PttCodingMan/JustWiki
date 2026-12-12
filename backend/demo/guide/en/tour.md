@@ -26,7 +26,7 @@ JustWiki is a **lightweight, self-hosted** wiki for teams. All of its data is *o
 This site is read-only. To try editing, version history and comments, host your own copy; [[install|Installation]] has the steps. This documentation follows the latest release, and the [CHANGELOG](https://github.com/PttCodingMan/JustWiki/blob/main/CHANGELOG.md) lists what changed in each one.
 :::
 
-For a feel of what a team wiki can read like, see [[index|Left for You to Read]], the page every new wiki starts with. To learn from the start, begin with [[quick-start|Quick Start]].
+To learn from the start, begin with [[quick-start|Quick Start]].
 
 ---
 
