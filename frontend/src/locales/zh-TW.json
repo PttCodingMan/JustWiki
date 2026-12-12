@@ -34,7 +34,7 @@
   "nav": {
     "toggleSidebar": "切換側邊欄",
     "newPage": "新增頁面 (Ctrl+N)",
-    "search": "搜尋 (Ctrl+K)",
+    "search": "搜尋 ({{shortcut}})",
     "notifications": "通知",
     "language": "語言",
     "changeLanguage": "切換語言"
@@ -629,11 +629,11 @@
   },
   "formatToolbar": {
     "toolbar": "文字格式",
-    "bold": "粗體（Ctrl+B）",
-    "italic": "斜體（Ctrl+I）",
-    "strike": "刪除線（Ctrl+Alt+X）",
-    "code": "行內程式碼（Ctrl+E）",
-    "link": "連結（Ctrl+K）",
+    "bold": "粗體（{{shortcut}}）",
+    "italic": "斜體（{{shortcut}}）",
+    "strike": "刪除線（{{shortcut}}）",
+    "code": "行內程式碼（{{shortcut}}）",
+    "link": "連結（{{shortcut}}）",
     "linkPlaceholder": "貼上或輸入網址",
     "apply": "套用",
     "removeLink": "移除連結"
@@ -754,7 +754,7 @@
     },
     "publicWarning": "此頁面為公開頁面，任何編輯都會被全世界看到。",
     "dismissPublicWarning": "關閉",
-    "shortcutHint": "按 Ctrl+S 儲存 · 輸入 / 開啟指令",
+    "shortcutHint": "按 {{shortcut}} 儲存 · 輸入 / 開啟指令",
     "draft": {
       "title": "找到未儲存的草稿",
       "detail": "你在 {{time}} 留下了未儲存的變更。",
@@ -790,7 +790,7 @@
       "retry": "重試"
     },
     "edit": "編輯",
-    "editTitle": "編輯 (Ctrl+E)",
+    "editTitle": "編輯 ({{shortcut}})",
     "moreActions": "更多操作",
     "history": "歷史",
     "watch": "追蹤頁面",

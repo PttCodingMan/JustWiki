@@ -34,7 +34,7 @@
   "nav": {
     "toggleSidebar": "사이드바 전환",
     "newPage": "새 페이지 (Ctrl+N)",
-    "search": "검색 (Ctrl+K)",
+    "search": "검색 ({{shortcut}})",
     "notifications": "알림",
     "language": "언어",
     "changeLanguage": "언어 변경"
@@ -629,11 +629,11 @@
   },
   "formatToolbar": {
     "toolbar": "텍스트 서식",
-    "bold": "굵게(Ctrl+B)",
-    "italic": "기울임(Ctrl+I)",
-    "strike": "취소선(Ctrl+Alt+X)",
-    "code": "인라인 코드(Ctrl+E)",
-    "link": "링크(Ctrl+K)",
+    "bold": "굵게({{shortcut}})",
+    "italic": "기울임({{shortcut}})",
+    "strike": "취소선({{shortcut}})",
+    "code": "인라인 코드({{shortcut}})",
+    "link": "링크({{shortcut}})",
     "linkPlaceholder": "URL 붙여넣기 또는 입력",
     "apply": "적용",
     "removeLink": "링크 제거"
@@ -754,7 +754,7 @@
     },
     "publicWarning": "이 페이지는 공개되어 있습니다. 모든 편집은 누구나 볼 수 있습니다.",
     "dismissPublicWarning": "닫기",
-    "shortcutHint": "Ctrl+S로 저장 · /로 명령 입력",
+    "shortcutHint": "{{shortcut}}로 저장 · /로 명령 입력",
     "draft": {
       "title": "저장되지 않은 초안이 있습니다",
       "detail": "{{time}}에 저장하지 않은 변경 사항이 남아 있습니다.",
@@ -790,7 +790,7 @@
       "retry": "다시 시도"
     },
     "edit": "편집",
-    "editTitle": "편집 (Ctrl+E)",
+    "editTitle": "편집 ({{shortcut}})",
     "moreActions": "추가 작업",
     "history": "기록",
     "watch": "페이지 구독",

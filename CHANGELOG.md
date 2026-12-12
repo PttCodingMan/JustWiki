@@ -73,6 +73,8 @@ JustWiki follows [Semantic Versioning](https://semver.org/). See "Versioning" in
 - Opening the editor on a page with a heading that ended in a code block, formula or table showed "Unsaved changes" before anything was typed, saved a draft, and offered that draft on the next visit.
 - A link to a page that doesn't exist, or that the reader can't open, went to the home page without a word. It now says the page isn't there and links home; other loading errors offer a retry.
 - On a phone, version history squeezed the comparison into a sliver beside a fixed-width list.
+- On a Mac, the format toolbar, the save hint and the search and edit buttons named their shortcuts with Ctrl, but in the editor Ctrl+K deletes to the end of the line there and Ctrl+B and Ctrl+E move the cursor. On a Mac they now show ⌘K, ⌘B, ⌥⌘X and so on.
+- In the admin guide's settings tables, the links to Your Profile and Permissions & Accounts cut the row short and showed a stray `[[profile` or `[[permissions`.
 
 ### Security
 

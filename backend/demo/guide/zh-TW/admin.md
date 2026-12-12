@@ -16,9 +16,9 @@
 | 持續使用時自動延長登入 | 開啟後只要定期使用就不必重新登入 |
 | 上傳檔案大小上限 | 單一媒體檔案上限（1–100 MB，預設 20） |
 | 密碼最短長度 | 建立使用者、重設與修改密碼時套用（8–128） |
-| 強制使用兩步驟驗證 | 不強制、只有管理員，或所有人。適用於密碼和 LDAP 登入；被要求但還沒設定的人，登入後會先被帶去設定。SSO 交給身分提供者自己的驗證。設定方式見 [[profile|個人設定]] |
+| 強制使用兩步驟驗證 | 不強制、只有管理員，或所有人。適用於密碼和 LDAP 登入；被要求但還沒設定的人，登入後會先被帶去設定。SSO 交給身分提供者自己的驗證。 |
 
-欄位留空會還原為內建預設值。
+欄位留空會還原為內建預設值。兩步驟驗證的設定方式見 [[profile|個人設定]]。
 
 ## 使用者
 
@@ -121,11 +121,13 @@
 | `EXPOSE_API_DOCS` | 公開 API 文件（`/docs`、`/redoc`）與 `/openapi.json`，預設 `true`；對外的站台不需要時可設 `false` |
 | `COOKIE_SECURE` | 強制安全 cookie，預設 `false`；對外網址是 https 時會自動開啟 |
 | `HSTS_INCLUDE_SUBDOMAINS` | HTTPS 時讓 HSTS 一併套用到所有子網域（一年內瀏覽器對子網域只走 HTTPS），預設 `false`；確定子網域都有有效 HTTPS 才開 |
-| `ANONYMOUS_READ` | 未登入也能閱讀整個 wiki，預設 `false`。訪客能做什麼、不能做什麼見 [[permissions|權限與帳號]] |
+| `ANONYMOUS_READ` | 未登入也能閱讀整個 wiki，預設 `false` |
 | `CHECK_UPDATES` | 儀表板向 ghcr.io 檢查新版本，預設 `false`，所以離線安裝不會對外連線 |
 | `UPDATE_CHECK_IMAGE` | 檢查新版時讀取哪個 image 的 tag，預設 `pttcodingman/justwiki` |
 | `VIEW_DEDUP_MINUTES` | 同一個人在這段分鐘數內重複瀏覽同一頁只算一次，預設 `30` |
 | `DATA_DIR` / `DB_PATH` / `MEDIA_DIR` | 資料資料夾、資料庫與媒體檔的位置。Docker image 已設成 `/app/data`；只有用原始碼執行時才需要改 |
+
+未登入的訪客能做什麼、不能做什麼，見 [[permissions|權限與帳號]]。
 
 **SSO（OIDC）**
 
