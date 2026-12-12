@@ -1,6 +1,6 @@
 # Developer Guide
 
-This page is for connecting other tools to JustWiki: the REST API, AI tools over MCP and the `jw` command-line client. To work on JustWiki itself, see "Contributing" in the [README](https://github.com/PttCodingMan/JustWiki/blob/main/README.en.md#contributing).
+This page is for connecting other tools to JustWiki: the REST API, AI tools over MCP and the `jw` command-line client. To work on JustWiki itself, see "Contributing" in the [README](https://github.com/PttCodingMan/JustWiki#contributing).
 
 ## REST API
 

@@ -1,5 +1,7 @@
 # JustWiki Guide
 
+> Tech docs can be warm, too.
+
 ![JustWiki main UI: page tree on the left, page content in the middle, table of contents on the right](/api/media/hero-en.png)
 
 JustWiki is a **lightweight, self-hosted** wiki for teams. All of its data is *one SQLite file* plus a media folder, so a 1 vCPU / 512 MB machine or a Raspberry Pi runs it comfortably.

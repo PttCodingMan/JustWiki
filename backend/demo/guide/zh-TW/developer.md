@@ -1,6 +1,6 @@
 # 開發者指南
 
-這一頁是給想把其他工具接上 JustWiki 的人看的：REST API、透過 MCP 連接的 AI 工具，以及命令列用戶端 `jw`。想參與 JustWiki 本身的開發，請看 [README](https://github.com/PttCodingMan/JustWiki#參與開發) 的「參與開發」。
+這一頁是給想把其他工具接上 JustWiki 的人看的：REST API、透過 MCP 連接的 AI 工具，以及命令列用戶端 `jw`。想參與 JustWiki 本身的開發，請看 [README](https://github.com/PttCodingMan/JustWiki/blob/main/README.zh-TW.md#參與開發) 的「參與開發」。
 
 ## REST API
 

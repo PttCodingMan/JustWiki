@@ -1,5 +1,7 @@
 # JustWiki ガイド
 
+> 技術文書にも、ぬくもりを。
+
 ![JustWiki のメイン画面：左にページツリー、中央にページ本文、右に目次](/api/media/hero-en.png)
 
 JustWiki は、チームのための**軽量でセルフホスト型**の Wiki です。データは *SQLite ファイル 1 つ*とメディアフォルダだけ。1 vCPU / 512 MB の小さなマシンや Raspberry Pi でも快適に動きます。
