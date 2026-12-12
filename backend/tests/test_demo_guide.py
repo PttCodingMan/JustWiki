@@ -5,7 +5,7 @@ from pathlib import Path
 
 from app.services.media_ref import extract_media_filenames
 from app.welcome import read_welcome_page
-from demo.guide import GUIDE_DIR, GUIDE_LANGUAGES, GUIDE_PAGES, read_guide_page
+from demo.guide import GUIDE_DIR, GUIDE_LANGUAGES, GUIDE_PAGES, LANGUAGE_LABELS, language_bar, read_guide_page
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 LOCALES_DIR = BACKEND_DIR.parent / "frontend" / "src" / "locales"
@@ -113,3 +113,17 @@ def test_every_guide_page_shows_the_same_media_in_every_language():
         for lang in GUIDE_LANGUAGES[1:]:
             shown = {f for f in shown_media(lang, name) if not HERO.fullmatch(f)}
             assert shown == expected, (lang, name)
+
+
+def test_language_labels_match_the_language_menu():
+    i18n = (BACKEND_DIR.parent / "frontend" / "src" / "i18n.js").read_text(encoding="utf-8")
+    menu = dict(re.findall(r"\{ code: '([^']+)', label: '([^']+)' \}", i18n))
+    assert menu == LANGUAGE_LABELS
+
+
+def test_language_bar_links_the_same_page_in_the_other_languages():
+    for lang in GUIDE_LANGUAGES:
+        bar = language_bar(lang, "links", guide_slug)
+        linked = set(re.findall(r"\]\(/page/([^)]+)\)", bar))
+        assert linked == {guide_slug(other, "links") for other in GUIDE_LANGUAGES if other != lang}
+        assert LANGUAGE_LABELS[lang] in bar and f"[{LANGUAGE_LABELS[lang]}]" not in bar
