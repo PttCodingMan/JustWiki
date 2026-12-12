@@ -4,7 +4,7 @@ JustWiki's editor is Milkdown, a WYSIWYG editor: what you type is what readers s
 
 ## Slash commands
 
-Type `/` in the editor to open the insert menu. Keep typing to filter, use ↑ ↓ to choose and Enter to insert.
+Type `/` in the editor to open the insert menu. Keep typing to filter, use ↑ ↓ to choose and Enter to insert. The filter matches descriptions and other names too, so `/grid` or `/表格` finds the table.
 
 | Command | Inserts |
 | ------- | ------- |
@@ -26,6 +26,8 @@ Type `/` in the editor to open the insert menu. Keep typing to filter, use ↑ �
 | `/media` | A file picked from the media library |
 
 See [[rich-content|Rich Content]] for what each block looks like.
+
+In the editor, a callout shows its label in place of the `:::type` and `:::` markers; moving the cursor onto a marker shows it as text again. Click the label to switch the callout to info, warning, tip or danger, or to remove the callout and keep its text. A code block shows its language in the corner: click it, type another language (the ones the page can highlight are suggested) and press Enter.
 
 ## Markdown
 
@@ -67,11 +69,34 @@ Tables:
 
 ## Images and files
 
-- **Paste to upload** — take a screenshot and press `Ctrl+V` in the editor; the image is uploaded and inserted
+- **Paste or drop to upload** — press `Ctrl+V` after taking a screenshot, or drop an image file onto the editor; it is uploaded where it lands. While it uploads, a note in the text names the file and you can keep typing; if the upload fails, the note says why and stays until you close it
 - **Media library** — use `/media` to reuse a file that's already uploaded
 - **Size limit** — 20 MB per file by default; admins can change it in **Admin → Site Settings** (1–100 MB)
 
 JustWiki tracks which pages use each media file, so admins can see which files are no longer used.
+
+## Image layout
+
+Click an image in the editor to open its toolbar:
+
+- **Position**: in line with the text, left with the text wrapping on its right, centered, or right with the text wrapping on its left
+- **Width**: 25%, 50%, 75% or 100% of the column, or the original size
+- **Rotate** 90° clockwise, and **Tilt** it up to 45° either way, like a photo pinned to a board; **Straighten** sets the tilt back to zero
+
+Escape closes the toolbar. The layout is saved in the Markdown as a suffix after the image, which you can also type yourself:
+
+```
+![The coffee machine](/api/media/coffee.jpg){.wrap-left width=40% tilt=-2}
+```
+
+| Item | Values |
+|------|--------|
+| `.wrap-left` / `.wrap-right` / `.center` | Position |
+| `width=` | 10% to 100% |
+| `rotate=` | 90, 180 or 270 |
+| `tilt=` | −45 to 45 degrees |
+
+On a phone-width screen images always show full width and upright, so wrap and tilt only show on wider screens, and the toolbar says so.
 
 ## Draft autosave
 
@@ -82,11 +107,3 @@ The status above the editor tells you whether the draft is safe: "Draft saved" m
 :::warning
 Only you can see your draft; until you click **Save**, everyone else sees the old version. If someone else edited the page after you left, the prompt shows which version the draft was based on, and saving will ask you to resolve the conflict (see [[collaboration|Collaboration]]). Drafts untouched for 30 days are deleted.
 :::
-
-## Editing without the editor
-
-Some things work straight from the page view:
-
-- **Tags** — click **+ Tag** above the page, or × on a tag to remove it
-- **Bookmarks** — click the bookmark icon
-- **Copy / download Markdown** — under **⋯ More actions**, handy for pasting elsewhere or feeding a script

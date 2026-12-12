@@ -40,7 +40,7 @@ Setting a page's first permissions, or moving it somewhere it inherits different
 
 ## Groups
 
-Admins create groups and add members in **Admin → Groups**, then grant a whole group access in one entry. Deleting a group also removes every permission entry that referenced it.
+Admins create groups and add members in **Admin → Groups**, then grant a whole group access in one entry. Deleting a group also removes every permission entry that referenced it, except that a group that is the only entry in some page's permissions can't be deleted until that page gets other permissions.
 
 ## Public pages
 

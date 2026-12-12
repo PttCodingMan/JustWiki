@@ -9,7 +9,7 @@
 | 設定 | 說明 |
 |------|------|
 | 網站名稱 | 顯示在左上角與瀏覽器分頁 |
-| 首頁 slug | 造訪 `/` 時導向的頁面；留空則顯示頁面列表 |
+| 首頁 | 造訪 `/` 時開啟的頁面，填入頁面網址中的代碼（`/page/<代碼>`）。留空時 `/` 會開啟訪客語言的歡迎信，歡迎信刪除後則顯示頁面列表 |
 | 登入頁標題 / 副標題 | 登入畫面上的文字 |
 | 公開頁面頁尾 | 匿名公開頁面底部的文字 |
 | 登入有效期 | 登入後保持有效的天數（1–365），只影響之後的新登入 |
@@ -25,7 +25,8 @@
 - **新增使用者** — 建立本機帳號並設定角色（admin / editor / viewer，見 [[permissions|權限與帳號]]）
 - **以 Email 邀請** — 先用 email 建立帳號，對方用 Google / GitHub / 公司 SSO 登入時以 email 配對。系統不會寄信：你也會拿到一條 72 小時內有效的一次性連結，轉交給對方就能改用密碼登入。尚未登入過的使用者旁有 **設密碼連結**，可重新產生，舊連結隨即失效。啟用 LDAP 時不提供連結
 - **停用** — 立即登出並禁止登入，頁面與歷史紀錄保留，之後可重新啟用
-- **刪除** — 已刪除的帳號會列在「已刪除」分頁
+- **刪除** — 釋出使用者名稱，並保留對方的頁面與作者紀錄。已刪除的帳號會列在「已刪除」分頁，按 **還原** 可以救回來；如果使用者名稱後來被別人用掉，要另選一個新的
+- **確認電子郵件** — 帳號的 email 還沒確認時才會出現，例如本人在個人設定裡改過 email。SSO 只有在 email 已確認時，才會用它把登入連到既有帳號；管理員設定的 email、邀請建立的帳號和 LDAP 帳號一開始就是已確認的
 - **重設兩步驟驗證** — 給手機和復原碼都弄丟的人用：清掉對方的兩步驟驗證並登出所有裝置，下次登入只需要密碼
 - 重設密碼、停用帳號都會讓該使用者所有裝置上的登入失效
 
@@ -35,11 +36,11 @@
 
 ## 範本
 
-新增、編輯、刪除全站共用的頁面範本。內建四個：會議記錄、技術文件、問題排除、ADR。
+新增、編輯、刪除全站共用的頁面範本。內建的四個列在 [[organize|整理頁面]]。
 
 ## 媒體庫
 
-- **圖片與檔案** — 列出所有上傳檔案、大小、被哪些頁面使用；可複製 Markdown 片段貼到別頁
+- 列出所有上傳檔案、大小、被哪些頁面使用；可複製 Markdown 片段貼到別頁
 - 勾選 **只顯示未使用** 可以只列出沒有頁面用到的檔案。標示 **未使用** 的檔案可以安全刪除；還被頁面引用的檔案無法刪除
 
 ## Webhook
@@ -77,81 +78,7 @@
 
 ## 備份與還原
 
-**自動備份**：預設每 24 小時備份一次、保留最近 7 份，存在 `data/backups/`。格式和「下載備份」的 `.zip` 相同，可以直接拿來還原。在 管理 → 備份與還原 可以：
-
-- 開關自動備份，調整間隔與保留份數
-- 更改備份資料夾（伺服器上的絕對路徑），儲存前會先確認可以寫入
-- 按 **立即備份** 馬上產生一份，或從備份紀錄下載任何一份
-
-超過保留份數時，只會刪掉 JustWiki 自己命名的備份檔（`just-wiki-backup-….zip`），同一個資料夾裡的其他檔案不會被動到。
-
-**升級前備份**：升級到新版、啟動時有資料庫遷移要執行，會先在備份資料夾留一份 `just-wiki-before-<新版號>-<時間>.zip`，再開始遷移。這份不受保留份數限制，不會被自動刪除；寫不出來時不會遷移，服務也不會啟動，log 會寫明原因與處理方式。要退回舊版時，把 image 換回原本的版本，再用這份備份還原（步驟見 [[install|安裝與部署]] 的「升級」）。
-
-:::tip
-備份和資料庫在同一顆磁碟上時，磁碟壞掉會一起遺失，管理頁會顯示提醒。把另一顆硬碟或 NAS 掛進容器，再把備份資料夾指過去：
-
-```yaml
-services:
-  justwiki:
-    volumes:
-      - ./data:/app/data
-      - /mnt/nas/justwiki-backups:/backups
-```
-
-重建容器後，到管理頁把備份資料夾改成 `/backups`。備份資料夾沒有掛在 volume 上時，管理頁也會提醒：這種資料夾在重建容器後就會消失。
-:::
-
-**備份到 S3、MinIO 或 FTP**：用 [rclone](https://rclone.org/) 把雲端儲存或 FTP 掛載成伺服器上的資料夾，再把備份資料夾指過去即可，JustWiki 不用另外設定。rclone 也支援 SFTP、WebDAV 等其他服務。
-
-1. 用 `rclone config` 建立遠端，例如名為 `minio`、類型 S3 的遠端。
-2. 掛載時一定要加 `--vfs-cache-mode writes`：
-
-   ```bash
-   rclone mount minio:justwiki-backups /mnt/justwiki-backups \
-     --vfs-cache-mode writes --allow-other --daemon
-   ```
-
-3. 用 Docker 時，照上方的方式把 `/mnt/justwiki-backups` 掛進容器，再到管理頁把備份資料夾改成 `/backups`。
-
-:::warning
-- 沒加 `--vfs-cache-mode writes` 時，備份會以「disk I/O error」失敗：寫備份時需要在檔案中來回寫入，rclone 預設不支援。
-- 備份完成後，rclone 會在幾秒內於背景上傳。這段時間不要卸載或停止 rclone：雲端上的檔案仍會是完整的，但這台機器之後可能讀到空的快取，導致下載和還原失敗。發生時先卸載，刪掉 rclone 的快取資料夾（預設是 `~/.cache/rclone/vfs` 與 `~/.cache/rclone/vfsMeta`），再重新掛載。
-- Docker 以 root 執行，要加 `--allow-other`（`/etc/fuse.conf` 需開啟 `user_allow_other`）或用 root 掛載，容器才看得到內容；也要先掛載，再啟動容器。
-:::
-
-**Git 備份**：每隔一段時間把整個網站推送到一個 git 儲存庫，備份就放在另一台機器上。在 管理 → 備份與還原 → Git 備份 填入儲存庫的 HTTPS 網址、分支和可以推送的存取 token。內容有變動才會新增 commit，沒變動時不會推送。儲存庫裡有：
-
-- `just-wiki.sql`：整個資料庫的 SQL 文字檔，包含頁面、歷史版本、帳號、權限、留言與設定
-- `media/`：所有媒體檔
-- `pages/`：每一頁的 Markdown，方便直接在 GitHub、Gitea 上閱讀；還原時用不到
-
-:::warning
-儲存庫裡有密碼雜湊、API token 雜湊、SSO 密鑰，以及用 `SECRET_KEY` 加密的兩步驟驗證金鑰，**務必設為私人**。Git 備份的存取 token 本身不會寫進備份。
-:::
-
-從 git 還原：clone 儲存庫，在裡面執行 `python3 restore.py`，會產生 `just-wiki-backup.zip`；再用下方的「從網頁還原」上傳，最後到 Git 備份重新填一次存取 token，同步目標的 token 也要各自重新填。還原到 `SECRET_KEY` 不同的伺服器時，所有人的驗證器驗證碼都會失效，要用復原碼登入，或請管理員重設兩步驟驗證。
-
-**同步目標**：定期把一部分頁面推到 git 儲存庫，給唯讀的鏡像站讀取。到「管理 → 備份與還原 → 同步目標」新增目標，選擇要推送哪些頁面：某一頁和它底下的頁面，或所有公開頁面；再填入儲存庫的 HTTPS 網址、分支和存取 token。每個目標推到自己的儲存庫和分支，內容有變動才會新增 commit。儲存庫裡有：
-
-- `<slug>.md`：一頁一個檔案，格式和 `jw` 命令列工具相同：front matter 寫標題、父頁和排序，接著是頁面的 Markdown
-- `media/`：只有這些頁面用到的檔案
-- `justwiki-sync.json`：格式版號，以及這個目標涵蓋哪些頁面
-
-設了自己權限的頁面，連同它底下的頁面，一律不會推出去；目標會列出這些頁面，讓你知道哪些沒有推。帳號、權限、留言和歷史版本都只留在這個站上。
-
-:::warning
-推出去的內容會留在儲存庫的歷史裡。如果有頁面不該推出去，例如原本公開、後來改成限制的頁面，請在目標上按「重建歷史」：分支會換成只有一個 commit，內容是現在要推送的頁面。之前別人 clone 或 fork 的副本仍然留著舊內容。
-:::
-
-**從網頁備份**：管理 → 備份與還原 → **下載備份**，會得到一個包含資料庫與所有媒體檔的 `.zip`。
-
-**從網頁還原**：上傳之前下載的 `.zip`，會 **取代目前所有資料**。
-
-**從伺服器備份**：所有資料都在 `data/` 目錄（`just-wiki.db` 加上 `media/`），直接複製這個目錄就是完整備份。用原始碼執行時，`make backup` 會把資料庫複製到 `backup/` 並加上時間戳。
-
-:::warning
-JustWiki 使用 SQLite 的 WAL 模式。在伺服器上直接複製資料庫檔案時，請先停止服務，或連同 `just-wiki.db-wal` 一起複製；網頁上的「下載備份」會自動處理這件事。
-:::
+下載與還原備份、自動備份、升級前的備份、備份到 S3 或 git 儲存庫，以及把頁面推到鏡像站的同步目標，都寫在 [[backup|備份與還原]]。
 
 ## 從其他工具匯入
 
@@ -176,7 +103,7 @@ JustWiki 使用 SQLite 的 WAL 模式。在伺服器上直接複製資料庫檔�
 
 ## 伺服器設定參考
 
-以下設定都寫在伺服器的 `.env`，改完重新啟動才會生效。完整清單與註解見 repo 裡的 [.env.example](https://github.com/PttCodingMan/JustWiki/blob/main/.env.example)。
+以下設定都寫在伺服器的 `.env`，改完重新啟動才會生效。每個設定都在這裡說明；[.env.example](https://github.com/PttCodingMan/JustWiki/blob/main/.env.example) 是同一組設定加上註解，可以直接複製使用。
 
 **一般**
 
@@ -184,16 +111,21 @@ JustWiki 使用 SQLite 的 WAL 模式。在伺服器上直接複製資料庫檔�
 |------|------|
 | `SECRET_KEY` | 登入憑證的簽章金鑰，也用來加密兩步驟驗證的金鑰，**必須更換**。之後再換掉的話，已綁定的驗證器都會失效，要用復原碼登入或請管理員重設 |
 | `ADMIN_USER` / `ADMIN_PASS` | 第一個管理員帳號，預設 `admin` / `admin`；`ADMIN_PASS` **必須更換** |
-| `PUBLIC_BASE_URL` | 對外網址，預設 `http://localhost:3000` |
+| `PUBLIC_BASE_URL` | 大家開啟 wiki 用的網址，用在 SSO 轉址與連結。預設的 `http://localhost:8000` 只適合開發伺服器；用 Docker 時請設成你實際使用的網址，例如 `http://localhost:3000` 或 `https://wiki.example.com` |
+| `PUBLIC_BASE_URL_DOCKER` | 只在使用 repo 附的 `docker-compose.yml` 時需要，它會用這個值設定 `PUBLIC_BASE_URL`；預設 `http://localhost:3000` |
 | `ALLOWED_ORIGINS` | 允許送出寫入請求的來源，逗號分隔；預設只有 localhost |
-| `TRUST_PROXY` | 前面有 reverse proxy 時設 `true`，預設 `false` |
+| `TRUST_PROXY` | 前面有 reverse proxy 時設 `true`，登入速率限制才會看到訪客的真實 IP；預設 `false`。沒有 proxy 時請維持關閉，否則客戶端可以偽造 IP |
 | `TRUST_PROXY_HEADER` | 開啟 `TRUST_PROXY` 時從哪個標頭讀客戶端 IP：`x-forwarded-for`（預設）或 `x-real-ip`。只讀這一個標頭，proxy 必須覆寫或附加它 |
+| `TRUST_PROXY_HOPS` | 讀取 `X-Forwarded-For` 時，JustWiki 前面有幾層可信任的 proxy，預設 `1`；只有串接多層 proxy 時才需要調高 |
 | `CSP_EXTRA_SCRIPT_SRC` | 額外允許載入的腳本來源，空白分隔，只接受 `https://` 主機；用在 proxy 會注入腳本的情況，例如 Cloudflare Web Analytics 要設 `https://static.cloudflareinsights.com` |
 | `EXPOSE_API_DOCS` | 公開 API 文件（`/docs`、`/redoc`）與 `/openapi.json`，預設 `true`；對外的站台不需要時可設 `false` |
 | `COOKIE_SECURE` | 強制安全 cookie，預設 `false`；對外網址是 https 時會自動開啟 |
 | `HSTS_INCLUDE_SUBDOMAINS` | HTTPS 時讓 HSTS 一併套用到所有子網域（一年內瀏覽器對子網域只走 HTTPS），預設 `false`；確定子網域都有有效 HTTPS 才開 |
 | `ANONYMOUS_READ` | 未登入也能閱讀整個 wiki，預設 `false` |
-| `CHECK_UPDATES` | 儀表板向 ghcr.io 檢查新版本，預設 `false` |
+| `CHECK_UPDATES` | 儀表板向 ghcr.io 檢查新版本，預設 `false`，所以離線安裝不會對外連線 |
+| `UPDATE_CHECK_IMAGE` | 檢查新版時讀取哪個 image 的 tag，預設 `pttcodingman/justwiki` |
+| `VIEW_DEDUP_MINUTES` | 同一個人在這段分鐘數內重複瀏覽同一頁只算一次，預設 `30` |
+| `DATA_DIR` / `DB_PATH` / `MEDIA_DIR` | 資料資料夾、資料庫與媒體檔的位置。Docker image 已設成 `/app/data`；只有用原始碼執行時才需要改 |
 
 **SSO（OIDC）**
 
@@ -202,6 +134,7 @@ JustWiki 使用 SQLite 的 WAL 模式。在伺服器上直接複製資料庫檔�
 | `OIDC_ENABLED` | 啟用 SSO |
 | `OIDC_PROVIDERS` | 要提供的登入方式，例如 `google,github,generic` |
 | `OIDC_GOOGLE_CLIENT_ID` / `_SECRET` | Google OAuth 用戶端 |
+| `OIDC_GOOGLE_DISCOVERY` | Google 的 discovery 網址，預設就是 Google 官方的，很少需要改 |
 | `OIDC_GITHUB_CLIENT_ID` / `_SECRET` | GitHub OAuth App |
 | `OIDC_GENERIC_NAME` / `_CLIENT_ID` / `_CLIENT_SECRET` / `_DISCOVERY` | 其他 OIDC 服務（Keycloak、Authentik、Okta…） |
 | `OIDC_ALLOW_SIGNUP` | 首次登入自動建立帳號（預設關閉，只有被邀請的人能登入） |
@@ -216,9 +149,11 @@ JustWiki 使用 SQLite 的 WAL 模式。在伺服器上直接複製資料庫檔�
 |------|------|
 | `LDAP_ENABLED` | 啟用 LDAP 登入 |
 | `LDAP_SERVER` | 必須是 `ldaps://`，不接受明文 `ldap://` |
+| `LDAP_TLS_VERIFY` | 檢查 LDAP 伺服器的憑證，預設 `true`；只有測試用、自簽憑證的伺服器才關閉 |
 | `LDAP_BIND_DN` / `LDAP_BIND_PASSWORD` | 查詢用的服務帳號 |
 | `LDAP_USER_BASE` / `LDAP_USER_FILTER` | 使用者搜尋範圍與條件 |
 | `LDAP_ATTR_EMAIL` / `LDAP_ATTR_DISPLAY_NAME` | 屬性對應 |
+| `LDAP_DEFAULT_ROLE` | 第一次用 LDAP 登入時建立的帳號角色，預設 `editor`。之後登入只有在群組同步運作時（開啟 `LDAP_SYNC_GROUPS` 並設定 `LDAP_GROUP_BASE`）才會改角色，否則維持你在 JustWiki 設定的角色 |
 | `LDAP_SYNC_GROUPS` / `LDAP_GROUP_BASE` / `LDAP_GROUP_FILTER` | 同步群組 |
 | `LDAP_ADMIN_GROUPS` | 屬於這些群組的人自動成為管理員 |
 

@@ -71,7 +71,7 @@ docker run -d --name justwiki --restart unless-stopped \
 
 ## 升級
 
-資料庫結構會在啟動時自動升級，不需要手動操作。有遷移要執行時，會先在備份資料夾（預設 `data/backups/`）留一份 `just-wiki-before-<新版號>-<時間>.zip` 再升級，見 [[admin|管理員指南]] 的「備份與還原」。
+資料庫結構會在啟動時自動升級，不需要手動操作。有遷移要執行時，會先在備份資料夾（預設 `data/backups/`）留一份 `just-wiki-before-<新版號>-<時間>.zip` 再升級，見 [[backup|備份與還原]]。
 
 用 Compose：
 
@@ -122,7 +122,7 @@ docker rm -f justwiki
 | `data/media/` | 上傳的圖片與檔案 |
 | `data/backups/` | 自動備份（預設位置，可在管理頁更改） |
 
-停止容器後複製整個 `data` 就是完整備份；不停機複製的話，`just-wiki.db-wal` 要一起複製。搬到新機器時，放好 `.env`、`docker-compose.yml` 與 `data` 再啟動即可。也可以在網頁上的 **管理 → 備份與還原** 下載與還原備份，詳見 [[admin|管理員指南]]。
+備份、還原與搬到新機器的做法見 [[backup|備份與還原]]。
 
 ## 用網域對外開放
 
@@ -139,8 +139,6 @@ PUBLIC_BASE_URL=https://wiki.example.com
 ALLOWED_ORIGINS=https://wiki.example.com
 TRUST_PROXY=true
 ```
-
-對外網址是 `https://` 開頭時，安全 cookie 會自動開啟（等同 `COOKIE_SECURE=true`）。
 
 Caddy 範例（自動申請憑證）：
 
@@ -174,4 +172,4 @@ server {
 
 只在內網使用、直接用 `http://<主機 IP>:3000` 連線時，同樣要把這個網址加進 `ALLOWED_ORIGINS`（多個用逗號分隔），否則無法編輯；`TRUST_PROXY` 維持 `false`。
 
-修改 `.env` 後重新執行 `docker compose up -d`（或移除容器後重新 `docker run`）才會生效。SSO、LDAP 與其他設定請看 [[admin|管理員指南]]。
+修改 `.env` 後重新執行 `docker compose up -d`（或移除容器後重新 `docker run`）才會生效。每個設定的作用（包含 SSO 與 LDAP）見 [[admin|管理員指南]] 的「伺服器設定參考」。

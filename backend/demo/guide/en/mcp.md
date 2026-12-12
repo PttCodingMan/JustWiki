@@ -4,16 +4,11 @@ JustWiki serves an [MCP](https://modelcontextprotocol.io/) server (Streamable HT
 
 ## 1. Create an API token
 
-Create a personal token (starting with `jwk_`) under **Profile → API Tokens**. It is shown in full only once, so copy it right away.
+Create a personal token under **Profile → API Tokens**; how tokens work is in "API tokens" in the [[developer|Developer Guide]]. For an AI tool:
 
-| Scope | The AI tool can |
-|-------|-----------------|
-| **Read only** | Search and read pages |
-| **Read & write** | Also create and edit pages |
-
-When the AI only needs to look things up, use a read-only token. You can set an expiry in days; revoke the token when you no longer need it. Viewer accounts can't create tokens, so they can't use MCP.
-
-Pick a page under **Limited to** and the token can only edit that page and its subpages. It still reads other pages, as far as your permissions allow.
+- A **Read only** token lets it search and read; **Read & write** also lets it create and edit pages. When it only needs to look things up, read-only is enough
+- **Limited to** keeps it inside one page and its subpages, so an agent can't edit the rest of the wiki
+- Viewer accounts can't create tokens, so they can't use MCP
 
 ## 2. Connect your AI tool
 

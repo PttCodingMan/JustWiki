@@ -12,7 +12,7 @@ Write your first page and get to know the UI in five minutes.
 ## Your first page
 
 1. Click **New Page** in the top bar, or press `Ctrl+N`
-2. Start from a blank page or a template (Meeting Notes, Tech Doc, ADR…)
+2. Start from a blank page or a template (會議記錄, 技術文件, ADR…)
 3. Enter a title and click **Create**, then type in the editor — or type `/` to open the insert menu
 4. Click **Save** and the page shows up in the page tree
 
@@ -24,9 +24,7 @@ Page URLs use a short generated code (such as `/page/aB3xK9pQ`), so renaming or 
 
 ## Editing a page
 
-Click **Edit** or press `Ctrl+E`. Your changes are autosaved as a draft, so if you close the tab, crash or switch computers you will be offered the draft next time — see [[editor|The Editor]].
-
-When two people edit the same page at once, whoever saves second gets a conflict prompt instead of silently overwriting the other — see [[collaboration|Collaboration]].
+Click **Edit** or press `Ctrl+E`. Drafts are saved as you type ([[editor|The Editor]]), and two people editing at once never overwrite each other ([[collaboration|Collaboration]]).
 
 ## Keyboard shortcuts
 

@@ -38,7 +38,7 @@ Type `/` in the editor to insert headings, lists, tables and diagrams. What you 
 
 Your first page takes three steps:
 
-1. Press `Ctrl+N` for a new page, optionally from a template such as Meeting Notes or ADR
+1. Press `Ctrl+N` for a new page, optionally from a template such as 會議記錄 (meeting notes) or ADR
 2. Type, or press `/` for the insert menu
 3. Press **Save**, and the page appears in the page tree on the left
 

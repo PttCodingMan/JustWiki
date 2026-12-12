@@ -9,7 +9,7 @@ Content from a Markdown folder, Obsidian, HackMD, Wiki.js or Notion can be moved
 3. **Read the import report**: it lists the new pages and any warnings, such as links whose target wasn't found or unsupported attachments.
 
 :::tip
-An import creates many pages at once. First go to Admin → Backup & Restore → **Download Backup** so you can restore if it goes wrong.
+An import creates many pages at once. Download a backup first so you can restore if it goes wrong (see [[backup|Backup & Restore]]).
 :::
 
 ## Exporting from each source

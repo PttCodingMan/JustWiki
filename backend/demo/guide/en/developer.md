@@ -75,6 +75,8 @@ Create a personal token (starting with `jwk_`) under **Profile → API Tokens**,
 
 Choose **Read & write** or **Read only** when creating it. A read-only token can only make reads such as `GET`; any change returns **403**. When an AI tool only needs to look things up, give it a read-only token.
 
+Pick a page under **Limited to** and the token can only edit that page and its subpages, through REST and MCP alike: it can't create top-level pages or move pages out of that subtree. It still reads other pages as far as your permissions allow, and it never acts as an admin, even when you are one. Purging that page from the trash revokes the token.
+
 Send it in the `Authorization` header:
 
 ```bash

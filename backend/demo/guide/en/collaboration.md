@@ -40,10 +40,6 @@ This is optimistic locking: every save says "I edited version N", and the server
 
 While someone is editing a page, everyone else sees "Alice is editing" under its title, and anyone else with the editor open sees who else is in there. It is only a notice: the page is not locked and everyone can keep writing. The notice disappears within a minute of the editor closing.
 
-## Draft autosave
-
-Your in-progress edits are saved as a draft on the server, so you can restore them after closing the tab, a crash or on another computer. See [[editor|The Editor]].
-
 ## Periodic review
 
 The most common problem with documentation is that it goes stale and nobody notices. Periodic review gives any page an owner and a schedule:
@@ -55,7 +51,3 @@ The most common problem with documentation is that it goes stale and nobody noti
 The page shows "due in N days" or "overdue by N days" and the last verified date, so readers can tell at a glance whether to trust it. When a review falls due the owner is notified (and a webhook can forward it to Slack or similar).
 
 **Reviews** in the sidebar lists every page with review turned on, most urgent first, filterable to **All** or **Owned by me**.
-
-## Recent Changes
-
-**Recent Changes** in the sidebar is the wiki-wide activity timeline; see [[browse|Search & Browse]].

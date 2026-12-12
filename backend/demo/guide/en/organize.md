@@ -23,9 +23,9 @@ Pick a template when creating a page to keep team docs consistent. Four ship by 
 
 | Template | Use it for |
 |----------|-----------|
-| Meeting Notes (會議記錄) | Agenda, discussion, decisions, action items |
-| Tech Doc (技術文件) | Overview, architecture, API, caveats |
-| Troubleshooting | Symptoms, cause, resolution steps |
+| 會議記錄 (meeting notes) | Agenda, discussion, decisions, action items |
+| 技術文件 (tech doc) | Overview, architecture, API, caveats |
+| 問題排除 (troubleshooting) | Symptoms, cause, resolution steps |
 | ADR | Architecture Decision Record |
 
 Only admins can add, edit and delete templates, in **Admin → Templates**. The whole team shares the same set, so manage permission on a page doesn't grant this.

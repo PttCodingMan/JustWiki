@@ -71,7 +71,7 @@ docker run -d --name justwiki --restart unless-stopped \
 
 ## 업그레이드
 
-데이터베이스 구조는 시작할 때 자동으로 업그레이드되며, 직접 할 일은 없습니다. 마이그레이션할 것이 있으면 먼저 백업 폴더(기본값 `data/backups/`)에 `just-wiki-before-<새 버전>-<시각>.zip`을 남긴 뒤 업그레이드합니다. [[admin|관리자 가이드]]의 "백업 및 복원"을 참고하세요.
+데이터베이스 구조는 시작할 때 자동으로 업그레이드되며, 직접 할 일은 없습니다. 마이그레이션할 것이 있으면 먼저 백업 폴더(기본값 `data/backups/`)에 `just-wiki-before-<새 버전>-<시각>.zip`을 남긴 뒤 업그레이드합니다. [[backup|백업 및 복원]]을 참고하세요.
 
 Compose를 쓰는 경우:
 
@@ -122,7 +122,7 @@ docker rm -f justwiki
 | `data/media/` | 업로드한 이미지와 파일 |
 | `data/backups/` | 자동 백업(기본 위치, 관리 페이지에서 변경 가능) |
 
-컨테이너를 멈추고 `data` 폴더를 통째로 복사하면 완전한 백업이 됩니다. 멈추지 않고 복사한다면 `just-wiki.db-wal`도 함께 복사하세요. 새 컴퓨터로 옮길 때는 `.env`, `docker-compose.yml`, `data`를 옮겨 놓고 실행하면 됩니다. 웹 화면의 **관리 → 백업 및 복원**에서도 백업을 내려받고 복원할 수 있습니다. 자세한 내용은 [[admin|관리자 가이드]]를 참고하세요.
+백업, 복원, 새 컴퓨터로 옮기는 방법은 [[backup|백업 및 복원]]에 있습니다.
 
 ## 도메인으로 공개하기
 
@@ -139,8 +139,6 @@ PUBLIC_BASE_URL=https://wiki.example.com
 ALLOWED_ORIGINS=https://wiki.example.com
 TRUST_PROXY=true
 ```
-
-공개 URL이 `https://`로 시작하면 보안 쿠키가 자동으로 켜집니다(`COOKIE_SECURE=true`와 같음).
 
 Caddy 예시(인증서 자동 발급):
 
@@ -174,4 +172,4 @@ server {
 
 내부망에서만 쓰면서 `http://<호스트 IP>:3000`으로 바로 접속할 때도 그 URL을 `ALLOWED_ORIGINS`에 추가해야 편집할 수 있습니다(여러 개는 쉼표로 구분). `TRUST_PROXY`는 `false`로 둡니다.
 
-`.env`를 바꾼 뒤에는 `docker compose up -d`를 다시 실행해야(또는 컨테이너를 지우고 `docker run`을 다시 해야) 적용됩니다. SSO, LDAP 등 다른 설정은 [[admin|관리자 가이드]]를 참고하세요.
+`.env`를 바꾼 뒤에는 `docker compose up -d`를 다시 실행해야(또는 컨테이너를 지우고 `docker run`을 다시 해야) 적용됩니다. SSO와 LDAP를 포함해 각 설정이 무엇을 하는지는 [[admin|관리자 가이드]]의 "서버 설정 참고"에 있습니다.

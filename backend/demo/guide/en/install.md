@@ -71,7 +71,7 @@ docker run -d --name justwiki --restart unless-stopped \
 
 ## Upgrading
 
-The database schema upgrades itself on startup; there is nothing to run by hand. When there is something to migrate, it first writes `just-wiki-before-<new version>-<time>.zip` to the backup folder (`data/backups/` by default); see "Backup & Restore" in [[admin|Admin Guide]].
+The database schema upgrades itself on startup; there is nothing to run by hand. When there is something to migrate, it first writes `just-wiki-before-<new version>-<time>.zip` to the backup folder (`data/backups/` by default); see [[backup|Backup & Restore]].
 
 With Compose:
 
@@ -122,7 +122,7 @@ Everything lives in the `data` folder:
 | `data/media/` | Uploaded images and files |
 | `data/backups/` | Scheduled backups (the default folder; change it on the admin page) |
 
-Stop the container and copy the whole `data` folder for a complete backup; if it keeps running while you copy, take `just-wiki.db-wal` along too. To move to a new machine, put `.env`, `docker-compose.yml` and `data` there and start it. You can also download and restore backups in the web app under **Admin → Backup & Restore**; see the [[admin|Admin Guide]].
+Backing up, restoring and moving to a new machine are covered in [[backup|Backup & Restore]].
 
 ## Serving it on a domain
 
@@ -139,8 +139,6 @@ PUBLIC_BASE_URL=https://wiki.example.com
 ALLOWED_ORIGINS=https://wiki.example.com
 TRUST_PROXY=true
 ```
-
-An `https://` public URL turns secure cookies on automatically (same as `COOKIE_SECURE=true`).
 
 Caddy (certificates handled automatically):
 
@@ -174,4 +172,4 @@ Live comments use a long-lived Server-Sent Events connection. JustWiki sends `X-
 
 On a LAN with no proxy, connecting to `http://<host IP>:3000` directly, you still need that URL in `ALLOWED_ORIGINS` (comma-separated for several) or editing won't work. Leave `TRUST_PROXY` at `false`.
 
-Changes to `.env` take effect after you run `docker compose up -d` again (or remove the container and `docker run` it again). For SSO, LDAP and other settings, see the [[admin|Admin Guide]].
+Changes to `.env` take effect after you run `docker compose up -d` again (or remove the container and `docker run` it again). What each setting does, including SSO and LDAP, is in "Server settings reference" in the [[admin|Admin Guide]].

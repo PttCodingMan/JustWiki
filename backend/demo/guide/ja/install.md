@@ -71,7 +71,7 @@ docker run -d --name justwiki --restart unless-stopped \
 
 ## アップグレード
 
-データベースの構造は起動時に自動でアップグレードされ、手動の作業はいりません。移行がある場合は、まずバックアップフォルダー（既定は `data/backups/`）に `just-wiki-before-<新バージョン>-<日時>.zip` を残してからアップグレードします。[[admin|管理者ガイド]] の「バックアップと復元」を参照してください。
+データベースの構造は起動時に自動でアップグレードされ、手動の作業はいりません。移行がある場合は、まずバックアップフォルダー（既定は `data/backups/`）に `just-wiki-before-<新バージョン>-<日時>.zip` を残してからアップグレードします。[[backup|バックアップと復元]] を参照してください。
 
 Compose の場合：
 
@@ -122,7 +122,7 @@ docker rm -f justwiki
 | `data/media/` | アップロードした画像とファイル |
 | `data/backups/` | 自動バックアップ（既定の保存先。管理画面で変更できます） |
 
-コンテナを停止して `data` フォルダーを丸ごとコピーすれば完全なバックアップになります。止めずにコピーする場合は `just-wiki.db-wal` も一緒にコピーしてください。新しいマシンへ移すときは、`.env`、`docker-compose.yml`、`data` を置いて起動するだけです。Web 画面の **管理 → バックアップと復元** でもバックアップのダウンロードと復元ができます。詳しくは [[admin|管理者ガイド]] を参照してください。
+バックアップ、復元、新しいマシンへの移行については [[backup|バックアップと復元]] を参照してください。
 
 ## ドメインで公開する
 
@@ -139,8 +139,6 @@ PUBLIC_BASE_URL=https://wiki.example.com
 ALLOWED_ORIGINS=https://wiki.example.com
 TRUST_PROXY=true
 ```
-
-公開 URL が `https://` で始まる場合、セキュア Cookie は自動で有効になります（`COOKIE_SECURE=true` と同じ）。
 
 Caddy の例（証明書は自動で取得）：
 
@@ -174,4 +172,4 @@ server {
 
 社内ネットワークだけで使い、`http://<ホストの IP>:3000` で直接接続する場合も、その URL を `ALLOWED_ORIGINS` に追加しないと編集できません（複数あるときはカンマ区切り）。`TRUST_PROXY` は `false` のままにします。
 
-`.env` の変更は、`docker compose up -d` をもう一度実行する（または、コンテナを削除して `docker run` し直す）と反映されます。SSO、LDAP などの設定は [[admin|管理者ガイド]] を参照してください。
+`.env` の変更は、`docker compose up -d` をもう一度実行する（または、コンテナを削除して `docker run` し直す）と反映されます。SSO や LDAP を含む各設定の説明は、[[admin|管理者ガイド]] の「サーバー設定リファレンス」にあります。
