@@ -11,7 +11,7 @@ Type `[[` in the editor to search for a page; keep typing to filter, use ↑ ↓
 [[page-slug|custom text]]
 ```
 
-For example, this link goes back to the [[index|guide home]].
+For example, this link goes back to the [[tour|guide home]].
 
 Links point at the page's slug (its URL code), so renaming or moving a page never breaks them.
 

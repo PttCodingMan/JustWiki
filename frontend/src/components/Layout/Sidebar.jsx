@@ -6,6 +6,7 @@ import useBookmarks from '../../store/useBookmarks'
 import useAuth from '../../store/useAuth'
 import useSettings from '../../store/useSettings'
 import { welcomeSlugFor } from '../../hooks/useHomeSlug'
+import { IS_DEMO } from '../../lib/demoApi'
 import AppFooter from '../AppFooter'
 import ConfirmDialog from '../ConfirmDialog'
 import useDismiss from '../../hooks/useDismiss'
@@ -21,7 +22,7 @@ import { countDescendants } from '../../lib/pageTree'
 // path from the root to the current page, and null for every other row.
 //
 // Rows start expanded at the top level, except `startCollapsed` ones (the
-// welcome letters in languages other than the visitor's).
+// welcome letters, or the demo's tours, in languages other than the visitor's).
 const TreeNode = memo(function TreeNode({ node, depth = 0, parentId = null, index = 0, active = null, startCollapsed = false, canAuthor, go }) {
   const { t } = useTranslation()
   const movePage = usePages((s) => s.movePage)
@@ -360,7 +361,8 @@ function SectionLabel({ children }) {
 export default function Sidebar() {
   const { t, i18n } = useTranslation()
   const tree = usePages((s) => s.tree)
-  const welcomes = useSettings((s) => s.welcome_page_slugs)
+  // demo 沒有歡迎信，各語言樹的根頁是 demo_home_slugs 裡的導覽頁
+  const languageRoots = useSettings((s) => (IS_DEMO ? s.demo_home_slugs : s.welcome_page_slugs))
   const bookmarks = useBookmarks((s) => s.bookmarks)
   const user = useAuth((s) => s.user)
   const { pathname } = useLocation()
@@ -369,11 +371,11 @@ export default function Sidebar() {
   // resolve to permission='read' and can't reorder pages.
   const canAuthor = user?.role !== 'viewer' && !user?.anonymous
   const active = useMemo(() => findActive(tree, pathname), [tree, pathname])
-  // 只有訪客語言的歡迎信預設展開，其他語言的歡迎信根頁預設收合
-  const otherWelcomes = useMemo(() => {
-    const own = welcomeSlugFor(welcomes, i18n.resolvedLanguage)
-    return new Set(Object.values(welcomes || {}).filter((slug) => slug !== own))
-  }, [welcomes, i18n.resolvedLanguage])
+  // 只有訪客語言的根頁預設展開，其他語言的根頁預設收合
+  const otherLanguageRoots = useMemo(() => {
+    const own = welcomeSlugFor(languageRoots, i18n.resolvedLanguage)
+    return new Set(Object.values(languageRoots || {}).filter((slug) => slug !== own))
+  }, [languageRoots, i18n.resolvedLanguage])
   // Stable navigate wrapper so memoized rows don't re-render when the
   // router hands out a new navigate function after each location change.
   const navigateRef = useRef(navigate)
@@ -469,7 +471,7 @@ export default function Sidebar() {
               parentId={null}
               index={i}
               active={active?.ids.has(node.id) ? active : null}
-              startCollapsed={otherWelcomes.has(node.slug)}
+              startCollapsed={otherLanguageRoots.has(node.slug)}
               canAuthor={canAuthor}
               go={go}
             />
