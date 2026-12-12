@@ -54,6 +54,7 @@ from urllib.parse import unquote
 
 from app.schemas import MAX_TITLE_LENGTH
 from app.services.html_to_md import html_to_markdown
+from app.services.markdown_text import on_table_row
 from app.services.page_redirect import is_reserved, normalize_old_path
 
 FLAVORS = ("markdown", "obsidian", "hackmd", "wikijs", "notion")
@@ -1099,9 +1100,11 @@ class _Converter:
             chunk = _WIKIJS_IMSIZE_RE.sub(r"\1\2)", chunk)
             chunk = _WIKIJS_ATTR_RE.sub("", chunk)
             chunk = re.sub(r"^[ \t]+$", "", chunk, flags=re.M)
-        chunk = _WIKILINK_RE.sub(lambda m: self._wikilink(m, doc_path), chunk)
+        in_table = on_table_row(chunk)
+        chunk = _WIKILINK_RE.sub(lambda m: self._wikilink(m, doc_path, in_table(m.start())), chunk)
         chunk = self._convert_html(chunk, doc_path)
-        chunk = _MD_LINK_RE.sub(lambda m: self._md_link(m, doc_path), chunk)
+        in_table = on_table_row(chunk)
+        chunk = _MD_LINK_RE.sub(lambda m: self._md_link(m, doc_path, in_table(m.start())), chunk)
         chunk = _REF_DEF_RE.sub(lambda m: self._ref_def(m, doc_path), chunk)
         chunk = _restore_inline_code(chunk, saved)
         if self.soft_breaks and doc.breaks is not False:
@@ -1110,13 +1113,14 @@ class _Converter:
         # wrappers/comments leave them behind.
         return re.sub(r"\n{3,}", "\n\n", chunk)
 
-    def _wikilink(self, m: re.Match, doc_path: str) -> str:
+    def _wikilink(self, m: re.Match, doc_path: str, in_table: bool) -> str:
         from_dir = posixpath.dirname(doc_path)
         embed = m.group(1) == "!"
         inner = m.group(2)
-        # Inside tables Obsidian escapes the alias pipe as `\|`; keep the
-        # escape on output so the table cell isn't split.
-        sep = "\\|" if "\\|" in inner else "|"
+        # Inside tables the alias pipe is escaped as `\|` (Obsidian writes it
+        # that way); the label added to a link without one needs it too, or
+        # the table cell splits.
+        sep = "\\|" if in_table or "\\|" in inner else "|"
         target, _, alias = inner.replace("\\|", "|").partition("|")
         target, _, sub = target.partition("#")
         target, alias, sub = target.strip(), alias.strip(), sub.strip()
@@ -1222,10 +1226,10 @@ class _Converter:
         slug = next(filter(None, map(self._wikijs_page, candidates)), None)
         return ("page", slug) if slug else self._not_found(doc_path, path)
 
-    def _md_link(self, m: re.Match, doc_path: str) -> str:
+    def _md_link(self, m: re.Match, doc_path: str, in_table: bool) -> str:
         bang, text, target, title = m.group(1), m.group(2), m.group(3), m.group(4) or ""
         # Process nested links/images in the label (e.g. a linked image).
-        text = _MD_LINK_RE.sub(lambda mm: self._md_link(mm, doc_path), text)
+        text = _MD_LINK_RE.sub(lambda mm: self._md_link(mm, doc_path, in_table), text)
         res = self._rewrite_target(target, doc_path)
         if res is None:
             return f"{bang}[{text}]({target}{title})"
@@ -1234,7 +1238,9 @@ class _Converter:
             label = text if text.strip() else self.title_by_slug[value]
             if bang or "](" in label:
                 return f"[{label}](/page/{value})"
-            return f"[[{value}|{_safe_label(label)}]]"
+            # 表格裡 `|` 會分欄，別名前要寫成 `\|`
+            sep = "\\|" if in_table else "|"
+            return f"[[{value}{sep}{_safe_label(label)}]]"
         if kind == "media":
             return f"{bang}[{text}]({value}{title})"
         # broken: keep the visible text, drop the dead link

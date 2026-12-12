@@ -1,11 +1,27 @@
 import pytest
 from app.config import settings
+from app.services.markdown_text import wikilink_targets
+from app.services.page_slug import rewrite_page_slugs
 from app.services.wikilink import extract_page_link_slugs, extract_wikilink_slugs
 
 def test_extract_wikilink_slugs():
     content = "Check out [[page-1]] and [[page-2|Page Two]]. Also ![[trans-1]] and ![[trans-2|Heading]]."
     slugs = extract_wikilink_slugs(content)
     assert slugs == {"page-1", "page-2", "trans-1", "trans-2"}
+
+def test_escaped_label_pipe_names_the_same_page_outside_tables():
+    assert wikilink_targets("see [[page-1\\|Page One]]") == ["page-1"]
+
+
+TABLE = "| Setting | Meaning |\n| --- | --- |\n"
+
+
+def test_rewriting_slugs_keeps_table_rows_whole():
+    content = TABLE + "| a | [[profile\\|Your Profile]] |\n| b | [[profile]] |\n\nSee [[profile]].\n"
+    assert rewrite_page_slugs(content, {"profile": "AbCd1234"}) == (
+        TABLE + "| a | [[AbCd1234\\|Your Profile]] |\n| b | [[AbCd1234\\|profile]] |\n\nSee [[AbCd1234|profile]].\n"
+    )
+
 
 @pytest.mark.asyncio
 async def test_backlinks_update(auth_client, db):

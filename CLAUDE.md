@@ -95,7 +95,7 @@ Schema auto-migrates on startup — DDL lives in `database.py`, versioned migrat
 
 ### Wikilinks
 
-Format: `[[slug]]` or `[[slug|display text]]`. Parsed on both backend (backlink tracking in `backlinks` table via `services/wikilink.py`, which also counts Markdown links to `/page/<slug>`, relative or on `PUBLIC_BASE_URL`) and frontend (navigation in viewer). Slugs are random 8-char alphanumeric IDs (`[A-Za-z0-9]`, case-sensitive; pages created before the switch keep their 8-char hex slug) assigned on creation (`services/page_slug.py`); the editor's `[[` autocomplete inserts `[[slug|title]]` so links stay readable. Migration 014 converted legacy title-derived slugs and rewrote wikilinks / `/page/<slug>` links in stored content.
+Format: `[[slug]]` or `[[slug|display text]]`. Parsed on both backend (backlink tracking in `backlinks` table via `services/wikilink.py`, which also counts Markdown links to `/page/<slug>`, relative or on `PUBLIC_BASE_URL`) and frontend (navigation in viewer). Slugs are random 8-char alphanumeric IDs (`[A-Za-z0-9]`, case-sensitive; pages created before the switch keep their 8-char hex slug) assigned on creation (`services/page_slug.py`); the editor's `[[` autocomplete inserts `[[slug|title]]` so links stay readable. In a GFM table cell the pipe would split the row, so the label is written `[[slug\|title]]` there: the editor's serializer (`lib/markdown/plugins/wikilink.js`), `page_slug.rewrite_page_slugs` and the importer emit it on table rows (`markdown_text.on_table_row`), and every parser reads `\|` as the separator anywhere. Migration 014 converted legacy title-derived slugs and rewrote wikilinks / `/page/<slug>` links in stored content.
 
 ## API Structure
 

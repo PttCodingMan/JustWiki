@@ -68,6 +68,19 @@ OBSIDIAN_VAULT = {
 }
 
 
+def test_obsidian_links_in_a_table_keep_the_row_whole():
+    r = run({
+        "Vault/.obsidian/app.json": "{}",
+        "Vault/Home.md": "| a | b |\n|---|---|\n| [[Beta]] | [see](Beta.md) |\n\n[[Beta]] and [see](Beta.md)\n",
+        "Vault/Beta.md": "beta",
+    })
+    pages = by_title(r)
+    beta = pages["Beta"].slug
+    home = pages["Home"].content_md
+    assert f"| [[{beta}\\|Beta]] | [[{beta}\\|see]] |" in home
+    assert f"[[{beta}|Beta]] and [[{beta}|see]]" in home
+
+
 def test_obsidian_vault_autodetected_and_structure():
     r = run(OBSIDIAN_VAULT)
     assert r.flavor == "obsidian"

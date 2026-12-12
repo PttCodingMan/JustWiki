@@ -240,7 +240,8 @@ function wikilinkRule(state, silent) {
     // is a limit, not a maxsplit), which silently drops anything after the
     // second pipe — not what we want.
     const pipeIdx = inside.indexOf('|')
-    const slug = pipeIdx === -1 ? inside : inside.slice(0, pipeIdx)
+    // 表格外手寫的 `[[slug\|標題]]` 也指向 slug；表格裡的 `\|` 在拆欄時就被拿掉了
+    const slug = pipeIdx === -1 ? inside : inside.slice(0, pipeIdx).replace(/\\$/, '')
     const display = pipeIdx === -1 ? slug : inside.slice(pipeIdx + 1)
     const token = state.push('wikilink', '', 0)
     token.meta = {
