@@ -1,6 +1,6 @@
 # 開発者ガイド
 
-このページは、JustWiki に外部のツールをつなぐための内容です。REST API、MCP 経由の AI ツール、コマンドラインクライアント `jw` を扱います。JustWiki 自体の開発に参加するには、[README](https://github.com/PttCodingMan/JustWiki/blob/main/README.en.md#contributing)（英語）の「Contributing」を参照してください。
+このページは、JustWiki に外部のツールをつなぐための内容です。REST API、MCP 経由の AI ツール、コマンドラインクライアント `jw` を扱います。JustWiki 自体の開発に参加するには、[README](https://github.com/PttCodingMan/JustWiki/blob/main/README.ja.md#開発に参加する)の「開発に参加する」を参照してください。
 
 ## REST API
 
