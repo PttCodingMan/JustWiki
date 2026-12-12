@@ -8,6 +8,8 @@
 
 # JustWiki
 
+**Tech docs can be warm, too.**
+
 A lightweight, self-hosted wiki for small teams. Markdown-first, and all your data is one SQLite file plus a media folder, with no external database. A 1 vCPU / 512 MB VM or a Raspberry Pi is enough.
 
 <p align="center">

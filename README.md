@@ -1,5 +1,7 @@
 # JustWiki
 
+**技術文件，也可以有溫度。**
+
 一套輕量、自架式的小團隊 Wiki。Markdown 優先，所有資料就是一個 SQLite 檔加一個媒體目錄，不需要外部資料庫；1 vCPU / 512 MB 的 VM 或樹莓派就能跑。
 
 <p align="center">
