@@ -17,7 +17,7 @@ CODE = re.compile(r"````.*?````|```.*?```|`[^`\n]*`", re.S)
 COMPARISON_ROW = re.compile(r"^\|\s*(Outline|Wiki\.js|BookStack|Notion)\b", re.M)
 # 導覽頁的開場依語言放不同的截圖（hero.png / hero-en.png），其他媒體各語言要一致
 HERO = re.compile(r"hero[^/]*\.png")
-DEMO_SITE_PAGE = "https://codingman.cc/JustWiki/page/"
+DEMO_SITE_PAGE = "https://justwiki.cc/page/"
 
 
 def guide_slug(lang, name):

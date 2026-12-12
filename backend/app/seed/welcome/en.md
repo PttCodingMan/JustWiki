@@ -65,5 +65,5 @@ Next coffee's on me. The press-twice kind.
 :::info
 This letter is a sample that ships with JustWiki, to show what a team wiki can read like. The coffee machine, the meeting room and the deploy script are made up. It's an ordinary page: rewrite it into your team's own version, or delete it if you don't need it.
 
-How to use JustWiki is covered in the [online documentation](https://codingman.cc/JustWiki/page/ikWkQWpZ).
+How to use JustWiki is covered in the [online documentation](https://justwiki.cc/page/ikWkQWpZ).
 :::
