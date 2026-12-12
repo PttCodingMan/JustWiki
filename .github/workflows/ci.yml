@@ -177,7 +177,7 @@ jobs:
           npm run build
           npm run test:e2e
 
-      # 流暢度基準（frontend/e2e/bench）的九個情境還操作得了：每個跑一次、不降速、headless。
+      # 流暢度基準（frontend/e2e/bench）的每個情境還操作得了：每個跑一次、不降速、headless。
       # CI 的機器每次不同又沒有 GPU，這裡的數字不能當基準，只確認改了 UI 之後情境沒壞。
       - name: Smoke-run the smoothness benchmark
         env:

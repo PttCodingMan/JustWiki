@@ -15,7 +15,7 @@ export default async function setup(config) {
   rmSync(BENCH.resultsDir, { recursive: true, force: true })
   mkdirSync(BENCH.resultsDir, { recursive: true })
 
-  execFileSync(BENCH.python, [SEED, baseURL, BENCH.admin.password, BENCH.fixture], { stdio: 'inherit' })
+  execFileSync(BENCH.python, [SEED, baseURL, BENCH.admin.password, BENCH.fixture, String(BENCH.pages)], { stdio: 'inherit' })
 
   const api = await request.newContext({ baseURL, extraHTTPHeaders: { Origin: baseURL } })
   const res = await api.post('/api/auth/login', { data: BENCH.admin })
