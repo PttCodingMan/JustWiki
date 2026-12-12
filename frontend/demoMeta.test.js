@@ -16,7 +16,7 @@ describe('injectDemoMeta', () => {
 
     expect(doc.title).toBe('JustWiki: Tech docs can be warm, too')
     expect(doc.querySelectorAll('title')).toHaveLength(1)
-    expect(metaContent(doc, 'meta[name="description"]')).toMatch(/^Tech docs can be warm, too\. JustWiki is a lightweight, self-hosted wiki for small teams\./)
+    expect(metaContent(doc, 'meta[name="description"]')).toMatch(/^A lightweight, self-hosted wiki for small teams\./)
     expect(doc.querySelector('link[rel="canonical"]').getAttribute('href')).toBe('https://codingman.cc/JustWiki/')
     expect(metaContent(doc, 'meta[property="og:type"]')).toBe('website')
     expect(metaContent(doc, 'meta[property="og:title"]')).toBe(doc.title)
