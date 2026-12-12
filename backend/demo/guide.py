@@ -62,10 +62,13 @@ def render_guide_page(lang: str, name: str, slugs: dict[str, str]) -> tuple[str,
 
 
 def language_bar(lang: str, name: str, slug_for: Callable[[str, str], str]) -> str:
-    """One line naming every language, linking the same page in the other three."""
+    """One line naming every language, linking the same page in the other three.
+
+    `?lang=` makes the demo switch its interface to that language too (Layout.jsx).
+    """
     items = [
         LANGUAGE_LABELS[other] if other == lang
-        else f"[{LANGUAGE_LABELS[other]}](/page/{slug_for(other, name)})"
+        else f"[{LANGUAGE_LABELS[other]}](/page/{slug_for(other, name)}?lang={other})"
         for other in GUIDE_LANGUAGES
     ]
     return " · ".join(items) + "\n\n"

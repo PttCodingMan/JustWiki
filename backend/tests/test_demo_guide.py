@@ -125,5 +125,5 @@ def test_language_bar_links_the_same_page_in_the_other_languages():
     for lang in GUIDE_LANGUAGES:
         bar = language_bar(lang, "links", guide_slug)
         linked = set(re.findall(r"\]\(/page/([^)]+)\)", bar))
-        assert linked == {guide_slug(other, "links") for other in GUIDE_LANGUAGES if other != lang}
+        assert linked == {f"{guide_slug(other, 'links')}?lang={other}" for other in GUIDE_LANGUAGES if other != lang}
         assert LANGUAGE_LABELS[lang] in bar and f"[{LANGUAGE_LABELS[lang]}]" not in bar
