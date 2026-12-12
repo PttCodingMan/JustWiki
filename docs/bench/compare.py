@@ -36,8 +36,8 @@ FRAME_FLOOR_MS = 50        # 而且超過 50 ms（60 Hz 下連掉三幀）
 INP_SLOWER = 0.30
 INP_FLOOR_MS = 100
 
-# backend/scripts/bench.py 的門檻，2026-12-12 用 3000 頁在同一台 MacBook Air 連跑 5 次驗過：
-# p95 兩兩最多差 25%（並行 10 個連線，排隊的時間跟著抖），每秒請求數最多差 13%，重啟最多差 3%
+# backend/scripts/bench.py 的門檻，2026-12-12 在同一台 MacBook Air 用 3000 頁連跑 5 次、10000 頁連跑 3 次驗過：
+# p95 兩兩最多差 27%（並行 10 個連線，排隊的時間跟著抖），每秒請求數最多差 13%，重啟最多差 3%
 BENCH_LATENCY_SLOWER = 0.30
 BENCH_LATENCY_FLOOR_MS = 5
 BENCH_RPS_LOWER = 0.20
