@@ -19,6 +19,8 @@ GUIDE_LANGUAGES = WELCOME_LANGUAGES
 # others hang under.
 GUIDE_PAGES = [
     ("tour", None),
+    ("install", "tour"),
+    ("migrate", "tour"),
     ("quick-start", "tour"),
     ("shortcuts", "quick-start"),
     ("editor", "tour"),
@@ -32,8 +34,6 @@ GUIDE_PAGES = [
     ("profile", "tour"),
     ("collaboration", "tour"),
     ("permissions", "tour"),
-    ("install", "tour"),
-    ("migrate", "tour"),
     ("admin", "tour"),
     ("backup", "admin"),
     ("mcp", "tour"),
