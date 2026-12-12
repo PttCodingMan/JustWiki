@@ -1,5 +1,7 @@
 # JustWiki 導覽
 
+> 技術文件，也可以有溫度。
+
 ![JustWiki 主畫面：左側頁面樹、中間是頁面內容、右側目錄](/api/media/hero.png)
 
 JustWiki 是一套**輕量、自架**的團隊 Wiki。所有資料就是*一個 SQLite 檔*加一個媒體資料夾，一台 1 vCPU / 512 MB 的小主機或樹莓派就跑得動。

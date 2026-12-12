@@ -1,6 +1,6 @@
 # 개발자 가이드
 
-이 페이지는 다른 도구를 JustWiki에 연결하는 방법을 다룹니다. REST API, MCP로 연결하는 AI 도구, 명령줄 클라이언트 `jw`가 그 대상입니다. JustWiki 자체를 개발하려면 [README](https://github.com/PttCodingMan/JustWiki/blob/main/README.en.md#contributing)(영어)의 "Contributing"을 참고하세요.
+이 페이지는 다른 도구를 JustWiki에 연결하는 방법을 다룹니다. REST API, MCP로 연결하는 AI 도구, 명령줄 클라이언트 `jw`가 그 대상입니다. JustWiki 자체를 개발하려면 [README](https://github.com/PttCodingMan/JustWiki/blob/main/README.ko.md#개발-참여)의 "개발 참여"을 참고하세요.
 
 ## REST API
 

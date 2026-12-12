@@ -14,7 +14,7 @@ describe('injectDemoMeta', () => {
   it('describes the project in the head with absolute URLs under the site root', () => {
     const doc = parse(injectDemoMeta(indexHtml, 'https://codingman.cc/JustWiki'))
 
-    expect(doc.title).toBe('JustWiki: a lightweight, self-hosted wiki for small teams')
+    expect(doc.title).toBe('JustWiki: Tech docs can be warm, too')
     expect(doc.querySelectorAll('title')).toHaveLength(1)
     expect(metaContent(doc, 'meta[name="description"]')).toMatch(/^A lightweight, self-hosted wiki for small teams\./)
     expect(doc.querySelector('link[rel="canonical"]').getAttribute('href')).toBe('https://codingman.cc/JustWiki/')
