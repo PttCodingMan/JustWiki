@@ -42,7 +42,7 @@ export default async function teardown() {
   const result = {
     kind: 'smoothness',
     env: { ...env, browser, viewport: BENCH.viewport, device_scale_factor: BENCH.deviceScaleFactor,
-      headless: BENCH.headless, runs: BENCH.runs },
+      headless: BENCH.headless, runs: BENCH.runs, pages: BENCH.pages },
     scenarios,
   }
   const out = resolve(BENCH.resultsDir, 'smoothness.json')

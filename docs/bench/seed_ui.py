@@ -1,8 +1,10 @@
 """給瀏覽器基準測試（frontend/e2e/bench）灌固定的資料。
 
-用法：python seed_ui.py BASE_URL ADMIN_PASS OUT.json
+用法：python seed_ui.py BASE_URL ADMIN_PASS OUT.json [PAGES]
 
-- 和 stress.py 一樣，用 corpus.py 的亂數種子建 300 頁（繁中、日、韓、英各 75 頁）
+- 和 stress.py 一樣，用 corpus.py 的亂數種子建 PAGES 頁（預設 300，繁中、日、韓、英各四分之一），
+  排成三層樹：每 100 頁一個最上層頁面，每 10 頁一個第二層，其餘掛在第二層底下；
+  每頁連到兩個先建好的頁面，關係圖才有頁面之間的連線
 - 一頁「重頁面」：12 節、約 200 段文字、10 段程式碼、18 個 KaTeX 公式、3 張 mermaid 圖、5 張圖片，
   用來量渲染、捲動和打字。由另一個使用者 writer 建立，這樣 admin 看這頁時才有「感謝」可以按
 - 重頁面第一段上有一則行內留言，用來觸發留言錨點和留言串的閃爍動畫
@@ -20,7 +22,8 @@ import httpx
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from corpus import QUERIES, build  # noqa: E402
 
-PAGES_PER_LANG = 75
+DEFAULT_PAGES = 300
+LINKS_PER_PAGE = 2
 WRITER = {"username": "writer", "password": "Bench-Writer-Pass-123"}
 ANCHOR_QUOTE = "第 1 節的開頭"
 
@@ -104,7 +107,14 @@ def login(base, username, password):
     return c
 
 
-def main(base, admin_pass, out):
+def tree_parent(ids, i):
+    """第 i 頁的上層：和 backend/scripts/bench.py 一樣的三層樹。"""
+    if i % 100 == 0:
+        return None
+    return ids[i - i % 100] if i % 10 == 0 else ids[i - i % 10]
+
+
+def main(base, admin_pass, out, pages=DEFAULT_PAGES):
     admin = login(base, "admin", admin_pass)
     admin.post("/api/users", json={**WRITER, "role": "editor"}).raise_for_status()
     writer = login(base, WRITER["username"], WRITER["password"])
@@ -113,11 +123,17 @@ def main(base, admin_pass, out):
     for slug in letters.values():
         admin.delete(f"/api/pages/{slug}").raise_for_status()
 
-    corpus = build(PAGES_PER_LANG)
-    slugs = []
-    for p in corpus:
-        r = admin.post("/api/pages", json={"title": p["title"], "content_md": p["body"]})
+    corpus = build(int(pages) // 4)
+    rnd = random.Random(11)
+    ids, slugs = [], []
+    for i, p in enumerate(corpus):
+        targets = rnd.sample(range(i), min(LINKS_PER_PAGE, i))
+        links = "、".join(f"[[{slugs[j]}|{corpus[j]['title']}]]" for j in targets)
+        r = admin.post("/api/pages", json={
+            "title": p["title"], "content_md": f"{p['body']}\n\n{links}\n" if links else p["body"],
+            "parent_id": tree_parent(ids, i)})
         r.raise_for_status()
+        ids.append(r.json()["id"])
         slugs.append(r.json()["slug"])
 
     images = []
@@ -147,6 +163,6 @@ def main(base, admin_pass, out):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 4:
+    if len(sys.argv) not in (4, 5):
         sys.exit(__doc__)
     main(*sys.argv[1:])
