@@ -21,22 +21,27 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from soak_report import slope_per_hour  # noqa: E402
 
 # 壓力測試的門檻在 2026-12-11 用同一個 commit 連跑 3 次驗過：100 人以內波動 5% 以內，200、400 人時
-# 延遲差到 10%、每秒請求數差到 6%，都在門檻內，兩兩互比沒有誤判。長時間測試和流暢度的門檻還沒驗過
+# 延遲差到 10%、每秒請求數差到 6%，都在門檻內，兩兩互比沒有誤判。長時間測試的門檻還沒驗過，仍是估計
 LATENCY_SLOWER = 0.15      # p95 慢 15% 以上
 LATENCY_FLOOR_MS = 5       # 而且至少慢 5 ms：幾 ms 的請求差 1 ms 就超過 15%，那是雜訊
 RPS_LOWER = 0.10           # 每秒請求數少 10% 以上
 MEMORY_TREND_MIB_H = 5     # 長時間測試後半段記憶體每小時上升超過 5 MiB
+
+# 流暢度的門檻在 2026-12-12 用同一個 commit 在 MacBook Air（M3）連跑 3 次驗過：同一情境、同一降速的
+# 中位數，掉幀比例最多差 4.2 個百分點；最長一幀常在 16.7 和 33.3 ms 之間跳一個 vsync，超過 50 ms 的
+# 最多差 12.5%；INP 超過 100 ms 的最多差 18%
 DROPPED_POINTS = 5         # 掉幀比例增加 5 個百分點以上
 FRAME_SLOWER = 0.20        # 最長一幀慢 20% 以上
-FRAME_FLOOR_MS = 33        # 而且超過 33 ms（60 Hz 下連掉兩幀）
-INP_SLOWER = 0.20
+FRAME_FLOOR_MS = 50        # 而且超過 50 ms（60 Hz 下連掉三幀）
+INP_SLOWER = 0.30
 INP_FLOOR_MS = 100
 
-# backend/scripts/bench.py 的延遲門檻，和上面 stress／soak 的分開
-BENCH_LATENCY_SLOWER = 0.15
+# backend/scripts/bench.py 的門檻，2026-12-12 用 3000 頁在同一台 MacBook Air 連跑 5 次驗過：
+# p95 兩兩最多差 25%（並行 10 個連線，排隊的時間跟著抖），每秒請求數最多差 13%，重啟最多差 3%
+BENCH_LATENCY_SLOWER = 0.30
 BENCH_LATENCY_FLOOR_MS = 5
-BENCH_RPS_LOWER = 0.10
-RESTART_SLOWER = 0.20
+BENCH_RPS_LOWER = 0.20
+RESTART_SLOWER = 0.15
 
 
 def kind_of(data):

@@ -129,10 +129,11 @@ CI 的瀏覽器測試 job 最後會快速跑一遍（每個情境一次、不降
 make bench-smooth
 ```
 
-- 預設開視窗跑系統裝的 Chrome（`channel: 'chrome'`），畫面 1280×800、2 倍像素（MacBook Air 的螢幕），CPU 降速 1×、4×、6×，每種跑 5 次，九個情境共 135 次，大約半小時。量的時候接電源、關掉其他程式。
+- 預設開視窗跑系統裝的 Chrome（`channel: 'chrome'`），畫面 1280×800、2 倍像素（MacBook Air 的螢幕），CPU 降速 1×、4×、6×，每種跑 5 次，十一個情境共 165 次，在 MacBook Air（M3）上大約 12 分鐘。量的時候接電源、關掉其他程式。
 - headless 的 Chrome 沒有 GPU，blur、filter 這類效果會被放大很多，所以基準要在有螢幕的實體機器上量。沒有螢幕的機器（容器、CI）加 `BENCH_HEADLESS=1`，量到的數字只能證明測試跑得動。
-- 環境變數：`BENCH_RUNS`（次數）、`BENCH_THROTTLES`（例如 `1,4`）、`BENCH_DPR`（像素倍數）、`BENCH_CHANNEL`（`chrome`、`chrome-beta` 或 `chromium`）。
-- 資料：`seed_ui.py` 用和 `stress.py` 一樣的語料建 300 頁，再由另一個使用者建一頁重頁面（12 節、約 200 段、10 段程式碼、18 個 KaTeX 公式、3 張 mermaid 圖、5 張圖片），第一段上有一則行內留言。內建導覽會先刪掉，不然 `/` 會轉去導覽頁，看不到頁面清單。
+- 環境變數：`BENCH_RUNS`（次數）、`BENCH_THROTTLES`（例如 `1,4`）、`BENCH_DPR`（像素倍數）、`BENCH_CHANNEL`（`chrome`、`chrome-beta` 或 `chromium`）、`BENCH_PAGES`（灌幾頁，預設 300）。
+- 資料：`seed_ui.py` 用和 `stress.py` 一樣的語料建 300 頁，排成三層樹（每 100 頁一個最上層頁面、每 10 頁一個第二層，其餘掛在第二層底下），每頁連到兩個先建好的頁面；再由另一個使用者建一頁重頁面（12 節、約 200 段、10 段程式碼、18 個 KaTeX 公式、3 張 mermaid 圖、5 張圖片），第一段上有一則行內留言。內建導覽會先刪掉，不然 `/` 會轉去導覽頁，看不到頁面清單。
+- 大量頁面：`BENCH_PAGES=10000 make bench-smooth` 用同樣的方式灌 10000 頁（約 1 分鐘），只跑 `graph-view` 和 `sidebar-tree` 這兩個會隨頁數變慢的情境，其他情境的資料量固定在 300 頁。結果的 `env.pages` 記著頁數，放進基準資料夾時命名為 `smoothness-10000.json`。
 
 | 情境 | 量的是 |
 |---|---|
@@ -144,6 +145,8 @@ make bench-smooth
 | `thanks-stamp` | 按「道謝」：感謝印章的 SVG filter 和轉場 |
 | `toc-drawer-mobile` | 390×844 的畫面打開目錄抽屜（`toc-slide-up`） |
 | `editor-typing` | 在重頁面的編輯器中段打一句話；打字沒有動畫，主要看 INP 和 long animation frame |
+| `graph-view` | 從首頁站內換到關係圖，讓力導向排版跑 3 秒，再用滾輪放大、拖曳平移 |
+| `sidebar-tree` | 展開側欄目錄樹裡 5 個收合的節點，再用滾輪捲過整棵樹 |
 | `scroll-heavy-page` | 用滑鼠滾輪捲過重頁面 |
 
 每次的指標：
@@ -156,18 +159,82 @@ make bench-smooth
 
 結果在 `frontend/test-results/bench/`：`smoothness.jsonl` 是每一次的原始數字，`smoothness.json` 是取完中位數、附上環境資訊的結果，`traces/` 是每個情境、每個降速倍數最後一次的 trace（`.json.gz`，可以直接拖進 Chrome DevTools 的 Performance 面板）。下次執行會先清掉這個資料夾，要留下來當基準的話，把 `smoothness.json` 複製到 `docs/bench/baselines/<日期>-<版本>-<commit>/`。
 
+## API 延遲與資料量
+
+`backend/scripts/bench.py` 直接寫 DB 灌一個 wiki（三層樹、受限的子樹、API token、每頁 3 個反向連結，加上一頁約 200 段、50 個 wikilink、有 300 個版本的長頁面），起一個 uvicorn，用 10 個連線同時送請求，量每個情境的 p50、p95 和每秒請求數，也量用已有資料重啟要多久（3 次取中位數）、資料庫大小和伺服器的 RSS。跑完會刪掉資料目錄。伺服器用執行這個腳本的 Python，要用部署時的版本（Docker image 是 3.12）。
+
+```bash
+backend/.venv/bin/python backend/scripts/bench.py --pages 3000 --json latency-3000.json
+backend/.venv/bin/python backend/scripts/bench.py --pages 10000 --json latency-10000.json
+```
+
+- 情境：讀頁（編輯者、admin、API token）、目錄樹（快取熱、快取冷、admin）、關係圖、搜尋（隨機詞、每頁都有的詞、每 1000 頁才有一次的詞）、長頁面的版本列表與 v1 對 v300 的 diff、連續存長頁面 50 次。`--only` 接正規表示式，只跑名稱符合的情境。
+- p95 是 10 個連線同時送的結果，單一 worker 一次處理一個請求，所以包含排隊的時間；「目錄樹（快取冷）」和「存長頁面」一次只送一個，比較接近單一請求要花多久。
+- 灌資料：3000 頁約 5 秒，10000 頁約 50 秒。
+
+### 結果（2026-12-12）
+
+版本：a1bbe0e（1.3.0 之後的 beta），Python 3.12.9。機器：MacBook Air（M3，8 核心，24 GB）。3000 頁是 5 次的中位數，10000 頁跑 1 次。
+
+| 情境 | 3000 頁 p50 | 3000 頁 p95 | 10000 頁 p50 | 10000 頁 p95 | p95 倍數 |
+|---|---|---|---|---|---|
+| 讀頁（編輯者） | 7 ms | 9 ms | 7 ms | 8 ms | 0.9× |
+| 讀頁（admin） | 6 ms | 11 ms | 6 ms | 10 ms | 1.0× |
+| 目錄樹（編輯者，快取熱） | 490 ms | 770 ms | 1,747 ms | 2,784 ms | 3.6× |
+| 目錄樹（編輯者，快取冷，一次一個） | 21 ms | 22 ms | 69 ms | 113 ms | 5.1× |
+| 目錄樹（admin） | 682 ms | 964 ms | 2,222 ms | 3,075 ms | 3.2× |
+| 關係圖（編輯者） | 1,487 ms | 2,466 ms | 4,826 ms | 8,022 ms | 3.3× |
+| 關係圖（admin） | 1,705 ms | 2,725 ms | 5,308 ms | 9,344 ms | 3.4× |
+| 搜尋隨機詞（編輯者） | 100 ms | 168 ms | 215 ms | 315 ms | 1.9× |
+| 搜尋隨機詞（admin） | 261 ms | 353 ms | 798 ms | 1,012 ms | 2.9× |
+| 搜尋每頁都有的詞 | 203 ms | 283 ms | 737 ms | 1,165 ms | 4.1× |
+| 搜尋很少出現的詞 | 6 ms | 9 ms | 8 ms | 11 ms | 1.2× |
+| 長頁面版本列表 | 35 ms | 46 ms | 36 ms | 43 ms | 0.9× |
+| 長頁面 v1 對 v300 的 diff | 40 ms | 76 ms | 42 ms | 80 ms | 1.0× |
+| 存長頁面（一次一個） | 26 ms | 29 ms | 33 ms | 37 ms | 1.3× |
+
+| | 3000 頁 | 10000 頁 |
+|---|---|---|
+| 用已有資料重啟 | 0.76 秒 | 0.76 秒 |
+| 資料庫（含 FTS 索引） | 64 MiB | 151 MiB |
+| 伺服器 RSS 最高 | 202 MiB | 329 MiB |
+
+同一天、同一台機器、同一個 commit 跑 10000 頁的流暢度（`BENCH_PAGES=10000`，各 5 次的中位數）：
+
+| 情境 | CPU | 300 頁：掉幀／最長一幀 | 10000 頁：掉幀／最長一幀 | 10000 頁 long animation frame 總阻塞 |
+|---|---|---|---|---|
+| `graph-view` | 1× | 0.3% / 33 ms | 71% / 250 ms | 0.9 秒 |
+| `graph-view` | 4× | 3.2% / 67 ms | 95% / 1,467 ms | 19.6 秒 |
+| `graph-view` | 6× | 9.2% / 117 ms | 97% / 2,417 ms | 26.9 秒 |
+| `sidebar-tree` | 1× | 0.7% / 33 ms | 0% / 17 ms | 0 秒 |
+| `sidebar-tree` | 4× | 0.8% / 33 ms | 30% / 133 ms | 0.2 秒 |
+| `sidebar-tree` | 6× | 0.8% / 33 ms | 42% / 200 ms | 0.5 秒 |
+
+### 已知瓶頸
+
+頁數從 3000 增加到 10000（3.3 倍）時，下面幾項的 p95 超過 500 ms，或成長明顯比頁數快：
+
+- 目錄樹 `/api/pages/tree`：一次一個請求時，p95 從 22 ms 變成 113 ms（5.1 倍），成長比頁數快。10 個連線同時要時，p95 是 2.8 秒（編輯者）和 3.1 秒（admin）。
+- 關係圖 `/api/pages/graph`：成長和頁數差不多（3.3–3.4 倍），但 10000 頁時 p95 已經是 8–9 秒，一次請求約 0.5 秒。瀏覽器畫關係圖也很慢：CPU 不降速時掉幀 71%、最長一幀 250 ms；降速 4×、6× 時最長一幀 1.5–2.4 秒。
+- 搜尋每頁都有的詞：p95 從 283 ms 變成 1,165 ms（4.1 倍）。admin 搜尋隨機詞也超過 1 秒（1,012 ms）。
+- 側欄目錄樹：CPU 不降速時沒有問題，但降速 4×、6× 時，10000 頁掉幀 30–42%，300 頁時不到 1%。
+
+讀頁、版本列表、diff、少見詞搜尋和重啟時間，在兩種頁數下都差不多。
+
 ## 環境資訊與比對
 
-`stress.py`、`soak.py` 和流暢度測試的結果都附一個 `env` 區塊（`env.py` 產生）：commit、VERSION、機器型號、CPU、核心數、記憶體、作業系統、Python 版本；壓力測試另外記伺服器綁在哪幾顆 CPU，長時間測試記 image 的 ID，流暢度記 Chrome 版本、畫面大小和像素倍數。
+`stress.py`、`soak.py`、流暢度測試和 `bench.py` 的結果都附一個 `env` 區塊（`env.py` 產生）：commit、VERSION、機器型號、CPU、核心數、記憶體、作業系統、Python 版本；壓力測試另外記伺服器綁在哪幾顆 CPU，長時間測試記 image 的 ID，流暢度記 Chrome 版本、畫面大小、像素倍數和頁數，`bench.py` 記頁數、請求數和連線數。
 
 ```bash
 make bench-compare BASE=舊的結果或基準資料夾 NEW=新的結果
 ```
 
-- `compare.py` 認得三種結果檔，也可以給一個基準資料夾（裡面放 `stress.json`、`soak.json`、`smoothness.json`），兩邊都有的才比。輸出 Markdown 表格，可以直接貼進 PR。
+- `compare.py` 認得四種結果檔，也可以給一個基準資料夾，裡面每個認得的 JSON 檔都會讀（例如 `stress.json`、`soak.json`、`smoothness.json`、`smoothness-10000.json`、`latency-3000.json`）。同一種結果、同樣頁數的兩邊都有才比。輸出 Markdown 表格，可以直接貼進 PR。
 - 有退步就以 1 結束；兩邊的 CPU、核心數、記憶體或 Chrome 版本不同，數字不能比，以 2 結束（確定要比加 `--force`）。沒有 `env` 的舊結果只會提醒。
-- 退步的門檻：延遲 p95 慢 15% 以上且至少 5 ms、每秒請求數少 10% 以上、出現 5xx 或沒拿到回應、記憶體每小時上升超過 5 MiB、掉幀比例多 5 個百分點以上、最長一幀慢 20% 以上且超過 33 ms、INP 慢 20% 以上且超過 100 ms。
-- 壓力測試的門檻驗過一次：2026-12-11 在同一台機器、同一個 commit（d502442）連跑 3 次，結果如下表。100 人以內各項差距都在 5% 以內，200 人以上延遲最多差 10%、每秒請求數最多差 6%，都沒碰到門檻；3 次兩兩互比都是「沒有退步」，把其中一次的延遲加 20%、每秒請求數減 12% 則會被抓出來。長時間測試和流暢度的門檻還沒驗過，有了同一版本的多次結果再調。
+- 壓力測試和長時間測試的門檻：延遲 p95 慢 15% 以上且至少 5 ms、每秒請求數少 10% 以上、出現 5xx 或沒拿到回應、記憶體每小時上升超過 5 MiB。
+- 流暢度的門檻：掉幀比例多 5 個百分點以上、最長一幀慢 20% 以上且超過 50 ms、INP 慢 30% 以上且超過 100 ms。
+- `bench.py` 的門檻：p95 慢 30% 以上且至少 5 ms、每秒請求數少 20% 以上、重啟慢 15% 以上。
+- 壓力測試的門檻驗過一次：2026-12-11 在同一台機器、同一個 commit（d502442）連跑 3 次，結果如下表。100 人以內各項差距都在 5% 以內，200 人以上延遲最多差 10%、每秒請求數最多差 6%，都沒碰到門檻；3 次兩兩互比都是「沒有退步」，把其中一次的延遲加 20%、每秒請求數減 12% 則會被抓出來。長時間測試的門檻還沒驗過，仍是估計。
 
 | 同時使用者 | 每秒請求數（3 次） | p95（3 次） | 頁面讀取 p95（3 次） |
 |---|---|---|---|
@@ -181,6 +248,21 @@ make bench-compare BASE=舊的結果或基準資料夾 NEW=新的結果
 
 3 次都沒有 5xx、沒拿到回應或非預期的 4xx，同時存同一頁每次都只有 1 筆成功，跑完 `integrity_check` 都是 `ok`。第 2 次存成第一份基準：`baselines/2026-12-11-1.3.0-d502442/stress.json`（1.3.0 之後的 beta）。上面 2026-12-04 那次的結果沒有環境資訊，不能拿來比。
 
+流暢度和 `bench.py` 的門檻在 2026-12-12 驗過：MacBook Air（M3）、同一個 commit（a1bbe0e），流暢度連跑 3 次，`bench.py` 用 3000 頁連跑 5 次。同一情境、同一降速倍數的中位數裡：
+
+| 指標 | 同版本最大差距 | 門檻 |
+|---|---|---|
+| 掉幀比例 | 4.2 個百分點（`editor-typing` 6×：9.7% / 12% / 13.8%） | 5 個百分點 |
+| 最長一幀 | 常在 16.7 和 33.3 ms 之間差一個 vsync；超過 50 ms 的最多差 12.5% | 20%，且超過 50 ms |
+| INP | 超過 100 ms 的最多差 18%（`confirm-modal` 4×：88 / 96 / 104 ms） | 30%，且超過 100 ms |
+| `bench.py` p95 | 25%（目錄樹、關係圖這類要排隊的情境） | 30%，且至少 5 ms |
+| `bench.py` 每秒請求數 | 13% | 20% |
+| 用已有資料重啟 | 3% | 15% |
+
+原本最長一幀的門檻是「超過 33 ms」，16.7 跳到 33.3 ms 就會誤判，所以改成 50 ms（60 Hz 下連掉三幀）。調整後，流暢度 3 次、`bench.py` 5 次兩兩互比都是「沒有退步」。刻意加入退步時抓得到：讀頁的 API 多等 30 ms，3 種讀頁的 p95 和每秒請求數都被判為退步；在每個情境的頁面裡加一段每幀佔用主執行緒 20 ms 的 requestAnimationFrame 迴圈，11 個情境都被判為掉幀比例退步，其中 6 個的最長一幀也被判為退步。這兩個驗證用的改動都沒有 commit。
+
+第 1 次的結果存成基準：`baselines/2026-12-12-1.3.0-a1bbe0e/`，裡面有 `smoothness.json`、`smoothness-10000.json`、`latency-3000.json`、`latency-10000.json`。
+
 ## 每版發布前
 
 beta 合進 main 之前，在同一台機器上跑完下面幾項，結果放進 `baselines/<日期>-<版本>-<commit>/`，和上一版的基準比對後，把比對表貼進 release PR。
@@ -188,7 +270,8 @@ beta 合進 main 之前，在同一台機器上跑完下面幾項，結果放進
 1. `make test-e2e-full`：瀏覽器測試和端到端 API 測試全部跑一遍，包括平常 CI 會略過、標了 `@full` 的版面比對。每次都從空的資料庫開始，不會碰到 wiki-beta 或正式站。
 2. `make bench-baseline`：壓力測試，寫出 `stress.json`。有沒 commit 的改動時會拒絕執行，免得量到的數字對不回 commit。伺服器預設綁最後一顆 CPU，可以用 `BENCH_CPU`、`BENCH_PORT` 換。
 3. 長時間測試：要 docker，在有 docker 的機器上跑 `soak.py`，輸出改名為 `soak.json` 放進同一個資料夾。
-4. 流暢度：要有螢幕的實體機器，跑 `make bench-smooth`，把 `frontend/test-results/bench/smoothness.json` 複製進同一個資料夾。
-5. `make bench-compare BASE=docs/bench/baselines/<上一版> NEW=docs/bench/baselines/<這一版>`。
+4. 流暢度：要有螢幕的實體機器，跑 `make bench-smooth`，把 `frontend/test-results/bench/smoothness.json` 複製進同一個資料夾；再跑 `BENCH_PAGES=10000 make bench-smooth`，把結果存成 `smoothness-10000.json`。
+5. API 延遲：用部署時的 Python 版本跑 `backend/scripts/bench.py --pages 3000 --json <資料夾>/latency-3000.json`，以及 `--pages 10000 --json <資料夾>/latency-10000.json`。
+6. `make bench-compare BASE=docs/bench/baselines/<上一版> NEW=docs/bench/baselines/<這一版>`。
 
 每一項都要和上一版在同一台機器上量。機器換了，`bench-compare` 會以 2 結束；這時先用新機器重量上一版，把那份當作新的比對基準。
