@@ -75,6 +75,7 @@ JustWiki follows [Semantic Versioning](https://semver.org/). See "Versioning" in
 - On a phone, version history squeezed the comparison into a sliver beside a fixed-width list.
 - On a Mac, the format toolbar, the save hint and the search and edit buttons named their shortcuts with Ctrl, but in the editor Ctrl+K deletes to the end of the line there and Ctrl+B and Ctrl+E move the cursor. On a Mac they now show ⌘K, ⌘B, ⌥⌘X and so on.
 - In the admin guide's settings tables, the links to Your Profile and Permissions & Accounts cut the row short and showed a stray `[[profile` or `[[permissions`.
+- A page link with a label in a table cell, as the editor's `[[` search inserts it, split the table row when the page was saved: the page dropped the label and showed a stray `[[`, and the editor grew an extra column. The editor now writes such links as `[[slug\|label]]`, and importing a table with Obsidian or Markdown page links does too.
 
 ### Security
 

@@ -24,9 +24,11 @@ export function remarkWikilinkPlugin() {
 
   toMarkdownExtensions.push({
     handlers: {
-      wikilink(node) {
+      wikilink(node, _parent, state) {
+        // 表格以 | 分欄：儲存格裡的 | 要寫成 \|（GFM 拆欄時會拿掉反斜線），否則存檔後這一列會被拆開
+        const pipe = state.stack.includes('tableCell') ? '\\|' : '|'
         const slug = node.slug || ''
-        const display = node.display ? `|${node.display}` : ''
+        const display = node.display ? `${pipe}${node.display.replaceAll('|', pipe)}` : ''
         const prefix = node.transclusion ? '!' : ''
         return `${prefix}[[${slug}${display}]]`
       },
