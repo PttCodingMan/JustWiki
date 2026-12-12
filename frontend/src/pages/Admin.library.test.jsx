@@ -313,6 +313,125 @@ describe('Library: media', () => {
     fireEvent.click(card().getByRole('button', { name: 'Refresh' }))
     await waitFor(() => expect(getCalls('/media')).toHaveLength(2))
   })
+
+  describe('bulk delete', () => {
+    const extra = (id, name) => ({
+      id, original_name: name, filename: `f${id}.png`, url: `/media/f${id}.png`, mime_type: 'image/png',
+      size_bytes: 100, reference_count: 0, referenced_pages: [],
+    })
+    const files = [media[0], media[1], extra(3, 'a.png'), extra(4, 'b.png')]
+    const box = (name) => card().getByRole('checkbox', { name: `Select ${name}` })
+    const selectAll = () => card().getByRole('checkbox', { name: 'Select all' })
+
+    beforeEach(() => {
+      getRoutes['/media'] = files
+    })
+
+    it('only lets unused files be selected', async () => {
+      await renderAdmin()
+      expect(box('diagram [v2].png')).toBeDisabled()
+      fireEvent.click(selectAll())
+      expect(box('spec(final).pdf')).toBeChecked()
+      expect(box('a.png')).toBeChecked()
+      expect(box('b.png')).toBeChecked()
+      expect(box('diagram [v2].png')).not.toBeChecked()
+      expect(card().getByText('3 selected')).toBeInTheDocument()
+
+      fireEvent.click(selectAll())
+      expect(card().queryByText(/selected/)).not.toBeInTheDocument()
+    })
+
+    it('marks "select all" as partial while some files are selected', async () => {
+      await renderAdmin()
+      fireEvent.click(box('a.png'))
+      expect(selectAll()).not.toBeChecked()
+      expect(selectAll().indeterminate).toBe(true)
+    })
+
+    it('selects a range with shift-click', async () => {
+      await renderAdmin()
+      fireEvent.click(box('spec(final).pdf'))
+      fireEvent.click(box('b.png'), { shiftKey: true })
+      expect(box('a.png')).toBeChecked()
+      expect(card().getByText('3 selected')).toBeInTheDocument()
+    })
+
+    it('clears the selection', async () => {
+      await renderAdmin()
+      fireEvent.click(box('a.png'))
+      fireEvent.click(card().getByRole('button', { name: 'Clear selection' }))
+      expect(box('a.png')).not.toBeChecked()
+      expect(card().getByText('4 files · 1.7 KB total · 3 unused')).toBeInTheDocument()
+    })
+
+    it('deletes the selected files after one confirmation', async () => {
+      await renderAdmin()
+      fireEvent.click(box('spec(final).pdf'))
+      fireEvent.click(box('a.png'))
+      fireEvent.click(card().getByRole('button', { name: 'Delete selected' }))
+      expect(window.confirm).toHaveBeenCalledTimes(1)
+      expect(window.confirm).toHaveBeenCalledWith('Delete 2 files? This cannot be undone.')
+
+      await waitFor(() => expect(card().queryByTitle('a.png')).not.toBeInTheDocument())
+      expect(api.delete.mock.calls).toEqual([['/media/2'], ['/media/3']])
+      expect(card().queryByTitle('spec(final).pdf')).not.toBeInTheDocument()
+      expect(card().getByTitle('b.png')).toBeInTheDocument()
+      expect(card().queryByText(/selected/)).not.toBeInTheDocument()
+    })
+
+    it('deletes nothing when the confirmation is declined', async () => {
+      window.confirm.mockReturnValue(false)
+      await renderAdmin()
+      fireEvent.click(box('a.png'))
+      fireEvent.click(card().getByRole('button', { name: 'Delete selected' }))
+      await waitFor(() => expect(window.confirm).toHaveBeenCalledWith('Delete 1 file? This cannot be undone.'))
+      expect(api.delete).not.toHaveBeenCalled()
+      expect(box('a.png')).toBeChecked()
+    })
+
+    it('shows progress and locks the list while deleting', async () => {
+      const pending = []
+      api.delete.mockImplementation(() => new Promise((r) => pending.push(r)))
+      await renderAdmin()
+      fireEvent.click(box('a.png'))
+      fireEvent.click(box('b.png'))
+      fireEvent.click(card().getByRole('button', { name: 'Delete selected' }))
+
+      expect(await card().findByRole('button', { name: 'Deleting 0/2…' })).toBeDisabled()
+      expect(box('spec(final).pdf')).toBeDisabled()
+      expect(row('spec(final).pdf').getByRole('button', { name: 'Delete' })).toBeDisabled()
+      await act(async () => pending.shift()({}))
+      expect(await card().findByRole('button', { name: 'Deleting 1/2…' })).toBeInTheDocument()
+      await act(async () => pending.shift()({}))
+      await waitFor(() => expect(card().queryByTitle('b.png')).not.toBeInTheDocument())
+      expect(box('spec(final).pdf')).toBeEnabled()
+    })
+
+    it('keeps failed files selected and says why each failed', async () => {
+      api.delete.mockImplementation((url) => (
+        url === '/media/3' ? Promise.reject(apiError('Media is referenced by one or more pages', 409)) : Promise.resolve({})
+      ))
+      await renderAdmin()
+      fireEvent.click(selectAll())
+      fireEvent.click(card().getByRole('button', { name: 'Delete selected' }))
+
+      expect(await card().findByText('Not deleted (1/3):')).toBeInTheDocument()
+      expect(card().getByText('a.png — Media is referenced by one or more pages')).toBeInTheDocument()
+      expect(card().queryByTitle('spec(final).pdf')).not.toBeInTheDocument()
+      expect(box('a.png')).toBeChecked()
+      expect(card().getByText('1 selected')).toBeInTheDocument()
+      expect(window.alert).not.toHaveBeenCalled()
+    })
+
+    it('drops a file from the selection once it is deleted on its own', async () => {
+      await renderAdmin()
+      fireEvent.click(box('a.png'))
+      fireEvent.click(box('b.png'))
+      fireEvent.click(row('a.png').getByRole('button', { name: 'Delete' }))
+      await waitFor(() => expect(card().queryByTitle('a.png')).not.toBeInTheDocument())
+      expect(card().getByText('1 selected')).toBeInTheDocument()
+    })
+  })
 })
 
 describe('Templates', () => {

@@ -84,6 +84,12 @@
     "pageCount": "{{count}} pages",
     "browserTitle": "Home"
   },
+  "selection": {
+    "count": "{{count}} selected",
+    "clear": "Clear selection",
+    "selectAll": "Select all",
+    "selectRow": "Select {{name}}"
+  },
   "confirm": {
     "confirm": "Confirm",
     "cancel": "Cancel",
@@ -589,6 +595,11 @@
       "deleteFailed": "Failed to delete media",
       "confirmDelete": "Delete \"{{name}}\"? This cannot be undone.",
       "referencedBy": "Referenced by:",
+      "deleteSelected": "Delete selected",
+      "deleting": "Deleting {{done}}/{{total}}…",
+      "confirmDeleteMany_one": "Delete {{count}} file? This cannot be undone.",
+      "confirmDeleteMany_other": "Delete {{count}} files? This cannot be undone.",
+      "bulkDeleteFailed": "Not deleted ({{failed}}/{{total}}):",
       "fileFallback": "file"
     },
     "templates": {
@@ -1051,6 +1062,20 @@
     "restore": "Restore",
     "deleteForever": "Delete forever",
     "preview": "Preview",
+    "summary_one": "{{count}} page",
+    "summary_other": "{{count}} pages",
+    "restoreSelected": "Restore selected",
+    "purgeSelected": "Delete selected forever",
+    "restoring": "Restoring {{done}}/{{total}}…",
+    "purging": "Deleting {{done}}/{{total}}…",
+    "confirmPurgeMany_one": "Permanently delete {{count}} page? This cannot be undone.",
+    "confirmPurgeMany_other": "Permanently delete {{count}} pages? This cannot be undone.",
+    "confirmPurgeManyTree_one": "Permanently delete {{count}} page and {{subpages}} under it? This cannot be undone.",
+    "confirmPurgeManyTree_other": "Permanently delete {{count}} pages and {{subpages}} under them? This cannot be undone.",
+    "subpageCount_one": "{{count}} subpage",
+    "subpageCount_other": "{{count}} subpages",
+    "bulkRestoreFailed": "Not restored ({{failed}}/{{total}}):",
+    "bulkPurgeFailed": "Not deleted ({{failed}}/{{total}}):",
     "previewEmpty": "This page has no content.",
     "close": "Close"
   },
