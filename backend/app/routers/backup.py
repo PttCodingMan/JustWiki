@@ -8,6 +8,7 @@ import zipfile
 from pathlib import Path
 from typing import Optional
 
+import aiosqlite
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
@@ -16,6 +17,7 @@ from starlette.background import BackgroundTask
 from app.auth import require_admin
 from app.config import settings
 from app.database import boot_db_context, close_db, get_db, init_db
+from app.migrations import DatabaseTooOld, pending_migrations
 from app.services import auto_backup, git_backup
 from app.services.acl import invalidate_readable_cache
 from app.services.git_remote import RemoteConfigError
@@ -142,6 +144,23 @@ async def run_git_backup(user=Depends(require_admin)):
         )
     return await git_backup.status()
 
+
+async def _require_restorable(candidate: Path) -> None:
+    """Refuse a backup from a version this release can no longer upgrade."""
+    try:
+        async with aiosqlite.connect(candidate) as conn:
+            conn.row_factory = aiosqlite.Row
+            await pending_migrations(conn)
+    except DatabaseTooOld:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "This backup was made by a JustWiki version older than 0.1.11, which this "
+                "version can no longer upgrade. Nothing was changed. Restore it into "
+                "JustWiki 1.4.0, make a new backup there, and restore that one instead."
+            ),
+        )
+
 # Raises the app-wide request body cap (main.MAX_REQUEST_BODY) for this route;
 # a little headroom over the file limit below for multipart overhead.
 @router.post("/restore", max_body_size=505 * 1024 * 1024)
@@ -203,6 +222,9 @@ async def restore_backup(
                 status_code=400,
                 detail="Backup file does not contain a valid SQLite database",
             )
+
+        # 換上去之後 init_db 才拒絕的話，網站會停在一個無法升級、重啟也起不來的資料庫上
+        await _require_restorable(tmp_db)
 
         # Flush the WAL back into the main DB file before copying. Without
         # this, the safety copy would miss any committed-but-not-checkpointed
