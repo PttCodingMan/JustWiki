@@ -10,7 +10,7 @@
 
 **Just write. Just wiki.**
 
-작은 팀을 위한 가볍고 직접 호스팅하는 위키입니다. Markdown 우선이고, 모든 데이터가 SQLite 파일 하나와 미디어 폴더 하나뿐이라 외부 데이터베이스가 필요 없습니다. 1 vCPU / 512 MB VM이나 라즈베리 파이면 충분합니다.
+당신과 당신의 동료를 위한, 가볍고 직접 호스팅할 수 있는 위키입니다. Markdown 우선이고, 모든 데이터가 SQLite 파일 하나와 미디어 폴더 하나뿐이라 외부 데이터베이스가 필요 없습니다. 1 vCPU / 512 MB VM이나 라즈베리 파이면 충분합니다.
 
 <p align="center">
   <img src="docs/images/hero-ko.png" alt="JustWiki 메인 화면: 왼쪽에 페이지 트리, 오른쪽에 목차, 가운데에 Markdown 뷰어" width="100%">
