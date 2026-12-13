@@ -2,17 +2,21 @@
 
 > Just write. Just wiki.
 
-I once kept a notebook.
+A long time ago, I kept a notebook.
 
-Whatever came to mind, I wrote down. Where a sticky note belonged, I stuck one. The photos I wanted to keep forever, I pasted in by hand, and wrote the perfect caption beside them.
+I had a habit back then: whatever came to mind, I wrote down at once. I knew some thoughts only come once.
 
-That notebook had no rules. What it looked like was entirely up to me.
+In some places I'd put a sticky note. Some photos I wanted to keep for a lifetime, so I pasted them in by hand and wrote a caption. Nobody told me how it should be done, so every page looked like me.
 
-In time there was more to write, and I wanted others to read it and to write alongside me. I tried plenty of tools. They were all capable, but open them and they just put text on a screen.
+Later, I had more and more to write. I began to want others to read it, and someone to write with me.
 
-So JustWiki came to be: a wiki you can host yourself, for you and the people you write with. Open it and you find dot-grid paper; what you write is exactly what others read.
+I tried many tools. They could do everything, but each time I opened one, all I saw was text on a screen. Between me and those words, there was a pane of glass.
 
-It doesn't take up much room, either. One SQLite file, one media folder, and a 1 vCPU / 512 MB machine or a Raspberry Pi is home enough.
+I kept wondering whether everything loses its weight once it moves onto a screen.
+
+So JustWiki came to be: a wiki you can host yourself, for you and the people you write with. Open it and you find a sheet of dot-grid paper. What you write is exactly what others read, with no distance in between.
+
+It doesn't ask for much. One SQLite file, one media folder, 512 MB of memory. A Raspberry Pi can be its home, too.
 
 ![JustWiki main UI: page tree on the left, page content in the middle, table of contents on the right](/api/media/hero-en.png)
 
