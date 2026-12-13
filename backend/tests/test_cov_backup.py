@@ -148,6 +148,38 @@ async def test_restore_rejects_non_sqlite_and_cleans_tmp(admin_client, tmp_db_pa
     assert not tmp_db_path.exists()
 
 
+def _sqlite_bytes(path: Path, statements: list[str]) -> bytes:
+    with contextlib.closing(sqlite3.connect(path)) as conn:
+        for statement in statements:
+            conn.execute(statement)
+        conn.commit()
+    return path.read_bytes()
+
+
+@pytest.mark.asyncio
+async def test_restore_refuses_a_backup_too_old_to_upgrade_and_keeps_the_live_db(
+    admin_client, tmp_db_path, safety_copy, tmp_path
+):
+    # 0.1.10 的備份：ledger 只跑到 v12，這一版已經沒有能升級它的 migration
+    old_db = _sqlite_bytes(tmp_path / "old.db", [
+        "CREATE TABLE pages (id INTEGER PRIMARY KEY, slug TEXT, title TEXT, content_md TEXT)",
+        "CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL)",
+        *[f"INSERT INTO schema_migrations VALUES ({v}, 'old')" for v in range(1, 13)],
+    ])
+    live_before = Path(settings.DB_PATH).read_bytes()
+
+    res = await admin_client.post(
+        "/api/backup/restore", files=_upload(_zip({"just-wiki.db": old_db}))
+    )
+
+    assert res.status_code == 400
+    assert "0.1.11" in res.json()["detail"]
+    assert not tmp_db_path.exists()
+    assert not safety_copy.exists()
+    assert Path(settings.DB_PATH).read_bytes() == live_before
+    assert (await admin_client.get("/api/pages")).status_code == 200
+
+
 @pytest.mark.asyncio
 async def test_restore_rejects_failed_integrity_check(
     admin_client, tmp_db_path, monkeypatch
