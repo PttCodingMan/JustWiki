@@ -12,7 +12,7 @@ JustWiki は、そんな一冊の手帳から始まりました。
 
 この手帳は、置き場所も選びません。データは SQLite ファイル 1 つとメディアフォルダだけ。1 vCPU / 512 MB の小さなマシンや Raspberry Pi でも十分に動きます。
 
-![JustWiki のメイン画面：左にページツリー、中央にページ本文、右に目次](/api/media/hero-en.png)
+![JustWiki のメイン画面：左にページツリー、中央にページ本文、右に目次](/api/media/hero-ja.png)
 
 ## JustWiki を選ぶ理由
 
