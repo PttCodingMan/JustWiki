@@ -8,7 +8,7 @@ Whatever came to mind, I wrote down. Where a sticky note belonged, I stuck one. 
 
 That notebook had no rules. What it looked like was entirely up to me.
 
-In time there was more to write, and I wanted others to read it and to write alongside me. I tried plenty of tools. They were all capable, but none of them opened like a sheet of paper.
+In time there was more to write, and I wanted others to read it and to write alongside me. I tried plenty of tools. They were all capable, but open them and they just put text on a screen.
 
 So JustWiki came to be: a wiki you can host yourself, for you and the people you write with. Open it and you find dot-grid paper; what you write is exactly what others read.
 
