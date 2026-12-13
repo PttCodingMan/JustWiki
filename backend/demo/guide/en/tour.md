@@ -2,21 +2,25 @@
 
 > Just write. Just wiki.
 
-A long time ago, I kept a notebook.
+It's raining outside. The glass has fogged over, and the red light at the crossing has blurred into a smear of glow.
 
-I had a habit back then: whatever came to mind, I wrote down at once. I knew some thoughts only come once.
+![21:34 written with a fingertip on a fogged window, a red traffic light outside](/api/media/fog-window.jpg){.wrap-right width=50% tilt=3}
 
-In some places I'd put a sticky note. Some photos I wanted to keep for a lifetime, so I pasted them in by hand and wrote a caption. Nobody told me how it should be done, so every page looked like me.
+I write on the glass with a fingertip. Before long the fog creeps back and eats the words, stroke by stroke.
 
-Later, I had more and more to write. I began to want others to read it, and someone to write with me.
+It reminds me of a notebook I used to keep. I wrote down whatever came to mind, put a sticky note beside the lines I liked, and carefully pasted in the photos I couldn't bear to forget, with a little caption written on the sly. Words written there never disappeared.
 
-I tried many tools. They could do everything, but each time I opened one, all I saw was text on a screen. Between me and those words, there was a pane of glass.
+Later there was more to write. I began to hope someone would read it, and that someone would sit beside me and write too.
 
-I kept wondering whether everything loses its weight once it moves onto a screen.
+I tried so many tools. They were all impressive, but when I opened them the words just floated, glowing, on the screen, like words written in fog: you can see them, but you can't keep them.
 
-So JustWiki came to be: a wiki you can host yourself, for you and the people you write with. Open it and you find a sheet of dot-grid paper. What you write is exactly what others read, with no distance in between.
+I want words to have weight when they land.
+
+So JustWiki came to be: a wiki you can host yourself, for you and the people you write with. Open it and you find a sheet of dot-grid paper. What you write is exactly what others read, and it never changes.
 
 It doesn't ask for much. One SQLite file, one media folder, 512 MB of memory. A Raspberry Pi can be its home, too.
+
+The light turns green.
 
 ![JustWiki main UI: page tree on the left, page content in the middle, table of contents on the right](/api/media/hero-en.png)
 
