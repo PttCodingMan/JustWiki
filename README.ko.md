@@ -13,7 +13,7 @@
 작은 팀을 위한 가볍고 직접 호스팅하는 위키입니다. Markdown 우선이고, 모든 데이터가 SQLite 파일 하나와 미디어 폴더 하나뿐이라 외부 데이터베이스가 필요 없습니다. 1 vCPU / 512 MB VM이나 라즈베리 파이면 충분합니다.
 
 <p align="center">
-  <img src="docs/images/hero-en.png" alt="JustWiki 메인 화면: 왼쪽에 페이지 트리, 오른쪽에 목차, 가운데에 Markdown 뷰어" width="100%">
+  <img src="docs/images/hero-ko.png" alt="JustWiki 메인 화면: 왼쪽에 페이지 트리, 오른쪽에 목차, 가운데에 Markdown 뷰어" width="100%">
 </p>
 
 **JustWiki로 무엇을 할 수 있는지, Outline·Wiki.js·BookStack과 무엇이 다른지는 먼저 [온라인 데모](https://justwiki.cc/)에서 확인하세요.** 사용법, 권한, SSO, MCP, 관리 기능도 모두 그곳에 정리되어 있으며, 데모 자체가 읽기 전용 JustWiki입니다.
