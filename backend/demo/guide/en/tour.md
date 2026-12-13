@@ -2,9 +2,17 @@
 
 > Tech docs can be warm, too.
 
-![JustWiki main UI: page tree on the left, page content in the middle, table of contents on the right](/api/media/hero-en.png)
+Most of us have kept a notebook at some point. You wrote down whatever came to mind, put a sticky note on the parts that mattered, and taped a favorite photo in beside them at a slant. Nobody told you what a page should look like, because it was your notebook.
 
-JustWiki is a **lightweight, self-hosted** wiki for teams. All of its data is *one SQLite file* plus a media folder, so a 1 vCPU / 512 MB machine or a Raspberry Pi runs it comfortably.
+JustWiki started from a notebook like that.
+
+Open it and you find a sheet of dot-grid paper. What you write is exactly what others will read, with no switching between editing and reading. When you want to add a word of advice, stick a note beside the paragraph. Photos go in however feels right to you: on the left, on the right, a little crooked if you like.
+
+Over time, the notebook grew into a wiki made for individuals and small teams to share. What you write, others read and add to; pages gained permissions, version history and comments, but every page you open is still the same sheet of paper.
+
+This notebook isn't fussy about where it lives, either. All of its data is one SQLite file plus a media folder, so a 1 vCPU / 512 MB machine or a Raspberry Pi is all it needs.
+
+![JustWiki main UI: page tree on the left, page content in the middle, table of contents on the right](/api/media/hero-en.png)
 
 ## Why JustWiki
 
