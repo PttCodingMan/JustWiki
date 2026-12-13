@@ -16,8 +16,9 @@ import PageVersions from './pages/PageVersions'
 // GraphView pulls in react-force-graph-2d (~140 KB min / ~45 KB gzip).
 // Lazy-load it so the bundle only downloads when /graph is visited.
 const GraphView = lazy(() => import('./pages/GraphView'))
-// Admin.jsx is large (~50 KB) and only usable by admins; lazy-load so viewers
-// and editors never pull it down.
+// The admin page and its sections in components/admin/ are large (~50 KB)
+// and only usable by admins; lazy-load so viewers and editors never pull
+// them down.
 const Admin = lazy(() => import('./pages/Admin'))
 import { loadNewPage, loadPageEdit } from './lib/editorEntry'
 const PageEdit = lazy(loadPageEdit)
