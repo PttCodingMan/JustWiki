@@ -2,25 +2,25 @@
 
 > Just write. Just wiki.
 
-It's raining outside. The glass has fogged over, and the red light at the crossing has blurred into a smear of glow.
+They said they'd be here at half past nine.
 
 ![21:34 written with a fingertip on a fogged window, a red traffic light outside](/api/media/fog-window.jpg){.wrap-right width=50% tilt=3}
 
-I write on the glass with a fingertip. Before long the fog creeps back and eats the words, stroke by stroke.
+Nine thirty-four. The window has fogged over, and the red light at the crossing has sixteen seconds left. I didn't want to keep checking my phone, so I left the time on the glass. Fifty seconds later, the fog took it back.
 
-It reminds me of a notebook I used to keep. I wrote down whatever came to mind, put a sticky note beside the lines I liked, and carefully pasted in the photos I couldn't bear to forget, with a little caption written on the sly. Words written there never disappeared.
+This is how time passes when you wait for someone. It stays, it fades, and you leave it there again.
 
-Later there was more to write. I began to hope someone would read it, and that someone would sit beside me and write too.
+Once, I had a notebook I loved. For the first three days after I bought it, I didn't write a single word. Not because I had nothing to say. I was afraid of ruining the first line.
 
-I tried so many tools. They were all impressive, but when I opened them the words just floated, glowing, on the screen, like words written in fog: you can see them, but you can't keep them.
+Writing on paper you love makes you a little more honest. No stroke can be undone, so before the pen comes down, you ask yourself whether you really mean it. Where I got something wrong, I didn't tear the page out. I drew a line through it and let it stay.
 
-I want words to have weight when they land.
+Things said out loud are much like words on fogged glass. What I wrote in that notebook, I still remember.
 
-So JustWiki came to be: a wiki you can host yourself, for you and the people you write with. Open it and you find a sheet of dot-grid paper. What you write is exactly what others read, and it never changes.
+Every day I type a great many words at a screen. I type them fast, and delete them faster. Which kind they are, I've never been quite sure.
+
+So JustWiki came to be: a wiki you can host yourself, for you and the people you write with.
 
 It doesn't ask for much. One SQLite file, one media folder, 512 MB of memory. A Raspberry Pi can be its home, too.
-
-The light turns green.
 
 ![JustWiki main UI: page tree on the left, page content in the middle, table of contents on the right](/api/media/hero-en.png)
 
