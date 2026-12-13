@@ -8,7 +8,7 @@ JustWiki started from a notebook like that.
 
 Open it and you find a sheet of dot-grid paper. What you write is exactly what others will read, with no switching between editing and reading. When you want to add a word of advice, stick a note beside the paragraph. Photos go in however feels right to you: on the left, on the right, a little crooked if you like.
 
-Over time, the notebook grew into a wiki for small teams. What you write, others read and add to; pages gained permissions, version history and comments, but every page you open is still the same sheet of paper.
+Over time, the notebook grew into a wiki made for individuals and small teams to share. What you write, others read and add to; pages gained permissions, version history and comments, but every page you open is still the same sheet of paper.
 
 This notebook isn't fussy about where it lives, either. All of its data is one SQLite file plus a media folder, so a 1 vCPU / 512 MB machine or a Raspberry Pi is all it needs.
 
