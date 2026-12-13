@@ -13,7 +13,7 @@
 小さなチームのための、軽量でセルフホスト型の Wiki です。Markdown ファースト。データは SQLite ファイル 1 つとメディアフォルダだけで、外部データベースはいりません。1 vCPU / 512 MB の VM や Raspberry Pi で十分に動きます。
 
 <p align="center">
-  <img src="docs/images/hero-en.png" alt="JustWiki のメイン画面：左にページツリー、右に目次、中央に Markdown ビューア" width="100%">
+  <img src="docs/images/hero-ja.png" alt="JustWiki のメイン画面：左にページツリー、右に目次、中央に Markdown ビューア" width="100%">
 </p>
 
 **JustWiki で何ができるのか、Outline・Wiki.js・BookStack と何が違うのかは、まず[オンラインデモ](https://justwiki.cc/)をご覧ください。** 使い方、権限、SSO、MCP、管理機能の説明もそこにあり、デモ自体が読み取り専用の JustWiki です。
