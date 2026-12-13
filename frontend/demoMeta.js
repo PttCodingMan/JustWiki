@@ -1,4 +1,4 @@
-const TITLE = 'JustWiki: Tech docs can be warm, too'
+const TITLE = 'JustWiki: Just write. Just wiki.'
 const DESCRIPTION =
   'A lightweight, self-hosted wiki for small teams. Markdown-first, and all your data is one SQLite file plus a media folder — no external database.'
 const SHELL_TITLE = '<title>JustWiki</title>'

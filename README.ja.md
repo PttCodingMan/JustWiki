@@ -8,7 +8,7 @@
 
 # JustWiki
 
-**技術文書にも、ぬくもりを。**
+**Just write. Just wiki.**
 
 小さなチームのための、軽量でセルフホスト型の Wiki です。Markdown ファースト。データは SQLite ファイル 1 つとメディアフォルダだけで、外部データベースはいりません。1 vCPU / 512 MB の VM や Raspberry Pi で十分に動きます。
 
