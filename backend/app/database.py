@@ -949,9 +949,9 @@ async def init_db():
     await db.commit()
 
     # Versioned schema migrations. Handles both fresh DBs (nothing to do,
-    # SCHEMA_SQL already created everything) and upgrades from pre-migration
-    # deployments (backfills the ledger from observed schema). See
-    # app/migrations.py for the list and the rules for adding new ones.
+    # SCHEMA_SQL already created everything) and upgrades from 0.1.11 or
+    # later; older databases are refused. See app/migrations.py for the list
+    # and the rules for adding new ones.
     from app.migrations import run_migrations
     await run_migrations(db)
 

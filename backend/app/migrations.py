@@ -11,6 +11,8 @@ and run once on startup by init_db().
 Ground rules:
   * Append-only. Never renumber or rewrite a shipped migration — existing
     deployments have already recorded the version.
+  * 舊的 migration 只能從清單前端整批移除，同時把 OLDEST_UPGRADABLE 調到最後
+    移除的版本，讓更舊的資料庫在啟動時被拒絕，而不是只升級一半。
   * Each migration must be idempotent at the SQL level (IF NOT EXISTS, column
     probes, etc.) so partial re-runs are safe if a crash happens mid-run.
   * Use `run_migrations` as the single entry point. It returns the list of
@@ -28,12 +30,14 @@ from typing import Awaitable, Callable
 
 import aiosqlite
 
-from app.services.page_slug import new_page_slug, rewrite_page_slugs
-
 logger = logging.getLogger(__name__)
 
 MigrationFn = Callable[[aiosqlite.Connection], Awaitable[None]]
 Migration = tuple[int, str, MigrationFn]
+
+
+class DatabaseTooOld(RuntimeError):
+    """The database predates the oldest version this release can upgrade."""
 
 
 async def _column_exists(db: aiosqlite.Connection, table: str, col: str) -> bool:
@@ -47,408 +51,6 @@ async def _column_exists(db: aiosqlite.Connection, table: str, col: str) -> bool
 
 # ── Migration functions ────────────────────────────────────────────────────
 # New migrations go at the bottom. Never renumber or edit a shipped migration.
-
-
-async def _m001_user_profile_columns(db: aiosqlite.Connection) -> None:
-    if not await _column_exists(db, "users", "display_name"):
-        await db.execute("ALTER TABLE users ADD COLUMN display_name TEXT DEFAULT ''")
-    if not await _column_exists(db, "users", "email"):
-        await db.execute("ALTER TABLE users ADD COLUMN email TEXT DEFAULT ''")
-
-
-async def _m002_user_soft_delete(db: aiosqlite.Connection) -> None:
-    if not await _column_exists(db, "users", "deleted_at"):
-        await db.execute("ALTER TABLE users ADD COLUMN deleted_at TIMESTAMP")
-    if not await _column_exists(db, "users", "original_username"):
-        await db.execute("ALTER TABLE users ADD COLUMN original_username TEXT")
-
-
-async def _m003_page_version_counter(db: aiosqlite.Connection) -> None:
-    if not await _column_exists(db, "pages", "version"):
-        await db.execute(
-            "ALTER TABLE pages ADD COLUMN version INTEGER NOT NULL DEFAULT 1"
-        )
-
-
-async def _m004_page_soft_delete(db: aiosqlite.Connection) -> None:
-    if not await _column_exists(db, "pages", "deleted_at"):
-        await db.execute("ALTER TABLE pages ADD COLUMN deleted_at TIMESTAMP")
-
-
-async def _m005_page_is_public(db: aiosqlite.Connection) -> None:
-    if not await _column_exists(db, "pages", "is_public"):
-        await db.execute(
-            "ALTER TABLE pages ADD COLUMN is_public INTEGER NOT NULL DEFAULT 0"
-        )
-
-
-async def _m006_auth_identities(db: aiosqlite.Connection) -> None:
-    """Create auth_identities table to record OIDC / LDAP bindings.
-
-    Fresh DBs already have it from SCHEMA_SQL; this migration handles upgrades
-    where the CREATE TABLE would otherwise never run. The index is declared
-    inside SCHEMA_SQL for fresh DBs but only gets created here for upgrades —
-    without it, ON DELETE CASCADE becomes a full-table scan per user delete.
-    """
-    await db.execute(
-        """
-        CREATE TABLE IF NOT EXISTS auth_identities (
-            id            INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-            provider      TEXT    NOT NULL,
-            subject       TEXT    NOT NULL,
-            email         TEXT,
-            created_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            last_login_at TIMESTAMP,
-            UNIQUE (provider, subject)
-        )
-        """
-    )
-    await db.execute(
-        "CREATE INDEX IF NOT EXISTS idx_auth_identities_user ON auth_identities(user_id)"
-    )
-
-
-async def _m007_groups_ldap_dn(db: aiosqlite.Connection) -> None:
-    """Add `ldap_dn` to `groups` so LDAP-mirrored groups can be reconciled.
-
-    A group with ldap_dn IS NOT NULL is considered fully managed by the LDAP
-    sync loop — user additions/removals during sync only touch those rows;
-    manually-created groups (ldap_dn IS NULL) are never pruned.
-    """
-    if not await _column_exists(db, "groups", "ldap_dn"):
-        await db.execute("ALTER TABLE groups ADD COLUMN ldap_dn TEXT")
-        # SQLite can't add UNIQUE via ALTER. A partial unique index is the
-        # idiomatic workaround and matches the semantics we want: only non-NULL
-        # DNs must be unique (multiple manual groups with NULL dn are fine).
-        await db.execute(
-            "CREATE UNIQUE INDEX IF NOT EXISTS idx_groups_ldap_dn "
-            "ON groups(ldap_dn) WHERE ldap_dn IS NOT NULL"
-        )
-
-
-async def _m008_api_tokens_extend(db: aiosqlite.Connection) -> None:
-    """Extend api_tokens with prefix / expires_at / revoked_at.
-
-    The earlier shape only tracked the hash and a `last_used` timestamp. The
-    three new columns let the UI show a non-revealing identifier, let tokens
-    expire automatically (30-day default), and let users revoke without
-    losing the audit trail. All three are nullable so existing rows (if any)
-    keep working — they'll read as "never expires, never revoked, no prefix".
-    """
-    if not await _column_exists(db, "api_tokens", "prefix"):
-        await db.execute("ALTER TABLE api_tokens ADD COLUMN prefix TEXT")
-    if not await _column_exists(db, "api_tokens", "expires_at"):
-        await db.execute("ALTER TABLE api_tokens ADD COLUMN expires_at TIMESTAMP")
-    if not await _column_exists(db, "api_tokens", "revoked_at"):
-        await db.execute("ALTER TABLE api_tokens ADD COLUMN revoked_at TIMESTAMP")
-
-
-async def _m009_page_type(db: aiosqlite.Connection) -> None:
-    """Add `page_type` to pages so viewer can branch by rendering strategy.
-
-    Value is a free-form TEXT (not CHECK-constrained) so we can introduce new
-    types purely in Python (Pydantic Literal does the validation). Default
-    'document' matches the pre-existing behavior for every row on upgrade.
-    """
-    if not await _column_exists(db, "pages", "page_type"):
-        await db.execute(
-            "ALTER TABLE pages ADD COLUMN page_type TEXT NOT NULL DEFAULT 'document'"
-        )
-
-
-async def _m010_site_settings(db: aiosqlite.Connection) -> None:
-    """Create site_settings for branding overrides and the home-page slug.
-
-    Key/value rather than columns so new knobs land without an ALTER. Reads
-    fall back to the in-code DEFAULT_SETTINGS map (see routers/settings.py),
-    so an absent row simply means "use the built-in default".
-    """
-    await db.execute(
-        """
-        CREATE TABLE IF NOT EXISTS site_settings (
-            key        TEXT PRIMARY KEY,
-            value      TEXT NOT NULL DEFAULT '',
-            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-        """
-    )
-
-
-async def _m011_mindmap_layout(db: aiosqlite.Connection) -> None:
-    """Add `mindmap_layout` to pages so authors can pick LR / RL / Radial.
-
-    Nullable TEXT — NULL means "use the frontend default" (`'lr'`), so legacy
-    rows render unchanged. Validation is enforced by Pydantic Literal in
-    schemas.MindmapLayout, not at the DB layer (matches `page_type`).
-    """
-    if not await _column_exists(db, "pages", "mindmap_layout"):
-        await db.execute("ALTER TABLE pages ADD COLUMN mindmap_layout TEXT")
-
-
-async def _m012_user_bio(db: aiosqlite.Connection) -> None:
-    """Add `bio` to users so each profile can carry a short markdown self-intro.
-
-    NOT NULL DEFAULT '' so existing rows backfill cleanly and the API never
-    has to disambiguate "no bio set" from "bio cleared".
-    """
-    if not await _column_exists(db, "users", "bio"):
-        await db.execute("ALTER TABLE users ADD COLUMN bio TEXT NOT NULL DEFAULT ''")
-
-
-async def _m013_user_is_active(db: aiosqlite.Connection) -> None:
-    """Add `is_active` to users so an account can be suspended without deleting.
-
-    NOT NULL DEFAULT 1 so every existing user stays enabled after the upgrade.
-    A deactivated user (is_active=0) is rejected at login and on every
-    credential check, but the row (and their content/history) is untouched —
-    distinct from soft-delete, which tombstones the account.
-    """
-    if not await _column_exists(db, "users", "is_active"):
-        await db.execute(
-            "ALTER TABLE users ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1"
-        )
-
-
-# Slugs minted before IDs switched to [A-Za-z0-9] were 8-char hex; those are
-# already opaque, so the migration leaves them alone.
-_HEX_SLUG_RE = re.compile(r"[0-9a-f]{8}")
-
-
-async def _rewrite_text_column(
-    db: aiosqlite.Connection, table: str, column: str, slug_map: dict[str, str]
-) -> None:
-    rows = await db.execute_fetchall(f"SELECT id, {column} AS body FROM {table}")
-    for row in rows:
-        body = row["body"] or ""
-        rewritten = rewrite_page_slugs(body, slug_map)
-        if rewritten != body:
-            await db.execute(
-                f"UPDATE {table} SET {column} = ? WHERE id = ?", (rewritten, row["id"])
-            )
-
-
-async def _m014_hex_page_slugs(db: aiosqlite.Connection) -> None:
-    pages = await db.execute_fetchall("SELECT id, slug FROM pages")
-    taken = {p["slug"] for p in pages}
-    slug_map: dict[str, str] = {}
-    for page in pages:
-        if _HEX_SLUG_RE.fullmatch(page["slug"]):
-            continue
-        new_slug = new_page_slug()
-        while new_slug in taken:
-            new_slug = new_page_slug()
-        taken.add(new_slug)
-        slug_map[page["slug"]] = new_slug
-        await db.execute("UPDATE pages SET slug = ? WHERE id = ?", (new_slug, page["id"]))
-        await db.execute(
-            "UPDATE activity_log SET metadata = json_set(metadata, '$.slug', ?) "
-            "WHERE target_type = 'page' AND target_id = ? AND json_valid(metadata) "
-            "AND json_extract(metadata, '$.slug') IS NOT NULL",
-            (new_slug, page["id"]),
-        )
-        await db.execute(
-            "UPDATE notifications SET metadata = json_set(metadata, '$.slug', ?) "
-            "WHERE page_id = ? AND json_valid(metadata) "
-            "AND json_extract(metadata, '$.slug') IS NOT NULL",
-            (new_slug, page["id"]),
-        )
-    if not slug_map:
-        return
-
-    for table, column in (
-        ("pages", "content_md"),
-        ("page_versions", "content_md"),
-        ("templates", "content_md"),
-        ("comments", "content"),
-    ):
-        await _rewrite_text_column(db, table, column, slug_map)
-
-    home = await db.execute_fetchall(
-        "SELECT value FROM site_settings WHERE key = 'home_page_slug'"
-    )
-    if home and home[0]["value"] in slug_map:
-        await db.execute(
-            "UPDATE site_settings SET value = ? WHERE key = 'home_page_slug'",
-            (slug_map[home[0]["value"]],),
-        )
-
-
-async def _m015_user_session_security(db: aiosqlite.Connection) -> None:
-    """Add `sessions_revoked_at` and `email_trusted` to users.
-
-    `sessions_revoked_at` (unix seconds) is set on password change, admin
-    reset and deactivation; session JWTs issued before it are rejected. NULL
-    for every existing user, so the upgrade itself logs nobody out.
-
-    `email_trusted` records whether the email was set by an admin / directory
-    (1) or typed by the user on their own profile (0). SSO only auto-links a
-    new identity to an existing account by email when the email is trusted,
-    so a user can't claim someone else's address and capture their first SSO
-    login. Existing rows default to trusted to keep current linking behaviour.
-    """
-    if not await _column_exists(db, "users", "sessions_revoked_at"):
-        await db.execute("ALTER TABLE users ADD COLUMN sessions_revoked_at INTEGER")
-    if not await _column_exists(db, "users", "email_trusted"):
-        await db.execute(
-            "ALTER TABLE users ADD COLUMN email_trusted INTEGER NOT NULL DEFAULT 1"
-        )
-
-
-async def _m016_acl_manage_permission(db: aiosqlite.Connection) -> None:
-    """Allow `manage` in page_acl.permission.
-
-    SQLite can't alter a CHECK constraint, so rebuild the table when its
-    stored DDL predates `manage` (fresh databases already have it). Existing
-    rows are copied unchanged: `write` keeps meaning "edit content"; only
-    admins can manage pages in a restricted space until they grant `manage`.
-    """
-    rows = await db.execute_fetchall(
-        "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'page_acl'"
-    )
-    if not rows or "'manage'" in (rows[0]["sql"] or ""):
-        return
-    await db.execute("ALTER TABLE page_acl RENAME TO page_acl_old")
-    await db.execute(
-        """CREATE TABLE page_acl (
-            id             INTEGER PRIMARY KEY AUTOINCREMENT,
-            page_id        INTEGER NOT NULL REFERENCES pages(id) ON DELETE CASCADE,
-            principal_type TEXT    NOT NULL CHECK (principal_type IN ('user', 'group')),
-            principal_id   INTEGER NOT NULL,
-            permission     TEXT    NOT NULL CHECK (permission IN ('read', 'write', 'manage')),
-            UNIQUE (page_id, principal_type, principal_id)
-        )"""
-    )
-    await db.execute(
-        "INSERT INTO page_acl (id, page_id, principal_type, principal_id, permission) "
-        "SELECT id, page_id, principal_type, principal_id, permission FROM page_acl_old"
-    )
-    await db.execute("DROP TABLE page_acl_old")
-    await db.execute("CREATE INDEX IF NOT EXISTS idx_page_acl_page ON page_acl(page_id)")
-    await db.execute(
-        "CREATE INDEX IF NOT EXISTS idx_page_acl_principal "
-        "ON page_acl(principal_type, principal_id)"
-    )
-
-
-async def _m017_api_token_scope(db: aiosqlite.Connection) -> None:
-    """Add `scope` to api_tokens: 'read' tokens may only make safe requests.
-
-    Every existing token was a full-power token, so they default to 'write'.
-    """
-    if not await _column_exists(db, "api_tokens", "scope"):
-        await db.execute(
-            "ALTER TABLE api_tokens ADD COLUMN scope TEXT NOT NULL DEFAULT 'write' "
-            "CHECK (scope IN ('read', 'write'))"
-        )
-
-
-# Sections that the first-launch welcome pages carried while JustWiki had a
-# built-in AI chat, paired with the MCP section the seeds carry now. The
-# text is frozen here on purpose: later edits to app/seed/ must not change
-# what this migration matches.
-_AI_CHAT_WELCOME_SECTIONS = (
-    (
-        "## AI Chat (Optional)\n"
-        "\n"
-        "Set `AI_ENABLED=true` to reveal the **AI Assistant** in the sidebar:\n"
-        "\n"
-        "- **RAG retrieval** — answers use your wiki as the knowledge source, with citations to the pages used\n"
-        "- **Permission-aware** — the model can only retrieve pages the calling user is allowed to read\n"
-        "- **Bring your own model** — any OpenAI-compatible endpoint works (OpenAI, Gemini, Ollama, Groq, DeepSeek, …)",
-        "## AI Tools (MCP)\n"
-        "\n"
-        "JustWiki serves an MCP server at `/mcp`, so AI tools such as Claude Code or Cursor can search, read and edit the wiki directly:\n"
-        "\n"
-        "- **Uses your API token** — create one under **Profile → API Tokens** and send it as `Authorization: Bearer jwk_…`; a read-only token is enough for lookups\n"
-        "- **Permission-aware** — tools run as the token's owner and only see pages that user can read",
-    ),
-    (
-        "## AI 問答（可選功能）\n"
-        "\n"
-        "啟用 `AI_ENABLED=true` 後，側邊欄會出現 **AI 助理**：\n"
-        "\n"
-        "- **RAG 檢索** — 以 wiki 頁面為知識來源，回答底部會列出引用的頁面\n"
-        "- **權限敏感** — 模型只能讀到你本人有權閱讀的頁面，不會越權洩漏\n"
-        "- **自選模型** — 相容於任何 OpenAI 介面的服務（OpenAI、Gemini、Ollama、Groq、DeepSeek 等）",
-        "## AI 工具（MCP）\n"
-        "\n"
-        "JustWiki 在 `/mcp` 提供 MCP 伺服器，讓 Claude Code、Cursor 等 AI 工具直接搜尋、閱讀與編輯 wiki：\n"
-        "\n"
-        "- **用 API Token 驗證** — 在 **個人資料 → API Tokens** 建立後，以 `Authorization: Bearer jwk_…` 送出；只需要查資料時用唯讀 token 即可\n"
-        "- **權限敏感** — 工具以 token 擁有者的身分執行，只看得到他有權閱讀的頁面",
-    ),
-    (
-        "## AI Q&A\n\n### RAG Retrieval\n### Permission-aware\n### Bring-Your-Own Model",
-        "## AI Tools (MCP)\n\n### MCP Server at /mcp\n### Permission-aware\n### Claude Code / Cursor",
-    ),
-    (
-        "## AI 問答\n\n### RAG 檢索\n### 權限敏感\n### 自選模型",
-        "## AI 工具（MCP）\n\n### /mcp 伺服器\n### 權限敏感\n### Claude Code / Cursor",
-    ),
-)
-
-# A section only counts as untouched when it stands alone: it starts a line
-# and is followed by a blank line or the end of the page. That way a section
-# someone extended (say, an extra bullet or mindmap node) is left alone.
-_AI_CHAT_WELCOME_PATTERNS = tuple(
-    (re.compile(r"(?:^|(?<=\n))" + re.escape(old) + r"(?=\n\n|\n?\Z)"), new)
-    for old, new in _AI_CHAT_WELCOME_SECTIONS
-)
-
-
-async def _m018_welcome_ai_chat_to_mcp(db: aiosqlite.Connection) -> None:
-    """Replace the retired AI chat section in the seeded welcome pages.
-
-    The built-in AI chat was removed in favour of the MCP server, but the
-    welcome pages and feature mindmaps a wiki was seeded with still tell
-    people to set `AI_ENABLED=true`. Swap each section for the MCP one, but
-    only where it still reads exactly as seeded; anything a person edited
-    is theirs and stays as it is.
-
-    Each rewritten page gets a normal versioned edit (the old content is
-    snapshotted into page_versions and `pages.version` bumps) so the change
-    shows up in its history and can be reverted.
-
-    init_db only rebuilds the search index when it is empty, so the pages
-    are re-indexed here. search_index is created after migrations run, so
-    on a database that doesn't have it yet there is nothing to update: it
-    starts empty and init_db fills it from the new content.
-    """
-    from app.services.search import rebuild_search_index
-
-    has_index = bool(await db.execute_fetchall(
-        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'search_index'"
-    ))
-    rows = await db.execute_fetchall(
-        "SELECT id, title, content_md, version, deleted_at FROM pages "
-        "WHERE content_md LIKE '%## AI %'"
-    )
-    rewritten = 0
-    for row in rows:
-        old_content = row["content_md"] or ""
-        content = old_content
-        for pattern, new in _AI_CHAT_WELCOME_PATTERNS:
-            content = pattern.sub(lambda _m, new=new: new, content, count=1)
-        if content == old_content:
-            continue
-        await db.execute(
-            """INSERT INTO page_versions (page_id, title, content_md, edited_by, version_num)
-               SELECT ?, ?, ?, NULL, COALESCE(MAX(version_num), 0) + 1
-               FROM page_versions WHERE page_id = ?""",
-            (row["id"], row["title"], old_content, row["id"]),
-        )
-        await db.execute(
-            "UPDATE pages SET content_md = ?, version = ?, updated_at = CURRENT_TIMESTAMP "
-            "WHERE id = ?",
-            (content, row["version"] + 1, row["id"]),
-        )
-        # Pages in the trash are not indexed; restoring one re-indexes it.
-        if has_index and row["deleted_at"] is None:
-            await rebuild_search_index(db, row["id"], row["title"], content)
-        rewritten += 1
-    if rewritten:
-        logger.info("Replaced the AI chat section on %d welcome page(s)", rewritten)
 
 
 _MINDMAP_LAYOUTS = ("lr", "rl", "radial")
@@ -515,7 +117,9 @@ _PAGE_TYPES_WELCOME_SECTIONS = (
     ),
 )
 
-# Same "untouched section" rule as _AI_CHAT_WELCOME_PATTERNS.
+# A section only counts as untouched when it stands alone: it starts a line
+# and is followed by a blank line or the end of the page. That way a section
+# someone extended (say, an extra bullet or mindmap node) is left alone.
 _PAGE_TYPES_WELCOME_PATTERNS = tuple(
     (
         re.compile(
@@ -530,7 +134,12 @@ _PAGE_TYPES_WELCOME_PATTERNS = tuple(
 
 
 async def _rewrite_page_types_welcome_sections(db: aiosqlite.Connection, has_index: bool) -> None:
-    """Swap the seeded "page types" section, as a versioned edit (see m018)."""
+    """Swap the seeded "page types" section where it still reads as seeded.
+
+    Each rewritten page gets a normal versioned edit (the old content is
+    snapshotted into page_versions and `pages.version` bumps) so the change
+    shows up in its history and can be reverted.
+    """
     from app.services.search import rebuild_search_index
 
     rows = await db.execute_fetchall(
@@ -568,7 +177,9 @@ async def _m019_mindmap_pages_to_blocks(db: aiosqlite.Connection) -> None:
     layout column go away. Each mindmap page, including its version history
     and pages in the trash, is rewritten in place (no new version: the
     history is converted too, so reverting keeps rendering a mindmap).
-    Live pages are re-indexed for the same reason as in m018. The seeded
+    Live pages are re-indexed here because init_db only rebuilds the search
+    index when it is empty; search_index is created after migrations run,
+    so a database without it has nothing to update. The seeded
     welcome pages' section on picking the Mindmap page type is rewritten
     too, where it is still as seeded.
     """
@@ -903,24 +514,6 @@ async def _m030_welcome_pages(db: aiosqlite.Connection) -> None:
 
 
 MIGRATIONS: list[Migration] = [
-    (1, "user_profile_columns", _m001_user_profile_columns),
-    (2, "user_soft_delete", _m002_user_soft_delete),
-    (3, "page_version_counter", _m003_page_version_counter),
-    (4, "page_soft_delete", _m004_page_soft_delete),
-    (5, "page_is_public", _m005_page_is_public),
-    (6, "auth_identities", _m006_auth_identities),
-    (7, "groups_ldap_dn", _m007_groups_ldap_dn),
-    (8, "api_tokens_extend", _m008_api_tokens_extend),
-    (9, "page_type", _m009_page_type),
-    (10, "site_settings", _m010_site_settings),
-    (11, "mindmap_layout", _m011_mindmap_layout),
-    (12, "user_bio", _m012_user_bio),
-    (13, "user_is_active", _m013_user_is_active),
-    (14, "hex_page_slugs", _m014_hex_page_slugs),
-    (15, "user_session_security", _m015_user_session_security),
-    (16, "acl_manage_permission", _m016_acl_manage_permission),
-    (17, "api_token_scope", _m017_api_token_scope),
-    (18, "welcome_ai_chat_to_mcp", _m018_welcome_ai_chat_to_mcp),
     (19, "mindmap_pages_to_blocks", _m019_mindmap_pages_to_blocks),
     (20, "page_deleted_with", _m020_page_deleted_with),
     (21, "user_email_digest", _m021_user_email_digest),
@@ -958,8 +551,8 @@ _INDEX_INVARIANTS = (
     "CREATE UNIQUE INDEX IF NOT EXISTS idx_groups_ldap_dn "
     "ON groups(ldap_dn) WHERE ldap_dn IS NOT NULL",
     # ON DELETE CASCADE on auth_identities.user_id would be a full scan
-    # without this. Declared in SCHEMA_SQL but that's skipped on upgrades
-    # where the backfill marks m006 as already applied.
+    # without this. Declared in SCHEMA_SQL, but databases upgraded from before
+    # the migration ledger had m006 marked as applied and never got it.
     "CREATE INDEX IF NOT EXISTS idx_auth_identities_user ON auth_identities(user_id)",
 )
 
@@ -991,53 +584,26 @@ async def _applied_versions(db: aiosqlite.Connection) -> set[int]:
     return {r["version"] for r in rows}
 
 
-async def _detect_preexisting(db: aiosqlite.Connection) -> set[int]:
-    """Infer which shipped migrations are already effectively applied.
+# 1.0 之前的 migration（v1–v18）已經移除，資料庫至少要跑過 v18（0.1.11）才能從這裡接著升級
+OLDEST_UPGRADABLE = 18
 
-    Needed for databases created before this module existed: the schema may
-    already carry columns added by earlier in-place ALTERs. Backfilling the
-    ledger here keeps the upgrade silent — no re-running of idempotent DDL,
-    no spurious log lines about "applying migration v3".
 
-    Only probes for artifacts the migration actually creates; anything more
-    ambitious (row counts, index options) gets fragile fast.
+async def _require_upgradable(db: aiosqlite.Connection, applied: set[int]) -> None:
+    """資料庫比 0.1.11 還舊時丟出 DatabaseTooOld，不讓它只跑一半的升級。
+
+    ledger 是空的有兩種情況：新資料庫的 schema 已經是最新的；ledger 出現之前
+    （0.0.x）的資料庫則缺少 v17 加的 api_tokens.scope 欄位。
     """
-    applied: set[int] = set()
-    if await _column_exists(db, "users", "display_name") and await _column_exists(
-        db, "users", "email"
-    ):
-        applied.add(1)
-    if await _column_exists(db, "users", "deleted_at") and await _column_exists(
-        db, "users", "original_username"
-    ):
-        applied.add(2)
-    if await _column_exists(db, "pages", "version"):
-        applied.add(3)
-    if await _column_exists(db, "pages", "deleted_at"):
-        applied.add(4)
-    if await _column_exists(db, "pages", "is_public"):
-        applied.add(5)
-    rows = await db.execute_fetchall(
-        "SELECT name FROM sqlite_master WHERE type='table' AND name='auth_identities'"
-    )
-    if rows:
-        applied.add(6)
-    if await _column_exists(db, "groups", "ldap_dn"):
-        applied.add(7)
-    if await _column_exists(db, "api_tokens", "prefix"):
-        applied.add(8)
-    if await _column_exists(db, "pages", "page_type"):
-        applied.add(9)
-    rows = await db.execute_fetchall(
-        "SELECT name FROM sqlite_master WHERE type='table' AND name='site_settings'"
-    )
-    if rows:
-        applied.add(10)
-    if await _column_exists(db, "pages", "mindmap_layout"):
-        applied.add(11)
-    if await _column_exists(db, "users", "bio"):
-        applied.add(12)
-    return applied
+    if applied:
+        too_old = max(applied) < OLDEST_UPGRADABLE
+    else:
+        too_old = not await _column_exists(db, "api_tokens", "scope")
+    if too_old:
+        raise DatabaseTooOld(
+            "This database was written by a JustWiki version older than 0.1.11, which "
+            "this version can no longer upgrade. Nothing was changed. Start it once with "
+            "JustWiki 1.4.0 to bring it up to date, then start this version."
+        )
 
 
 async def _table_exists(db: aiosqlite.Connection, table: str) -> bool:
@@ -1056,8 +622,7 @@ async def pending_migrations(db: aiosqlite.Connection) -> list[int]:
     applied: set[int] = set()
     if await _table_exists(db, "schema_migrations"):
         applied = await _applied_versions(db)
-    if not applied:
-        applied = await _detect_preexisting(db)
+    await _require_upgradable(db, applied)
     return [version for version, _, _ in MIGRATIONS if version not in applied]
 
 
@@ -1070,19 +635,7 @@ async def run_migrations(db: aiosqlite.Connection) -> list[int]:
     await _ensure_ledger(db)
 
     applied = await _applied_versions(db)
-    # First run against a pre-existing DB: backfill the ledger from what's
-    # observable in the schema, so we don't re-announce "applying v1…v5".
-    if not applied:
-        inferred = await _detect_preexisting(db)
-        for v in sorted(inferred):
-            name = next((n for (ver, n, _) in MIGRATIONS if ver == v), f"legacy_{v}")
-            await db.execute(
-                "INSERT OR IGNORE INTO schema_migrations (version, name) VALUES (?, ?)",
-                (v, name),
-            )
-        if inferred:
-            await db.commit()
-        applied = inferred
+    await _require_upgradable(db, applied)
 
     just_applied: list[int] = []
     for version, name, fn in MIGRATIONS:
