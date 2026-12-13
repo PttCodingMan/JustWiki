@@ -950,7 +950,7 @@ async def init_db():
 
     # Versioned schema migrations. Handles both fresh DBs (nothing to do,
     # SCHEMA_SQL already created everything) and upgrades from 0.1.11 or
-    # later; older databases are refused. See app/migrations.py for the list
+    # later; older databases are refused. See app/migrations/ for the list
     # and the rules for adding new ones.
     from app.migrations import run_migrations
     await run_migrations(db)
