@@ -10,6 +10,9 @@ import PasswordInput from '../PasswordInput'
 import ConfirmDialog from '../ConfirmDialog'
 import { BackupNoteList } from './AutoBackup'
 import backupError from './backupError'
+import ActionMessage from './ActionMessage'
+import useAction from './useAction'
+import useBackupStatus from './useBackupStatus'
 import { SHORT_COMMIT, repoLabel } from './gitRemote'
 
 const SYNC_FIELD_OF_ERROR = {
@@ -321,11 +324,10 @@ function SyncTargetForm({ target, tree, onSaved, onCancel, onRemoved, onRebuilt 
 
 function SyncTargetRow({ target, now, editing, tree, onEdit, onCancel, onChanged, onSaved, onRemoved, onRebuilt, refresh }) {
   const { t, i18n } = useTranslation()
-  const [running, setRunning] = useState(false)
-  const [runMessage, setRunMessage] = useState(null)
+  const run = useAction()
   const [freshCommit, setFreshCommit] = useState(null)
   const nameId = `sync-target-${target.id}-name`
-  const busy = running || target.running
+  const busy = run.pending || target.running
   const editRef = useRef(null)
   const wasEditing = useRef(editing)
 
@@ -335,21 +337,15 @@ function SyncTargetRow({ target, now, editing, tree, onEdit, onCancel, onChanged
     wasEditing.current = editing
   }, [editing])
 
-  const handleRun = async () => {
-    setRunning(true)
-    setRunMessage(null)
-    try {
-      const res = await api.post(`/sync-targets/${target.id}/run`)
-      onChanged(res.data)
-      setFreshCommit(res.data.last_commit)
-      setRunMessage({ type: 'success', text: t('admin.backup.sync.ran') })
-    } catch (err) {
-      setRunMessage({ type: 'error', text: syncError(err, t, t('admin.backup.sync.runFailed')) })
-      refresh()
-    } finally {
-      setRunning(false)
-    }
-  }
+  const handleRun = () => run.perform(async () => {
+    const res = await api.post(`/sync-targets/${target.id}/run`)
+    onChanged(res.data)
+    setFreshCommit(res.data.last_commit)
+    return t('admin.backup.sync.ran')
+  }, (err) => {
+    refresh()
+    return syncError(err, t, t('admin.backup.sync.runFailed'))
+  })
 
   const scope = target.scope_kind === 'subtree'
     ? t('admin.backup.sync.scopeSubtree', { title: target.scope_title ?? target.scope_slug, count: target.exported_count })
@@ -396,16 +392,7 @@ function SyncTargetRow({ target, now, editing, tree, onEdit, onCancel, onChanged
               {t('admin.backup.sync.edit')}
             </button>
           </div>
-          {runMessage && (
-            <span
-              role={runMessage.type === 'success' ? 'status' : 'alert'}
-              className={runMessage.type === 'success'
-                ? 'text-sm text-green-700 dark:text-green-400'
-                : 'text-sm text-red-600 dark:text-red-400 text-right'}
-            >
-              {runMessage.text}
-            </span>
-          )}
+          <ActionMessage message={run.message} className="text-right" />
         </div>
         <div className="sync-notes">
           <SyncTargetNotes target={target} now={now} />
@@ -429,10 +416,9 @@ export default function SyncTargets() {
   const { t } = useTranslation()
   // 頁面樹由 Layout 載入到共用的 store，這裡直接讀
   const tree = usePages((s) => s.tree)
-  const [targets, setTargets] = useState(null)
-  // 相對時間以拿到狀態的那一刻為準；render 裡不能讀時鐘
-  const [now, setNow] = useState(() => Date.now())
-  const [loadError, setLoadError] = useState(null)
+  const {
+    status: targets, now, error, setStatus: setTargets, reload,
+  } = useBackupStatus(() => api.get('/sync-targets').then((res) => res.data))
   const [editing, setEditing] = useState(null)
   const [message, setMessage] = useState(null)
   const addRef = useRef(null)
@@ -446,23 +432,10 @@ export default function SyncTargets() {
     }
   }, [editing, targets])
 
-  const refresh = () => api.get('/sync-targets')
-    .then((res) => { setTargets(res.data); setNow(Date.now()) })
-    .catch((err) => setLoadError(syncError(err, t, t('admin.backup.sync.loadFailed'))))
-
-  useEffect(() => {
-    api.get('/sync-targets')
-      .then((res) => { setTargets(res.data); setNow(Date.now()) })
-      .catch((err) => setLoadError(syncError(err, t, t('admin.backup.sync.loadFailed'))))
-  }, [t])
-
-  if (loadError) return <Notice className="p-3">{loadError}</Notice>
+  if (error) return <Notice className="p-3">{syncError(error, t, t('admin.backup.sync.loadFailed'))}</Notice>
   if (!targets) return <div className="min-h-40" aria-busy="true" aria-label={t('common.loading')} />
 
-  const replace = (updated) => {
-    setTargets((prev) => prev.map((x) => (x.id === updated.id ? updated : x)))
-    setNow(Date.now())
-  }
+  const replace = (updated) => setTargets((prev) => prev.map((x) => (x.id === updated.id ? updated : x)))
   const done = (text) => {
     setEditing(null)
     setMessage(text)
@@ -530,7 +503,7 @@ export default function SyncTargets() {
               onSaved={handleSaved}
               onRemoved={handleRemoved}
               onRebuilt={handleRebuilt}
-              refresh={refresh}
+              refresh={reload}
             />
           ))}
         </ul>

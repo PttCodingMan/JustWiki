@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import api from '../../api/client'
 import { Notice } from '../ui'
@@ -7,6 +7,9 @@ import { INPUT, BTN, BTN_SM_ALT } from '../../lib/ui'
 import PasswordInput from '../PasswordInput'
 import { BackupNoteList } from './AutoBackup'
 import backupError from './backupError'
+import ActionMessage from './ActionMessage'
+import useAction from './useAction'
+import useBackupStatus from './useBackupStatus'
 import { SHORT_COMMIT, repoLabel } from './gitRemote'
 
 const GIT_FORM_KEYS = ['enabled', 'interval_hours', 'remote', 'branch']
@@ -89,49 +92,34 @@ function GitRestoreSteps() {
 
 export default function GitBackup() {
   const { t, i18n } = useTranslation()
-  const [status, setStatus] = useState(null)
-  // 相對時間以拿到狀態的那一刻為準；render 裡不能讀時鐘
-  const [now, setNow] = useState(() => Date.now())
-  const [form, setForm] = useState(null)
-  const [loadError, setLoadError] = useState(null)
-  const [saving, setSaving] = useState(false)
-  const [running, setRunning] = useState(false)
-  const [saveMessage, setSaveMessage] = useState(null)
+  const { status, now, error, setStatus } = useBackupStatus(() => api.get('/backup/git').then((res) => res.data))
+  // 沒改過的欄位直接顯示伺服器上的設定；存檔後清空，改顯示存好的值
+  const [edits, setEdits] = useState(null)
   const [fieldError, setFieldError] = useState(null)
-  const [runMessage, setRunMessage] = useState(null)
   const [freshCommit, setFreshCommit] = useState(null)
+  const save = useAction()
+  const run = useAction()
 
-  const applyStatus = (data) => {
-    setStatus(data)
-    setNow(Date.now())
-    setForm(pickGitForm(data))
-  }
-
-  useEffect(() => {
-    api.get('/backup/git')
-      .then((res) => applyStatus(res.data))
-      .catch((err) => setLoadError(backupError(err, t, t('admin.backup.git.loadFailed'), 'git')))
-  }, [t])
-
-  if (loadError) return <Notice className="p-3">{loadError}</Notice>
+  if (error) return <Notice className="p-3">{backupError(error, t, t('admin.backup.git.loadFailed'), 'git')}</Notice>
   if (!status) return <div className="min-h-72" aria-busy="true" aria-label={t('common.loading')} />
 
-  const saveSettings = async (body, successText) => {
-    setSaving(true)
-    setSaveMessage(null)
+  const form = edits ?? pickGitForm(status)
+  const edit = (patch) => setEdits((prev) => ({ ...(prev ?? pickGitForm(status)), ...patch }))
+
+  const saveSettings = (body, successText) => {
     setFieldError(null)
-    try {
+    save.perform(async () => {
       const res = await api.put('/backup/git', body)
-      applyStatus(res.data)
-      setSaveMessage({ type: 'success', text: successText })
-    } catch (err) {
+      setStatus(res.data)
+      setEdits(null)
+      return successText
+    }, (err) => {
       const text = backupError(err, t, t('admin.backup.git.saveFailed'), 'git')
       const field = GIT_FIELD_OF_ERROR[err?.response?.data?.detail?.code]
-      if (field) setFieldError({ field, text })
-      else setSaveMessage({ type: 'error', text })
-    } finally {
-      setSaving(false)
-    }
+      if (!field) return text
+      setFieldError({ field, text })
+      return null
+    })
   }
 
   const handleSave = (e) => {
@@ -146,26 +134,16 @@ export default function GitBackup() {
     }, t('admin.backup.git.saved'))
   }
 
-  const handleRun = async () => {
-    setRunning(true)
-    setRunMessage(null)
-    try {
-      const res = await api.post('/backup/git/run')
-      setStatus(res.data)
-      setNow(Date.now())
-      setFreshCommit(res.data.last_commit)
-      setRunMessage({ type: 'success', text: t('admin.backup.git.ran') })
-    } catch (err) {
-      setRunMessage({ type: 'error', text: backupError(err, t, t('admin.backup.git.runFailed'), 'git') })
-    } finally {
-      setRunning(false)
-    }
-  }
+  const handleRun = () => run.perform(async () => {
+    const res = await api.post('/backup/git/run')
+    setStatus(res.data)
+    setFreshCommit(res.data.last_commit)
+    return t('admin.backup.git.ran')
+  }, (err) => backupError(err, t, t('admin.backup.git.runFailed'), 'git'))
 
-  const busy = running || status.running
+  const busy = run.pending || status.running
   const setField = (key) => (e) => {
-    const { value } = e.target
-    setForm((prev) => ({ ...prev, [key]: value }))
+    edit({ [key]: e.target.value })
     if (fieldError?.field === key) setFieldError(null)
   }
   const fieldProps = (key) => {
@@ -189,8 +167,6 @@ export default function GitBackup() {
       {t(`admin.backup.git.${key}`)}
     </label>
   )
-  const messageClass = (m) => (m.type === 'success' ? 'text-sm text-green-700 dark:text-green-400' : 'text-sm text-red-600 dark:text-red-400')
-  const messageRole = (m) => (m.type === 'success' ? 'status' : 'alert')
   const notes = [
     ...status.warnings.map((w) => ['warning', t(`admin.backup.git.warnings.${w}`)]),
     ...(status.error ? [['danger', t('admin.backup.git.lastError', {
@@ -209,7 +185,7 @@ export default function GitBackup() {
           <button type="button" onClick={handleRun} disabled={busy || !status.remote} className={BTN}>
             {busy ? t('admin.backup.git.running') : t('admin.backup.git.runNow')}
           </button>
-          {runMessage && <span role={messageRole(runMessage)} className={messageClass(runMessage)}>{runMessage.text}</span>}
+          <ActionMessage message={run.message} />
         </div>
       </div>
 
@@ -221,7 +197,7 @@ export default function GitBackup() {
             <input
               type="checkbox"
               checked={form.enabled}
-              onChange={(e) => setForm((prev) => ({ ...prev, enabled: e.target.checked }))}
+              onChange={(e) => edit({ enabled: e.target.checked })}
             />
             {t('admin.backup.git.enabled')}
           </label>
@@ -262,7 +238,7 @@ export default function GitBackup() {
                 <button
                   type="button"
                   onClick={() => saveSettings({ token: '' }, t('admin.backup.git.tokenRemoved'))}
-                  disabled={saving}
+                  disabled={save.pending}
                   className="git-token-remove"
                 >
                   {t('admin.backup.git.removeToken')}
@@ -282,10 +258,10 @@ export default function GitBackup() {
             <p id="git-token-hint" className="text-xs text-text-secondary mt-1">{t('admin.backup.git.tokenHint')}</p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <button type="submit" disabled={saving} className={`${BTN_SM_ALT} disabled:opacity-50`}>
-              {saving ? t('admin.backup.git.saving') : t('admin.backup.git.save')}
+            <button type="submit" disabled={save.pending} className={`${BTN_SM_ALT} disabled:opacity-50`}>
+              {save.pending ? t('admin.backup.git.saving') : t('admin.backup.git.save')}
             </button>
-            {saveMessage && <span role={messageRole(saveMessage)} className={messageClass(saveMessage)}>{saveMessage.text}</span>}
+            <ActionMessage message={save.message} />
           </div>
         </form>
         <div className="space-y-6">
