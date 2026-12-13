@@ -2,8 +2,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 
-// Admin.jsx only exports the page component, so every test renders the full
-// admin page and scopes its queries to one section card. All network traffic
+// Every test renders the full admin page and scopes its queries to one
+// section card. All network traffic
 // goes through the mocked API client; GETs are answered from a per-test route
 // table so each section can be fed independently.
 

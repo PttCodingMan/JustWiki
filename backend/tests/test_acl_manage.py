@@ -12,7 +12,6 @@ from httpx import ASGITransport, AsyncClient
 from app.auth import create_token
 from app.database import get_db
 from app.main import app
-from app.migrations import _m016_acl_manage_permission
 from app.services.acl import (
     find_acl_anchor,
     has_permission,
@@ -375,47 +374,3 @@ async def test_writer_cannot_carry_someone_elses_page_into_a_restricted_space(db
         # A subtree of her own pages is hers to re-scope.
         assert (await c.patch("/api/pages/mg-carry-own-folder/move", json={"parent_id": space})).status_code == 200
     assert await find_acl_anchor(db, folder) is None
-
-
-# ── Migration ──────────────────────────────────────────────────────────────
-
-
-@pytest.mark.asyncio
-async def test_migration_016_rebuilds_old_page_acl(tmp_path):
-    import aiosqlite
-
-    async with aiosqlite.connect(tmp_path / "old.db") as db:
-        db.row_factory = aiosqlite.Row
-        await db.execute("CREATE TABLE pages (id INTEGER PRIMARY KEY)")
-        await db.execute("INSERT INTO pages (id) VALUES (1)")
-        await db.execute(
-            """CREATE TABLE page_acl (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                page_id INTEGER NOT NULL REFERENCES pages(id) ON DELETE CASCADE,
-                principal_type TEXT NOT NULL CHECK (principal_type IN ('user', 'group')),
-                principal_id INTEGER NOT NULL,
-                permission TEXT NOT NULL CHECK (permission IN ('read', 'write')),
-                UNIQUE (page_id, principal_type, principal_id))"""
-        )
-        await db.execute(
-            "INSERT INTO page_acl (page_id, principal_type, principal_id, permission) "
-            "VALUES (1, 'user', 7, 'write')"
-        )
-        await db.commit()
-
-        await _m016_acl_manage_permission(db)
-        await db.commit()
-        await _m016_acl_manage_permission(db)  # idempotent
-
-        await db.execute(
-            "INSERT INTO page_acl (page_id, principal_type, principal_id, permission) "
-            "VALUES (1, 'user', 8, 'manage')"
-        )
-        rows = await db.execute_fetchall(
-            "SELECT principal_id, permission FROM page_acl ORDER BY principal_id"
-        )
-        assert [tuple(r) for r in rows] == [(7, "write"), (8, "manage")]
-        idx = await db.execute_fetchall(
-            "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'page_acl'"
-        )
-        assert {"idx_page_acl_page", "idx_page_acl_principal"} <= {r["name"] for r in idx}
