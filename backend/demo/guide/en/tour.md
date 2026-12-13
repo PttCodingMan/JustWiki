@@ -10,7 +10,7 @@ That notebook had no rules. What it looked like was entirely up to me.
 
 In time there was more to write, and I wanted others to read it and to write alongside me. I tried plenty of tools. They were all capable, but none of them opened like a sheet of paper.
 
-So JustWiki came to be: a self-hosted wiki for you and the people you write with. Open it and you find dot-grid paper; what you write is exactly what others read.
+So JustWiki came to be: a wiki you can host yourself, for you and the people you write with. Open it and you find dot-grid paper; what you write is exactly what others read.
 
 It doesn't take up much room, either. One SQLite file, one media folder, and a 1 vCPU / 512 MB machine or a Raspberry Pi is home enough.
 
