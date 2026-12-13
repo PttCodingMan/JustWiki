@@ -1,10 +1,13 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import api from '../../api/client'
 import { Notice } from '../ui'
 import { formatBytes, relativeTime, parseServerTime } from '../../lib/format'
 import { INPUT, BTN, BTN_SM_ALT } from '../../lib/ui'
 import backupError from './backupError'
+import ActionMessage from './ActionMessage'
+import useAction from './useAction'
+import useBackupStatus from './useBackupStatus'
 
 const BACKUP_FORM_KEYS = ['enabled', 'interval_hours', 'keep', 'dir']
 const pickBackupForm = (status) => Object.fromEntries(BACKUP_FORM_KEYS.map((k) => [k, status[k]]))
@@ -96,36 +99,27 @@ export function BackupNoteList({ notes }) {
 
 export default function AutoBackup() {
   const { t } = useTranslation()
-  const [status, setStatus] = useState(null)
-  // 相對時間以拿到狀態的那一刻為準；render 裡不能讀時鐘
-  const [now, setNow] = useState(() => Date.now())
-  const [form, setForm] = useState(null)
-  const [loadError, setLoadError] = useState(null)
-  const [saving, setSaving] = useState(false)
-  const [running, setRunning] = useState(false)
-  const [saveMessage, setSaveMessage] = useState(null)
+  const { status, now, error, setStatus } = useBackupStatus(() => api.get('/backup/auto').then((res) => res.data))
+  // 沒改過的欄位直接顯示伺服器上的設定；存檔後清空，改顯示存好的值
+  const [edits, setEdits] = useState(null)
   const [dirError, setDirError] = useState(null)
-  const [runMessage, setRunMessage] = useState(null)
   const [freshName, setFreshName] = useState(null)
+  const save = useAction()
+  const run = useAction()
 
-  useEffect(() => {
-    api.get('/backup/auto')
-      .then((res) => { setStatus(res.data); setNow(Date.now()); setForm(pickBackupForm(res.data)) })
-      .catch((err) => setLoadError(backupError(err, t, t('admin.backup.auto.loadFailed'))))
-  }, [t])
-
-  if (loadError) return <Notice className="p-3">{loadError}</Notice>
+  if (error) return <Notice className="p-3">{backupError(error, t, t('admin.backup.auto.loadFailed'))}</Notice>
   if (!status) {
     // 先佔住區塊高度，載入完成時下方的手動備份與還原才不會被往下推
     return <div className="min-h-72" aria-busy="true" aria-label={t('common.loading')} />
   }
 
-  const handleSave = async (e) => {
+  const form = edits ?? pickBackupForm(status)
+  const edit = (patch) => setEdits((prev) => ({ ...(prev ?? pickBackupForm(status)), ...patch }))
+
+  const handleSave = (e) => {
     e.preventDefault()
-    setSaving(true)
-    setSaveMessage(null)
     setDirError(null)
-    try {
+    save.perform(async () => {
       const res = await api.put('/backup/auto', {
         enabled: form.enabled,
         interval_hours: Number(form.interval_hours),
@@ -133,35 +127,24 @@ export default function AutoBackup() {
         dir: form.dir.trim(),
       })
       setStatus(res.data)
-      setNow(Date.now())
-      setForm(pickBackupForm(res.data))
-      setSaveMessage({ type: 'success', text: t('admin.backup.auto.saved') })
-    } catch (err) {
+      setEdits(null)
+      return t('admin.backup.auto.saved')
+    }, (err) => {
       const text = backupError(err, t, t('admin.backup.auto.saveFailed'))
-      if (err?.response?.data?.detail?.code?.startsWith('dir_')) setDirError(text)
-      else setSaveMessage({ type: 'error', text })
-    } finally {
-      setSaving(false)
-    }
+      if (!err?.response?.data?.detail?.code?.startsWith('dir_')) return text
+      setDirError(text)
+      return null
+    })
   }
 
-  const handleRun = async () => {
-    setRunning(true)
-    setRunMessage(null)
-    try {
-      const res = await api.post('/backup/auto/run')
-      setStatus(res.data)
-      setNow(Date.now())
-      setFreshName(res.data.backups[0]?.name ?? null)
-      setRunMessage({ type: 'success', text: t('admin.backup.auto.ran') })
-    } catch (err) {
-      setRunMessage({ type: 'error', text: backupError(err, t, t('admin.backup.auto.runFailed')) })
-    } finally {
-      setRunning(false)
-    }
-  }
+  const handleRun = () => run.perform(async () => {
+    const res = await api.post('/backup/auto/run')
+    setStatus(res.data)
+    setFreshName(res.data.backups[0]?.name ?? null)
+    return t('admin.backup.auto.ran')
+  }, (err) => backupError(err, t, t('admin.backup.auto.runFailed')))
 
-  const busy = running || status.running
+  const busy = run.pending || status.running
   const number = (key, min, max, label) => (
     <input
       type="number"
@@ -170,12 +153,10 @@ export default function AutoBackup() {
       required
       aria-label={label}
       value={form[key]}
-      onChange={(e) => setForm((prev) => ({ ...prev, [key]: e.target.value }))}
+      onChange={(e) => edit({ [key]: e.target.value })}
       className={`w-16 mx-1 !px-2 text-center tabular-nums ${INPUT}`}
     />
   )
-  const messageClass = (m) => (m.type === 'success' ? 'text-sm text-green-700 dark:text-green-400' : 'text-sm text-red-600 dark:text-red-400')
-  const messageRole = (m) => (m.type === 'success' ? 'status' : 'alert')
   const dropping = status.backups.length - Number(form.keep)
 
   return (
@@ -189,7 +170,7 @@ export default function AutoBackup() {
           <button type="button" onClick={handleRun} disabled={busy} className={BTN}>
             {busy ? t('admin.backup.auto.running') : t('admin.backup.auto.runNow')}
           </button>
-          {runMessage && <span role={messageRole(runMessage)} className={messageClass(runMessage)}>{runMessage.text}</span>}
+          <ActionMessage message={run.message} />
         </div>
       </div>
 
@@ -201,7 +182,7 @@ export default function AutoBackup() {
             <input
               type="checkbox"
               checked={form.enabled}
-              onChange={(e) => setForm((prev) => ({ ...prev, enabled: e.target.checked }))}
+              onChange={(e) => edit({ enabled: e.target.checked })}
             />
             {t('admin.backup.auto.enabled')}
           </label>
@@ -229,7 +210,7 @@ export default function AutoBackup() {
               value={form.dir}
               placeholder={status.default_dir}
               onChange={(e) => {
-                setForm((prev) => ({ ...prev, dir: e.target.value }))
+                edit({ dir: e.target.value })
                 setDirError(null)
               }}
               spellCheck={false}
@@ -246,10 +227,10 @@ export default function AutoBackup() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <button type="submit" disabled={saving} className={`${BTN_SM_ALT} disabled:opacity-50`}>
-              {saving ? t('admin.backup.auto.saving') : t('admin.backup.auto.save')}
+            <button type="submit" disabled={save.pending} className={`${BTN_SM_ALT} disabled:opacity-50`}>
+              {save.pending ? t('admin.backup.auto.saving') : t('admin.backup.auto.save')}
             </button>
-            {saveMessage && <span role={messageRole(saveMessage)} className={messageClass(saveMessage)}>{saveMessage.text}</span>}
+            <ActionMessage message={save.message} />
           </div>
         </form>
         <div>
