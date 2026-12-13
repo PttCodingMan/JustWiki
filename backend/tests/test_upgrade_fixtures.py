@@ -134,7 +134,7 @@ async def test_startup_applies_every_migration(upgraded_db):
     async with _booted(upgraded_db) as upgraded:
         with sqlite3.connect(upgraded["data"] / "just-wiki.db") as conn:
             applied = {r[0] for r in conn.execute("SELECT version FROM schema_migrations")}
-        assert applied == {v for v, _, _ in MIGRATIONS}
+        assert {v for v, _, _ in MIGRATIONS} <= applied
 
 
 async def test_page_content_and_history_survive(upgraded_db):

@@ -5,7 +5,7 @@ import aiosqlite
 import pytest
 
 from app.database import SCHEMA_SQL, _ensure_fts5_index
-from app.migrations import _m009_page_type, _m011_mindmap_layout, run_migrations
+from app.migrations import run_migrations
 
 
 async def _open_db():
@@ -17,8 +17,8 @@ async def _open_db():
     for statement in SCHEMA_SQL.split(";"):
         if statement.strip():
             await db.execute(statement)
-    await _m009_page_type(db)
-    await _m011_mindmap_layout(db)
+    await db.execute("ALTER TABLE pages ADD COLUMN page_type TEXT NOT NULL DEFAULT 'document'")
+    await db.execute("ALTER TABLE pages ADD COLUMN mindmap_layout TEXT")
     await db.execute("CREATE INDEX IF NOT EXISTS idx_pages_type ON pages(page_type)")
     await _ensure_fts5_index(db)
     return db, path
