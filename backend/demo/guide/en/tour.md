@@ -1,16 +1,26 @@
-# JustWiki Guide
+# Meet JustWiki
 
-> Tech docs can be warm, too.
+> Just write. Just wiki.
 
-Most of us have kept a notebook at some point. You wrote down whatever came to mind, put a sticky note on the parts that mattered, and taped a favorite photo in beside them at a slant. Nobody told you what a page should look like, because it was your notebook.
+They said they'd be here at half past nine.
 
-JustWiki started from a notebook like that.
+![21:34 written with a fingertip on a fogged window, a red traffic light outside](/api/media/fog-window.jpg){.wrap-right width=50% tilt=3}
 
-Open it and you find a sheet of dot-grid paper. What you write is exactly what others will read, with no switching between editing and reading. When you want to add a word of advice, stick a note beside the paragraph. Photos go in however feels right to you: on the left, on the right, a little crooked if you like.
+Nine thirty-four. The window has fogged over. The red light at the crossing has sixteen seconds left.
 
-Over time, the notebook grew into a wiki made for individuals and small teams to share. What you write, others read and add to; pages gained permissions, version history and comments, but every page you open is still the same sheet of paper.
+With a fingertip, I write the time on the glass. Fifty seconds later, the fog takes it back.
 
-This notebook isn't fussy about where it lives, either. All of its data is one SQLite file plus a media folder, so a 1 vCPU / 512 MB machine or a Raspberry Pi is all it needs.
+Once, I had a notebook I loved. For three days after I bought it, I didn't write a word. I was afraid of ruining the first line.
+
+Writing in it made me happy. It was the only time I could be honest with myself. Stroke by stroke, it was like talking to the self deep inside me.
+
+Some of those words, I wanted a close friend to read, too.
+
+Later, the notebook passed back and forth between us and became the place where we traded secrets. The last page is in their handwriting.
+
+Then we grew up and went our separate ways. There was no notebook to trade secrets in anymore.
+
+So JustWiki came to be. Editing that feels like writing in a notebook, permissions that are easy to set, and you host it yourself, so you never have to worry about a service suddenly shutting down. Even the simplest computer can run it.
 
 ![JustWiki main UI: page tree on the left, page content in the middle, table of contents on the right](/api/media/hero-en.png)
 
