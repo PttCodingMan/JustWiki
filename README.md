@@ -16,9 +16,20 @@ A lightweight, self-hosted wiki for you and the people you write with. Markdown-
   <img src="docs/images/hero-en.png" alt="JustWiki main UI: page tree on the left, table of contents on the right, Markdown viewer in the middle" width="100%">
 </p>
 
-**To see what JustWiki can do and how it compares with Outline, Wiki.js and BookStack, start with the [live demo](https://justwiki.cc/).** How-tos, permissions, SSO, MCP and administration are covered there too, and the demo is itself a read-only JustWiki.
+**To see what JustWiki can do, start with the [live demo](https://justwiki.cc/).** How-tos, permissions, SSO, MCP and administration are covered there too, and the demo is itself a read-only JustWiki.
 
-This README covers getting it running and contributing.
+This README covers how JustWiki differs from other tools, getting it running, and contributing.
+
+## Compared with other tools
+
+| Compared with | What JustWiki does differently |
+|---------------|--------------------------------|
+| Outline | No PostgreSQL, Redis or MinIO, and no 4 CPU / 8 GB machine |
+| Wiki.js | No PostgreSQL: one container and about a sixth of the memory. Chinese and Japanese keywords inside unspaced sentences, and Korean words with particles attached, are found; Wiki.js v3's default search misses them |
+| BookStack | Pages nest up to 50 levels deep instead of stopping at Book → Chapter → Page |
+| HackMD | Images live on your own server, which works as your own image host: any page can embed them, up to 20 MB each by default and 100 MB if an admin raises it. HackMD ties an image to the note it was uploaded to, so it can't serve as a separate image host: delete that note or make it private and the image breaks everywhere else. Its free plan also caps images at 1 MB |
+| Obsidian | The same Markdown and two-way links, and a vault imports with its links and images. The content lives on one server that everyone reads and edits in a browser, so nobody needs a Sync subscription. Each page can name the users and groups who may read or edit it, where everyone in a shared Obsidian vault has the same rights. To show pages to people outside, make them public instead of buying Publish |
+| Notion | Self-hosted, your data stays on your machine, and it's Markdown you can export any time |
 
 ## Quick start
 

@@ -16,9 +16,20 @@
   <img src="docs/images/hero.png" alt="JustWiki 主介面：左側頁面樹、右側目錄、中央 Markdown 檢視" width="100%">
 </p>
 
-**想知道 JustWiki 能做什麼、跟 Outline、Wiki.js、BookStack 差在哪，先看[線上 demo](https://justwiki.cc/)。** 使用說明、權限、SSO、MCP 與管理功能也都寫在那裡，它本身就是一個唯讀的 JustWiki。
+**想知道 JustWiki 能做什麼，先看[線上 demo](https://justwiki.cc/)。** 使用說明、權限、SSO、MCP 與管理功能也都寫在那裡，它本身就是一個唯讀的 JustWiki。
 
-這份 README 只講怎麼裝起來，以及怎麼參與開發。
+這份 README 講 JustWiki 跟其他工具的差別、怎麼裝起來，以及怎麼參與開發。
+
+## 跟其他工具比較
+
+| 比較對象 | JustWiki 的不同 |
+|----------|-----------------|
+| HackMD | 圖片存在自己的主機，就是自己的圖床：每頁都能引用，單張預設 20 MB，管理員可調到 100 MB。HackMD 的圖片跟著當初上傳它的那篇筆記走，沒辦法當成獨立的圖床：那篇刪掉或改成私人，別篇引用的圖就破了；免費版單張也只能 1 MB |
+| Obsidian | 一樣是 Markdown 和雙向連結，vault 也能連同連結和圖片匯入。內容放在一台伺服器上，大家開瀏覽器就能讀寫，不用每個人訂 Sync；每頁可以指定哪些使用者、群組能看、能改，Obsidian 共享的 vault 裡每個人權限都一樣；要給外面的人看，把頁面設成公開就好，不用另買 Publish |
+| Notion | 自架，資料在自己的機器上；內容是 Markdown，隨時能匯出帶走 |
+| Outline | 不用 PostgreSQL、Redis、MinIO，也不用 4 CPU / 8 GB 的機器 |
+| Wiki.js | 不用 PostgreSQL，一個容器、約六分之一的記憶體；中日文關鍵字夾在沒有空白的句子裡、韓文單字後面接著助詞，都搜得到，Wiki.js v3 預設的搜尋會漏掉 |
+| BookStack | 頁面最多可以巢狀 50 層，不是 Book → Chapter → Page 三層到底 |
 
 ## 快速開始
 
