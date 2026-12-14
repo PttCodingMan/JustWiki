@@ -16,9 +16,9 @@ Once, I had a notebook I loved. For three days after I bought it, I didn't write
 
 Writing on paper you love makes you a little more honest. No stroke could be undone. Where I got something wrong, I didn't tear the page out. I drew a line through it and let it stay.
 
-What I wrote in that notebook, I still remember.
-
 Every day I type a great many words at a screen. I type them fast, and delete them faster.
+
+If only words on a screen could be like that notebook: struck through, and still there.
 
 So JustWiki came to be: a wiki you can host yourself, for you and the people you write with.
 
