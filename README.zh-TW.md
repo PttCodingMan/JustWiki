@@ -16,9 +16,20 @@
   <img src="docs/images/hero.png" alt="JustWiki 主介面：左側頁面樹、右側目錄、中央 Markdown 檢視" width="100%">
 </p>
 
-**想知道 JustWiki 能做什麼、跟 Outline、Wiki.js、BookStack 差在哪，先看[線上 demo](https://justwiki.cc/)。** 使用說明、權限、SSO、MCP 與管理功能也都寫在那裡，它本身就是一個唯讀的 JustWiki。
+**想知道 JustWiki 能做什麼，先看[線上 demo](https://justwiki.cc/)。** 使用說明、權限、SSO、MCP 與管理功能也都寫在那裡，它本身就是一個唯讀的 JustWiki。
 
-這份 README 只講怎麼裝起來，以及怎麼參與開發。
+這份 README 講 JustWiki 跟其他工具的差別、怎麼裝起來，以及怎麼參與開發。
+
+## 跟其他工具比較
+
+| 原本在用 | 卡住你的地方，和 JustWiki 的做法 |
+|---|---|
+| HackMD | 圖片跟著上傳它的那篇筆記走，那篇一刪或改成私人，所有引用它的筆記都跟著破圖，免費版單張還只能 1 MB。JustWiki 的圖進媒體庫，哪一頁都能用，單張預設 20 MB、可調到 100 MB |
+| Obsidian | 團隊共用 vault，每個人都要自己訂 Sync，大家權限都跟擁有者一樣，也沒有地方留言討論。JustWiki 開瀏覽器就能寫，每頁各自設定誰能看、誰能改，還能針對段落留言、@提及 |
+| Notion | 資料放在 Notion 的雲上，沒有自架版；要搬走只能匯出，資料庫變成 CSV，檔名後面還多一串 ID。JustWiki 架在你自己的機器上，還能定期把每一頁的 Markdown 推到你的 git repo |
+| Outline | 要先架 PostgreSQL 和 Redis，而且沒有帳號密碼登入，得先接好 SSO 或寄信伺服器，同事才登得進來。JustWiki 一個容器就跑起來，帳號密碼直接用，SSO、LDAP 想接再接 |
+| Wiki.js | 中文、日文內文用預設搜尋找不到，維護者要你自己幫 PostgreSQL 裝斷詞擴充。同樣 1000 頁[實測](docs/bench/README.md)，JustWiki 中日韓英全部搜得到，記憶體還不到 Wiki.js 的六分之一 |
+| BookStack | 只有書架、書、章節、頁面四層，章節不能再分章節，頁面底下也不能再放頁面。JustWiki 的頁面能一路往下分 50 層，子頁面自動沿用上層的權限 |
 
 ## 快速開始
 

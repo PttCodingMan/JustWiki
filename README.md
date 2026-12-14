@@ -16,9 +16,20 @@ A lightweight, self-hosted wiki for you and the people you write with. Markdown-
   <img src="docs/images/hero-en.png" alt="JustWiki main UI: page tree on the left, table of contents on the right, Markdown viewer in the middle" width="100%">
 </p>
 
-**To see what JustWiki can do and how it compares with Outline, Wiki.js and BookStack, start with the [live demo](https://justwiki.cc/).** How-tos, permissions, SSO, MCP and administration are covered there too, and the demo is itself a read-only JustWiki.
+**To see what JustWiki can do, start with the [live demo](https://justwiki.cc/).** How-tos, permissions, SSO, MCP and administration are covered there too, and the demo is itself a read-only JustWiki.
 
-This README covers getting it running and contributing.
+This README covers how JustWiki differs from other tools, getting it running, and contributing.
+
+## Compared with other tools
+
+| If you're on | Where it gets in your way, and what JustWiki does |
+|---|---|
+| Outline | It needs PostgreSQL and Redis, and has no username-and-password login: until you connect SSO or a mail server, your teammates can't sign in. JustWiki runs as one container with plain accounts, and SSO or LDAP can come later |
+| Wiki.js | Its default search can't find Chinese or Japanese words in page text, and the maintainer's answer is to install a word-segmentation extension in PostgreSQL yourself. On [the same 1,000 pages](docs/bench/README.md), JustWiki found every Chinese, Japanese, Korean and English match with under a sixth of the memory |
+| BookStack | Content stops at four levels: shelf, book, chapter, page. Chapters can't hold chapters and pages can't hold pages. JustWiki pages nest up to 50 levels, and a child page takes its parent's permissions |
+| HackMD | An image belongs to the note it was uploaded to. Delete that note or make it private and every other note using the image loses it, and the free plan caps images at 1 MB. JustWiki keeps images in a media library any page can use, 20 MB each by default and up to 100 MB |
+| Obsidian | To share a vault, everyone buys their own Sync, everyone gets the owner's permissions, and there's nowhere to comment. JustWiki works in a browser, each page sets who can read or edit it, and you can comment on a passage and @mention people |
+| Notion | Your data sits in Notion's cloud with no self-hosted option. Leaving means exporting, where databases turn into CSV and every file name carries a long ID. JustWiki runs on your own machine and can push every page as Markdown to your git repo on a schedule |
 
 ## Quick start
 

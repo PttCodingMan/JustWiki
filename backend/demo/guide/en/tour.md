@@ -2,36 +2,18 @@
 
 > Just write. Just wiki.
 
-They said they'd be here at half past nine.
-
-![21:34 written with a fingertip on a fogged window, a red traffic light outside](/api/media/fog-window.jpg){.wrap-right width=50% tilt=3}
-
-Nine thirty-four. The window has fogged over. The red light at the crossing has sixteen seconds left.
-
-With a fingertip, I write the time on the glass. Fifty seconds later, the fog takes it back.
-
-Once, I had a notebook I loved. For three days after I bought it, I didn't write a word. I was afraid of ruining the first line.
-
-Writing in it made me happy. It was the only time I could be honest with myself. Stroke by stroke, it was like talking to the self deep inside me.
-
-Some of those words, I wanted a close friend to read, too.
-
-Later, the notebook passed back and forth between us and became the place where we traded secrets. The last page is in their handwriting.
-
-Then we grew up and went our separate ways. There was no notebook to trade secrets in anymore.
-
-So JustWiki came to be. Editing that feels like writing in a notebook, permissions that are easy to set, and you host it yourself, so you never have to worry about a service suddenly shutting down. Even the simplest computer can run it.
-
-![JustWiki main UI: page tree on the left, page content in the middle, table of contents on the right](/api/media/hero-en.png)
-
 ## Why JustWiki
 
-| Compared with | What JustWiki does differently |
-|---------------|--------------------------------|
-| Outline | No PostgreSQL, Redis or MinIO, and no 4 CPU / 8 GB machine |
-| Wiki.js | No PostgreSQL: one container and about a sixth of the memory. Chinese and Japanese keywords inside unspaced sentences, and Korean words with particles attached, are found; Wiki.js v3's default search misses them |
-| BookStack | Pages nest up to 50 levels deep instead of stopping at Book → Chapter → Page |
-| Notion, Obsidian | Self-hosted, your data stays on your machine, with full multi-user collaboration |
+| If you're on | Where it gets in your way, and what JustWiki does |
+|---|---|
+| Outline | It needs PostgreSQL and Redis, and has no username-and-password login: until you connect SSO or a mail server, your teammates can't sign in. JustWiki runs as one container with plain accounts, and SSO or LDAP can come later |
+| Wiki.js | Its default search can't find Chinese or Japanese words in page text, and the maintainer's answer is to install a word-segmentation extension in PostgreSQL yourself. On the same 1,000 pages, JustWiki found every Chinese, Japanese, Korean and English match with under a sixth of the memory |
+| BookStack | Content stops at four levels: shelf, book, chapter, page. Chapters can't hold chapters and pages can't hold pages. JustWiki pages nest up to 50 levels, and a child page takes its parent's permissions |
+| HackMD | An image belongs to the note it was uploaded to. Delete that note or make it private and every other note using the image loses it, and the free plan caps images at 1 MB. JustWiki keeps images in a media library any page can use, 20 MB each by default and up to 100 MB |
+| Obsidian | To share a vault, everyone buys their own Sync, everyone gets the owner's permissions, and there's nowhere to comment. JustWiki works in a browser, each page sets who can read or edit it, and you can comment on a passage and @mention people |
+| Notion | Your data sits in Notion's cloud with no self-hosted option. Leaving means exporting, where databases turn into CSV and every file name carries a long ID. JustWiki runs on your own machine and can push every page as Markdown to your git repo on a schedule |
+
+![JustWiki main UI: page tree on the left, page content in the middle, table of contents on the right](/api/media/hero-en.png)
 
 ## What you get
 
