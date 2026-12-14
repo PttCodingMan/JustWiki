@@ -16,9 +16,22 @@
   <img src="docs/images/hero.png" alt="JustWiki 主介面：左側頁面樹、右側目錄、中央 Markdown 檢視" width="100%">
 </p>
 
-**想知道 JustWiki 能做什麼、跟 Outline、Wiki.js、BookStack 差在哪，先看[線上 demo](https://justwiki.cc/)。** 使用說明、權限、SSO、MCP 與管理功能也都寫在那裡，它本身就是一個唯讀的 JustWiki。
+**想知道 JustWiki 能做什麼，先看[線上 demo](https://justwiki.cc/)。** 使用說明、權限、SSO、MCP 與管理功能也都寫在那裡，它本身就是一個唯讀的 JustWiki。
 
-這份 README 只講怎麼裝起來，以及怎麼參與開發。
+這份 README 講 JustWiki 跟其他工具的差別、怎麼裝起來，以及怎麼參與開發。
+
+## 跟其他工具比較
+
+| 比較對象 | JustWiki 的不同 |
+|----------|-----------------|
+| HackMD | 圖片存在自己的主機：讀得到引用它的頁面就看得到圖，不會因為當初上傳它的那篇筆記被刪掉或改成私人就破圖。單張圖預設上限 20 MB，HackMD 免費版是 1 MB；全文搜尋和完整的版本歷史也不用付費 |
+| Obsidian | 一樣是 Markdown 和 `[[雙向連結]]`，但放在團隊共用的伺服器上：每頁可以設誰能看、誰能改，有留言和版本歷史，不用每個人各訂一份 Sync。整個 vault 壓成 zip 就能搬進來 |
+| Notion | 自架，資料在自己的機器上；內容是 Markdown，隨時能匯出帶走 |
+| Outline | 不用 PostgreSQL、Redis、MinIO，也不用 4 CPU / 8 GB 的機器 |
+| Wiki.js | 不用 PostgreSQL，一個容器、約六分之一的記憶體；中日文關鍵字夾在沒有空白的句子裡、韓文單字後面接著助詞，都搜得到，Wiki.js v3 預設的搜尋會漏掉 |
+| BookStack | 頁面最多可以巢狀 50 層，不是 Book → Chapter → Page 三層到底 |
+
+要很多人同時在一份筆記裡打字，例如會議或研討會的共筆，HackMD 的即時共同編輯比較順手。JustWiki 沒有即時共同編輯，兩個人同時改同一頁時，後儲存的人會看到衝突和兩邊的差異。
 
 ## 快速開始
 

@@ -16,9 +16,22 @@ A lightweight, self-hosted wiki for you and the people you write with. Markdown-
   <img src="docs/images/hero-en.png" alt="JustWiki main UI: page tree on the left, table of contents on the right, Markdown viewer in the middle" width="100%">
 </p>
 
-**To see what JustWiki can do and how it compares with Outline, Wiki.js and BookStack, start with the [live demo](https://justwiki.cc/).** How-tos, permissions, SSO, MCP and administration are covered there too, and the demo is itself a read-only JustWiki.
+**To see what JustWiki can do, start with the [live demo](https://justwiki.cc/).** How-tos, permissions, SSO, MCP and administration are covered there too, and the demo is itself a read-only JustWiki.
 
-This README covers getting it running and contributing.
+This README covers how JustWiki differs from other tools, getting it running, and contributing.
+
+## How it compares
+
+| Compared with | What JustWiki does differently |
+|---------------|--------------------------------|
+| Outline | No PostgreSQL, Redis or MinIO, and no 4 CPU / 8 GB machine |
+| Wiki.js | No PostgreSQL: one container and about a sixth of the memory. Chinese and Japanese keywords inside unspaced sentences, and Korean words with particles attached, are found; Wiki.js v3's default search misses them |
+| BookStack | Pages nest up to 50 levels deep instead of stopping at Book → Chapter → Page |
+| HackMD | Images live on your own server: anyone who can read a page that uses an image can see it, and it doesn't break when the note it was first uploaded to is deleted or made private. Images can be 20 MB by default, against 1 MB on HackMD's free plan, and full-text search and full version history cost nothing |
+| Obsidian | The same Markdown and `[[links]]`, on a server the team shares: each page says who can read and who can edit, there are comments and version history, and nobody needs their own Sync subscription. Zip up a vault to bring it over |
+| Notion | Self-hosted, your data stays on your machine, and it's Markdown you can export any time |
+
+When many people type into one note at once, as in meeting or conference notes, HackMD's live co-editing fits better. JustWiki has no live co-editing: when two people edit the same page, whoever saves second sees the conflict and the differences between the two.
 
 ## Quick start
 

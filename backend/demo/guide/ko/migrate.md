@@ -32,6 +32,8 @@ GitHub wiki, MkDocs, Docusaurus, GitBook이나 일반 노트 폴더는 폴더 �
 
 변환되는 것: 첫 번째 H1을 제목으로, `###### tags:`, `:::success` / `:::spoiler`, `{%youtube %}` 형식의 임베드, `[TOC]`.
 
+HackMD에 올린 이미지(`https://hackmd.io/_uploads/…`)는 내려받은 파일에 들어 있지 않아서, 가져온 뒤에도 HackMD에서 불러옵니다. 원래 HackMD 노트를 볼 수 있는 사람에게만 보이고, 그 노트를 지우면 깨집니다. 이미지도 함께 옮기려면 이미지를 내려받아 zip에 넣고, 노트의 이미지 링크를 상대 경로로 바꾸세요.
+
 ### Wiki.js 2.x
 
 Wiki.js는 기본적으로 내용을 데이터베이스에만 저장하므로, 먼저 파일로 써 내보내게 해야 합니다.

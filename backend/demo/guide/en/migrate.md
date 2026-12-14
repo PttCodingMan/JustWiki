@@ -32,6 +32,8 @@ Download a single note as `.md` and upload it as is; download several notes and 
 
 Converted: the first H1 as the title, `###### tags:`, `:::success` / `:::spoiler`, `{%youtube %}`-style embeds, `[TOC]`.
 
+Images uploaded to HackMD (`https://hackmd.io/_uploads/…`) are not in the downloaded files, so after the import they still load from HackMD: readers only see them if they can see the original HackMD note, and they break once that note is deleted. To bring the images along, download them into the zip and change the image links in the notes to relative paths.
+
 ### Wiki.js 2.x
 
 By default Wiki.js keeps content only in its database, so first have it write the content out as files:
