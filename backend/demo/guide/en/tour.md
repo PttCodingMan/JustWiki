@@ -4,7 +4,7 @@
 
 They said they'd be here at half past nine.
 
-![21:34 written with a fingertip on a fogged window, a red traffic light outside](/api/media/fog-window.jpg){.wrap-right width=50% tilt=3}
+[![21:34 written with a fingertip on a fogged window, a red traffic light outside](/api/media/fog-window.jpg){.wrap-right width=50% tilt=3}](https://pttcodingman.github.io/timelab/fog/)
 
 Nine thirty-four. The window has fogged over. The red light at the crossing has sixteen seconds left.
 

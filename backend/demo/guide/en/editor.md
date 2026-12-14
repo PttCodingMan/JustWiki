@@ -41,6 +41,7 @@ JustWiki supports GitHub Flavored Markdown (GFM). Markdown typed into the editor
 | `` `inline code` `` | `inline code` |
 | `[link text](https://example.com)` | [link text](https://example.com) |
 | `![alt](image-url)` | an image |
+| `[![alt](image-url)](link-url)` | an image that opens the link when clicked |
 
 Lists and task lists:
 
@@ -95,6 +96,12 @@ Escape closes the toolbar. The layout is saved in the Markdown as a suffix after
 | `width=` | 10% to 100% |
 | `rotate=` | 90, 180 or 270 |
 | `tilt=` | −45 to 45 degrees |
+
+When the image is a link, the suffix goes inside the link's square brackets:
+
+```
+[![The coffee machine](/api/media/coffee.jpg){.center width=50%}](https://example.com)
+```
 
 On a phone-width screen images always show full width and upright, so wrap and tilt only show on wider screens, and the toolbar says so.
 

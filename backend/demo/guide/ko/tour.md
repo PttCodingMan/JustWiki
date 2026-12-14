@@ -4,7 +4,7 @@
 
 그 사람은 아홉 시 반에 온다고 했다.
 
-![김 서린 창유리에 손끝으로 쓴 21:34, 창밖에는 건널목의 빨간불](/api/media/fog-window.jpg){.wrap-right width=50% tilt=3}
+[![김 서린 창유리에 손끝으로 쓴 21:34, 창밖에는 건널목의 빨간불](/api/media/fog-window.jpg){.wrap-right width=50% tilt=3}](https://pttcodingman.github.io/timelab/fog/)
 
 아홉 시 삼십사 분. 창유리에 김이 서렸다. 건널목의 빨간불은 십육 초가 남았다.
 

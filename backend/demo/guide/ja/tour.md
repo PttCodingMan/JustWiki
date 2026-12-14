@@ -4,7 +4,7 @@
 
 九時半に着く、とその人は言った。
 
-![曇った窓ガラスに指先で書かれた 21:34、窓の外には交差点の赤信号](/api/media/fog-window.jpg){.wrap-right width=50% tilt=3}
+[![曇った窓ガラスに指先で書かれた 21:34、窓の外には交差点の赤信号](/api/media/fog-window.jpg){.wrap-right width=50% tilt=3}](https://pttcodingman.github.io/timelab/fog/)
 
 九時三十四分。窓ガラスが曇った。交差点の赤信号は、あと十六秒。
 

@@ -4,7 +4,7 @@
 
 那個人說，九點半到。
 
-![起霧的窗玻璃上用指尖寫著 21:34，窗外是路口的紅燈](/api/media/fog-window.jpg){.wrap-right width=50% tilt=3}
+[![起霧的窗玻璃上用指尖寫著 21:34，窗外是路口的紅燈](/api/media/fog-window.jpg){.wrap-right width=50% tilt=3}](https://pttcodingman.github.io/timelab/fog/)
 
 九點三十四分，窗玻璃起了霧。路口的紅燈，還有十六秒。
 

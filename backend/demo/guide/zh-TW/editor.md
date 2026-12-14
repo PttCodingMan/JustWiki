@@ -41,6 +41,7 @@ JustWiki 支援 GitHub Flavored Markdown（GFM）。在編輯器裡直接打 Mar
 | `` `行內程式碼` `` | `行內程式碼` |
 | `[連結文字](https://example.com)` | [連結文字](https://example.com) |
 | `![說明](圖片網址)` | 圖片 |
+| `[![說明](圖片網址)](連結網址)` | 點了會開啟連結的圖片 |
 
 清單與待辦事項：
 
@@ -95,6 +96,12 @@ JustWiki 支援 GitHub Flavored Markdown（GFM）。在編輯器裡直接打 Mar
 | `width=` | 10% 到 100% |
 | `rotate=` | 90、180 或 270 |
 | `tilt=` | −45 到 45 度 |
+
+圖片加了連結時，後綴要寫在連結的方括號裡面：
+
+```
+[![咖啡機](/api/media/coffee.jpg){.center width=50%}](https://example.com)
+```
 
 手機寬度的畫面上，圖片一律滿版、不傾斜，所以文繞圖與傾斜要在較寬的畫面才會呈現，工具列上也會這樣提示。
 
