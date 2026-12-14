@@ -4,14 +4,14 @@
 
 ## Why JustWiki
 
-| Compared with | What JustWiki does differently |
-|---------------|--------------------------------|
-| Outline | No PostgreSQL, Redis or MinIO, and no 4 CPU / 8 GB machine |
-| Wiki.js | No PostgreSQL: one container and about a sixth of the memory. Chinese and Japanese keywords inside unspaced sentences, and Korean words with particles attached, are found; Wiki.js v3's default search misses them |
-| BookStack | Pages nest up to 50 levels deep instead of stopping at Book → Chapter → Page |
-| HackMD | Images live on your own server, which works as your own image host: any page can embed them, up to 20 MB each by default and 100 MB if an admin raises it. HackMD ties an image to the note it was uploaded to, so it can't serve as a separate image host: delete that note or make it private and the image breaks everywhere else. Its free plan also caps images at 1 MB |
-| Obsidian | The same Markdown and two-way links, and a vault imports with its links and images. The content lives on one server that everyone reads and edits in a browser, so nobody needs a Sync subscription. Each page can name the users and groups who may read or edit it, where everyone in a shared Obsidian vault has the same rights. To show pages to people outside, make them public instead of buying Publish |
-| Notion | Self-hosted, your data stays on your machine, and it's Markdown you can export any time |
+| If you're on | Where it gets in your way, and what JustWiki does |
+|---|---|
+| Outline | It needs PostgreSQL and Redis, and has no username-and-password login: until you connect SSO or a mail server, your teammates can't sign in. JustWiki runs as one container with plain accounts, and SSO or LDAP can come later |
+| Wiki.js | Its default search can't find Chinese or Japanese words in page text, and the maintainer's answer is to install a word-segmentation extension in PostgreSQL yourself. On the same 1,000 pages, JustWiki found every Chinese, Japanese, Korean and English match with under a sixth of the memory |
+| BookStack | Content stops at four levels: shelf, book, chapter, page. Chapters can't hold chapters and pages can't hold pages. JustWiki pages nest up to 50 levels, and a child page takes its parent's permissions |
+| HackMD | An image belongs to the note it was uploaded to. Delete that note or make it private and every other note using the image loses it, and the free plan caps images at 1 MB. JustWiki keeps images in a media library any page can use, 20 MB each by default and up to 100 MB |
+| Obsidian | To share a vault, everyone buys their own Sync, everyone gets the owner's permissions, and there's nowhere to comment. JustWiki works in a browser, each page sets who can read or edit it, and you can comment on a passage and @mention people |
+| Notion | Your data sits in Notion's cloud with no self-hosted option. Leaving means exporting, where databases turn into CSV and every file name carries a long ID. JustWiki runs on your own machine and can push every page as Markdown to your git repo on a schedule |
 
 ![JustWiki main UI: page tree on the left, page content in the middle, table of contents on the right](/api/media/hero-en.png)
 
