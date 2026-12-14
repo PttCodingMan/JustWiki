@@ -6,17 +6,19 @@ They said they'd be here at half past nine.
 
 ![21:34 written with a fingertip on a fogged window, a red traffic light outside](/api/media/fog-window.jpg){.wrap-right width=50% tilt=3}
 
-Nine thirty-four. The window has fogged over, and the red light at the crossing has sixteen seconds left. I didn't want to keep checking my phone, so I left the time on the glass. Fifty seconds later, the fog took it back.
+Nine thirty-four. The window has fogged over. The red light at the crossing has sixteen seconds left.
 
-This is how time passes when you wait for someone. It stays, it fades, and you leave it there again.
+I didn't want to keep checking my phone, so with a fingertip, I wrote the time on the glass.
 
-Once, I had a notebook I loved. For the first three days after I bought it, I didn't write a single word. Not because I had nothing to say. I was afraid of ruining the first line.
+Fifty seconds later, the fog took it back.
 
-Writing on paper you love makes you a little more honest. No stroke can be undone, so before the pen comes down, you ask yourself whether you really mean it. Where I got something wrong, I didn't tear the page out. I drew a line through it and let it stay.
+Once, I had a notebook I loved. For three days after I bought it, I didn't write a word. Not because I had nothing to say. I was afraid of ruining the first line.
 
-Things said out loud are much like words on fogged glass. What I wrote in that notebook, I still remember.
+Writing on paper you love makes you a little more honest. No stroke could be undone. Where I got something wrong, I didn't tear the page out. I drew a line through it and let it stay.
 
-Every day I type a great many words at a screen. I type them fast, and delete them faster. Which kind they are, I've never been quite sure.
+What I wrote in that notebook, I still remember.
+
+Every day I type a great many words at a screen. I type them fast, and delete them faster.
 
 So JustWiki came to be: a wiki you can host yourself, for you and the people you write with.
 
