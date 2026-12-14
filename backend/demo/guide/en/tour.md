@@ -20,8 +20,6 @@ Later, the notebook passed back and forth between us and became the place where 
 
 Then we grew up and went our separate ways. There was no notebook to trade secrets in anymore.
 
-The light turns green, then red again. Someone pushes the door open.
-
 So JustWiki came to be. Editing that feels like writing in a notebook, permissions that are easy to set, and you host it yourself, so you never have to worry about a service suddenly shutting down. Even the simplest computer can run it.
 
 ![JustWiki main UI: page tree on the left, page content in the middle, table of contents on the right](/api/media/hero-en.png)
