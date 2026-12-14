@@ -16,9 +16,39 @@
   <img src="docs/images/hero.png" alt="JustWiki 主介面：左側頁面樹、右側目錄、中央 Markdown 檢視" width="100%">
 </p>
 
-**想知道 JustWiki 能做什麼、跟 Outline、Wiki.js、BookStack 差在哪，先看[線上 demo](https://justwiki.cc/)。** 使用說明、權限、SSO、MCP 與管理功能也都寫在那裡，它本身就是一個唯讀的 JustWiki。
+**想知道 JustWiki 能做什麼，先看[線上 demo](https://justwiki.cc/)。** 使用說明、權限、SSO、MCP 與管理功能也都寫在那裡，它本身就是一個唯讀的 JustWiki。
 
-這份 README 只講怎麼裝起來，以及怎麼參與開發。
+這份 README 講 JustWiki 跟其他工具的差別、怎麼裝起來，以及怎麼參與開發。
+
+## 跟其他工具比較
+
+| 比較對象 | JustWiki 的不同 |
+|----------|-----------------|
+| HackMD | 圖片存在自己的主機，不會因為原本那篇筆記刪掉或改成私人就破圖 |
+| Obsidian | 一樣是 Markdown 和雙向連結，但整個團隊共用，每頁可以設誰能看、誰能改 |
+| Notion | 自架，資料在自己的機器上；內容是 Markdown，隨時能匯出帶走 |
+| Outline | 不用 PostgreSQL、Redis、MinIO，也不用 4 CPU / 8 GB 的機器 |
+| Wiki.js | 不用 PostgreSQL，一個容器、約六分之一的記憶體；中日文關鍵字夾在沒有空白的句子裡、韓文單字後面接著助詞，都搜得到，Wiki.js v3 預設的搜尋會漏掉 |
+| BookStack | 頁面最多可以巢狀 50 層，不是 Book → Chapter → Page 三層到底 |
+
+### 跟 HackMD、Obsidian 逐項比較
+
+台灣團隊常用 HackMD 寫共筆，用 Obsidian 記個人筆記。兩者跟 JustWiki 的差別：
+
+| 項目 | JustWiki | HackMD | Obsidian |
+|------|----------|--------|----------|
+| 資料放在哪 | 自己的主機，一個 SQLite 檔加媒體資料夾 | HackMD 的雲端；自架要買企業版 | 每個人電腦裡的 vault 資料夾 |
+| 圖片放在哪 | 自己的主機 | HackMD 的雲端（`hackmd.io/_uploads/…`） | vault 裡的附件檔 |
+| 誰看得到圖片 | 讀得到任何一頁引用它的人 | 跟著當初上傳它的那篇筆記走，那篇刪掉或改成私人，別篇引用的圖就破了 | 拿得到 vault 的人；給別人看要靠 Sync 或 Publish |
+| 單張圖片上限 | 預設 20 MB，管理員可調到 100 MB | 免費版 1 MB，Prime 20 MB | 本機不限；Sync 共享 vault 依擁有者的方案是 5 MB 或 200 MB |
+| 多人同時編輯 | 沒有即時共編，兩人同時改同一頁，後儲存的人會看到衝突 | 即時共編，看得到彼此的游標 | 沒有即時共編，Sync 會合併雙方的修改 |
+| 權限 | 每頁指定使用者或群組可讀、可寫，子頁面跟著上層 | 每篇筆記設定誰能讀、寫、留言；自訂角色要企業版 | 共享 vault 裡每個人的權限都一樣 |
+| 頁面結構 | 頁面樹，最多 50 層，加上雙向連結 | 資料夾最多 5 層，加上 Book Mode | 資料夾加上雙向連結 |
+| 版本歷史 | 每次儲存留一版，不限數量 | 免費版只留最近 10 版 | Sync Standard 留 1 個月，Plus 留 12 個月 |
+| 全文搜尋 | 有，中文關鍵字夾在句子裡也搜得到 | Prime 以上才有 | 有，在本機逐字比對 |
+| 費用 | 開源免費（MIT），只付主機費 | 有免費版；Prime 每人每月 5 美元（年繳） | App 免費；團隊共用要每人訂 Sync，每月 4 美元起（年繳），Publish 另計 |
+
+HackMD、Obsidian 的方案與價格以 2026 年 12 月官網上的資訊為準。
 
 ## 快速開始
 

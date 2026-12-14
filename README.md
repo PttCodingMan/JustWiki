@@ -16,9 +16,39 @@ A lightweight, self-hosted wiki for you and the people you write with. Markdown-
   <img src="docs/images/hero-en.png" alt="JustWiki main UI: page tree on the left, table of contents on the right, Markdown viewer in the middle" width="100%">
 </p>
 
-**To see what JustWiki can do and how it compares with Outline, Wiki.js and BookStack, start with the [live demo](https://justwiki.cc/).** How-tos, permissions, SSO, MCP and administration are covered there too, and the demo is itself a read-only JustWiki.
+**To see what JustWiki can do, start with the [live demo](https://justwiki.cc/).** How-tos, permissions, SSO, MCP and administration are covered there too, and the demo is itself a read-only JustWiki.
 
-This README covers getting it running and contributing.
+This README covers how JustWiki differs from other tools, getting it running, and contributing.
+
+## How it compares
+
+| Compared with | What JustWiki does differently |
+|---------------|--------------------------------|
+| Outline | No PostgreSQL, Redis or MinIO, and no 4 CPU / 8 GB machine |
+| Wiki.js | No PostgreSQL: one container and about a sixth of the memory. Chinese and Japanese keywords inside unspaced sentences, and Korean words with particles attached, are found; Wiki.js v3's default search misses them |
+| BookStack | Pages nest up to 50 levels deep instead of stopping at Book → Chapter → Page |
+| HackMD | Images live on your own server and don't break when the note they were uploaded to is deleted or made private |
+| Obsidian | The same Markdown and two-way links, shared by the whole team, with read and write permissions on every page |
+| Notion | Self-hosted, your data stays on your machine, and it's Markdown you can export any time |
+
+### HackMD and Obsidian, point by point
+
+HackMD is a common choice for shared notes, and Obsidian for personal notes. Here is how they differ from JustWiki:
+
+| | JustWiki | HackMD | Obsidian |
+|---|----------|--------|----------|
+| Where your data lives | Your own server: one SQLite file plus a media folder | HackMD's cloud; self-hosting needs the Enterprise plan | A vault folder on each person's computer |
+| Where images live | Your own server | HackMD's cloud (`hackmd.io/_uploads/…`) | Attachment files in the vault |
+| Who can see an image | Anyone who can read a page that uses it | Whoever can read the note it was uploaded to; delete that note or make it private and the image breaks in every other note | Whoever has the vault; showing it to others takes Sync or Publish |
+| Largest image | 20 MB by default, up to 100 MB if an admin raises it | 1 MB on Free, 20 MB on Prime | No limit on your device; in a shared Sync vault, 5 MB or 200 MB depending on the owner's plan |
+| Editing at the same time | No live co-editing: when two people edit one page, whoever saves second sees the conflict | Live co-editing, with each other's cursors | No live co-editing; Sync merges both people's changes |
+| Permissions | Read or write per page, for users or groups; subpages follow their parent | Each note sets who can read, edit and comment; custom roles need Enterprise | Everyone in a shared vault has the same rights |
+| Structure | A page tree up to 50 levels deep, plus two-way links | Folders up to 5 levels, plus Book Mode | Folders plus two-way links |
+| Version history | One version per save, kept without limit | The free plan keeps the last 10 versions | 1 month on Sync Standard, 12 months on Plus |
+| Full-text search | Yes, including Chinese and Japanese words inside unspaced sentences | Prime and up | Yes, plain text matching on your device |
+| Cost | Free and open source (MIT); you pay for the server | Free plan; Prime is $5 per user per month, billed yearly | The app is free; a team needs Sync for each person, from $4 a month billed yearly, and Publish costs extra |
+
+HackMD and Obsidian plans and prices are as listed on their websites in December 2026.
 
 ## Quick start
 
