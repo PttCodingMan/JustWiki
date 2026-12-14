@@ -1,4 +1,4 @@
-# JustWiki 가이드
+# JustWiki를 소개합니다
 
 > Just write. Just wiki.
 

@@ -1,4 +1,4 @@
-# JustWiki Guide
+# Meet JustWiki
 
 > Just write. Just wiki.
 

@@ -1,4 +1,4 @@
-# JustWiki 導覽
+# 認識 JustWiki
 
 > Just write. Just wiki.
 

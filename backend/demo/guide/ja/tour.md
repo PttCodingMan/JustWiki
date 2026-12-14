@@ -1,4 +1,4 @@
-# JustWiki ガイド
+# JustWiki を知る
 
 > Just write. Just wiki.
 
