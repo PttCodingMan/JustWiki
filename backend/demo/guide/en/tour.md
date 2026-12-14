@@ -8,21 +8,21 @@ They said they'd be here at half past nine.
 
 Nine thirty-four. The window has fogged over. The red light at the crossing has sixteen seconds left.
 
-I didn't want to keep checking my phone, so with a fingertip, I wrote the time on the glass.
+With a fingertip, I write the time on the glass. Fifty seconds later, the fog takes it back.
 
-Fifty seconds later, the fog took it back.
+Once, I had a notebook I loved. For three days after I bought it, I didn't write a word. I was afraid of ruining the first line.
 
-Once, I had a notebook I loved. For three days after I bought it, I didn't write a word. Not because I had nothing to say. I was afraid of ruining the first line.
+Writing in it made me happy. It was the only time I could be honest with myself. Stroke by stroke, it was like talking to the self deep inside me.
 
-Writing on paper you love makes you a little more honest. No stroke could be undone. Where I got something wrong, I didn't tear the page out. I drew a line through it and let it stay.
+Some of those words, I wanted a close friend to read, too.
 
-Every day I type a great many words at a screen. I type them fast, and delete them faster.
+Later, the notebook passed back and forth between us and became the place where we traded secrets. The last page is in their handwriting.
 
-If only words on a screen could be like that notebook: struck through, and still there.
+Then we grew up and went our separate ways. There was no notebook to trade secrets in anymore.
 
-So JustWiki came to be: a wiki you can host yourself, for you and the people you write with.
+The light turns green, then red again. Someone pushes the door open.
 
-It doesn't ask for much. One SQLite file, one media folder, 512 MB of memory. A Raspberry Pi can be its home, too.
+So JustWiki came to be. Editing that feels like writing in a notebook, permissions that are easy to set, and you host it yourself, so you never have to worry about a service suddenly shutting down. Even the simplest computer can run it.
 
 ![JustWiki main UI: page tree on the left, page content in the middle, table of contents on the right](/api/media/hero-en.png)
 
