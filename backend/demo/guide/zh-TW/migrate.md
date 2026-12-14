@@ -32,8 +32,6 @@ GitHub wiki、MkDocs、Docusaurus、GitBook，或一般的筆記資料夾，都�
 
 會轉換：第一個 H1 當標題、`###### tags:`、`:::success` / `:::spoiler`、`{%youtube %}` 等嵌入、`[TOC]`。
 
-在 HackMD 上傳的圖片（`https://hackmd.io/_uploads/…`）不在下載的檔案裡，匯入後仍從 HackMD 載入：讀者要看得到原本那篇 HackMD 筆記才看得到圖，那篇筆記刪掉後圖就破了。要把圖片一起搬過來，先把圖片下載進 zip，再把筆記裡的圖片連結改成相對路徑，並拿掉 `=30%x` 這類 HackMD 的圖片尺寸寫法，否則那張圖不會匯入。
-
 ### Wiki.js 2.x
 
 Wiki.js 的內容預設只存在資料庫裡，要先讓它把內容寫成檔案：
