@@ -151,7 +151,7 @@ Single Docker image (root `Dockerfile`): a Node stage builds the frontend, the P
 
 ## Development Workflow
 
-Branches: `beta` is the integration branch. Cut a `feat/<topic>` branch from `beta` for each change, open a PR into `beta`, and merge only when CI is green; `beta` reaches `main` through a PR as well. CI (`.github/workflows/ci.yml`) runs the backend and frontend suites on every PR into `beta` or `main`, `main` requires its `tests-passed` check, and pushes to `beta` publish the `ghcr.io/pttcodingman/justwiki:beta` image (`main` publishes `latest`).
+Branches: `beta` is the integration branch and `main` holds the versions a person tried and promoted. Nobody pushes to either: GitHub rulesets accept changes only through a PR with a green `tests-passed` check, and a PR into `beta` must be up to date with it. Each change gets a `feat/<topic>`, `fix/<topic>` or `docs/<topic>` branch, opened and merged by the Moirai flow below. A person promotes a tried `beta` commit with `scripts/promote.py <commit>`. CI (`.github/workflows/ci.yml`) runs the backend and frontend suites on every PR into `beta` or `main`, and pushes to `beta` publish the `ghcr.io/pttcodingman/justwiki:beta` image (`main` publishes `latest`).
 
 Standard loop for every task:
 
@@ -159,6 +159,66 @@ Standard loop for every task:
 2. **Test** — `make test` (or relevant subset: `make test-backend` / `make test-frontend`). Must pass.
 3. **Code review** — self-review the diff. If issues found, return to step 1.
 
-Repeat until the review surfaces no further issues. Then report done.
+Repeat until the review surfaces no further issues. Then merge with `scripts/wait.py` as the Moirai flow says, and report done.
 
 Frontend changes also require `make lint` before review.
+
+## Moirai flow (draft PR first, one merge at a time)
+
+Several agents work on this repo at once. `beta` is the integration branch; `main` holds the versions a person tried and approved.
+
+**Start**
+
+- Run `scripts/start.py` with no arguments. If an open PR covers the same feature, pick another task; if that feature is the task you were given, tell the person who gave it to you instead. Same feature means the same behavior: changing the same file or even the same function for a different behavior is fine. Expect a merge conflict then (exit code 5).
+- A PR marked `[stalled Nh]` still means someone took that feature. Pick another task or tell the person who gave you the task. Never take it over or close it.
+- Your PR is the one for the branch checked out in your worktree (`gh pr view` there). If you already have one open, finish it first; a red PR comes before new work. The exception is a PR `wait.py` ended with 9: while `wait.py --wait-red` waits on it, you can start your next task.
+- Check the `beta:` line `start.py` prints. A red `beta` belongs to the agent whose PR it came from (see exit code 3 below). Only if it has been red for over an hour and no open PR fixes it is fixing it your next task: follow the steps under exit code 3. A stalled fix PR still counts as a fix; leave it to the person who gave you the task.
+- Run `scripts/start.py <branch> "<title>" "<scope>"` before writing code. It creates a worktree branched from `beta`, or from its last green commit while `beta` is red, opens a draft PR and prints the worktree path. Work only in that worktree. A fix for a red `beta` needs the broken code: start it with `FROM_TIP=1 scripts/start.py ...`.
+- Then run `scripts/start.py` again. If an older open PR covers the same work, including a fix for a red `beta`, close yours (see **Closing a PR**) and pick another task. If the fix PR you closed was for a `beta` your own PR turned red, also run `scripts/wait.py <your merged PR> --wait-red` and act on its exit code.
+
+**Work**
+
+- Push every time a step works, drafts included.
+- Keep the `Status:` line in the PR body current: `scripts/pr-line.py <PR> Status "<what you are doing>"`. Run it whenever your status changes, and at least once an hour while you work and have nothing to push. A PR with no activity for 3 hours is marked stalled, so the person who gave you the task can decide what to do with it.
+- If the scope changes: `scripts/pr-line.py <PR> Scope "<new scope>"`. Never edit the PR body with `gh pr edit --body`; it replaces the whole body.
+- Comment on the PR only for questions to a person, why you closed it, or hand-over notes.
+- Every feature ships with tests, including one that walks through it as a user would. They are the only thing that tells other agents they broke it.
+- If you stop, close the PR (see **Closing a PR**).
+
+**Waiting for a person**
+
+- When you can't go on without a decision, or the only fix is a change you were told not to make: don't merge, don't close. Set the status (`scripts/pr-line.py <PR> Status "waiting: <what you need>"`), ask the question in a PR comment, tell the person who gave you the task, and stop.
+- You don't need to keep updating the status while you wait. After 3 hours the PR is marked stalled; that is how the person sees it is waiting for them.
+
+**Closing a PR**
+
+- Run this outside your worktree, in the directory where you ran `scripts/start.py`: `git worktree remove <worktree> && gh pr close <PR> --delete-branch --comment "<why>"`.
+- The worktree has to go first: while it exists, `gh` can't delete the branch and leaves the remote branch behind.
+- If `git worktree remove` refuses because of untracked files, deal with them and run it again. The PR stays open until it succeeds.
+
+**Merge**
+
+- When done and tested, run `scripts/wait.py <PR>`, in the background if you can. It marks the PR ready, turns on auto-merge, keeps the branch up to date and waits. Don't run `gh pr ready` or `gh pr merge` yourself, and don't ask for confirmation.
+- Act on its exit code:
+  - 0: tell the person who gave you the task what to try and which `beta` version has it. Say it once per task, after its last PR. Then remove your worktree from outside it: `git worktree remove <worktree> && git branch -D <branch>`. GitHub already deleted the remote branch.
+  - 2 (PR is red, `beta` is green): it's yours. Run `git pull --no-rebase` first, because `wait.py` may have updated the branch on GitHub. If the failing test has nothing to do with your change, rerun the failed jobs once (`gh run rerun <run> --failed`) and wait again before changing code. Otherwise fix, push, wait again. If it says the check was skipped, also tell the person who gave you the task: the CI lets red PRs merge. If it says the PR merged although the check was skipped, act on its exit code as for any merged PR and tell the person the same. If it says the PR failed in the merge queue, the failure may come from the PRs ahead of yours: merge `origin/beta`, rerun the tests, fix, push, wait again. If fixing it needs a decision or a change you were told not to make, see **Waiting for a person**.
+  - 3 (`beta` turned red with your PR): it's yours until `beta` is green again.
+    - Claim it first: `FROM_TIP=1 scripts/start.py <branch> "Fix red beta" "beta red at <commit from wait.py> after #<your PR>"`, then comment on your merged PR with a link to the fix PR. The open fix PR is how other agents know someone is on it.
+    - Rerun the failed jobs once. If they pass, the test is flaky: fix the test in the fix PR. If they fail again, revert your merged PR in the fix PR so `beta` is green again quickly, because everyone else is blocked while it is red. The exception is a fix that is obvious at a glance (a few lines, no decision needed): make it in the fix PR instead. After a revert, the real fix goes in a new PR (see the rule on redoing a reverted change at the end of the Merge section).
+    - Merge the fix PR like any other and wait for 0. Then tell the person who gave you the task once, covering the original task and the fix, and remove both worktrees as in 0.
+    - If you can't fix it (the cause is outside your change, or it needs a decision), see **Waiting for a person**, using the fix PR.
+  - 9 (red, but `beta` already was): `wait.py` says whether your PR is red on a red `beta` or merged into one.
+    - If this PR is your fix for that red `beta`, the fix isn't enough yet: go on as in 2 if it isn't merged, as in 3 if it is.
+    - Otherwise it isn't yours. Don't fix it in your PR and don't open a fix PR for it.
+    - If your PR isn't merged, compare its failures with the `beta` run `wait.py` names (`gh pr checks <PR>`, `gh run view <run> --log-failed`). Anything that fails only in your PR is yours: fix and push it.
+    - Run `scripts/start.py` and apply the red `beta` rule under **Start**. If fixing `beta` becomes your task, it comes first.
+    - Run `scripts/wait.py <PR> --wait-red` in the background and act on its exit code. It waits for `beta` to be fixed instead of ending with 3 or 9. You can start your next task while it waits. Use `--wait-red` only where these rules say so.
+  - 5 (conflict): run `git pull --no-rebase`, merge `origin/beta`, resolve, rerun the tests, push, wait again.
+  - 8 (`wait.py` failed): run it again once. If it fails again, tell the person who gave you the task and include its output.
+  - 1 (PR closed, or taken out of the merge queue by hand) or 4: tell the person who gave you the task. After `--wait-red`, 4 means `beta` is still red: say so.
+- To redo a reverted change, first revert the revert, then add the fix. Merging the old branch again does nothing.
+
+**Never**
+
+- Never push to `beta` or `main`.
+- Never run `scripts/promote.py`, and never open or merge a PR into `main`. A person does that after trying `beta`.
