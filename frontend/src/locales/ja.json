@@ -1306,5 +1306,45 @@
       "intro": "管理者が2段階認証を必須にしています。設定すると {{site}} を引き続き使えます。",
       "logout": "ログアウト"
     }
+  },
+  "blog": {
+    "posts": "記事",
+    "archive": "アーカイブ",
+    "pages": "記事のページ",
+    "newer": "新しい記事",
+    "older": "古い記事",
+    "pageOf": "{{pages}} ページ中 {{page}} ページ目",
+    "filteredByTag": "タグ「{{tag}}」の記事。",
+    "filteredByYear": "{{year}} 年の記事。",
+    "allPosts": "すべての記事",
+    "noMatch": "該当する記事はありません。",
+    "empty": "まだ記事がありません。このページの下に追加したページが記事になります。",
+    "loadFailed": "記事を読み込めませんでした。",
+    "publishedOn": "{{date}} 公開",
+    "postNav": "ほかの記事",
+    "previous": "前の記事",
+    "next": "次の記事",
+    "makeBlog": "ブログにする",
+    "unmakeBlog": "通常のページに戻す",
+    "nowBlog": "このページはブログになりました",
+    "noLongerBlog": "このページはブログではなくなりました",
+    "toggleFailed": "ブログの設定を変更できませんでした",
+    "publishDate": "公開日",
+    "publishDateHint": "ブログはこの日付で記事を並べます。空のままならページの作成日時を使います。",
+    "aliases": "ほかの URL",
+    "aliasesTitle": "「{{title}}」のほかの URL",
+    "aliasesBody": "どの URL を開いてもこのページが表示されます。共有用の短い URL や、移行前の記事の古い URL に使えます。",
+    "aliasLabel": "URL",
+    "aliasAdd": "URL を追加",
+    "aliasRemove": "{{path}} を削除",
+    "aliasesEmpty": "ほかの URL はまだありません。",
+    "aliasesDone": "完了",
+    "aliasesLoadFailed": "URL を読み込めませんでした。",
+    "aliasErrors": {
+      "alias_invalid": "/how-to-fold のようなパスを入力してください。空白、? と # は使えません。",
+      "alias_reserved": "この URL は JustWiki 自身が使っています。",
+      "alias_taken": "この URL はすでに別のページのものです。",
+      "failed": "URL を保存できませんでした。"
+    }
   }
 }

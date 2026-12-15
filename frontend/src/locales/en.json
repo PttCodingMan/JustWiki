@@ -1322,5 +1322,45 @@
       "intro": "Your administrator requires two-step verification. Set it up to continue to {{site}}.",
       "logout": "Log out"
     }
+  },
+  "blog": {
+    "posts": "Posts",
+    "archive": "Archive",
+    "pages": "Pages of posts",
+    "newer": "Newer posts",
+    "older": "Older posts",
+    "pageOf": "Page {{page}} of {{pages}}",
+    "filteredByTag": "Posts tagged “{{tag}}”.",
+    "filteredByYear": "Posts from {{year}}.",
+    "allPosts": "All posts",
+    "noMatch": "No posts match.",
+    "empty": "No posts yet. Pages added under this one become its posts.",
+    "loadFailed": "Could not load the posts.",
+    "publishedOn": "Published {{date}}",
+    "postNav": "More posts",
+    "previous": "Previous post",
+    "next": "Next post",
+    "makeBlog": "Make it a blog",
+    "unmakeBlog": "Make it a page again",
+    "nowBlog": "This page is now a blog",
+    "noLongerBlog": "This page is no longer a blog",
+    "toggleFailed": "Could not change the blog setting",
+    "publishDate": "Publish date",
+    "publishDateHint": "The blog lists its posts by this date. Leave it empty to use when the page was created.",
+    "aliases": "Other addresses",
+    "aliasesTitle": "Other addresses of “{{title}}”",
+    "aliasesBody": "Each address opens this page: a short link to share, or the old address of a post you moved here.",
+    "aliasLabel": "Address",
+    "aliasAdd": "Add address",
+    "aliasRemove": "Remove {{path}}",
+    "aliasesEmpty": "No other addresses yet.",
+    "aliasesDone": "Done",
+    "aliasesLoadFailed": "Could not load the addresses.",
+    "aliasErrors": {
+      "alias_invalid": "Use a path such as /how-to-fold, without spaces, ? or #.",
+      "alias_reserved": "JustWiki uses this address itself.",
+      "alias_taken": "Another page already has this address.",
+      "failed": "Could not save the address."
+    }
   }
 }

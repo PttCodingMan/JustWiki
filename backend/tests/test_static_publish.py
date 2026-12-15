@@ -241,3 +241,82 @@ async def test_a_site_url_must_be_an_absolute_web_address(dist, tmp_path):
 async def test_a_missing_frontend_build_is_reported(site, tmp_path):
     with pytest.raises(static_publish.PublishError, match="frontend"):
         await static_publish.build_site(tmp_path / "out", SITE_URL, tmp_path / "nowhere")
+
+
+# ── 部落格與別名網址 ──
+
+
+@pytest.fixture
+async def blog_site(admin_client, site):
+    """notes（公開的部落格）── 21 篇公開文章、1 篇不公開的文章"""
+    notes = await _page(admin_client, "Field Notes", "Notes from the workshop.\n")
+    r = await admin_client.put(f"/api/pages/{notes['slug']}", json={"is_blog": True})
+    assert r.status_code == 200, r.text
+    posts = []
+    for day in range(1, 22):
+        post = await _page(admin_client, f"Post {day:02d}", f"Entry number {day}.\n", notes)
+        r = await admin_client.put(f"/api/pages/{post['slug']}", json={"published_at": f"2025-03-{day:02d}T08:00:00"})
+        assert r.status_code == 200, r.text
+        posts.append(post)
+    r = await admin_client.post(f"/api/pages/{posts[-1]['slug']}/tags", json={"name": "workshop"})
+    assert r.status_code in (200, 201), r.text
+    draft = await _page(admin_client, "Draft post", "DRAFT-TEXT\n", notes, public=False)
+    yield {"notes": notes, "posts": posts, "draft": draft}
+    async with boot_db_context() as conn:
+        await conn.execute(
+            "UPDATE pages SET deleted_at = CURRENT_TIMESTAMP WHERE id = ? OR parent_id = ?",
+            (notes["id"], notes["id"]),
+        )
+        await conn.execute("DELETE FROM page_redirects")
+        await conn.commit()
+
+
+async def test_a_blog_carries_every_published_post_for_the_reader_to_page_through(blog_site, dist, tmp_path):
+    out = await _build(tmp_path / "out", dist)
+
+    body = _snapshot(out, f"pages/{blog_site['notes']['slug']}/posts")
+    assert body["total"] == 21
+    assert [p["title"] for p in body["posts"][:2]] == ["Post 21", "Post 20"]
+    assert body["tags"] == [{"name": "workshop", "count": 1}]
+    assert body["years"] == [{"year": 2025, "count": 21}]
+    assert "DRAFT-TEXT" not in _all_text(out)
+
+
+async def test_a_blog_has_a_feed_with_the_site_addresses(blog_site, dist, tmp_path):
+    out = await _build(tmp_path / "out", dist)
+
+    slug = blog_site["notes"]["slug"]
+    feed = (out / "api" / "pages" / slug / "feed.xml").read_text(encoding="utf-8")
+    assert f"<link href=\"{SITE_URL}page/{blog_site['posts'][-1]['slug']}\"/>" in feed
+    assert "Draft post" not in feed
+    page = (out / "page" / f"{slug}.html").read_text(encoding="utf-8")
+    assert f'<link rel="alternate" type="application/atom+xml" title="Field Notes" href="{SITE_URL}api/pages/{slug}/feed.xml" />' in page
+
+
+async def test_a_post_entry_says_when_it_was_published_and_what_it_is_about(blog_site, dist, tmp_path):
+    out = await _build(tmp_path / "out", dist)
+
+    post = (out / "page" / f"{blog_site['posts'][-1]['slug']}.html").read_text(encoding="utf-8")
+    assert '<meta property="article:published_time" content="2025-03-21T08:00:00Z" />' in post
+    assert '<meta property="article:tag" content="workshop" />' in post
+    sitemap = (out / "sitemap.xml").read_text(encoding="utf-8")
+    assert f"<loc>{SITE_URL}page/{blog_site['notes']['slug']}?page=2</loc>" in sitemap
+    assert f"page/{blog_site['notes']['slug']}?page=3" not in sitemap
+
+
+async def test_an_alias_of_a_published_page_becomes_a_redirect_page(blog_site, site, admin_client, dist, tmp_path):
+    post = blog_site["posts"][0]
+    for path in ("/how-to-fold", "/2020/01/old-post.html"):
+        r = await admin_client.post(f"/api/pages/{post['slug']}/aliases", json={"path": path})
+        assert r.status_code == 201, r.text
+    r = await admin_client.post(f"/api/pages/{site['secret']['slug']}/aliases", json={"path": "/secret-plan"})
+    assert r.status_code == 201, r.text
+
+    out = await _build(tmp_path / "out", dist)
+
+    url = f"{SITE_URL}page/{post['slug']}"
+    for stub in ("how-to-fold.html", "how-to-fold/index.html", "2020/01/old-post.html"):
+        html = (out / stub).read_text(encoding="utf-8")
+        assert f'<meta http-equiv="refresh" content="0; url={url}" />' in html
+        assert f'<link rel="canonical" href="{url}" />' in html
+    assert not (out / "secret-plan.html").exists()

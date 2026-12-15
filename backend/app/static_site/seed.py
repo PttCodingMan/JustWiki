@@ -25,10 +25,13 @@ async def insert_bundle(db, bundle: dict, admin_id: int) -> None:
     # 父頁先寫，子頁才拿得到 parent_id
     for page in sorted(bundle["pages"], key=lambda p: (_depth(p, by_slug), p["slug"])):
         cursor = await db.execute(
-            """INSERT INTO pages (slug, title, content_md, parent_id, sort_order, created_by, created_at, updated_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            # 這裡的頁面都是公開的；標成公開，部落格的 feed 才找得到它們
+            """INSERT INTO pages (slug, title, content_md, parent_id, sort_order, created_by, created_at, updated_at,
+                                is_public, is_blog, published_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)""",
             (page["slug"], page["title"], page["content_md"], ids.get(page["parent"]),
-             page["sort_order"], admin_id, page["created_at"], page["updated_at"]),
+             page["sort_order"], admin_id, page["created_at"], page["updated_at"],
+             1 if page["is_blog"] else 0, page["published_at"]),
         )
         page_id = ids[page["slug"]] = cursor.lastrowid
         # 版本時間用頁面的更新時間：內容沒變時兩次輸出要一模一樣，同步目標才不會多一個 commit
@@ -39,6 +42,8 @@ async def insert_bundle(db, bundle: dict, admin_id: int) -> None:
         )
         await rebuild_search_index(db, page_id, page["title"], page["content_md"])
         await set_page_tags(db, page_id, page["tags"])
+        for old_path in page["aliases"]:
+            await db.execute("INSERT INTO page_redirects (old_path, page_id) VALUES (?, ?)", (old_path, page_id))
     for page in bundle["pages"]:
         await parse_and_update_backlinks(db, ids[page["slug"]], page["content_md"])
 

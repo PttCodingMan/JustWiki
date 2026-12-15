@@ -101,6 +101,24 @@ test.describe('static site', () => {
     )
     const res = await admin.put('/api/settings', { data: { home_page_slug: pages.home } })
     expect(res.ok()).toBe(true)
+
+    // 一個公開的部落格，文章多到要分兩頁；第一篇另有一個別名網址
+    pages.blogTitle = uniqueName('Field notes')
+    pages.blog = await create(pages.blogTitle, 'Notes from the workshop.\n', true)
+    expect((await admin.put(`/api/pages/${pages.blog}`, { data: { is_blog: true } })).ok()).toBe(true)
+    const blogId = (await (await admin.get(`/api/pages/${pages.blog}`)).json()).id
+    pages.posts = []
+    for (let day = 1; day <= 22; day += 1) {
+      const r = await admin.post('/api/pages', { data: {
+        title: `Entry ${String(day).padStart(2, '0')}`, content_md: `Entry ${day}.\n`, parent_id: blogId,
+        is_public: true, published_at: `2025-03-${String(day).padStart(2, '0')}T09:00:00`,
+      } })
+      expect(r.status()).toBe(201)
+      pages.posts.push((await r.json()).slug)
+    }
+    pages.alias = uniqueName('first-entry')
+    const alias = await admin.post(`/api/pages/${pages.posts[0]}/aliases`, { data: { path: `/${pages.alias}` } })
+    expect(alias.status()).toBe(201)
   })
 
   test.afterAll(async () => {
@@ -175,6 +193,36 @@ test.describe('static site', () => {
         await expect(dialog.getByRole('textbox')).toBeFocused()
         await dialog.getByRole('textbox').fill('摺紙鶴')
         await expect(dialog.getByText(pages.guideTitle)).toBeVisible()
+        await context.close()
+      })
+
+      test('pages through a blog, dates its posts and keeps an alias working', async ({ browser }) => {
+        const context = await browser.newContext({ storageState: { cookies: [], origins: [] } })
+        const page = await context.newPage()
+        const problems = collectProblems(page)
+        await page.goto(`${origin}${base}page/${pages.blog}`)
+
+        const list = page.getByRole('region', { name: 'Posts' })
+        await expect(list.getByRole('article')).toHaveCount(20)
+        await expect(list.getByRole('article').first()).toContainText('Entry 22')
+        await list.getByRole('link', { name: 'Older posts' }).click()
+        await expect(page).toHaveURL(`${origin}${base}page/${pages.blog}?page=2`)
+        await expect(list.getByRole('article')).toHaveCount(2)
+        const reloaded = await page.reload()
+        expect(reloaded.status()).toBe(200)
+        await expect(list.getByRole('article').last()).toContainText('Entry 01')
+
+        await list.getByRole('link', { name: 'Entry 01' }).click()
+        await expect(page.getByText('Published Mar 1, 2025')).toBeVisible()
+        await expect(page.getByRole('navigation', { name: 'More posts' }).getByRole('link', { name: /Entry 02/ })).toBeVisible()
+
+        const feed = await page.request.get(`${origin}${base}api/pages/${pages.blog}/feed.xml`)
+        expect(feed.status()).toBe(200)
+        expect(await feed.text()).toContain(`${origin}${base}page/${pages.posts[21]}`)
+
+        await page.goto(`${origin}${base}${pages.alias}`)
+        await expect(page).toHaveURL(`${origin}${base}page/${pages.posts[0]}`)
+        expect(problems).toEqual([])
         await context.close()
       })
 

@@ -52,6 +52,28 @@ describe('Sidebar Component', () => {
     })
   })
 
+  it('shows a blog without its posts, which its page lists instead', () => {
+    mockStore(usePages, {
+      tree: [
+        { id: 7, title: 'Field Notes', slug: 'notes', is_blog: true, children: [
+          { id: 8, title: 'First post', slug: 'post1', children: [] },
+        ] },
+      ],
+      movePage: vi.fn(),
+      deletePage: vi.fn(),
+      fetchTree: vi.fn(),
+    })
+    render(
+      <MemoryRouter>
+        <Sidebar />
+      </MemoryRouter>
+    )
+
+    expect(screen.getByText('Field Notes')).toBeInTheDocument()
+    expect(screen.queryByText('First post')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Field Notes' })).toBeNull()
+  })
+
   it('renders quick links', () => {
     render(
       <MemoryRouter>

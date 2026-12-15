@@ -207,7 +207,7 @@ async def test_run_exports_the_subtree_as_page_files_with_its_media(
         f"media/{site['upload']['filename']}",
     }
     assert json.loads((clone / "justwiki-sync.json").read_text()) == {
-        "format": 1, "scope": f"subtree:{site['docs']['slug']}",
+        "format": 2, "scope": f"subtree:{site['docs']['slug']}",
     }
     guide = parse((clone / f"{site['guide']['slug']}.md").read_text(encoding="utf-8"))
     assert (guide.title, guide.parent, guide.public) == ('Guide "one"', site["docs"]["slug"], False)

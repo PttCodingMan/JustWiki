@@ -1,5 +1,6 @@
 """jw 的各個指令。比對一律以 .jw/state.json 裡的基準為準：本機和基準比，站上也和基準比。"""
 import difflib
+import json
 import webbrowser
 from dataclasses import replace
 from pathlib import Path
@@ -136,7 +137,7 @@ async def diff(api: Api, root: Path, names: list[str], report: Report) -> None:
             if content is None:
                 report.problem(f"{path.name}: the last synced version is no longer on the server")
                 continue
-            synced = _comparable(PageFile(base.title, base.parent, content))
+            synced = _comparable(PageFile(base.title, base.parent, content, published=base.published, tags=base.tags))
         report.out.writelines(
             difflib.unified_diff(
                 synced.splitlines(keepends=True),
@@ -149,7 +150,7 @@ async def diff(api: Api, root: Path, names: list[str], report: Report) -> None:
 
 def _comparable(page: PageFile) -> str:
     """只比 push 會送出的欄位。"""
-    text = render(PageFile(page.title, page.parent, page.content))
+    text = render(PageFile(page.title, page.parent, page.content, published=page.published, tags=tuple(sorted(page.tags))))
     return text if text.endswith("\n") else text + "\n"
 
 
@@ -233,6 +234,8 @@ async def _pull_page(api: Api, root: Path, state: State, slug: str, remote: Remo
 async def _merge(api: Api, slug: str, base: Base, local: PageFile, remote: RemotePage) -> tuple[PageFile, bool]:
     title, title_conflict = merge_field(local.title, base.title, remote.title)
     parent, parent_conflict = merge_field(local.parent, base.parent, remote.parent)
+    published, published_conflict = merge_field(local.published, base.published, remote.published)
+    tags, tags_conflict = merge_field(tuple(sorted(local.tags)), tuple(sorted(base.tags)), tuple(sorted(remote.tags)))
     if content_hash(local.content) == base.sha256:
         content, content_conflict = remote.content, False
     elif local.content == remote.content or content_hash(remote.content) == base.sha256:
@@ -246,8 +249,13 @@ async def _merge(api: Api, slug: str, base: Base, local: PageFile, remote: Remot
         markers += field_conflict_block("title", local.title, remote.title)
     if parent_conflict:
         markers += field_conflict_block("parent", local.parent, remote.parent)
-    merged = PageFile(title, parent, markers + content, remote.order, remote.public)
-    return merged, title_conflict or parent_conflict or content_conflict
+    if published_conflict:
+        markers += field_conflict_block("published", local.published, remote.published)
+    if tags_conflict:
+        markers += field_conflict_block("tags", json.dumps(list(local.tags), ensure_ascii=False), json.dumps(list(remote.tags), ensure_ascii=False))
+    merged = PageFile(title, parent, markers + content, remote.order, remote.public, published, tags)
+    conflicted = title_conflict or parent_conflict or published_conflict or tags_conflict or content_conflict
+    return merged, conflicted
 
 
 # ── push ──
@@ -298,17 +306,28 @@ async def _push_new_file(
         created = await api.create_page(
             page.title, content, snapshot.pages[page.parent].id if page.parent else None
         )
+        slug = created["slug"]
+        if page.published is not None:
+            created = await api.update_page(slug, {"published_at": page.published})
+        if page.tags:
+            await api.set_tags(slug, (), page.tags)
+        tags = await api.get_tags(slug)
     except (MediaError, ApiError) as e:
         report.problem(f"{path.name}: {e}")
         return
-    slug = created["slug"]
     write_page(
         root,
         slug,
-        PageFile(created["title"], page.parent, created["content_md"], created["sort_order"], bool(created["is_public"])),
+        PageFile(
+            created["title"], page.parent, created["content_md"], created["sort_order"], bool(created["is_public"]),
+            created["published_at"], tags,
+        ),
     )
     path.unlink()
-    state.pages[slug] = Base(created["version"], created["title"], page.parent, content_hash(created["content_md"]))
+    state.pages[slug] = Base(
+        created["version"], created["title"], page.parent, content_hash(created["content_md"]),
+        created["published_at"], tags,
+    )
     report.info(f"created {slug}.md from {path.name}")
 
 
@@ -367,15 +386,27 @@ async def _push_page(
         body["title"] = page.title
     if content_hash(page.content) != base.sha256:
         body["content_md"] = page.content
+    if page.published != base.published:
+        body["published_at"] = page.published
     try:
         updated = await api.update_page(slug, body)
+        tags = base.tags
+        if sorted(page.tags) != sorted(base.tags):
+            await api.set_tags(slug, base.tags, page.tags)
+            tags = await api.get_tags(slug)
     except VersionConflict:
         report.problem(f"conflict: {path.name} changed on the server since the last sync; run jw pull")
         return
     except ApiError as e:
         report.problem(f"{path.name}: {e}")
         return
-    state.pages[slug] = Base(updated["version"], updated["title"], page.parent, content_hash(updated["content_md"]))
+    # 站上會把日期換成自己的寫法；檔案跟著改，下次才不會又被當成改過
+    if updated["published_at"] != page.published:
+        write_page(root, slug, replace(page, published=updated["published_at"]))
+    state.pages[slug] = Base(
+        updated["version"], updated["title"], page.parent, content_hash(updated["content_md"]),
+        updated["published_at"], tags,
+    )
     report.info(f"updated {path.name}")
 
 

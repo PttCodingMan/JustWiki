@@ -11,7 +11,7 @@ from pathlib import Path
 from justwiki_cli.page_file import PageFile, parse
 
 STATE_PATH = Path(".jw") / "state.json"
-STATE_FORMAT = 1
+STATE_FORMAT = 2
 CONFLICT_MARKERS = ("<<<<<<< ", ">>>>>>> ")
 SLUG_PATTERN = re.compile(r"[A-Za-z0-9]+")
 
@@ -22,12 +22,14 @@ class WorkspaceError(Exception):
 
 @dataclass(frozen=True)
 class Base:
-    """上次和站上一致時的頁面；parent 不會讓 version 增加，所以要另外記。"""
+    """上次和站上一致時的頁面；parent、發布日期和標籤不會讓 version 增加，所以要另外記。"""
 
     version: int
     title: str
     parent: str | None
     sha256: str
+    published: str | None = None
+    tags: tuple[str, ...] = ()
 
 
 @dataclass
@@ -49,11 +51,15 @@ def find_root(start: Path) -> Path | None:
 
 def load_state(root: Path) -> State:
     data = json.loads((root / STATE_PATH).read_text(encoding="utf-8"))
-    if data.get("format") != STATE_FORMAT:
+    # 格式 1 還沒有發布日期和標籤：當成沒有，下次 pull 會把站上的帶下來，存檔時寫成格式 2
+    if data.get("format") not in (1, STATE_FORMAT):
         raise WorkspaceError(f"{STATE_PATH} has format {data.get('format')}, this jw reads {STATE_FORMAT}")
     return State(
         subtree=data["subtree"],
-        pages={slug: Base(**base) for slug, base in data["pages"].items()},
+        pages={
+            slug: Base(**{**base, "tags": tuple(base.get("tags", ()))})
+            for slug, base in data["pages"].items()
+        },
     )
 
 
@@ -86,7 +92,9 @@ def page_files(root: Path) -> list[Path]:
 
 
 def is_changed(page: PageFile, base: Base) -> bool:
-    return (page.title, page.parent, content_hash(page.content)) != (base.title, base.parent, base.sha256)
+    return (page.title, page.parent, content_hash(page.content), page.published, sorted(page.tags)) != (
+        base.title, base.parent, base.sha256, base.published, sorted(base.tags)
+    )
 
 
 def has_conflict_markers(page: PageFile) -> bool:

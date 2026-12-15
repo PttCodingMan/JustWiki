@@ -21,7 +21,9 @@ async def _pages_in_scope(db, readable: set[int], under_id: int | None) -> set[i
 
 
 async def find_orphan_pages(db, user: dict, under_id: int | None) -> list[dict]:
-    """Pages in scope that no readable live page links to."""
+    """Pages in scope that no readable live page links to.
+
+    A blog's posts are not orphans: the blog page lists them."""
     readable = await list_readable_page_ids(db, user)
     scope = await _pages_in_scope(db, readable, under_id)
     scope_clause, scope_params = build_id_clause(scope, column="p.id")
@@ -29,6 +31,9 @@ async def find_orphan_pages(db, user: dict, under_id: int | None) -> list[dict]:
     rows = await db.execute_fetchall(
         f"""SELECT p.id, p.slug, p.title FROM pages p
            WHERE {scope_clause}
+             AND NOT EXISTS (
+                 SELECT 1 FROM pages blog WHERE blog.id = p.parent_id AND blog.is_blog = 1
+             )
              AND NOT EXISTS (
                  SELECT 1 FROM backlinks b
                  WHERE b.target_page_id = p.id AND {source_clause}

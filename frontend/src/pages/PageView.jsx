@@ -20,6 +20,9 @@ import PageThanks from '../components/PageThanks'
 import { stripBrTags } from '../lib/markdown'
 import api from '../api/client'
 import { IS_STATIC } from '../lib/staticSite'
+import BlogPosts from '../components/Blog/BlogPosts'
+import PostNav from '../components/Blog/PostNav'
+import AliasesDialog from '../components/Blog/AliasesDialog'
 import { countDescendants } from '../lib/pageTree'
 import useDismiss from '../hooks/useDismiss'
 import { usePageEditors } from '../hooks/usePresence'
@@ -47,6 +50,8 @@ const MENU_ICONS = {
   link: <><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71" /></>,
   lock: <><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0110 0v4" /></>,
   globe: <><circle cx="12" cy="12" r="10" /><path d="M2 12h20M12 2a15 15 0 010 20M12 2a15 15 0 000 20" /></>,
+  blog: <><path d="M4 19.5A2.5 2.5 0 016.5 17H20V3H6.5A2.5 2.5 0 004 5.5v14z" /><path d="M8 7h8M8 11h6" /></>,
+  alias: <path d="M9 17H7a5 5 0 010-10h2m6 0h2a5 5 0 010 10h-2m-7-5h8" />,
   key: <path d="M12 11c0-1.1.9-2 2-2h.01M12 11c0-1.1-.9-2-2-2H9.99M12 11v3m0 0v.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2h-3.17a2 2 0 01-1.42-.59l-1.17-1.17A2 2 0 0011.83 4H10.17a2 2 0 00-1.41.59L7.59 5.76A2 2 0 016.17 6.35H5a2 2 0 00-2 2v10a2 2 0 002 2z" />,
   review: <><path d="M9 12l2 2 4-4" /><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z" /></>,
   copy: <><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" /></>,
@@ -91,6 +96,7 @@ export default function PageView() {
   const [publicConfirmOpen, setPublicConfirmOpen] = useState(false)
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
   const [aclManagerOpen, setAclManagerOpen] = useState(false)
+  const [aliasesOpen, setAliasesOpen] = useState(false)
   const [reviewDialogOpen, setReviewDialogOpen] = useState(false)
   const [toast, setToast] = useState('')
   const [headings, setHeadings] = useState([])
@@ -294,6 +300,16 @@ export default function PageView() {
     setTimeout(() => URL.revokeObjectURL(url), 0)
   }
 
+  const toggleBlog = async () => {
+    try {
+      const res = await api.put(`/pages/${slug}`, { is_blog: !page.is_blog })
+      setPage((p) => ({ ...p, is_blog: res.data.is_blog }))
+      setToast(t(res.data.is_blog ? 'blog.nowBlog' : 'blog.noLongerBlog'))
+    } catch {
+      setToast(t('blog.toggleFailed'))
+    }
+  }
+
   const setVisibility = async (isPublic) => {
     setPublicConfirmOpen(false)
     try {
@@ -438,6 +454,8 @@ export default function PageView() {
                 {menuItem('link', t('pageView.copyPublicLink'), handleCopyPublicLink)}
                 {menuItem('lock', t('pageView.makePrivate'), () => setVisibility(false))}
               </> : menuItem('globe', t('pageView.makePublic'), () => setPublicConfirmOpen(true))}
+              {menuItem('blog', page.is_blog ? t('blog.unmakeBlog') : t('blog.makeBlog'), toggleBlog)}
+              {menuItem('alias', t('blog.aliases'), () => setAliasesOpen(true))}
               {menuItem('key', t('pageView.managePermissions'), () => setAclManagerOpen(true))}
               {menuItem('review', t('review.settings'), () => setReviewDialogOpen(true))}
             </>}
@@ -492,6 +510,8 @@ export default function PageView() {
             onQuoteSelect={writable && !isGuest ? setQuoteSelection : undefined}
           />
         </div>
+        {page.is_blog && <BlogPosts slug={slug} />}
+        {page.blog && <PostNav blog={page.blog} />}
         {writable && !isGuest && (
           <InlineCommentComposer selection={quoteSelection} pageSlug={slug} onPost={postInlineComment} />
         )}
@@ -584,6 +604,8 @@ export default function PageView() {
         open={aclManagerOpen}
         onClose={() => setAclManagerOpen(false)}
       />
+
+      {aliasesOpen && <AliasesDialog slug={slug} title={page.title} onClose={() => setAliasesOpen(false)} />}
 
       {writable && (
         <ReviewSettingsDialog

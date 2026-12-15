@@ -130,3 +130,48 @@ describe('PageEdit leaving for the page view', () => {
     expect(await screen.findByText(/^viewing \{"scrollAnchor":\{"offset":0,"blocks":\[\]\},"handoff":\d+\}$/)).toBeInTheDocument()
   })
 })
+
+describe('PageEdit publish date', () => {
+  beforeEach(() => {
+    pagesStore.updatePage.mockClear()
+  })
+
+  it('offers no publish date outside a blog', async () => {
+    loaded = page
+    renderEditor()
+    await screen.findByRole('textbox', { name: 'Title' })
+
+    expect(screen.queryByLabelText('Publish date')).toBeNull()
+  })
+
+  it('saves a post with the publish date it was given', async () => {
+    loaded = { ...page, published_at: null, blog: { slug: 'notes', title: 'Notes', published_at: '2025-03-01 09:00:00' } }
+    renderEditor()
+    const field = await screen.findByLabelText('Publish date')
+    expect(field).toHaveValue('')
+
+    fireEvent.change(field, { target: { value: '2019-05-04T10:00' } })
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument()
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: 'Save' })[0])
+    })
+
+    expect(pagesStore.updatePage).toHaveBeenCalledWith(page.slug, expect.objectContaining({
+      published_at: new Date('2019-05-04T10:00').toISOString(),
+    }))
+    loaded = page
+  })
+
+  it('leaves the publish date out of a save that did not change it', async () => {
+    loaded = { ...page, published_at: '2019-05-04 02:00:00', blog: { slug: 'notes', title: 'Notes', published_at: '2019-05-04 02:00:00' } }
+    renderEditor()
+    await screen.findByLabelText('Publish date')
+    typeTitle('Deploy guide v2')
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: 'Save' })[0])
+    })
+
+    expect(pagesStore.updatePage.mock.calls[0][1]).not.toHaveProperty('published_at')
+    loaded = page
+  })
+})

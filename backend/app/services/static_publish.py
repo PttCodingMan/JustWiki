@@ -44,7 +44,8 @@ async def collect_bundle(db) -> dict:
     selection = await sync_export.select_pages(db, "public", None)
     ids = json.dumps([p["id"] for p in selection.exported])
     rows = [dict(r) for r in await db.execute_fetchall(
-        "SELECT id, slug, title, content_md, parent_id, sort_order, created_at, updated_at FROM pages "
+        "SELECT id, slug, title, content_md, parent_id, sort_order, created_at, updated_at, is_blog, published_at "
+        "FROM pages "
         "WHERE id IN (SELECT value FROM json_each(?))",
         (ids,),
     )]
@@ -61,6 +62,13 @@ async def collect_bundle(db) -> dict:
         "WHERE r.page_id IN (SELECT value FROM json_each(?))",
         (ids,),
     )
+    aliases: dict[int, list[str]] = {}
+    for row in await db.execute_fetchall(
+        "SELECT page_id, old_path FROM page_redirects WHERE page_id IN (SELECT value FROM json_each(?)) "
+        "ORDER BY old_path",
+        (ids,),
+    ):
+        aliases.setdefault(row["page_id"], []).append(row["old_path"])
     site = await read_all()
     published = set(slug_of.values())
     return {
@@ -75,6 +83,9 @@ async def collect_bundle(db) -> dict:
                 "created_at": r["created_at"],
                 "updated_at": r["updated_at"],
                 "tags": sorted(tags.get(r["id"], [])),
+                "is_blog": bool(r["is_blog"]),
+                "published_at": r["published_at"],
+                "aliases": aliases.get(r["id"], []),
             }
             for r in sorted(rows, key=lambda r: r["slug"])
         ],

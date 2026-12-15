@@ -122,6 +122,9 @@ CREATE TABLE IF NOT EXISTS pages (
     view_count  INTEGER DEFAULT 0,
     version     INTEGER NOT NULL DEFAULT 1,
     is_public   INTEGER NOT NULL DEFAULT 0,
+    -- 部落格頁面的直接子頁面是文章（services/blog.py）；published_at 是文章的發布日期，沒填時用 created_at
+    is_blog     INTEGER NOT NULL DEFAULT 0,
+    published_at TIMESTAMP,
     deleted_at  TIMESTAMP,
     deleted_with_id INTEGER,
     created_by  INTEGER REFERENCES users(id),

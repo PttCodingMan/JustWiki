@@ -1,6 +1,6 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
 
 // Capture the page object that the store hands back so each test can
@@ -75,6 +75,14 @@ vi.mock('../components/ConfirmDialog', () => ({
 
 vi.mock('../components/AclManager', () => ({
   default: () => null,
+}))
+
+vi.mock('../components/Blog/BlogPosts', () => ({
+  default: ({ slug }) => React.createElement('div', { 'data-testid': 'blog-posts' }, slug),
+}))
+
+vi.mock('../components/Blog/AliasesDialog', () => ({
+  default: ({ title }) => React.createElement('div', { role: 'dialog', 'aria-label': `aliases of ${title}` }),
 }))
 
 vi.mock('../api/client', () => ({
@@ -673,5 +681,83 @@ describe('PageView on a static site', () => {
     expect(await screen.findByText('Hello', { selector: 'h1' })).toBeInTheDocument()
     expect(screen.queryByText('Alice')).toBeNull()
     expect(screen.queryByText(/views?$/)).toBeNull()
+  })
+})
+
+describe('PageView for blogs', () => {
+  beforeEach(() => {
+    currentPage = {
+      id: 1,
+      slug: 'hello',
+      title: 'Hello',
+      content_md: 'Notes from the workshop.',
+      view_count: 0,
+      updated_at: '2026-04-01T00:00:00Z',
+      author_name: 'Alice',
+      version: 1,
+      is_public: false,
+      is_blog: false,
+      effective_permission: 'admin',
+      blog: null,
+    }
+  })
+
+  it('does not repeat an update on the day a post was published', async () => {
+    currentPage = {
+      ...currentPage,
+      updated_at: '2025-03-21T15:00:00Z',
+      blog: { slug: 'notes', title: 'Notes', published_at: '2025-03-21 09:00:00', previous: null, next: null },
+    }
+    renderAt('hello')
+
+    expect(await screen.findByText('Published Mar 21, 2025')).toBeInTheDocument()
+    expect(screen.queryByText(/^Updated/)).toBeNull()
+  })
+
+  it('lists the posts under a blog page', async () => {
+    currentPage = { ...currentPage, is_blog: true }
+    renderAt('hello')
+
+    expect(await screen.findByTestId('blog-posts')).toHaveTextContent('hello')
+  })
+
+  it('dates a post and links the posts before and after it', async () => {
+    currentPage = {
+      ...currentPage,
+      blog: {
+        slug: 'notes', title: 'Notes', published_at: '2025-03-21 09:00:00',
+        previous: { slug: 'older', title: 'Older entry' }, next: null,
+      },
+    }
+    renderAt('hello')
+
+    const published = await screen.findByText('Published Mar 21, 2025')
+    // 文章先寫發布日期；更新日期在後面，同一天就不重複
+    const updated = screen.getByText(/^Updated/)
+    expect(published.compareDocumentPosition(updated) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const nav = screen.getByRole('navigation', { name: 'More posts' })
+    expect(within(nav).getByRole('link', { name: /Older entry/ })).toHaveAttribute('href', '/page/older')
+    expect(within(nav).queryByText('Next post')).toBeNull()
+    expect(screen.queryByTestId('blog-posts')).toBeNull()
+  })
+
+  it('turns a page into a blog from its menu', async () => {
+    api.put.mockResolvedValueOnce({ data: { ...currentPage, is_blog: true } })
+    renderAt('hello')
+    await openMenu()
+
+    fireEvent.click((await screen.findAllByText('Make it a blog'))[0])
+
+    await waitFor(() => expect(api.put).toHaveBeenCalledWith('/pages/hello', { is_blog: true }))
+    expect(await screen.findByTestId('blog-posts')).toBeInTheDocument()
+  })
+
+  it('opens the other addresses of a page from its menu', async () => {
+    renderAt('hello')
+    await openMenu()
+
+    fireEvent.click((await screen.findAllByText('Other addresses'))[0])
+
+    expect(screen.getByRole('dialog', { name: 'aliases of Hello' })).toBeInTheDocument()
   })
 })

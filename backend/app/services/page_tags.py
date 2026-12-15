@@ -122,3 +122,19 @@ async def list_tags(db, user: dict) -> list[dict]:
         list(readable),
     )
     return [dict(r) for r in rows]
+
+
+async def names_by_page(db, page_ids: list[int]) -> dict[int, list[str]]:
+    """{page id: sorted tag names} for the given pages; pages without tags are left out."""
+    from app.services.acl import build_id_clause
+
+    tags: dict[int, list[str]] = {}
+    if not page_ids:
+        return tags
+    clause, params = build_id_clause(page_ids, column="pt.page_id")
+    for row in await db.execute_fetchall(
+        f"SELECT pt.page_id, t.name FROM page_tags pt JOIN tags t ON t.id = pt.tag_id WHERE {clause}",
+        params,
+    ):
+        tags.setdefault(row["page_id"], []).append(row["name"])
+    return {k: sorted(v) for k, v in tags.items()}

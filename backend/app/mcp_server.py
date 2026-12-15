@@ -10,6 +10,7 @@ import binascii
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import PurePath
+from datetime import datetime
 from typing import Annotated
 
 from fastapi import HTTPException
@@ -31,10 +32,12 @@ from starlette.types import Receive, Scope, Send
 
 from app import __version__
 from app.auth import API_TOKEN_PREFIX, resolve_request_credentials
-from app.database import get_db, request_db_context
+from app.database import get_db, request_db_context, write_transaction
 from app.schemas import PageCreate, PageMoveRequest, PageTitle, PageUpdate
 from app.services.acl import load_page_access
-from app.services import media_files, page_comments, page_lint, page_queries, page_review, page_tags, page_writes
+from app.services import (
+    media_files, page_comments, page_lint, page_queries, page_redirect, page_review, page_tags, page_writes,
+)
 from app.services.search import search_readable_pages, snippet_text
 
 MCP_PATH = "/mcp"
@@ -87,6 +90,10 @@ class PageContent(PageRef):
     updated_at: str | None
     author_name: str | None
     tags: list[str]
+    # 部落格頁面的直接子頁面是文章；文章沒有 published_at 時以 created_at 為發布日期
+    is_blog: bool
+    published_at: str | None
+    created_at: str | None
 
 
 class BrokenLink(BaseModel):
@@ -102,6 +109,11 @@ class BrokenLinks(BaseModel):
 class PageTags(BaseModel):
     slug: str
     tags: list[str]
+
+
+class PageAliases(BaseModel):
+    slug: str
+    aliases: list[str]
 
 
 class PageVersion(BaseModel):
@@ -261,6 +273,9 @@ async def read_page(slug: str, ctx: Context) -> PageContent:
         updated_at=page["updated_at"],
         author_name=page["author_name"],
         tags=[t["name"] for t in tags],
+        is_blog=bool(page["is_blog"]),
+        published_at=page["published_at"],
+        created_at=page["created_at"],
     )
 
 
@@ -291,16 +306,24 @@ async def create_page(
     ctx: Context,
     content_md: str = "",
     parent_slug: str | None = None,
+    is_blog: bool = False,
+    published_at: datetime | None = None,
 ) -> SavedPage:
     """Create a Markdown page, under the page `parent_slug` or at the top level.
-    Returns the new page's slug and version."""
+    `is_blog` makes it a blog, whose direct subpages are its posts;
+    `published_at` (ISO 8601, UTC unless it has an offset) is a post's publish
+    date, which otherwise is when the page was created. Returns the new page's
+    slug and version."""
     async with _tool_scope(ctx) as (db, user):
         _require_write_scope(user)
         parent_id = None
         if parent_slug is not None:
             parent_id = (await load_page_access(db, user, parent_slug, "read")).page["id"]
         page = await page_writes.create_page(
-            db, user, PageCreate(title=title, content_md=content_md, parent_id=parent_id)
+            db, user, PageCreate(
+                title=title, content_md=content_md, parent_id=parent_id,
+                is_blog=is_blog, published_at=published_at,
+            )
         )
     return _saved(page)
 
@@ -326,6 +349,75 @@ async def update_page(
             db, access, PageUpdate(base_version=base_version, **changes)
         )
     return _saved(page)
+
+
+@mcp.tool()
+async def set_blog(slug: str, is_blog: bool, ctx: Context) -> SavedPage:
+    """Make a page a blog, whose direct subpages are its posts listed newest
+    first, or an ordinary page again. Needs manage permission on the page."""
+    async with _tool_scope(ctx) as (db, user):
+        _require_write_scope(user)
+        access = await load_page_access(db, user, slug, "write")
+        page = await page_writes.update_page(db, access, PageUpdate(is_blog=is_blog))
+    return _saved(page)
+
+
+@mcp.tool()
+async def set_publish_date(slug: str, published_at: datetime | None, ctx: Context) -> SavedPage:
+    """Set a post's publish date (ISO 8601, UTC unless it has an offset), the
+    date its blog sorts it by; null goes back to when the page was created."""
+    async with _tool_scope(ctx) as (db, user):
+        _require_write_scope(user)
+        access = await load_page_access(db, user, slug, "write")
+        page = await page_writes.update_page(db, access, PageUpdate(published_at=published_at))
+    return _saved(page)
+
+
+@mcp.tool(annotations=_READ_ONLY)
+async def list_page_aliases(slug: str, ctx: Context) -> PageAliases:
+    """Other addresses of a page, such as /how-to-fold or an old blog's
+    /2020/01/post.html, each opening the page with a redirect."""
+    async with _tool_scope(ctx) as (db, user):
+        access = await load_page_access(db, user, slug, "read")
+        aliases = await page_redirect.list_aliases(db, access.page["id"])
+    return PageAliases(slug=slug, aliases=aliases)
+
+
+async def _change_alias(ctx: Context, slug: str, change) -> PageAliases:
+    async with _tool_scope(ctx) as (db, user):
+        _require_write_scope(user)
+        access = await load_page_access(db, user, slug, "manage")
+        try:
+            async with write_transaction(db):
+                await change(db, access.page["id"])
+        except page_redirect.AliasError as exc:
+            raise ToolError(_ALIAS_ERRORS[exc.code]) from exc
+        aliases = await page_redirect.list_aliases(db, access.page["id"])
+    return PageAliases(slug=slug, aliases=aliases)
+
+
+_ALIAS_ERRORS = {
+    "alias_invalid": "Give a path such as /how-to-fold: no query string, anchor, spaces or empty, . or .. parts",
+    "alias_reserved": "That path belongs to JustWiki itself",
+    "alias_taken": "Another page already has that path",
+}
+
+
+@mcp.tool()
+async def add_page_alias(slug: str, path: str, ctx: Context) -> PageAliases:
+    """Give a page another address: `path` (such as /how-to-fold, or an old
+    site's /2020/01/post.html when moving a blog here) redirects to the page.
+    Paths are case-insensitive and belong to one page. Needs manage permission."""
+    return await _change_alias(ctx, slug, lambda db, page_id: page_redirect.add_alias(db, page_id, path))
+
+
+@mcp.tool()
+async def remove_page_alias(slug: str, path: str, ctx: Context) -> PageAliases:
+    """Remove one of a page's other addresses. Needs manage permission."""
+    async def remove(db, page_id):
+        if not await page_redirect.remove_alias(db, page_id, path):
+            raise ToolError("The page has no such alias")
+    return await _change_alias(ctx, slug, remove)
 
 
 @mcp.tool()

@@ -99,6 +99,26 @@ async function search(params = {}) {
   return { results, total: hits.length, page, per_page: perPage }
 }
 
+const POSTS_PATH = /^\/pages\/([^/]+)\/posts$/
+
+// 靜態網站存的是部落格的全部文章（app/static_site/snapshot.py）；分頁和篩選照
+// services/blog.list_posts 的規則在這裡做：標籤和年份的統計永遠是全部文章的
+function pagePosts(all, params) {
+  const page = Math.max(1, Number(params.page) || 1)
+  const perPage = Number(params.per_page) || all.per_page
+  const chosen = all.posts.filter((p) => (
+    (!params.tag || p.tags.includes(params.tag))
+    && (!params.year || p.published_at.startsWith(String(params.year).padStart(4, '0')))
+  ))
+  return {
+    ...all,
+    posts: chosen.slice((page - 1) * perPage, page * perPage),
+    total: chosen.length,
+    page,
+    per_page: perPage,
+  }
+}
+
 function respond(config, status, data) {
   const response = { data, status, statusText: String(status), headers: {}, config, request: {} }
   if (status >= 200 && status < 300) return response
@@ -124,5 +144,8 @@ export async function staticAdapter(config) {
   }
   const snap = await loadJson(pathToFile(path))
   if (!snap) return respond(config, 404, { detail: 'Not found' })
+  if (POSTS_PATH.test(path) && snap.status === 200) {
+    return respond(config, 200, rewriteMedia(pagePosts(snap.data, params)))
+  }
   return respond(config, snap.status, rewriteMedia(snap.data))
 }

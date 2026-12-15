@@ -12,6 +12,8 @@ import MarkdownViewer from '../components/Viewer/MarkdownViewer'
 import TableOfContents from '../components/Viewer/TableOfContents'
 import TocDrawer from '../components/Viewer/TocDrawer'
 import PageHeader, { EditableTitle, ReadingProgress } from '../components/PageHeader'
+import PublishDateField from '../components/Blog/PublishDateField'
+import { fromLocalInput, toLocalInput } from '../lib/publishDate'
 import api from '../api/client'
 import useUnsavedWarning, { confirmDiscard } from '../hooks/useUnsavedWarning'
 import { useMediaPicker, useMindmapBlock, useSaveShortcut } from '../hooks/useEditorPage'
@@ -58,7 +60,10 @@ export default function PageEdit() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [conflict, setConflict] = useState(null)  // { currentVersion } on 409
-  const [original, setOriginal] = useState({ title: arrival?.page.title ?? '', content: arrival?.page.content_md ?? '' })
+  const [published, setPublished] = useState(toLocalInput(arrival?.page.published_at))
+  const [original, setOriginal] = useState({
+    title: arrival?.page.title ?? '', content: arrival?.page.content_md ?? '', published: toLocalInput(arrival?.page.published_at),
+  })
   // Local draft found on load that differs from the server copy; the user
   // chooses to restore or discard it. Autosave pauses until they do.
   const [draftOffer, setDraftOffer] = useState(null)
@@ -87,7 +92,7 @@ export default function PageEdit() {
 
   const dirty =
     !!page &&
-    (title !== original.title || content !== original.content)
+    (title !== original.title || content !== original.content || published !== original.published)
 
   const mediaPicker = useMediaPicker(editorRef)
   const mindmapBlock = useMindmapBlock(editorRef)
@@ -142,7 +147,8 @@ export default function PageEdit() {
     if (shown && (page.version === p.version || dirty)) return
     setTitle(p.title)
     setContent(p.content_md)
-    setOriginal({ title: p.title, content: p.content_md })
+    setPublished(toLocalInput(p.published_at))
+    setOriginal({ title: p.title, content: p.content_md, published: toLocalInput(p.published_at) })
     baseVersionRef.current = p.version
     if (shown) setEditorEpoch((n) => n + 1)
   })
@@ -214,13 +220,14 @@ export default function PageEdit() {
         title,
         content_md: cleanContent,
         base_version: baseVersionRef.current,
+        ...(published !== original.published ? { published_at: fromLocalInput(published) } : {}),
       }
       const updated = await updatePage(slug, payload)
       baseVersionRef.current = updated.version
       // Refresh the sidebar in the background instead of making the user wait
       // an extra round trip before seeing the saved page.
       fetchTree().catch(() => {})
-      setOriginal({ title, content: cleanContent })
+      setOriginal({ title, content: cleanContent, published })
       setSaving(false)
       discardDraft()
       // PUT 只回 pages 那一列，作者、權限、審閱、道謝要沿用 GET 拿到的
@@ -256,7 +263,7 @@ export default function PageEdit() {
       }
       setSaving(false)
     }
-  }, [slug, title, content, saving, navigate, fetchTree, updatePage, t, discardDraft, arrival, page])
+  }, [slug, title, content, published, original.published, saving, navigate, fetchTree, updatePage, t, discardDraft, arrival, page])
 
   const handleReloadLatest = useCallback(async () => {
     try {
@@ -270,7 +277,8 @@ export default function PageEdit() {
       if (discard) {
         setTitle(latest.title)
         setContent(latest.content_md)
-        setOriginal({ title: latest.title, content: latest.content_md })
+        setPublished(toLocalInput(latest.published_at))
+        setOriginal({ title: latest.title, content: latest.content_md, published: toLocalInput(latest.published_at) })
         baseVersionRef.current = latest.version
         // The editor is uncontrolled (reads defaultValue on mount only), so
         // remount it; otherwise it keeps showing — and handleSave, which reads
@@ -405,6 +413,7 @@ export default function PageEdit() {
             </span>
           )}
         />
+        {page?.blog && <PublishDateField value={published} onChange={setPublished} />}
         <EditorsNotice editors={otherEditors} />
         {draftOffer && (
           <div className="draft-offer" role="status">

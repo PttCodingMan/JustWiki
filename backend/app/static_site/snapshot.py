@@ -104,7 +104,9 @@ def render_shell(template: str, site_url: str, head: list[str]) -> str:
     return shell.replace(SHELL_TITLE, "\n    ".join(tags))
 
 
-def page_head(*, title: str, description: str, url: str, kind: str, image: str | None) -> list[str]:
+def page_head(
+    *, title: str, description: str, url: str, kind: str, image: str | None, extra: list[str] = ()
+) -> list[str]:
     tags = [f"<title>{html.escape(title)}</title>"]
     if description:
         tags.append(f'<meta name="description" content="{_attr(description)}" />')
@@ -119,7 +121,26 @@ def page_head(*, title: str, description: str, url: str, kind: str, image: str |
     if image:
         tags.append(f'<meta property="og:image" content="{_attr(image)}" />')
     tags.append(f'<meta name="twitter:card" content="{"summary_large_image" if image else "summary"}" />')
-    return tags
+    return tags + list(extra)
+
+
+def redirect_page(url: str) -> str:
+    """An alias of a page: static hosts can't answer with a 301, so the page sends the browser on."""
+    return (
+        "<!doctype html>\n"
+        '<meta charset="utf-8" />\n'
+        f'<link rel="canonical" href="{_attr(url)}" />\n'
+        f'<meta http-equiv="refresh" content="0; url={_attr(url)}" />\n'
+        '<meta name="robots" content="noindex" />\n'
+        f'<a href="{_attr(url)}">{html.escape(url)}</a>\n'
+    )
+
+
+def alias_files(old_path: str) -> list[str]:
+    """Where an alias must be written for a static host to serve it at `/<old_path>` and `/<old_path>/`."""
+    if old_path.endswith(".html"):
+        return [old_path]
+    return [f"{old_path}.html", f"{old_path}/index.html"]
 
 
 def _copy_frontend(dist_dir: Path, out_dir: Path) -> None:
@@ -138,6 +159,49 @@ async def _read_pages(db) -> list[dict]:
     for p in pages:
         p["tags"] = sorted(json.loads(p["tags"]))
     return pages
+
+
+async def _read_blogs(db, site_url: str) -> list[dict]:
+    """Each blog with every post a visitor can read and its feed."""
+    from app.auth import anonymous_user
+    from app.services import blog
+
+    blogs = []
+    for row in await db.execute_fetchall(
+        "SELECT * FROM pages WHERE is_blog = 1 AND deleted_at IS NULL ORDER BY slug"
+    ):
+        page = dict(row)
+        # 一次存下全部文章：靜態網站的前端自己分頁、篩選（staticApi.js）
+        posts = await blog.list_posts(db, anonymous_user(), page, 1, 10**9, None, None)
+        posts["per_page"] = blog.POSTS_PER_PAGE
+        blogs.append({
+            "slug": page["slug"],
+            "title": page["title"],
+            "posts": posts,
+            "feed": await blog.feed(db, page, site_root(site_url)),
+        })
+    return blogs
+
+
+async def _read_aliases(db) -> list[tuple[str, str]]:
+    rows = await db.execute_fetchall(
+        "SELECT r.old_path, p.slug FROM page_redirects r JOIN pages p ON p.id = r.page_id "
+        "WHERE p.deleted_at IS NULL ORDER BY r.old_path"
+    )
+    return [(r["old_path"], r["slug"]) for r in rows]
+
+
+def _write_blogs(out_dir: Path, blogs: list[dict]) -> None:
+    for b in blogs:
+        target = out_path(out_dir / API_DIR, f"/pages/{b['slug']}/posts")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(
+            json.dumps({"status": 200, "data": b["posts"]}, ensure_ascii=False, sort_keys=True), encoding="utf-8"
+        )
+        if b["feed"] is not None:
+            feed = out_dir / "api" / "pages" / b["slug"] / "feed.xml"
+            feed.parent.mkdir(parents=True, exist_ok=True)
+            feed.write_text(b["feed"], encoding="utf-8")
 
 
 async def _write_api(api_root: Path, pages: list[dict], settings_extra: dict) -> dict:
@@ -170,8 +234,14 @@ async def _write_api(api_root: Path, pages: list[dict], settings_extra: dict) ->
     return site_settings
 
 
-def _write_entries(out_dir: Path, site_url: str, pages: list[dict], site_settings: dict) -> None:
+def _write_entries(
+    out_dir: Path, site_url: str, pages: list[dict], site_settings: dict, blogs: list[dict]
+) -> None:
+    from app.services.blog import POSTS_PER_PAGE, feed_url
+
     root = site_root(site_url)
+    blog_of = {b["slug"]: b for b in blogs}
+    post_of = {post["slug"]: post for b in blogs for post in b["posts"]["posts"]}
     template = (out_dir / "index.html").read_text(encoding="utf-8")
     site_name = site_settings.get("site_name") or "JustWiki"
 
@@ -196,10 +266,24 @@ def _write_entries(out_dir: Path, site_url: str, pages: list[dict], site_setting
     for p in pages:
         url = f"{root}page/{quote(p['slug'], safe='')}"
         urls.append((url, (p["updated_at"] or "")[:10] or None))
+        extra = []
+        if p["slug"] in post_of:
+            post = post_of[p["slug"]]
+            extra.append(f'<meta property="article:published_time" content="{post["published_at"].replace(" ", "T")}Z" />')
+            extra += [f'<meta property="article:tag" content="{_attr(t)}" />' for t in post["tags"]]
+        if p["slug"] in blog_of:
+            b = blog_of[p["slug"]]
+            if b["feed"] is not None:
+                extra.append(
+                    f'<link rel="alternate" type="application/atom+xml" title="{_attr(b["title"])}" '
+                    f'href="{_attr(feed_url(root, b["slug"]))}" />'
+                )
+            pages_of_posts = -(-b["posts"]["total"] // POSTS_PER_PAGE)
+            urls += [(f"{url}?page={n}", None) for n in range(2, pages_of_posts + 1)]
         (page_dir / f"{quote(p['slug'], safe='')}.html").write_text(render_shell(template, site_url, page_head(
             title=f"{p['title']} - {site_name}",
             description=describe(p["content_md"]),
-            url=url, kind="article", image=image_url(p),
+            url=url, kind="article", image=image_url(p), extra=extra,
         )), encoding="utf-8")
 
     entries = "".join(
@@ -227,6 +311,8 @@ async def write_site(out_dir: Path, dist_dir: Path, site_url: str, settings_extr
     try:
         async with boot_db_context() as db:
             pages = await _read_pages(db)
+            blogs = await _read_blogs(db, site_url)
+            aliases = await _read_aliases(db)
         await close_db()
         site_settings = await _write_api(out_dir / API_DIR, pages, settings_extra or {})
     finally:
@@ -235,4 +321,10 @@ async def write_site(out_dir: Path, dist_dir: Path, site_url: str, settings_extr
     media_dir = Path(settings.MEDIA_DIR)
     if media_dir.is_dir():
         shutil.copytree(media_dir, out_dir / "api" / "media")
-    _write_entries(out_dir, site_url, pages, site_settings)
+    _write_blogs(out_dir, blogs)
+    _write_entries(out_dir, site_url, pages, site_settings, blogs)
+    for old_path, slug in aliases:
+        for name in alias_files(old_path):
+            target = out_dir / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(redirect_page(f"{site_root(site_url)}page/{slug}"), encoding="utf-8")

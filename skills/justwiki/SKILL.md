@@ -36,10 +36,10 @@ Use the URL exactly as `/mcp`; `/mcp/` answers with a redirect.
 | Tool | Use |
 |---|---|
 | `search_pages(query, limit=10)` | Full-text search over titles and content; returns `slug`, `title`, plain-text `snippet`, and `total` (all matches, not just the returned page) |
-| `read_page(slug)` | Markdown content plus `version` (needed for edits) and `tags` |
+| `read_page(slug)` | Markdown content plus `version` (needed for edits), `tags`, `is_blog`, `published_at` and `created_at` |
 | `list_child_pages(slug?)` | Direct children; no slug = top level |
 | `get_backlinks(slug)` | Pages linking to or transcluding this page |
-| `create_page(title, content_md?, parent_slug?)` | New page; returns its `slug` and `version` |
+| `create_page(title, content_md?, parent_slug?, is_blog?, published_at?)` | New page; returns its `slug` and `version`. `is_blog` makes it a blog; `published_at` dates a post |
 | `edit_page(slug, base_version, old_text, new_text)` | Replace one exact snippet; preferred for changes |
 | `update_page(slug, base_version, title?, content_md?)` | Rename, or replace the whole content |
 | `list_tags()` | Every tag in use with its `page_count`; check it before tagging so you reuse an existing name |
@@ -50,13 +50,17 @@ Use the URL exactly as `/mcp`; `/mcp/` answers with a redirect.
 | `read_page_version(slug, version)` | Title and Markdown of one earlier version |
 | `diff_page_versions(slug, from_version, to_version)` | Unified diff between two versions; either may be `current_version` |
 | `revert_page(slug, version, base_version)` | Restore an earlier version as a new version; `base_version` is the current version |
-| `find_orphan_pages(under?)` | Pages no readable page links to |
+| `find_orphan_pages(under?)` | Pages no readable page links to; a blog's posts don't count, because the blog lists them |
 | `find_broken_links(under?)` | `[[slug]]`, `![[slug]]` and `/page/<slug>` links whose target is missing or trashed |
 | `list_comments(slug, page=1, per_page=50)` | The page's comments, oldest first, with `parent_id`, `quote` and `resolved` |
 | `add_comment(slug, content, parent_id?)` | Comment, or reply to a thread by its first comment's `id` |
 | `resolve_comment(slug, comment_id, resolved=true)` | Resolve a thread, or reopen it with `resolved: false` |
 | `list_due_reviews(mine=false)` | Pages whose periodic review is `overdue` or `due_soon`, most urgent first |
 | `verify_page(slug)` | Confirm a page under review is still accurate; starts its next cycle |
+| `set_blog(slug, is_blog)` | Make a page a blog (its direct subpages become posts, listed newest first) or an ordinary page again; needs manage permission |
+| `set_publish_date(slug, published_at)` | A post's publish date, ISO 8601, UTC unless it has an offset; `null` falls back to when the page was created |
+| `list_page_aliases(slug)` | The page's other addresses, such as `/how-to-fold` |
+| `add_page_alias(slug, path)` / `remove_page_alias(slug, path)` | Give a page another address that redirects to it, or take one away; paths are case-insensitive, belong to one page, and need manage permission |
 | `upload_media(filename, content_base64)` | Store a file of up to 1 MB; returns `filename`, `url` and the `markdown` to embed it |
 | `read_media(filename)` | Read a stored file: images as images, SVG/txt/md as text, PDF as an embedded file (up to 5 MB) |
 
@@ -181,6 +185,17 @@ create placeholder pages just to satisfy it.
 | `File too large for MCP…` | Over 1 MB; upload it through REST (below) or the web UI |
 | `File not found` | `read_media`: no such file, **or** you cannot read any page that uses it |
 | Pydantic `validation error` | Argument out of range (`limit` 1–50, empty `title`, …) |
+
+## Blogs
+
+A page marked as a blog lists its direct subpages as posts, newest first by
+publish date, with an archive by year and tag and an Atom feed of the public
+posts at `/api/pages/<blog slug>/feed.xml`. A post without `published_at`
+is dated by when it was created, so set the date when the page is a copy of
+something older. Subpages of a post are ordinary pages, not posts.
+
+To move an existing blog (Hexo, Hugo, Jekyll, Astro and the like) into
+JustWiki, follow [migrate-blog.md](migrate-blog.md).
 
 ## Beyond MCP: REST with the same token
 

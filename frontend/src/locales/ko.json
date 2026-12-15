@@ -1306,5 +1306,45 @@
       "intro": "관리자가 2단계 인증을 필수로 설정했습니다. 설정해야 {{site}}을(를) 계속 사용할 수 있습니다.",
       "logout": "로그아웃"
     }
+  },
+  "blog": {
+    "posts": "글",
+    "archive": "보관함",
+    "pages": "글 페이지",
+    "newer": "최근 글",
+    "older": "이전 글",
+    "pageOf": "{{pages}}페이지 중 {{page}}페이지",
+    "filteredByTag": "“{{tag}}” 태그의 글입니다.",
+    "filteredByYear": "{{year}}년의 글입니다.",
+    "allPosts": "모든 글",
+    "noMatch": "해당하는 글이 없습니다.",
+    "empty": "아직 글이 없습니다. 이 페이지 아래에 추가한 페이지가 글이 됩니다.",
+    "loadFailed": "글을 불러오지 못했습니다.",
+    "publishedOn": "{{date}} 게시",
+    "postNav": "다른 글",
+    "previous": "이전 글",
+    "next": "다음 글",
+    "makeBlog": "블로그로 만들기",
+    "unmakeBlog": "일반 페이지로 되돌리기",
+    "nowBlog": "이 페이지는 이제 블로그입니다",
+    "noLongerBlog": "이 페이지는 더 이상 블로그가 아닙니다",
+    "toggleFailed": "블로그 설정을 바꾸지 못했습니다",
+    "publishDate": "게시일",
+    "publishDateHint": "블로그는 이 날짜로 글을 정렬합니다. 비워 두면 페이지를 만든 시간을 씁니다.",
+    "aliases": "다른 주소",
+    "aliasesTitle": "“{{title}}”의 다른 주소",
+    "aliasesBody": "어느 주소로 열어도 이 페이지가 나옵니다. 공유용 짧은 주소나, 옮겨 오기 전 글의 옛 주소로 쓸 수 있습니다.",
+    "aliasLabel": "주소",
+    "aliasAdd": "주소 추가",
+    "aliasRemove": "{{path}} 삭제",
+    "aliasesEmpty": "아직 다른 주소가 없습니다.",
+    "aliasesDone": "완료",
+    "aliasesLoadFailed": "주소를 불러오지 못했습니다.",
+    "aliasErrors": {
+      "alias_invalid": "/how-to-fold 같은 경로를 입력하세요. 공백, ?, #는 쓸 수 없습니다.",
+      "alias_reserved": "이 주소는 JustWiki가 직접 쓰고 있습니다.",
+      "alias_taken": "이 주소는 이미 다른 페이지의 것입니다.",
+      "failed": "주소를 저장하지 못했습니다."
+    }
   }
 }

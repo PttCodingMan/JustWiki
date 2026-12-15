@@ -38,6 +38,7 @@ from app.migrations import m028_drawio_to_media
 from app.migrations import m029_template_names
 from app.migrations import m030_welcome_pages
 from app.migrations import m031_sync_target_static_site
+from app.migrations import m032_blogs
 from app.migrations.schema import column_exists, table_exists
 
 logger = logging.getLogger(__name__)
@@ -66,6 +67,7 @@ MIGRATIONS: list[Migration] = [
     (29, "template_names", m029_template_names.migrate),
     (30, "welcome_pages", m030_welcome_pages.migrate),
     (31, "sync_target_static_site", m031_sync_target_static_site.migrate),
+    (32, "blogs", m032_blogs.migrate),
 ]
 
 
