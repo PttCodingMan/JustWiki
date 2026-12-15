@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+"""watch.py    for a scheduled GitHub Actions run: when $BASE has been red for over an hour with nobody fixing it,
+            or a PR has stalled, open an issue to call a person
+"""
+import sys
+
+sys.dont_write_bytecode = True  # keeps __pycache__ out of the scripts/ folder in the user's repo
+import moirai
+import start
+
+# The keys already notified are kept on this line of the issue body, so the next run knows what is new
+MARK = "<!-- moirai-watch: "
+
+
+def is_fix(pull, base):
+    # rules.md has a fix for a red $BASE scoped "$BASE red at ..."; a stalled fix still counts, as someone claimed it.
+    # Only the Scope line counts: titles and statuses may mention the same words.
+    return any(line.startswith(f"Scope: {base} red at ") for line in (pull["body"] or "").split("\n"))
+
+
+def findings(found, base):
+    """What needs a person: (key, report) pairs"""
+    needs = []
+    if found.base.kind == "red" and found.base.red_hours >= 1 and not any(is_fix(p, base) for p in found.pulls):
+        needs.append(("red", f"{base}: {found.base.text}, and no open PR is fixing it"))
+    needs += [(f"#{pr.number}", pr.text) for pr in found.prs if pr.label.startswith("[stalled ")]
+    return needs
+
+
+def watch_issues(title):
+    """The open watch issues, oldest first, each with the keys it already notified about"""
+    issues = []
+    # This API lists PRs among the issues
+    for issue in moirai.api("issues?state=open&per_page=100", "--paginate"):
+        if "pull_request" in issue or issue["title"] != title:
+            continue
+        mark = next((line.removesuffix("\r") for line in (issue["body"] or "").split("\n")
+                     if line.removesuffix("\r").startswith(MARK)), "")
+        issues.append((issue["number"], mark[len(MARK):].removesuffix(" -->").split()))
+    return sorted(issues)
+
+
+def main(args):
+    base = moirai.setting("BASE", "beta")
+    title = f"Moirai: {base} needs a person"
+    needs = findings(start.survey(base, moirai.setting("WORKFLOW", "ci.yml"), float(moirai.setting("STALE_H", "3"))),
+                     base)
+    issues = watch_issues(title)
+    number, notified = issues[0] if issues else (None, [])
+    # A new issue takes a moment to show up in the list, and a run in that moment opens another; keep the earliest
+    for duplicate, _ in issues[1:]:
+        print(moirai.run("gh", "issue", "close", str(duplicate), "--comment", f"Duplicate of #{number}."), end="")
+
+    if not needs:
+        if number is None:
+            print("Nothing to report")
+        else:
+            print(moirai.run("gh", "issue", "close", str(number), "--comment", "All clear."), end="")
+        return 0
+
+    body = "\n".join(text for _, text in needs) + f"\n\n{MARK}{' '.join(key for key, _ in needs)} -->"
+    fresh = "\n".join(text for key, text in needs if key not in notified)
+    if number is None:
+        print(moirai.run("gh", "issue", "create", "--title", title, "--body", body), end="")
+    else:
+        # Editing the body notifies nobody; it only keeps the hours current. A comment for new situations sends the email.
+        print(moirai.run("gh", "issue", "edit", str(number), "--body", body), end="")
+        if fresh:
+            print(moirai.run("gh", "issue", "comment", str(number), "--body", fresh), end="")
+    return 0
+
+
+if __name__ == "__main__":
+    moirai.launch(main)
