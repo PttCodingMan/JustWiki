@@ -70,6 +70,15 @@ describe('BlogPosts', () => {
     expect(within(archive).getByRole('link', { name: /notes/ })).toHaveAttribute('href', '/page/blog1?tag=notes')
   })
 
+  it('leaves out the year archive when every post is from the same year', async () => {
+    api.get.mockResolvedValue({ data: { ...POSTS, years: [{ year: 2025, count: 3 }] } })
+    renderAt()
+
+    const archive = await screen.findByRole('navigation', { name: 'Archive' })
+    expect(within(archive).queryByRole('link', { name: /2025/ })).toBeNull()
+    expect(within(archive).getByRole('link', { name: /notes/ })).toBeInTheDocument()
+  })
+
   it('pages through older and newer posts', async () => {
     api.get.mockResolvedValue({ data: { ...POSTS, total: 45, page: 2 } })
     renderAt('?page=2')

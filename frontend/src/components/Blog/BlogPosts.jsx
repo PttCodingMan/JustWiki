@@ -82,17 +82,20 @@ export default function BlogPosts({ slug }) {
 
   return (
     <section className="blog-posts no-print" aria-label={t('blog.posts')}>
-      {data.years.length > 0 && (
+      {(data.years.length > 1 || data.tags.length > 0) && (
         <nav className="blog-archive" aria-label={t('blog.archive')}>
-          <ul className="blog-archive-years">
-            {data.years.map((y) => (
-              <li key={y.year}>
-                <Link to={`/page/${slug}${query({ year: y.year })}`} aria-current={year === y.year ? 'true' : undefined}>
-                  {y.year}<span className="blog-count">{y.count}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          {/* 只有一個年份時，下面的年份標題已經說明了，不必再列 */}
+          {data.years.length > 1 && (
+            <ul className="blog-archive-years">
+              {data.years.map((y) => (
+                <li key={y.year}>
+                  <Link to={`/page/${slug}${query({ year: y.year })}`} aria-current={year === y.year ? 'true' : undefined}>
+                    {y.year}<span className="blog-count">{y.count}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
           {data.tags.length > 0 && (
             <ul className="blog-archive-tags">
               {data.tags.map((x) => (
