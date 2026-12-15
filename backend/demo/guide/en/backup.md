@@ -88,6 +88,8 @@ Push part of the wiki to git repositories on a schedule, for read-only mirror si
 
 The repository holds one Markdown file per page, in the same format as the `jw` command-line client, plus the media files those pages use; the format is described in [docs/sync-format.md](https://github.com/PttCodingMan/JustWiki/blob/main/docs/sync-format.md). Pages with their own permissions are never pushed, and neither are the pages under them; the target lists them so you can see what was left out. Accounts, permissions, comments and history stay on this site.
 
+A target can also build a static website from the public pages instead of page files; see [[static-site|Publishing a Static Site]].
+
 :::warning
 Anything pushed stays in the repository's history. If a page should not have gone out, for example one that was public and is now restricted, use **Rebuild history** on the target: the branch is replaced by a single commit with what is pushed now. Clones and forks made earlier keep the old content.
 :::

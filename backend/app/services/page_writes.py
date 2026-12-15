@@ -30,6 +30,7 @@ from app.services.notifications import (
     notify_page_deleted,
     notify_page_updated,
 )
+from app.services.blog import to_db_time
 from app.services.page_queries import fetch_page_version
 from app.services.page_slug import new_page_slug
 from app.services.page_trash import list_live_descendants
@@ -181,6 +182,12 @@ async def create_page(db, user: dict, body: PageCreate) -> dict:
             status_code=403,
             detail="Only someone with manage permission here can create a public page",
         )
+    if body.is_blog and not await _would_manage_new_page(db, user, body.parent_id):
+        raise HTTPException(
+            status_code=403,
+            detail="Only someone with manage permission here can create a blog",
+        )
+    published_at = to_db_time(body.published_at) if body.published_at else None
 
     async with write_transaction(db):
         page_id = None
@@ -190,10 +197,11 @@ async def create_page(db, user: dict, body: PageCreate) -> dict:
             try:
                 cursor = await db.execute(
                     """INSERT INTO pages
-                           (slug, title, content_md, parent_id, sort_order, version, created_by, is_public)
-                       VALUES (?, ?, ?, ?, ?, 1, ?, ?)""",
+                           (slug, title, content_md, parent_id, sort_order, version, created_by, is_public,
+                            is_blog, published_at)
+                       VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?)""",
                     (candidate, body.title, content, body.parent_id, body.sort_order, user["id"],
-                     1 if body.is_public else 0),
+                     1 if body.is_public else 0, 1 if body.is_blog else 0, published_at),
                 )
                 slug = candidate
                 page_id = cursor.lastrowid
@@ -282,6 +290,17 @@ async def update_page(db, ctx: PageAccess, body: PageUpdate) -> dict:
             detail="Only the page owner or someone with manage permission can change public sharing",
         )
     public_changed = body.is_public is not None and bool(body.is_public) != current_is_public
+    current_is_blog = bool(current.get("is_blog", 0))
+    is_blog = body.is_blog if body.is_blog is not None else current_is_blog
+    # 部落格決定子頁面怎麼呈現給所有讀者，和公開分享一樣是管理層級的決定
+    if bool(is_blog) != current_is_blog and not has_permission(ctx.permission, "manage"):
+        raise HTTPException(
+            status_code=403,
+            detail="Only the page owner or someone with manage permission can turn a page into a blog",
+        )
+    published_at = current.get("published_at")
+    if "published_at" in body.model_fields_set:
+        published_at = to_db_time(body.published_at) if body.published_at else None
 
     # is_public changes do NOT bump version (metadata, not content)
     new_version = current["version"] + 1 if (content_changed or title_changed) else current["version"]
@@ -305,14 +324,14 @@ async def update_page(db, ctx: PageAccess, body: PageUpdate) -> dict:
         where_sql = "WHERE slug = ?"
         params = [
             title, content, parent_id, sort_order, 1 if is_public else 0,
-            new_version, slug,
+            1 if is_blog else 0, published_at, new_version, slug,
         ]
         if versioned_edit:
             where_sql = "WHERE slug = ? AND version = ?"
             params.append(current["version"])
         cursor = await db.execute(
             f"""UPDATE pages SET title = ?, content_md = ?, parent_id = ?, sort_order = ?,
-               is_public = ?, version = ?,
+               is_public = ?, is_blog = ?, published_at = ?, version = ?,
                updated_at = CURRENT_TIMESTAMP {where_sql}""",
             params,
         )

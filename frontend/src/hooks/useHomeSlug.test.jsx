@@ -1,26 +1,26 @@
-import { describe, it, expect, vi, afterEach } from 'vitest'
+import { describe, it, expect, afterEach } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
 import i18n from '../i18n'
 import useSettings from '../store/useSettings'
 import useHomeSlug from './useHomeSlug'
 
-vi.mock('../lib/demoApi', () => ({ IS_DEMO: true, demoAdapter: vi.fn() }))
-
-describe('useHomeSlug in the static demo', () => {
+describe('useHomeSlug', () => {
   afterEach(async () => {
     await act(() => i18n.changeLanguage('en'))
   })
 
-  it('opens the tour in the visitor language instead of the letter', async () => {
-    useSettings.setState({
-      home_page_slug: '',
-      welcome_page_slugs: { en: 'letterEn', 'zh-TW': 'letterTw' },
-      demo_home_slugs: { en: 'tourEn', 'zh-TW': 'tourTw' },
-    })
+  it('opens the welcome page in the visitor language', async () => {
+    useSettings.setState({ home_page_slug: '', welcome_page_slugs: { en: 'letterEn', 'zh-TW': 'letterTw' } })
     const { result } = renderHook(() => useHomeSlug())
-    expect(result.current).toBe('tourEn')
+    expect(result.current).toBe('letterEn')
 
     await act(() => i18n.changeLanguage('zh-TW'))
-    expect(result.current).toBe('tourTw')
+    expect(result.current).toBe('letterTw')
+  })
+
+  it('opens the pinned home page in every language', async () => {
+    useSettings.setState({ home_page_slug: 'pinned', welcome_page_slugs: { en: 'letterEn' } })
+    const { result } = renderHook(() => useHomeSlug())
+    expect(result.current).toBe('pinned')
   })
 })

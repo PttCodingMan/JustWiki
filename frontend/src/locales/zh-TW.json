@@ -373,6 +373,12 @@
         "scopePage": "起始頁面",
         "scopePagePlaceholder": "選擇頁面",
         "scopeHint": "設了自己權限的頁面，連同它底下的頁面，都不會推出去。",
+        "format": "推送的內容",
+        "format_jw": "Markdown 檔案，給鏡像站和 jw 指令用",
+        "format_static": "用公開頁面建成的靜態網站",
+        "site_url": "網站網址",
+        "site_urlHint": "網站要放在哪個網址，例如 https://name.github.io/wiki/。搜尋引擎和連結預覽會用到。",
+        "staticScopeHint": "網站包含所有公開頁面，設了自己權限的頁面，連同它底下的頁面，都不會放進去。這個分支可以直接用 GitHub Pages 或其他靜態網站主機發布。",
         "enabled": "定期推送",
         "schedule": "每 <0/> 小時推送一次",
         "intervalLabel": "推送間隔（小時）",
@@ -401,6 +407,7 @@
         "stampNone": "尚未推送",
         "scopeSubtree_other": "「{{title}}」和它底下的頁面，共 {{count}} 頁",
         "scopePublic_other": "所有公開頁面，共 {{count}} 頁",
+        "scopeStatic_other": "所有公開頁面建成的靜態網站，共 {{count}} 頁",
         "pushedTo": "推到 <1>{{repo}}</1> 的 <0>{{branch}}</0> 分支",
         "every_other": "每 {{count}} 小時",
         "byHand": "只在手動推送時",
@@ -426,7 +433,10 @@
           "target_exists": "已經有另一個目標推送到這個儲存庫的這個分支。",
           "scope_page_missing": "請選擇起始頁面。",
           "sync_failed": "推送失敗：{{message}}",
-          "target_running": "已經有推送正在進行。"
+          "target_running": "已經有推送正在進行。",
+          "site_url_required": "請先填寫網站網址。",
+          "site_url_invalid": "請填寫以 https:// 開頭的完整網址，例如 https://name.github.io/wiki/。",
+          "static_site_needs_public_scope": "靜態網站只能放公開頁面。"
         }
       }
     },
@@ -1295,6 +1305,46 @@
       "title": "設定兩步驟驗證",
       "intro": "管理員規定要使用兩步驟驗證。設定完成後才能繼續使用 {{site}}。",
       "logout": "登出"
+    }
+  },
+  "blog": {
+    "posts": "文章",
+    "archive": "歸檔",
+    "pages": "文章分頁",
+    "newer": "較新的文章",
+    "older": "較舊的文章",
+    "pageOf": "第 {{page}} 頁，共 {{pages}} 頁",
+    "filteredByTag": "標籤「{{tag}}」的文章。",
+    "filteredByYear": "{{year}} 年的文章。",
+    "allPosts": "所有文章",
+    "noMatch": "沒有符合的文章。",
+    "empty": "還沒有文章。在這一頁底下新增的頁面，就是它的文章。",
+    "loadFailed": "無法載入文章。",
+    "publishedOn": "發布於 {{date}}",
+    "postNav": "其他文章",
+    "previous": "上一篇",
+    "next": "下一篇",
+    "makeBlog": "設為部落格",
+    "unmakeBlog": "改回一般頁面",
+    "nowBlog": "這一頁現在是部落格",
+    "noLongerBlog": "這一頁不再是部落格",
+    "toggleFailed": "無法變更部落格設定",
+    "publishDate": "發布日期",
+    "publishDateHint": "部落格依這個日期排列文章。留空就用頁面的建立時間。",
+    "aliases": "其他網址",
+    "aliasesTitle": "「{{title}}」的其他網址",
+    "aliasesBody": "每個網址都會打開這一頁，可以當成好分享的短網址，也可以填搬家前文章的舊網址。",
+    "aliasLabel": "網址",
+    "aliasAdd": "新增網址",
+    "aliasRemove": "移除 {{path}}",
+    "aliasesEmpty": "還沒有其他網址。",
+    "aliasesDone": "完成",
+    "aliasesLoadFailed": "無法載入網址。",
+    "aliasErrors": {
+      "alias_invalid": "請填像 /how-to-fold 這樣的路徑，不能有空白、? 或 #。",
+      "alias_reserved": "這個網址是 JustWiki 自己在用的。",
+      "alias_taken": "這個網址已經屬於另一頁。",
+      "failed": "無法儲存網址。"
     }
   }
 }

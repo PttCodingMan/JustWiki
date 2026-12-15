@@ -207,7 +207,7 @@ async def test_run_exports_the_subtree_as_page_files_with_its_media(
         f"media/{site['upload']['filename']}",
     }
     assert json.loads((clone / "justwiki-sync.json").read_text()) == {
-        "format": 1, "scope": f"subtree:{site['docs']['slug']}",
+        "format": 2, "scope": f"subtree:{site['docs']['slug']}",
     }
     guide = parse((clone / f"{site['guide']['slug']}.md").read_text(encoding="utf-8"))
     assert (guide.title, guide.parent, guide.public) == ('Guide "one"', site["docs"]["slug"], False)
@@ -343,3 +343,76 @@ async def test_last_success_survives_a_restart(admin_client, target):
 
     assert status["last_commit"] == commit
     assert status["last_success_at"]
+
+
+# ── 靜態網站 ──
+
+
+@pytest.fixture
+def frontend_dist(tmp_path, monkeypatch):
+    dist = tmp_path / "dist"
+    dist.mkdir()
+    (dist / "index.html").write_text("<!doctype html><title>JustWiki</title>", encoding="utf-8")
+    monkeypatch.setattr(settings, "FRONTEND_DIST_DIR", str(dist))
+    return dist
+
+
+async def _static_target(admin_client, git_server, **extra):
+    git_server.create_repo("site.git")
+    body = {
+        "name": "Site", "remote": f"{git_server.base_url}/site.git", "token": TOKEN, "branch": "gh-pages",
+        "scope_kind": "public", "format": "static", "site_url": "https://notes.example.com/", **extra,
+    }
+    return await admin_client.post("/api/sync-targets", json=body)
+
+
+async def test_a_static_site_target_publishes_the_public_pages_as_a_site(
+    admin_client, git_server, site, frontend_dist, tmp_path
+):
+    await admin_client.put(f"/api/pages/{site['deep']['slug']}", json={"is_public": True})
+    r = await _static_target(admin_client, git_server)
+    assert r.status_code == 201, r.text
+    target = r.json()
+    assert (target["format"], target["site_url"]) == ("static", "https://notes.example.com/")
+
+    r = await admin_client.post(f"/api/sync-targets/{target['id']}/run")
+
+    assert r.status_code == 200, r.text
+    clone = tmp_path / "clone"
+    _git("clone", "-q", "-b", "gh-pages", str(git_server.root / "site.git"), str(clone))
+    files = _files(clone)
+    assert {"index.html", "404.html", ".nojekyll", "sitemap.xml", "static-api/settings.json"} <= files
+    assert f"page/{site['deep']['slug']}.html" in files
+    assert f"page/{site['guide']['slug']}.html" not in files
+    assert "justwiki-sync.json" not in files
+
+
+async def test_an_unchanged_static_site_makes_no_new_commit(admin_client, git_server, site, frontend_dist):
+    await admin_client.put(f"/api/pages/{site['deep']['slug']}", json={"is_public": True})
+    target = (await _static_target(admin_client, git_server)).json()
+    first = (await admin_client.post(f"/api/sync-targets/{target['id']}/run")).json()["last_commit"]
+
+    again = (await admin_client.post(f"/api/sync-targets/{target['id']}/run")).json()["last_commit"]
+
+    assert again == first
+
+
+@pytest.mark.parametrize("change,code", [
+    ({"scope_kind": "subtree"}, "static_site_needs_public_scope"),
+    ({"site_url": None}, "site_url_required"),
+    ({"site_url": "notes.example.com"}, "site_url_invalid"),
+])
+async def test_a_static_site_needs_the_public_scope_and_a_site_url(admin_client, git_server, site, change, code):
+    body = {
+        "name": "Site", "remote": f"{git_server.base_url}/site.git", "token": TOKEN, "scope_kind": "public",
+        "scope_slug": site["docs"]["slug"], "format": "static", "site_url": "https://notes.example.com/", **change,
+    }
+
+    r = await admin_client.post("/api/sync-targets", json={k: v for k, v in body.items() if v is not None})
+
+    assert r.status_code == 400, r.text
+    assert r.json()["detail"]["code"] == code
+
+
+async def test_page_files_stay_the_default_format(admin_client, target):
+    assert (target["format"], target["site_url"]) == ("jw", None)

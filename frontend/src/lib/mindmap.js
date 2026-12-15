@@ -12,6 +12,7 @@
  * `javascript:` URLs are rejected and the rest of the line is kept as text.
  */
 import MarkdownIt from 'markdown-it'
+import { BASE } from './staticSite'
 
 const MAX_BULLET_DEPTH = 4
 // Root label when the outline has no single `#` heading to use as its root.
@@ -33,7 +34,7 @@ const SANITIZE_STRIP_CHARS = /[「」『』]/g
 // out cross-origin or trigger a script handler. The wiki's upload endpoint
 // returns paths of the shape `/api/media/{filename}` (see routers/media.py).
 // The static demo serves media under its base path (lib/demoApi.js).
-const SAFE_IMG_PREFIX = `${import.meta.env.BASE_URL}api/media/`
+const SAFE_IMG_PREFIX = `${BASE}api/media/`
 
 export class MindmapParseError extends Error {
   constructor(message) {

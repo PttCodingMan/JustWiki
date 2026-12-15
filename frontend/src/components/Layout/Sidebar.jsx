@@ -6,7 +6,7 @@ import useBookmarks from '../../store/useBookmarks'
 import useAuth from '../../store/useAuth'
 import useSettings from '../../store/useSettings'
 import { welcomeSlugFor } from '../../hooks/useHomeSlug'
-import { IS_DEMO } from '../../lib/demoApi'
+import { withBase } from '../../lib/staticSite'
 import AppFooter from '../AppFooter'
 import ConfirmDialog from '../ConfirmDialog'
 import useDismiss from '../../hooks/useDismiss'
@@ -283,7 +283,7 @@ function TreeLink({ href, go, children, ...rest }) {
     go(href)
   }
   return (
-    <a href={href} onClick={onClick} draggable={false} {...rest}>
+    <a href={withBase(href)} onClick={onClick} draggable={false} {...rest}>
       {children}
     </a>
   )
@@ -361,8 +361,8 @@ function SectionLabel({ children }) {
 export default function Sidebar() {
   const { t, i18n } = useTranslation()
   const tree = usePages((s) => s.tree)
-  // demo 沒有歡迎信，各語言樹的根頁是 demo_home_slugs 裡的導覽頁
-  const languageRoots = useSettings((s) => (IS_DEMO ? s.demo_home_slugs : s.welcome_page_slugs))
+  // 各語言的根頁：安裝好的 wiki 是那封信，demo 是導覽頁
+  const languageRoots = useSettings((s) => s.welcome_page_slugs)
   const bookmarks = useBookmarks((s) => s.bookmarks)
   const user = useAuth((s) => s.user)
   const { pathname } = useLocation()

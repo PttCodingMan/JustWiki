@@ -22,6 +22,8 @@ class SyncTargetCreate(BaseModel):
     scope_slug: Optional[str] = Field(default=None, max_length=64)
     interval_hours: int = Field(default=24, ge=MIN_HOURS, le=MAX_HOURS)
     enabled: bool = False
+    format: Literal["jw", "static"] = "jw"
+    site_url: Optional[str] = Field(default=None, max_length=2048)
 
 
 class SyncTargetUpdate(BaseModel):
@@ -34,6 +36,9 @@ class SyncTargetUpdate(BaseModel):
     scope_slug: Optional[str] = Field(default=None, max_length=64)
     interval_hours: Optional[int] = Field(default=None, ge=MIN_HOURS, le=MAX_HOURS)
     enabled: Optional[bool] = None
+    format: Optional[Literal["jw", "static"]] = None
+    # 省略代表沿用，空字串代表清除
+    site_url: Optional[str] = Field(default=None, max_length=2048)
 
 
 def _error(status: int, code: str, message: str = "") -> HTTPException:

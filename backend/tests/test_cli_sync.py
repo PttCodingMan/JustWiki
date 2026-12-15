@@ -3,6 +3,7 @@
 測試資料庫整個 session 共用，所以每個測試都先建自己的頁面樹，再用 --subtree 只 clone 那一棵。
 """
 import io
+import json
 import re
 import webbrowser
 
@@ -492,3 +493,82 @@ async def test_pull_refuses_a_server_slug_that_escapes_the_workspace(db, jw, tre
     assert code != 0
     assert "invalid page slug" in out
     assert not (tmp_path / "escape.md").exists()
+
+
+# ── 發布日期與標籤 ──
+
+
+async def test_clone_and_pull_bring_the_publish_date_and_tags(auth_client, jw, tree, ws):
+    slug = tree["a"]["slug"]
+    r = await auth_client.put(f"/api/pages/{slug}", json={"published_at": "2019-05-04T10:00:00"})
+    assert r.status_code == 200, r.text
+    await auth_client.post(f"/api/pages/{slug}/tags", json={"name": "rust"})
+
+    code, out = await jw("pull")
+
+    assert code == 0, out
+    a = read_page_file(ws, slug)
+    assert (a.published, a.tags) == ("2019-05-04 10:00:00", ("rust",))
+
+
+async def test_push_sends_publish_date_and_tag_changes(auth_client, jw, tree, ws):
+    slug = tree["a"]["slug"]
+    await auth_client.post(f"/api/pages/{slug}/tags", json={"name": "old-tag"})
+    code, out = await jw("pull")
+    assert code == 0, out
+    edit_page_file(ws, slug, published="2020-01-02 03:04:05", tags=("new-tag", "rust"))
+
+    code, out = await jw("push")
+
+    assert code == 0, out
+    page = await server_page(auth_client, slug)
+    assert page["published_at"] == "2020-01-02 03:04:05"
+    tags = [t["name"] for t in (await auth_client.get(f"/api/pages/{slug}/tags")).json()]
+    assert sorted(tags) == ["new-tag", "rust"]
+    code, out = await jw("status")
+    assert slug not in out
+
+
+async def test_push_creates_a_new_page_with_its_publish_date_and_tags(auth_client, jw, tree, ws):
+    (ws / "post.md").write_text(render(PageFile(
+        title="From Hexo", parent=tree["root"]["slug"], content="old post\n",
+        published="2018-07-01 12:00:00", tags=("moved",),
+    )), encoding="utf-8")
+
+    code, out = await jw("push")
+
+    assert code == 0, out
+    created = next(p for p in (await auth_client.get(f"/api/pages/{tree['root']['slug']}/children")).json()
+                   if p["title"] == "From Hexo")
+    assert created["published_at"] == "2018-07-01 12:00:00"
+    assert [t["name"] for t in (await auth_client.get(f"/api/pages/{created['slug']}/tags")).json()] == ["moved"]
+
+
+async def test_pull_keeps_local_tags_and_a_title_changed_on_the_web(auth_client, jw, tree, ws):
+    slug = tree["a"]["slug"]
+    await web_edit(auth_client, slug, title="Title from web")
+    edit_page_file(ws, slug, tags=("local",))
+
+    code, out = await jw("pull")
+
+    assert code == 0, out
+    a = read_page_file(ws, slug)
+    assert (a.title, a.tags) == ("Title from web", ("local",))
+
+
+async def test_a_workspace_from_before_publish_dates_and_tags_still_syncs(auth_client, jw, tree, ws):
+    slug = tree["a"]["slug"]
+    state_path = ws / ".jw" / "state.json"
+    state = json.loads(state_path.read_text(encoding="utf-8"))
+    state["format"] = 1
+    for base in state["pages"].values():
+        base.pop("published", None)
+        base.pop("tags", None)
+    state_path.write_text(json.dumps(state), encoding="utf-8")
+    await auth_client.post(f"/api/pages/{slug}/tags", json={"name": "rust"})
+
+    code, out = await jw("pull")
+
+    assert code == 0, out
+    assert read_page_file(ws, slug).tags == ("rust",)
+    assert json.loads(state_path.read_text(encoding="utf-8"))["format"] == 2

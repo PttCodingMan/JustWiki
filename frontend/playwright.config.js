@@ -15,13 +15,27 @@ const here = dirname(fileURLToPath(import.meta.url))
 // 同一台機器同時跑兩份（例如兩個 worktree）時用 E2E_PORT 錯開，資料與登入狀態也跟著分開
 const PORT = Number(process.env.E2E_PORT || 8199)
 const DATA_DIR = resolve(here, `e2e/.data-${PORT}`)
-const PYTHON = process.env.E2E_PYTHON || resolve(here, '../backend/.venv/bin/python')
+export const PYTHON = process.env.E2E_PYTHON || resolve(here, '../backend/.venv/bin/python')
 
 // 寫在 project 上而不是命令列的 --grep-invert：global 依賴 chromium，Playwright 不會對被依賴的 project 套用命令列篩選
 const SKIP_FULL = process.env.E2E_FULL === '1' ? undefined : /@full/
 
 export const ADMIN = { username: 'admin', password: 'e2e-admin-password' }
 export const STORAGE_STATE = resolve(here, `e2e/.auth/admin-${PORT}.json`)
+
+// 測試實例的設定；e2e/global/static-site.spec.js 用同一份設定對它的資料庫建出靜態網站
+export const SERVER_ENV = {
+  DATA_DIR,
+  DB_PATH: resolve(DATA_DIR, 'just-wiki.db'),
+  // 不指定的話會落在後端預設的 ./data/media，跨次執行留著舊檔，測得到上一輪的圖片
+  MEDIA_DIR: resolve(DATA_DIR, 'media'),
+  FRONTEND_DIST_DIR: resolve(here, 'dist'),
+  ADMIN_USER: ADMIN.username,
+  ADMIN_PASS: ADMIN.password,
+  SECRET_KEY: 'e2e-secret-key-not-for-production-0123456789',
+  // 登入每個 IP 每分鐘只能試 5 次；測試登入時各自帶不同的 X-Forwarded-For（helpers.js 的 clientIp）
+  TRUST_PROXY: 'true',
+}
 
 export default defineConfig({
   testDir: 'e2e',
@@ -54,17 +68,6 @@ export default defineConfig({
     url: `http://127.0.0.1:${PORT}/api/health`,
     reuseExistingServer: false,
     timeout: 120_000,
-    env: {
-      DATA_DIR,
-      DB_PATH: resolve(DATA_DIR, 'just-wiki.db'),
-      // 不指定的話會落在後端預設的 ./data/media，跨次執行留著舊檔，測得到上一輪的圖片
-      MEDIA_DIR: resolve(DATA_DIR, 'media'),
-      FRONTEND_DIST_DIR: resolve(here, 'dist'),
-      ADMIN_USER: ADMIN.username,
-      ADMIN_PASS: ADMIN.password,
-      SECRET_KEY: 'e2e-secret-key-not-for-production-0123456789',
-      // 登入每個 IP 每分鐘只能試 5 次；測試登入時各自帶不同的 X-Forwarded-For（helpers.js 的 clientIp）
-      TRUST_PROXY: 'true',
-    },
+    env: SERVER_ENV,
   },
 })

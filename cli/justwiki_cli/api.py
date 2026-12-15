@@ -1,5 +1,6 @@
 """JustWiki REST API 中 jw 用到的部分；權限、版本、通知都由伺服器處理。"""
 import mimetypes
+from urllib.parse import quote
 from pathlib import Path
 
 import httpx
@@ -62,6 +63,15 @@ class Api:
 
     async def update_page(self, slug: str, body: dict) -> dict:
         return await self._request("PUT", f"/api/pages/{slug}", json=body)
+
+    async def set_tags(self, slug: str, current: tuple[str, ...], wanted: tuple[str, ...]) -> None:
+        for name in sorted(set(wanted) - set(current)):
+            await self._request("POST", f"/api/pages/{slug}/tags", json={"name": name})
+        for name in sorted(set(current) - set(wanted)):
+            await self._request("DELETE", f"/api/pages/{slug}/tags/{quote(name, safe='')}")
+
+    async def get_tags(self, slug: str) -> tuple[str, ...]:
+        return tuple(sorted(t["name"] for t in await self._request("GET", f"/api/pages/{slug}/tags")))
 
     async def delete_page(self, slug: str) -> None:
         await self._request("DELETE", f"/api/pages/{slug}")

@@ -10,8 +10,9 @@ from pathlib import Path
 from justwiki_cli.page_file import PageFile, render
 
 from app.config import settings
+from app.services.page_tags import names_by_page
 
-FORMAT = 1
+FORMAT = 2
 MANIFEST = "justwiki-sync.json"
 # 頁面內容要逐 byte 保留，Windows checkout 的換行轉換會改到內容
 GITATTRIBUTES = "* -text\n"
@@ -88,11 +89,12 @@ async def collect(db, kind: str, slug: str | None) -> ExportData:
     selection = await select_pages(db, kind, slug)
     ids = json.dumps([p["id"] for p in selection.exported])
     pages = await db.execute_fetchall(
-        "SELECT id, slug, title, content_md, parent_id, sort_order, is_public FROM pages "
+        "SELECT id, slug, title, content_md, parent_id, sort_order, is_public, published_at FROM pages "
         "WHERE id IN (SELECT value FROM json_each(?))",
         (ids,),
     )
     slug_of = {p["id"]: p["slug"] for p in pages}
+    tags = await names_by_page(db, [p["id"] for p in pages])
 
     media = await db.execute_fetchall(
         "SELECT DISTINCT m.filename FROM media_references r JOIN media m ON m.id = r.media_id "
@@ -110,6 +112,8 @@ async def collect(db, kind: str, slug: str | None) -> ExportData:
                 content=p["content_md"],
                 order=p["sort_order"],
                 public=bool(p["is_public"]),
+                published=p["published_at"],
+                tags=tuple(tags.get(p["id"], [])),
             ))
             for p in pages
         },

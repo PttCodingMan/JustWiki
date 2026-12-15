@@ -7,9 +7,10 @@ import useAuth from '../../store/useAuth'
 import usePages from '../../store/usePages'
 import useBookmarks from '../../store/useBookmarks'
 import useNotifications from '../../store/useNotifications'
+import useSettings from '../../store/useSettings'
 
-// The static demo build has no backend: no sign-in, no user menu.
-vi.mock('../../lib/demoApi', () => ({ IS_DEMO: true, demoAdapter: vi.fn() }))
+// A static site has no backend: no sign-in, no user menu.
+vi.mock('../../lib/staticSite', () => ({ IS_STATIC: true, BASE: '/', withBase: (h) => h, withoutBase: (h) => h }))
 vi.mock('../../api/client', () => ({ default: { get: vi.fn(() => Promise.resolve({ data: {} })) } }))
 vi.mock('./Sidebar', () => ({ default: () => <aside /> }))
 
@@ -18,11 +19,26 @@ function Where() {
   return <output data-testid="where">{pathname + search + hash}</output>
 }
 
-describe('Layout in the static demo', () => {
-  it('replaces the user menu with a link to the project', () => {
+describe('Layout on a static site', () => {
+  it('has no sign-in button or user menu', () => {
+    usePages.setState({ fetchTree: vi.fn() })
+    useSettings.setState({ demo: undefined })
+    useAuth.setState({ user: { id: 0, username: 'guest', role: 'viewer', anonymous: true } })
+    render(
+      <MemoryRouter>
+        <Layout>content</Layout>
+      </MemoryRouter>,
+    )
+    expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull()
+    expect(screen.queryByRole('link', { name: 'Read-only demo' })).toBeNull()
+    expect(document.querySelector('[aria-haspopup="menu"]')).toBeNull()
+  })
+
+  it('links the demo to the project where the sign-in button would be', () => {
     usePages.setState({ fetchTree: vi.fn() })
     useBookmarks.setState({ fetchBookmarks: vi.fn() })
     useNotifications.setState({ fetchNotifications: vi.fn() })
+    useSettings.setState({ demo: true })
     useAuth.setState({ user: { id: 1, username: 'demo', role: 'editor' } })
     render(
       <MemoryRouter>

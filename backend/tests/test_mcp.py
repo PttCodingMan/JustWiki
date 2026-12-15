@@ -1422,3 +1422,53 @@ async def test_read_media_refuses_files_over_the_read_limit(auth_client, monkeyp
         result = await _call_tool(mc, "read_media", {"filename": uploaded["filename"]})
 
     assert "too large" in _error_text(result)
+
+
+# ── 部落格與別名網址 ──
+
+
+@pytest.mark.asyncio
+async def test_blog_and_publish_date_can_be_set_and_read(auth_client):
+    token = await _api_token(auth_client)
+    async with _mcp_client(token) as mc:
+        created = await _call_tool(mc, "create_page", {"title": "Journal", "is_blog": True})
+        assert not created.get("isError"), created
+        blog = created["structuredContent"]["slug"]
+        post = await _call_tool(mc, "create_page", {
+            "title": "Moved post", "parent_slug": blog, "published_at": "2019-05-04T10:00:00",
+        })
+        assert not post.get("isError"), post
+        slug = post["structuredContent"]["slug"]
+        read = (await _call_tool(mc, "read_page", {"slug": slug}))["structuredContent"]
+        assert read["published_at"].startswith("2019-05-04")
+        assert (await _call_tool(mc, "read_page", {"slug": blog}))["structuredContent"]["is_blog"] is True
+
+        changed = await _call_tool(mc, "set_publish_date", {"slug": slug, "published_at": "2018-01-01"})
+        assert not changed.get("isError"), changed
+        cleared = await _call_tool(mc, "set_publish_date", {"slug": slug, "published_at": None})
+        assert not cleared.get("isError"), cleared
+        assert (await _call_tool(mc, "read_page", {"slug": slug}))["structuredContent"]["published_at"] is None
+        unset = await _call_tool(mc, "set_blog", {"slug": blog, "is_blog": False})
+        assert not unset.get("isError"), unset
+
+    assert (await auth_client.get(f"/api/pages/{blog}")).json()["is_blog"] is False
+
+
+@pytest.mark.asyncio
+async def test_aliases_can_be_listed_added_and_removed(auth_client, db):
+    page = await _create_page(auth_client, "Alias target")
+    token = await _api_token(auth_client)
+    try:
+        async with _mcp_client(token) as mc:
+            added = await _call_tool(mc, "add_page_alias", {"slug": page["slug"], "path": "/2021/03/old-post.html"})
+            assert not added.get("isError"), added
+            listed = await _call_tool(mc, "list_page_aliases", {"slug": page["slug"]})
+            assert listed["structuredContent"]["aliases"] == ["/2021/03/old-post.html"]
+            refused = await _call_tool(mc, "add_page_alias", {"slug": page["slug"], "path": "/search"})
+            assert refused.get("isError")
+            removed = await _call_tool(mc, "remove_page_alias", {"slug": page["slug"], "path": "/2021/03/old-post.html"})
+            assert not removed.get("isError"), removed
+            assert (await _call_tool(mc, "list_page_aliases", {"slug": page["slug"]}))["structuredContent"]["aliases"] == []
+    finally:
+        await db.execute("DELETE FROM page_redirects")
+        await db.commit()

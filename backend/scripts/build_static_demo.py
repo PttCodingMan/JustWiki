@@ -1,17 +1,14 @@
-"""Snapshot the demo guide into static files for the read-only demo.
+"""Build the read-only demo site from the demo guide.
 
-Run from ``backend/`` after building the frontend with ``VITE_DEMO=true``:
+Run from ``backend/`` after building the frontend:
 
-    PYTHONPATH=. python scripts/build_static_demo.py ../frontend/dist
+    PYTHONPATH=. python scripts/build_static_demo.py ../frontend/dist <out> <site url>
 
-The script boots JustWiki against a throwaway data directory with
-ANONYMOUS_READ on, inserts the demo guide (``demo/guide.py``, one tree per UI
-language rooted at that language's tour), then calls every read endpoint the
-guest UI uses (in-process, no server) and writes each response to
-``<out>/demo-api/<path>.json`` as ``{"status": ..., "data": ...}``.
-``frontend/src/lib/demoApi.js`` serves those files in place of the backend.
-Media files are copied to ``<out>/api/media/``, and ``_search.json`` holds the
-page text for the client-side search.
+The script boots JustWiki against a throwaway data directory, inserts the demo
+guide (``demo/guide.py``, one tree per UI language rooted at that language's
+tour) and writes the site with ``app.static_site.snapshot``, the same writer
+that publishes a wiki's public pages: the frontend build, every read endpoint
+the guest UI calls, and an HTML entry per page.
 
 Each guide page's slug is derived from its language and name, so page URLs
 stay the same from one build to the next even as pages are added.
@@ -19,37 +16,23 @@ stay the same from one build to the next even as pages are added.
 使用說明只存在於 demo：新安裝的 wiki 只有 ``app/seed/welcome/<lang>.md`` 那封信，demo 不種
 那封信；``backend/demo/guide/<lang>/`` 的使用說明以導覽頁為每種語言的根頁
 （``demo/guide.py``，與新 wiki 無關）。導覽頁自己帶著給評估者的開場（比較表、截圖、賣點），
-它用到的截圖從 ``docs/images/`` 複製進 media；``/settings`` 快照另外帶 ``demo_home_slugs``
-（語言 → 導覽頁 slug），讓 demo 的首頁打開訪客語言的導覽頁，側欄也只展開那一棵樹。
+它用到的截圖從 ``docs/images/`` 複製進 media。導覽頁記在 ``welcome_page_slugs``，和安裝好的
+wiki 裡的信一樣：首頁打開訪客語言的導覽頁，側欄也只展開那一棵樹。設定快照另外帶
+``demo: true``，頁首的登入位置改放 GitHub 連結。
 """
 import asyncio
 import hashlib
 import json
-import os
 import shutil
 import sys
 import tempfile
 from pathlib import Path
-from urllib.parse import quote
+
+from app.static_site.env import configure_env
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 DOCS_IMAGES_DIR = BACKEND_DIR.parent / "docs" / "images"
 DEMO_HOME_PAGE = "tour"
-
-
-def _configure_env(tmp: Path) -> None:
-    # Must run before anything imports app.config (pydantic-settings reads
-    # the environment once, at import time).
-    os.environ.update({
-        "DATA_DIR": str(tmp),
-        "DB_PATH": str(tmp / "just-wiki.db"),
-        "MEDIA_DIR": str(tmp / "media"),
-        "ANONYMOUS_READ": "true",
-        "CHECK_UPDATES": "false",
-        # Throwaway values: the database never leaves this temp directory.
-        "SECRET_KEY": os.urandom(32).hex(),
-        "ADMIN_PASS": os.urandom(16).hex(),
-    })
 
 
 def _guide_slug(lang: str, name: str) -> str:
@@ -86,124 +69,44 @@ async def _seed_guide(db) -> dict[str, str]:
     return {lang: _guide_slug(lang, DEMO_HOME_PAGE) for lang in GUIDE_LANGUAGES}
 
 
-# Endpoints the guest UI calls that don't depend on a page. Query params are
-# ignored by the demo client, so each is captured once with the widest page.
-GLOBAL_ENDPOINTS = [
-    "/auth/me",
-    "/settings",
-    "/pages/tree",
-    "/pages/graph",
-    "/auth/providers",
-    "/pages?page=1&per_page=100",
-    "/tags",
-    "/activity?page=1&per_page=100",
-    "/activity/stats",
-    "/bookmarks",
-    "/notifications",
-    "/groups",
-    "/reviews?scope=all",
-    "/dashboard/stats",
-    "/trash",
-    "/templates",
-    "/media",
-]
-
-PAGE_ENDPOINTS = [
-    "",
-    "/tags",
-    "/backlinks",
-    "/children",
-    "/comments",
-    "/versions",
-    "/my-permission",
-    "/watch",
-    "/acl",
-]
-
-
-def _out_path(root: Path, endpoint: str) -> Path:
-    path = endpoint.split("?", 1)[0].strip("/")
-    # Each segment is percent-encoded so a slug or tag can't escape the
-    # output directory; demoApi.js encodes the same way.
-    parts = [quote(p, safe="") for p in path.split("/")]
-    return root.joinpath(*parts[:-1], parts[-1] + ".json")
-
-
-async def _snapshot(out_dir: Path) -> None:
-    from httpx import ASGITransport, AsyncClient
-
+async def _build(dist_dir: Path, out_dir: Path, site_url: str) -> None:
     from app.auth import ensure_admin_exists
-    from app.config import settings
     from app.database import boot_db_context, close_db, init_db, seed_welcome_page
-    from app.main import app
+    from app.static_site import snapshot
+    from app.welcome import WELCOME_PAGES_KEY
 
-    async with boot_db_context() as db:
-        await init_db()
-        await ensure_admin_exists()
-        demo_homes = await _seed_guide(db)
-        # Pages now exist, so this only copies the logo into media/ and
-        # skips the first-launch letter: the letter belongs to installed wikis.
-        await seed_welcome_page(db)
-        pages = [dict(r) for r in await db.execute_fetchall(
-            """SELECT p.id, p.slug, p.title, p.content_md, p.updated_at, p.view_count,
-                      COALESCE((SELECT json_group_array(t.name) FROM page_tags pt
-                                JOIN tags t ON t.id = pt.tag_id WHERE pt.page_id = p.id), '[]') AS tags
-               FROM pages p WHERE p.deleted_at IS NULL ORDER BY p.title"""
-        )]
-    await close_db()
-
-    api_root = out_dir / "demo-api"
-    if api_root.exists():
-        shutil.rmtree(api_root)
-
-    endpoints = list(GLOBAL_ENDPOINTS)
-    for p in pages:
-        endpoints += [f"/pages/{p['slug']}{suffix}" for suffix in PAGE_ENDPOINTS]
-
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://demo") as client:
-        for ep in endpoints:
-            res = await client.get("/api" + ep)
-            try:
-                data = res.json()
-            except ValueError:
-                data = None
-            if ep == "/settings":
-                data = {**res.json(), "demo_home_slugs": demo_homes}
-            target = _out_path(api_root, ep)
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(
-                json.dumps({"status": res.status_code, "data": data}, ensure_ascii=False),
-                encoding="utf-8",
+    try:
+        async with boot_db_context() as db:
+            await init_db()
+            await ensure_admin_exists()
+            demo_homes = await _seed_guide(db)
+            # Pages now exist, so this only copies the logo into media/ and
+            # skips the first-launch letter: the letter belongs to installed wikis.
+            await seed_welcome_page(db)
+            await db.execute(
+                "INSERT OR REPLACE INTO site_settings (key, value) VALUES (?, ?)",
+                (WELCOME_PAGES_KEY, json.dumps(demo_homes)),
             )
-    await close_db()
-
-    for p in pages:
-        p["tags"] = json.loads(p["tags"])
-    (api_root / "_search.json").write_text(json.dumps(pages, ensure_ascii=False), encoding="utf-8")
-
-    media_out = out_dir / "api" / "media"
-    if media_out.exists():
-        shutil.rmtree(media_out)
-    shutil.copytree(settings.MEDIA_DIR, media_out)
-
-    print(f"Wrote {len(endpoints)} responses and {len(pages)} pages to {api_root}")
+            await db.commit()
+    finally:
+        await close_db()
+    await snapshot.write_site(out_dir, dist_dir, site_url, {"demo": True})
+    print(f"Wrote the demo site to {out_dir}")
 
 
 def main() -> None:
-    out_dir = Path(sys.argv[1] if len(sys.argv) > 1 else "../frontend/dist").resolve()
-    if not (out_dir / "index.html").is_file():
-        sys.exit(f"{out_dir} has no index.html; build the frontend with VITE_DEMO=true first")
+    if len(sys.argv) != 4:
+        sys.exit("usage: build_static_demo.py <frontend dist> <out> <site url>")
+    dist_dir, out_dir, site_url = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve(), sys.argv[3]
+    if not (dist_dir / "index.html").is_file():
+        sys.exit(f"{dist_dir} has no index.html; build the frontend first")
 
     tmp = Path(tempfile.mkdtemp(prefix="justwiki-demo-"))
     try:
-        _configure_env(tmp)
-        asyncio.run(_snapshot(out_dir))
+        configure_env(tmp)
+        asyncio.run(_build(dist_dir, out_dir, site_url))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-
-    # GitHub Pages serves 404.html for unknown paths; making it the SPA shell
-    # lets deep links like /page/<slug> load the app instead of a 404.
-    shutil.copyfile(out_dir / "index.html", out_dir / "404.html")
 
 
 if __name__ == "__main__":

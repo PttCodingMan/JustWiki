@@ -15,7 +15,7 @@ import ThemeSwitcher from '../ThemeSwitcher'
 import LanguageSwitcher from '../LanguageSwitcher'
 import { SUPPORTED_LANGUAGES } from '../../i18n'
 import BrandMark from '../BrandMark'
-import { IS_DEMO } from '../../lib/demoApi'
+import { IS_STATIC } from '../../lib/staticSite'
 import useDismiss from '../../hooks/useDismiss'
 import { formatShortcut, isMac } from '../../lib/shortcut'
 
@@ -99,7 +99,8 @@ export default function Layout({ children }) {
   const [searchOpen, setSearchOpen] = useState(false)
 
   const isGuest = !!user?.anonymous
-  const showUserMenu = !IS_DEMO && !isGuest
+  const showUserMenu = !IS_STATIC && !isGuest
+  const isDemo = useSettings((s) => s.demo)
 
   useEffect(() => {
     fetchTree()
@@ -117,7 +118,7 @@ export default function Layout({ children }) {
   }, [isGuest])
 
   // demo 每頁開頭的語言列連到 /page/<slug>?lang=<語言>：點下去介面也換成那個語言，再把參數拿掉
-  const langParam = IS_DEMO ? new URLSearchParams(location.search).get('lang') : null
+  const langParam = IS_STATIC ? new URLSearchParams(location.search).get('lang') : null
   useEffect(() => {
     if (langParam === null) return
     if (SUPPORTED_LANGUAGES.some((l) => l.code === langParam)) i18n.changeLanguage(langParam)
@@ -210,9 +211,9 @@ export default function Layout({ children }) {
           <ThemeSwitcher />
           <LanguageSwitcher />
         </div>
-        {IS_DEMO ? (
-          // The static demo has no backend to sign in to.
-          <a
+        {IS_STATIC ? (
+          // A static site has no backend to sign in to; the demo links to the project instead.
+          isDemo && <a
             href="https://github.com/PttCodingMan/JustWiki"
             target="_blank"
             rel="noreferrer"

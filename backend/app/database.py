@@ -122,6 +122,9 @@ CREATE TABLE IF NOT EXISTS pages (
     view_count  INTEGER DEFAULT 0,
     version     INTEGER NOT NULL DEFAULT 1,
     is_public   INTEGER NOT NULL DEFAULT 0,
+    -- 部落格頁面底下的葉子是文章、中間的頁面是路徑（services/blog.py）；published_at 是文章的發布日期，沒填時用 created_at
+    is_blog     INTEGER NOT NULL DEFAULT 0,
+    published_at TIMESTAMP,
     deleted_at  TIMESTAMP,
     deleted_with_id INTEGER,
     created_by  INTEGER REFERENCES users(id),
@@ -356,6 +359,9 @@ CREATE TABLE IF NOT EXISTS sync_targets (
     interval_hours INTEGER NOT NULL DEFAULT 24,
     enabled        INTEGER NOT NULL DEFAULT 0,
     created_at     TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    -- jw：頁面檔給唯讀鏡像站讀；static：services/static_publish.py 建出的靜態網站，site_url 是它的網址
+    format         TEXT    NOT NULL DEFAULT 'jw' CHECK (format IN ('jw', 'static')),
+    site_url       TEXT,
     UNIQUE (remote, branch)
 );
 
