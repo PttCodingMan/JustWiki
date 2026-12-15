@@ -373,6 +373,12 @@
         "scopePage": "시작 페이지",
         "scopePagePlaceholder": "페이지 선택",
         "scopeHint": "자체 권한이 설정된 페이지와 그 아래 페이지는 빠집니다.",
+        "format": "푸시할 내용",
+        "format_jw": "Markdown 파일 (미러와 jw 명령용)",
+        "format_static": "공개 페이지로 만든 정적 웹사이트",
+        "site_url": "웹사이트 주소",
+        "site_urlHint": "웹사이트를 게시할 주소입니다. 예: https://name.github.io/wiki/. 검색 엔진과 링크 미리보기가 사용합니다.",
+        "staticScopeHint": "웹사이트에는 모든 공개 페이지가 들어갑니다. 자체 권한이 설정된 페이지와 그 아래 페이지는 빠집니다. 이 브랜치는 GitHub Pages나 다른 정적 호스팅으로 바로 게시할 수 있습니다.",
         "enabled": "정기적으로 푸시",
         "schedule": "<0/>시간마다 푸시",
         "intervalLabel": "푸시 간격(시간)",
@@ -401,6 +407,7 @@
         "stampNone": "푸시 전",
         "scopeSubtree_other": "“{{title}}”와 그 아래 페이지, {{count}}개",
         "scopePublic_other": "모든 공개 페이지, {{count}}개",
+        "scopeStatic_other": "모든 공개 페이지의 정적 웹사이트, {{count}}개",
         "pushedTo": "<1>{{repo}}</1>의 <0>{{branch}}</0> 브랜치로",
         "every_other": "{{count}}시간마다",
         "byHand": "직접 푸시할 때만",
@@ -426,7 +433,10 @@
           "target_exists": "이 저장소의 이 브랜치에는 이미 다른 대상이 푸시하고 있습니다.",
           "scope_page_missing": "시작 페이지를 고르세요.",
           "sync_failed": "푸시 실패: {{message}}",
-          "target_running": "이미 푸시가 진행 중입니다."
+          "target_running": "이미 푸시가 진행 중입니다.",
+          "site_url_required": "먼저 웹사이트 주소를 입력하세요.",
+          "site_url_invalid": "https://로 시작하는 전체 주소를 입력하세요. 예: https://name.github.io/wiki/",
+          "static_site_needs_public_scope": "정적 웹사이트에는 공개 페이지만 넣을 수 있습니다."
         }
       }
     },

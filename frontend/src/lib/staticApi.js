@@ -1,18 +1,16 @@
-// Read-only stand-in for the backend, used by the static demo build
-// (VITE_DEMO=true, deployed to GitHub Pages). backend/scripts/build_static_demo.py
-// snapshots every read endpoint the guest UI calls into
-// `<base>demo-api/<path>.json` as `{ status, data }`; this axios adapter serves
-// those files instead of making network calls to an API.
+// Read-only stand-in for the backend on a static site (the published public
+// pages, or the demo). backend/app/static_site/snapshot.py stores every read
+// endpoint the guest UI calls as `<base>static-api/<path>.json` holding
+// `{ status, data }`; this axios adapter serves those files instead of making
+// network calls to an API.
 //
 // - GET → the snapshot for that path (query params are ignored), 404 if none.
 // - /search → filtered client-side over `_search.json`.
 // - Anything else → 403, so write paths fail like a viewer's would.
 import { AxiosError } from 'axios'
+import { BASE } from './staticSite'
 
-export const IS_DEMO = import.meta.env.VITE_DEMO === 'true'
-
-const BASE = import.meta.env.BASE_URL
-const DATA_ROOT = `${BASE}demo-api/`
+const DATA_ROOT = `${BASE}static-api/`
 // Seeded content links media as `/api/media/<file>`. On a project site the
 // files live under the base path, so rewrite those links in every response.
 const MEDIA_FROM = '/api/media/'
@@ -41,7 +39,7 @@ async function loadJson(file) {
 }
 
 function pathToFile(path) {
-  // Mirror _out_path() in build_static_demo.py: one percent-encoded
+  // Mirror out_path() in backend/app/static_site/snapshot.py: one percent-encoded
   // segment per path component. Encoding the decoded segment twice keeps
   // `%` itself safe for static hosting.
   const segments = path.replace(/^\/+|\/+$/g, '').split('/').map((s) => {
@@ -113,13 +111,13 @@ function respond(config, status, data) {
   )
 }
 
-export async function demoAdapter(config) {
+export async function staticAdapter(config) {
   const method = (config.method || 'get').toLowerCase()
   const [path, query] = (config.url || '').split('?')
   const params = { ...Object.fromEntries(new URLSearchParams(query || '')), ...(config.params || {}) }
 
   if (method !== 'get') {
-    return respond(config, 403, { detail: 'This is a read-only demo.' })
+    return respond(config, 403, { detail: 'This is a read-only static site.' })
   }
   if (path === '/search') {
     return respond(config, 200, rewriteMedia(await search(params)))

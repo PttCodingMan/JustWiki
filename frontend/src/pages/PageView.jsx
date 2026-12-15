@@ -19,7 +19,7 @@ import { ReviewSettingsDialog } from '../components/PageReview'
 import PageThanks from '../components/PageThanks'
 import { stripBrTags } from '../lib/markdown'
 import api from '../api/client'
-import { IS_DEMO } from '../lib/demoApi'
+import { IS_STATIC } from '../lib/staticSite'
 import { countDescendants } from '../lib/pageTree'
 import useDismiss from '../hooks/useDismiss'
 import { usePageEditors } from '../hooks/usePresence'
@@ -429,7 +429,8 @@ export default function PageView() {
         </button>
         {menuOpen && (
           <div className={`page-actions-menu page-actions-menu-${variant}`}>
-            {menuItem('history', t('pageView.history'), () => navigate(`/page/${slug}/versions`))}
+            {/* 靜態網站只放目前的內容，沒有版本歷史 */}
+            {!IS_STATIC && menuItem('history', t('pageView.history'), () => navigate(`/page/${slug}/versions`))}
             {!isGuest && menuItem('watch', watching ? t('pageView.unwatch') : t('pageView.watch'), handleToggleWatch)}
             {manageable && <>
               {divider}
@@ -443,8 +444,8 @@ export default function PageView() {
             {divider}
             {menuItem('copy', t('pageView.copyMarkdown'), handleCopyMarkdown)}
             {menuItem('download', t('pageView.downloadMarkdown'), handleDownloadMarkdown)}
-            {/* Server-rendered export; the static demo has no server. */}
-            {!IS_DEMO && menuItem('export', t('pageView.exportHtml'), () => window.open(`/api/export/page/${slug}?format=html`, '_blank'))}
+            {/* Server-rendered export; a static site has no server. */}
+            {!IS_STATIC && menuItem('export', t('pageView.exportHtml'), () => window.open(`/api/export/page/${slug}?format=html`, '_blank'))}
             {menuItem('print', t('pageView.printOrPdf'), () => window.print())}
             {writable && <>
               {divider}
@@ -470,7 +471,8 @@ export default function PageView() {
           review={{ writable, onVerify: handleVerify }}
           meta={<>
             <span>{t('pageView.readingTime', { count: minutes })}</span>
-            <span className="max-sm:hidden">{t('common.views', { count: page.view_count })}</span>
+            {/* 靜態網站的頁面是建置時另外寫進去的，作者和瀏覽數都不是原本的紀錄 */}
+            {!IS_STATIC && <span className="max-sm:hidden">{t('common.views', { count: page.view_count })}</span>}
             {watcherCount > 0 && (
               <span>{t('pageView.watchingCount', { count: watcherCount })}</span>
             )}
@@ -523,10 +525,12 @@ export default function PageView() {
           </section>
         )}
 
-        {/* Discussion */}
-        <div className="no-print mt-16">
-          <Comments slug={slug} canWrite={writable && !isGuest} />
-        </div>
+        {/* Discussion; a static site carries no comments and nowhere to post one */}
+        {!IS_STATIC && (
+          <div className="no-print mt-16">
+            <Comments slug={slug} canWrite={writable && !isGuest} />
+          </div>
+        )}
       </article>
 
       {/* Right rail: actions pinned above TOC so Edit has one consistent home */}

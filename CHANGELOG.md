@@ -2,6 +2,21 @@
 
 JustWiki follows [Semantic Versioning](https://semver.org/). See "Versioning" in the README for what 1.x promises not to break.
 
+## Unreleased
+
+### Upgrading
+
+- One database migration runs on startup and adds an output format and a website address to sync targets. Existing targets keep pushing page files.
+- `backend/scripts/build_static_demo.py` now takes the frontend build, an output folder and the site's address, and the frontend no longer reads `VITE_DEMO` or `VITE_BASE`. This only matters if you build the demo yourself.
+
+### Added
+
+- A sync target can publish the public pages as a static website instead of page files: choose **A static website of the public pages** and enter the address the site will be served at (`format` and `site_url` in `/api/sync-targets`). The site has every public page outside pages with their own permissions, the media those pages use, and the wiki's reading view with its page tree, themes and search. It has no sign-in, comments, history, authors or view counts, and a link to a page that is not on the site becomes plain text. Each page has its own address that opens directly, with its title, a description, a canonical address and link previews, and the site includes `sitemap.xml` and `robots.txt`. It can be served at the root of a domain or under a path such as a GitHub Pages project's `/<repo>/`. The guide's new page, Publishing a Static Site, walks through it.
+
+### Changed
+
+- The demo is built the same way, so each guide page now has its own address that search engines can index, and the demo no longer shows a History entry or a comment box it had nothing behind.
+
 ## 1.4.0
 
 Upgrading from 1.3 needs only the new image. Five database migrations run on startup, after the usual pre-upgrade backup. This release removes `/api/diagrams`, the `id` of tags and `guide_home_slugs`; check the notes below if a script uses them.

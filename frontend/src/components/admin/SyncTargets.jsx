@@ -22,9 +22,12 @@ const SYNC_FIELD_OF_ERROR = {
   branch_invalid: 'branch',
   target_exists: 'branch',
   scope_page_missing: 'scope_slug',
+  site_url_required: 'site_url',
+  site_url_invalid: 'site_url',
 }
 const NEW_SYNC_TARGET = {
-  name: '', scope_kind: 'subtree', scope_slug: '', remote: '', branch: 'main', enabled: false, interval_hours: 24,
+  name: '', format: 'jw', scope_kind: 'subtree', scope_slug: '', site_url: '', remote: '', branch: 'main',
+  enabled: false, interval_hours: 24,
 }
 
 const syncError = (err, t, fallback) => backupError(err, t, fallback, 'sync')
@@ -81,7 +84,7 @@ function SyncTargetForm({ target, tree, onSaved, onCancel, onRemoved, onRebuilt 
   const isNew = !target
   const [form, setForm] = useState(() => (isNew
     ? NEW_SYNC_TARGET
-    : { ...target, scope_slug: target.scope_slug || '' }))
+    : { ...target, scope_slug: target.scope_slug || '', site_url: target.site_url || '' }))
   const [token, setToken] = useState('')
   const [saving, setSaving] = useState(false)
   const [fieldError, setFieldError] = useState(null)
@@ -105,10 +108,14 @@ function SyncTargetForm({ target, tree, onSaved, onCancel, onRemoved, onRebuilt 
     setSaving(true)
     setFieldError(null)
     setFormError(null)
+    // 靜態網站公開在網路上，只能放公開頁面
+    const scopeKind = form.format === 'static' ? 'public' : form.scope_kind
     const body = {
       name: form.name.trim(),
-      scope_kind: form.scope_kind,
-      scope_slug: form.scope_kind === 'subtree' ? form.scope_slug : null,
+      format: form.format,
+      scope_kind: scopeKind,
+      scope_slug: scopeKind === 'subtree' ? form.scope_slug : null,
+      ...(form.format === 'static' ? { site_url: form.site_url.trim() } : {}),
       remote: form.remote.trim(),
       branch: form.branch.trim(),
       ...(token.trim() ? { token: token.trim() } : {}),
@@ -188,48 +195,71 @@ function SyncTargetForm({ target, tree, onSaved, onCancel, onRemoved, onRebuilt 
         <div className="space-y-4">
           {textField('name', { mono: false, maxLength: 100, ref: nameRef })}
           <fieldset>
-            <legend className="block text-sm font-medium text-text mb-2">{t('admin.backup.sync.scope')}</legend>
+            <legend className="block text-sm font-medium text-text mb-2">{t('admin.backup.sync.format')}</legend>
             <div className="space-y-2">
-              <label className="flex items-center gap-2 text-sm text-text">
-                <input
-                  type="radio"
-                  name={`${idPrefix}-scope`}
-                  checked={form.scope_kind === 'subtree'}
-                  onChange={() => set('scope_kind', 'subtree')}
-                />
-                {t('admin.backup.sync.scopeSubtreeOption')}
-              </label>
-              {form.scope_kind === 'subtree' && (
-                <div className="pl-6">
-                  <label htmlFor={`${idPrefix}-scope_slug`} className="sr-only">{t('admin.backup.sync.scopePage')}</label>
-                  <select
-                    id={`${idPrefix}-scope_slug`}
-                    value={form.scope_slug}
-                    onChange={(e) => set('scope_slug', e.target.value)}
-                    aria-invalid={invalid('scope_slug') ? true : undefined}
-                    aria-describedby={described('scope_slug', false)}
-                    className={`w-full ${INPUT}${invalid('scope_slug') ? ' !border-red-500' : ''}`}
-                  >
-                    <option value="">{t('admin.backup.sync.scopePagePlaceholder')}</option>
-                    {pages.map((p) => (
-                      <option key={p.slug} value={p.slug}>{`${' '.repeat(p.depth)}${p.title}`}</option>
-                    ))}
-                  </select>
-                  {errorText('scope_slug')}
-                </div>
-              )}
-              <label className="flex items-center gap-2 text-sm text-text">
-                <input
-                  type="radio"
-                  name={`${idPrefix}-scope`}
-                  checked={form.scope_kind === 'public'}
-                  onChange={() => set('scope_kind', 'public')}
-                />
-                {t('admin.backup.sync.scopePublicOption')}
-              </label>
+              {['jw', 'static'].map((format) => (
+                <label key={format} className="flex items-center gap-2 text-sm text-text">
+                  <input
+                    type="radio"
+                    name={`${idPrefix}-format`}
+                    checked={form.format === format}
+                    onChange={() => set('format', format)}
+                  />
+                  {t(`admin.backup.sync.format_${format}`)}
+                </label>
+              ))}
             </div>
-            <p className="text-xs text-text-secondary mt-2">{t('admin.backup.sync.scopeHint')}</p>
           </fieldset>
+          {form.format === 'static' ? (
+            <>
+              {textField('site_url', { inputMode: 'url', placeholder: 'https://name.github.io/wiki/' })}
+              <p className="text-xs text-text-secondary">{t('admin.backup.sync.staticScopeHint')}</p>
+            </>
+          ) : (
+            <fieldset>
+              <legend className="block text-sm font-medium text-text mb-2">{t('admin.backup.sync.scope')}</legend>
+              <div className="space-y-2">
+                <label className="flex items-center gap-2 text-sm text-text">
+                  <input
+                    type="radio"
+                    name={`${idPrefix}-scope`}
+                    checked={form.scope_kind === 'subtree'}
+                    onChange={() => set('scope_kind', 'subtree')}
+                  />
+                  {t('admin.backup.sync.scopeSubtreeOption')}
+                </label>
+                {form.scope_kind === 'subtree' && (
+                  <div className="pl-6">
+                    <label htmlFor={`${idPrefix}-scope_slug`} className="sr-only">{t('admin.backup.sync.scopePage')}</label>
+                    <select
+                      id={`${idPrefix}-scope_slug`}
+                      value={form.scope_slug}
+                      onChange={(e) => set('scope_slug', e.target.value)}
+                      aria-invalid={invalid('scope_slug') ? true : undefined}
+                      aria-describedby={described('scope_slug', false)}
+                      className={`w-full ${INPUT}${invalid('scope_slug') ? ' !border-red-500' : ''}`}
+                    >
+                      <option value="">{t('admin.backup.sync.scopePagePlaceholder')}</option>
+                      {pages.map((p) => (
+                        <option key={p.slug} value={p.slug}>{`${' '.repeat(p.depth)}${p.title}`}</option>
+                      ))}
+                    </select>
+                    {errorText('scope_slug')}
+                  </div>
+                )}
+                <label className="flex items-center gap-2 text-sm text-text">
+                  <input
+                    type="radio"
+                    name={`${idPrefix}-scope`}
+                    checked={form.scope_kind === 'public'}
+                    onChange={() => set('scope_kind', 'public')}
+                  />
+                  {t('admin.backup.sync.scopePublicOption')}
+                </label>
+              </div>
+              <p className="text-xs text-text-secondary mt-2">{t('admin.backup.sync.scopeHint')}</p>
+            </fieldset>
+          )}
           <div className="space-y-2">
             <label className="flex items-center gap-2 text-sm font-medium text-text">
               <input type="checkbox" checked={form.enabled} onChange={(e) => set('enabled', e.target.checked)} />
@@ -347,9 +377,11 @@ function SyncTargetRow({ target, now, editing, tree, onEdit, onCancel, onChanged
     return syncError(err, t, t('admin.backup.sync.runFailed'))
   })
 
-  const scope = target.scope_kind === 'subtree'
-    ? t('admin.backup.sync.scopeSubtree', { title: target.scope_title ?? target.scope_slug, count: target.exported_count })
-    : t('admin.backup.sync.scopePublic', { count: target.exported_count })
+  const scope = target.format === 'static'
+    ? t('admin.backup.sync.scopeStatic', { count: target.exported_count })
+    : target.scope_kind === 'subtree'
+      ? t('admin.backup.sync.scopeSubtree', { title: target.scope_title ?? target.scope_slug, count: target.exported_count })
+      : t('admin.backup.sync.scopePublic', { count: target.exported_count })
   const last = target.last_success_at
     ? t('admin.backup.sync.lastSuccess', {
       relative: now - parseServerTime(target.last_success_at)?.getTime() < 60 * 1000
@@ -367,6 +399,11 @@ function SyncTargetRow({ target, now, editing, tree, onEdit, onCancel, onChanged
         <div className="sync-row-main">
           <h4 id={nameId} className="sync-name">{target.name}</h4>
           <p className="sync-scope">{scope}</p>
+          {target.format === 'static' && target.site_url && (
+            <p className="sync-where">
+              <a href={target.site_url} target="_blank" rel="noreferrer" className="git-repo">{target.site_url}</a>
+            </p>
+          )}
           <p className="sync-where">
             <Trans
               i18nKey="admin.backup.sync.pushedTo"

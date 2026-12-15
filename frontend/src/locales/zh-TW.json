@@ -373,6 +373,12 @@
         "scopePage": "起始頁面",
         "scopePagePlaceholder": "選擇頁面",
         "scopeHint": "設了自己權限的頁面，連同它底下的頁面，都不會推出去。",
+        "format": "推送的內容",
+        "format_jw": "Markdown 檔案，給鏡像站和 jw 指令用",
+        "format_static": "用公開頁面建成的靜態網站",
+        "site_url": "網站網址",
+        "site_urlHint": "網站要放在哪個網址，例如 https://name.github.io/wiki/。搜尋引擎和連結預覽會用到。",
+        "staticScopeHint": "網站包含所有公開頁面，設了自己權限的頁面，連同它底下的頁面，都不會放進去。這個分支可以直接用 GitHub Pages 或其他靜態網站主機發布。",
         "enabled": "定期推送",
         "schedule": "每 <0/> 小時推送一次",
         "intervalLabel": "推送間隔（小時）",
@@ -401,6 +407,7 @@
         "stampNone": "尚未推送",
         "scopeSubtree_other": "「{{title}}」和它底下的頁面，共 {{count}} 頁",
         "scopePublic_other": "所有公開頁面，共 {{count}} 頁",
+        "scopeStatic_other": "所有公開頁面建成的靜態網站，共 {{count}} 頁",
         "pushedTo": "推到 <1>{{repo}}</1> 的 <0>{{branch}}</0> 分支",
         "every_other": "每 {{count}} 小時",
         "byHand": "只在手動推送時",
@@ -426,7 +433,10 @@
           "target_exists": "已經有另一個目標推送到這個儲存庫的這個分支。",
           "scope_page_missing": "請選擇起始頁面。",
           "sync_failed": "推送失敗：{{message}}",
-          "target_running": "已經有推送正在進行。"
+          "target_running": "已經有推送正在進行。",
+          "site_url_required": "請先填寫網站網址。",
+          "site_url_invalid": "請填寫以 https:// 開頭的完整網址，例如 https://name.github.io/wiki/。",
+          "static_site_needs_public_scope": "靜態網站只能放公開頁面。"
         }
       }
     },

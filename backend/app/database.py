@@ -356,6 +356,9 @@ CREATE TABLE IF NOT EXISTS sync_targets (
     interval_hours INTEGER NOT NULL DEFAULT 24,
     enabled        INTEGER NOT NULL DEFAULT 0,
     created_at     TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    -- jw：頁面檔給唯讀鏡像站讀；static：services/static_publish.py 建出的靜態網站，site_url 是它的網址
+    format         TEXT    NOT NULL DEFAULT 'jw' CHECK (format IN ('jw', 'static')),
+    site_url       TEXT,
     UNIQUE (remote, branch)
 );
 

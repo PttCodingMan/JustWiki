@@ -378,6 +378,12 @@
         "scopePage": "Starting page",
         "scopePagePlaceholder": "Choose a page",
         "scopeHint": "Pages with their own permissions, and the pages under them, are left out.",
+        "format": "What to push",
+        "format_jw": "Markdown files, for mirrors and the jw command",
+        "format_static": "A static website of the public pages",
+        "site_url": "Website address",
+        "site_urlHint": "Where the website will be served, such as https://name.github.io/wiki/. Search engines and link previews use it.",
+        "staticScopeHint": "The website holds every public page. Pages with their own permissions, and the pages under them, are left out. Serve the branch with GitHub Pages or any static host.",
         "enabled": "Push on a schedule",
         "schedule": "Push every <0/> hours",
         "intervalLabel": "Hours between pushes",
@@ -408,6 +414,8 @@
         "scopeSubtree_other": "“{{title}}” and the pages under it, {{count}} pages",
         "scopePublic_one": "All public pages, {{count}} page",
         "scopePublic_other": "All public pages, {{count}} pages",
+        "scopeStatic_one": "Static website of all public pages, {{count}} page",
+        "scopeStatic_other": "Static website of all public pages, {{count}} pages",
         "pushedTo": "To <0>{{branch}}</0> in <1>{{repo}}</1>",
         "every_one": "Every hour",
         "every_other": "Every {{count}} hours",
@@ -435,7 +443,10 @@
           "target_exists": "Another target already pushes to this branch of this repository.",
           "scope_page_missing": "Choose the page to start from.",
           "sync_failed": "Push failed: {{message}}",
-          "target_running": "A push is already running."
+          "target_running": "A push is already running.",
+          "site_url_required": "Add the website address first.",
+          "site_url_invalid": "Use a full address starting with https://, like https://name.github.io/wiki/.",
+          "static_site_needs_public_scope": "A static website can only hold the public pages."
         }
       }
     },

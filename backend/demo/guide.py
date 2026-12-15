@@ -39,6 +39,7 @@ GUIDE_PAGES = [
     ("permissions", "tour"),
     ("admin", "tour"),
     ("backup", "admin"),
+    ("static-site", "admin"),
     ("mcp", "tour"),
     ("developer", "tour"),
 ]

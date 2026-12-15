@@ -914,6 +914,8 @@ describe('Sync targets', () => {
     scope_kind: 'subtree',
     scope_slug: 'aB3xK9pQ',
     scope_title: 'Product docs',
+    format: 'jw',
+    site_url: null,
     interval_hours: 24,
     enabled: true,
     token_set: true,
@@ -981,6 +983,7 @@ describe('Sync targets', () => {
     expect(await el.findByText('Sync target added')).toBeInTheDocument()
     expect(api.post).toHaveBeenCalledWith('/sync-targets', {
       name: 'Public site',
+      format: 'jw',
       scope_kind: 'public',
       scope_slug: null,
       remote: 'https://github.com/team/public.git',
@@ -991,6 +994,56 @@ describe('Sync targets', () => {
     })
     expect(el.getByRole('listitem', { name: 'Public site' })).toBeInTheDocument()
     expect(el.queryByRole('form', { name: 'New sync target' })).not.toBeInTheDocument()
+  })
+
+  it('builds a static website of the public pages at the given address', async () => {
+    api.post.mockResolvedValue({ data: target({ id: 8, name: 'Site', format: 'static', scope_kind: 'public' }) })
+    await renderAdmin()
+    const el = await sync()
+    fireEvent.click(el.getByRole('button', { name: 'Add sync target' }))
+    const form = within(el.getByRole('form', { name: 'New sync target' }))
+    expect(form.getByRole('radio', { name: /Markdown files/ })).toBeChecked()
+    expect(form.queryByRole('textbox', { name: 'Website address' })).toBeNull()
+    fireEvent.change(form.getByRole('textbox', { name: 'Name' }), { target: { value: 'Site' } })
+    fireEvent.click(form.getByRole('radio', { name: /static website/ }))
+    // 靜態網站只能放公開頁面，不用再選範圍
+    expect(form.queryByRole('radio', { name: 'A page and the pages under it' })).toBeNull()
+    fireEvent.change(form.getByRole('textbox', { name: 'Website address' }), {
+      target: { value: ' https://team.github.io/notes/ ' },
+    })
+    fireEvent.change(form.getByRole('textbox', { name: 'Repository URL' }), {
+      target: { value: 'https://github.com/team/notes.git' },
+    })
+    fireEvent.click(form.getByRole('button', { name: 'Save sync target' }))
+
+    expect(await el.findByText('Sync target added')).toBeInTheDocument()
+    expect(api.post.mock.calls[0][1]).toMatchObject({
+      format: 'static', scope_kind: 'public', scope_slug: null, site_url: 'https://team.github.io/notes/',
+    })
+  })
+
+  it('shows a website address the server refuses next to the field', async () => {
+    api.post.mockRejectedValue(apiError({ code: 'site_url_invalid', message: '' }, 400))
+    await renderAdmin()
+    const el = await sync()
+    fireEvent.click(el.getByRole('button', { name: 'Add sync target' }))
+    const form = within(el.getByRole('form', { name: 'New sync target' }))
+    fireEvent.click(form.getByRole('radio', { name: /static website/ }))
+    fireEvent.change(form.getByRole('textbox', { name: 'Website address' }), { target: { value: 'team.github.io' } })
+    fireEvent.click(form.getByRole('button', { name: 'Save sync target' }))
+
+    expect(await form.findByRole('alert')).toHaveTextContent('https://name.github.io/wiki/')
+    expect(form.getByRole('textbox', { name: 'Website address' })).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  it('lists a static website target with its address', async () => {
+    getRoutes['/sync-targets'] = [target({
+      format: 'static', scope_kind: 'public', site_url: 'https://team.github.io/notes/', exported_count: 3,
+    })]
+    await renderAdmin()
+    const r = await row('Docs mirror')
+    expect(r.getByText('Static website of all public pages, 3 pages')).toBeInTheDocument()
+    expect(r.getByRole('link', { name: 'https://team.github.io/notes/' })).toHaveAttribute('href', 'https://team.github.io/notes/')
   })
 
   it('picks the starting page from the page tree', async () => {

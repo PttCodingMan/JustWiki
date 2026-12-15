@@ -36,6 +36,14 @@ vi.mock('../store/useBookmarks', () => ({ default: () => bookmarksStore }))
 vi.mock('../store/useAuth', () => ({ default: () => authStore }))
 
 const perms = vi.hoisted(() => ({ editable: true }))
+const staticSite = vi.hoisted(() => ({ on: false }))
+
+vi.mock('../lib/staticSite', () => ({
+  get IS_STATIC() { return staticSite.on },
+  BASE: '/',
+  withBase: (href) => href,
+  withoutBase: (href) => href,
+}))
 const viewer = vi.hoisted(() => ({ props: null }))
 
 vi.mock('../store/usePermissions', () => ({
@@ -627,5 +635,43 @@ describe('PageView — pages that cannot be loaded', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
 
     expect(await screen.findByRole('heading', { name: 'Back again' })).toBeInTheDocument()
+  })
+})
+
+describe('PageView on a static site', () => {
+  beforeEach(() => {
+    staticSite.on = true
+    currentPage = {
+      id: 1,
+      slug: 'hello',
+      title: 'Hello',
+      content_md: '# Hello',
+      view_count: 0,
+      updated_at: '2026-04-01T00:00:00Z',
+      author_name: 'Alice',
+      version: 1,
+      is_public: true,
+      effective_permission: 'read',
+    }
+  })
+  afterEach(() => { staticSite.on = false })
+
+  it('offers no history, comments or server-rendered export', async () => {
+    perms.editable = false
+    renderAt('hello')
+    await openMenu()
+
+    expect((await screen.findAllByText('Print / Save as PDF')).length).toBeGreaterThan(0)
+    expect(screen.queryByText('History')).toBeNull()
+    expect(screen.queryByText('Export HTML')).toBeNull()
+    expect(screen.queryByTestId('comments')).toBeNull()
+    perms.editable = true
+  })
+
+  it('shows no author or view count, which the site has no record of', async () => {
+    renderAt('hello')
+    expect(await screen.findByText('Hello', { selector: 'h1' })).toBeInTheDocument()
+    expect(screen.queryByText('Alice')).toBeNull()
+    expect(screen.queryByText(/views?$/)).toBeNull()
   })
 })

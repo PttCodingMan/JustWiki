@@ -13,6 +13,7 @@ import MindmapView from '../MindmapView'
 import { anchorFromRange, clearAnchors, placeAnchors } from '../../lib/inlineAnchors'
 import { createTiltWatcher, fitRotatedImage, fitTiltedFrame, isTilted } from '../../lib/imageLayout'
 import { holdScroll } from '../../lib/scrollPosition'
+import { withoutBase } from '../../lib/staticSite'
 
 // Stable default so non-publicMode callers don't retrigger effects every render.
 const EMPTY_ANNOTATIONS = Object.freeze([])
@@ -273,7 +274,7 @@ export default function MarkdownViewer({
       if (link) {
         e.preventDefault()
         const href = link.getAttribute('href')
-        if (href) navigate(href)
+        if (href) navigate(withoutBase(href))
         return
       }
 
