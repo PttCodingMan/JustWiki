@@ -236,7 +236,7 @@ async def get_page(slug: str, ctx: PageAccess = Depends(page_dep("read"))):
     page["effective_permission"] = permission
     page["review"] = await get_page_review(db, page["id"])
     page["thanks"] = await get_page_thanks(db, page, user)
-    page["blog"] = await blog.post_context(db, user, page)
+    page.update(await blog.page_details(db, user, page))
     return page
 
 
@@ -257,14 +257,16 @@ async def list_posts(
     ctx: PageAccess = Depends(page_dep("read")),
 ):
     db = await get_db()
-    return await blog.list_posts(db, ctx.user, await blog.require_blog(db, slug), page, per_page, tag, year)
+    st, listing = await blog.require_listing(db, slug)
+    return await blog.list_posts(db, ctx.user, st, listing, page, per_page, tag, year)
 
 
 # 不需登入：feed 閱讀器不會帶 cookie，內容只有公開頁面
 @router.get("/{slug}/feed.xml")
 async def blog_feed(slug: str):
     db = await get_db()
-    body = await blog.feed(db, await blog.require_blog(db, slug), settings.PUBLIC_BASE_URL.rstrip("/") + "/")
+    st, blog_page = await blog.require_blog(db, slug)
+    body = await blog.feed(db, st, blog_page, settings.PUBLIC_BASE_URL.rstrip("/") + "/")
     if body is None:
         raise HTTPException(status_code=404, detail="Blog not found")
     return Response(body, media_type="application/atom+xml; charset=utf-8")

@@ -320,3 +320,14 @@ async def test_an_alias_of_a_published_page_becomes_a_redirect_page(blog_site, s
         assert f'<meta http-equiv="refresh" content="0; url={url}" />' in html
         assert f'<link rel="canonical" href="{url}" />' in html
     assert not (out / "secret-plan.html").exists()
+
+
+async def test_a_path_inside_a_blog_carries_the_posts_under_it(blog_site, admin_client, dist, tmp_path):
+    topics = await _page(admin_client, "Topics", "Grouped.\n", blog_site["notes"])
+    nested = await _page(admin_client, "Nested entry", "Inside.\n", topics)
+
+    out = await _build(tmp_path / "out", dist)
+
+    assert [p["slug"] for p in _snapshot(out, f"pages/{topics['slug']}/posts")["posts"]] == [nested["slug"]]
+    assert _snapshot(out, f"pages/{blog_site['notes']['slug']}/posts")["total"] == 22
+    assert not (out / "api" / "pages" / topics["slug"] / "feed.xml").exists()

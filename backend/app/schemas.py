@@ -80,8 +80,9 @@ class PageResponse(BaseModel):
     # 呼叫者看到的道謝摘要（services/page_thanks.py），只有 GET /api/pages/{slug}
     # 會帶。None 代表訪客，或頁面沒有作者。
     thanks: dict | None = None
-    # 部落格的文章才有（services/blog.post_context）：所屬部落格、發布日期、前後篇。
-    # 只有 GET /api/pages/{slug} 會帶
+    # 只有 GET /api/pages/{slug} 會帶（services/blog.page_details）：post_list 是部落格或它的路徑頁，
+    # 會列出底下的文章；blog 只有文章才有：所屬部落格、發布日期、前後篇
+    post_list: bool = False
     blog: dict | None = None
     # 只有 GET /api/pages 列表會帶，jw 用它同步標籤
     tags: list[str] | None = None

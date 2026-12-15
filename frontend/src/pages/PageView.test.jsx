@@ -714,8 +714,8 @@ describe('PageView for blogs', () => {
     expect(screen.queryByText(/^Updated/)).toBeNull()
   })
 
-  it('lists the posts under a blog page', async () => {
-    currentPage = { ...currentPage, is_blog: true }
+  it('lists the posts under a blog or a path in one', async () => {
+    currentPage = { ...currentPage, post_list: true }
     renderAt('hello')
 
     expect(await screen.findByTestId('blog-posts')).toHaveTextContent('hello')

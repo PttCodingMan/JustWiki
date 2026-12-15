@@ -162,25 +162,26 @@ async def _read_pages(db) -> list[dict]:
 
 
 async def _read_blogs(db, site_url: str) -> list[dict]:
-    """Each blog with every post a visitor can read and its feed."""
+    """Each page that lists posts (a blog or a path in one) with every post a visitor can
+    read, and a blog's feed."""
     from app.auth import anonymous_user
     from app.services import blog
 
-    blogs = []
-    for row in await db.execute_fetchall(
-        "SELECT * FROM pages WHERE is_blog = 1 AND deleted_at IS NULL ORDER BY slug"
-    ):
-        page = dict(row)
+    st = await blog.load_structure(db)
+    listings = []
+    for page in sorted(st.pages.values(), key=lambda p: p["slug"]):
+        if not st.lists_posts(page["id"]):
+            continue
         # 一次存下全部文章：靜態網站的前端自己分頁、篩選（staticApi.js）
-        posts = await blog.list_posts(db, anonymous_user(), page, 1, 10**9, None, None)
+        posts = await blog.list_posts(db, anonymous_user(), st, page, 1, 10**9, None, None)
         posts["per_page"] = blog.POSTS_PER_PAGE
-        blogs.append({
+        listings.append({
             "slug": page["slug"],
             "title": page["title"],
             "posts": posts,
-            "feed": await blog.feed(db, page, site_root(site_url)),
+            "feed": await blog.feed(db, st, page, site_root(site_url)) if page["is_blog"] else None,
         })
-    return blogs
+    return listings
 
 
 async def _read_aliases(db) -> list[tuple[str, str]]:

@@ -1,7 +1,8 @@
-"""部落格：標成部落格的頁面（pages.is_blog），它的直接子頁面就是文章。
+"""部落格：標成部落格的頁面（pages.is_blog）底下，整棵樹的葉子都是文章，中間的頁面只是路徑。
 
-文章依發布日期排序：pages.published_at，沒填時用建立時間。列表、前後篇都只算讀者讀得到
-的文章；feed 只放公開頁面，規則和靜態網站相同（sync_export.select_pages）。
+文章依發布日期排序：pages.published_at，沒填時用建立時間。部落格和它的路徑頁都會列出底下的
+文章；前後篇以整個部落格的時間順序為準。列表、前後篇都只算讀者讀得到的文章；feed 只放公開
+頁面，規則和靜態網站相同（sync_export.select_pages）。部落格裡面再有部落格時，那一棵歸它自己。
 """
 import re
 from datetime import datetime, timezone
@@ -38,33 +39,95 @@ def excerpt(content_md: str) -> str:
     return text[: EXCERPT_LENGTH - 1].rstrip() + "…"
 
 
-async def _readable_posts(db, user: dict, blog_id: int) -> list[dict]:
-    """Every post of the blog the user can read, newest first."""
-    readable = await list_readable_page_ids(db, user)
-    clause, params = build_id_clause(readable, column="p.id")
+class Structure:
+    """The live page tree, enough to tell posts from paths."""
+
+    def __init__(self, rows):
+        self.pages = {r["id"]: dict(r) for r in rows}
+        self.children: dict[int, list[int]] = {}
+        for r in self.pages.values():
+            if r["parent_id"] in self.pages:
+                self.children.setdefault(r["parent_id"], []).append(r["id"])
+
+    def posts_under(self, root_id: int) -> list[int]:
+        """The leaves below `root_id`, not entering blogs nested inside it."""
+        posts, pending, seen = [], list(self.children.get(root_id, [])), {root_id}
+        while pending:
+            page_id = pending.pop()
+            if page_id in seen or self.pages[page_id]["is_blog"]:
+                continue
+            seen.add(page_id)
+            kids = self.children.get(page_id)
+            if kids:
+                pending.extend(kids)
+            else:
+                posts.append(page_id)
+        return posts
+
+    def blog_above(self, page_id: int) -> dict | None:
+        """The nearest blog among the page's ancestors."""
+        seen = {page_id}
+        parent = self.pages[page_id]["parent_id"]
+        while parent in self.pages and parent not in seen:
+            if self.pages[parent]["is_blog"]:
+                return self.pages[parent]
+            seen.add(parent)
+            parent = self.pages[parent]["parent_id"]
+        return None
+
+    def lists_posts(self, page_id: int) -> bool:
+        """A blog, or a path inside one: a page with subpages below a blog."""
+        page = self.pages[page_id]
+        return bool(page["is_blog"]) or (page_id in self.children and self.blog_above(page_id) is not None)
+
+    def is_post(self, page_id: int) -> bool:
+        page = self.pages[page_id]
+        return not page["is_blog"] and page_id not in self.children and self.blog_above(page_id) is not None
+
+    def all_posts(self) -> set[int]:
+        return {p for b in self.pages.values() if b["is_blog"] for p in self.posts_under(b["id"])}
+
+
+async def load_structure(db) -> Structure:
+    return Structure(await db.execute_fetchall(
+        "SELECT id, slug, title, parent_id, is_blog FROM pages WHERE deleted_at IS NULL"
+    ))
+
+
+async def _posts(db, ids: list[int], readable: set[int] | None) -> list[dict]:
+    """The posts among `ids` (readable ones only, unless `readable` is None), newest first."""
+    chosen = [i for i in ids if readable is None or i in readable]
+    clause, params = build_id_clause(chosen, column="p.id")
     rows = await db.execute_fetchall(
-        f"""SELECT p.id, p.slug, p.title, p.content_md, {POST_DATE} AS post_date
-            FROM pages p
-            WHERE p.parent_id = ? AND p.deleted_at IS NULL AND {clause}
+        f"""SELECT p.id, p.slug, p.title, p.content_md, p.updated_at, {POST_DATE} AS post_date
+            FROM pages p WHERE {clause}
             ORDER BY post_date DESC, p.id DESC""",
-        [blog_id] + params,
+        params,
     )
     return [dict(r) for r in rows]
 
 
-async def require_blog(db, slug: str) -> dict:
-    rows = await db.execute_fetchall(
-        "SELECT * FROM pages WHERE slug = ? AND deleted_at IS NULL AND is_blog = 1", (slug,)
-    )
-    if not rows:
+async def require_listing(db, slug: str) -> tuple[Structure, dict]:
+    """The blog or path page `slug`, which lists posts; 404 for any other page."""
+    st = await load_structure(db)
+    page = next((p for p in st.pages.values() if p["slug"] == slug), None)
+    if page is None or not st.lists_posts(page["id"]):
         raise HTTPException(status_code=404, detail="Blog not found")
-    return dict(rows[0])
+    return st, page
+
+
+async def require_blog(db, slug: str) -> tuple[Structure, dict]:
+    st = await load_structure(db)
+    page = next((p for p in st.pages.values() if p["slug"] == slug and p["is_blog"]), None)
+    if page is None:
+        raise HTTPException(status_code=404, detail="Blog not found")
+    return st, page
 
 
 async def list_posts(
-    db, user: dict, blog: dict, page: int, per_page: int, tag: str | None, year: int | None
+    db, user: dict, st: Structure, listing: dict, page: int, per_page: int, tag: str | None, year: int | None
 ) -> dict:
-    posts = await _readable_posts(db, user, blog["id"])
+    posts = await _posts(db, st.posts_under(listing["id"]), await list_readable_page_ids(db, user))
     tags = await names_by_page(db, [p["id"] for p in posts])
     tag_counts: dict[str, int] = {}
     year_counts: dict[int, int] = {}
@@ -99,32 +162,32 @@ async def list_posts(
     }
 
 
-async def post_context(db, user: dict, page: dict) -> dict | None:
-    """For a post: its blog, its publish date and the readable posts before and after it."""
-    if page.get("parent_id") is None:
-        return None
-    rows = await db.execute_fetchall(
-        "SELECT id, slug, title FROM pages WHERE id = ? AND deleted_at IS NULL AND is_blog = 1",
-        (page["parent_id"],),
-    )
-    if not rows:
-        return None
-    posts = await _readable_posts(db, user, rows[0]["id"])
+async def page_details(db, user: dict, page: dict) -> dict:
+    """`post_list` (the page lists posts) and `blog` (for a post: its blog, date and neighbours)."""
+    st = await load_structure(db)
+    if page["id"] not in st.pages:
+        return {"post_list": False, "blog": None}
+    details = {"post_list": st.lists_posts(page["id"]), "blog": None}
+    if not st.is_post(page["id"]):
+        return details
+    blog = st.blog_above(page["id"])
+    posts = await _posts(db, st.posts_under(blog["id"]), await list_readable_page_ids(db, user))
     index = next((i for i, p in enumerate(posts) if p["id"] == page["id"]), None)
     if index is None:
-        return None
+        return details
 
     def brief(i: int) -> dict | None:
         return {"slug": posts[i]["slug"], "title": posts[i]["title"]} if 0 <= i < len(posts) else None
 
-    return {
-        "slug": rows[0]["slug"],
-        "title": rows[0]["title"],
+    details["blog"] = {
+        "slug": blog["slug"],
+        "title": blog["title"],
         "published_at": posts[index]["post_date"],
         # 列表新到舊：前一篇是比較舊的那篇
         "previous": brief(index + 1),
         "next": brief(index - 1),
     }
+    return details
 
 
 def feed_url(site_root: str, slug: str) -> str:
@@ -136,7 +199,7 @@ def _atom_time(value: str) -> str:
     return value.replace(" ", "T") + "Z"
 
 
-async def feed(db, blog: dict, site_root: str) -> str | None:
+async def feed(db, st: Structure, blog: dict, site_root: str) -> str | None:
     """Atom feed of the blog's public posts; None when the blog itself is not public.
 
     `site_root` ends with a slash; links point at `<site_root>page/<slug>`.
@@ -145,16 +208,11 @@ async def feed(db, blog: dict, site_root: str) -> str | None:
     public = {p["id"] for p in selection.exported}
     if blog["id"] not in public:
         return None
-    rows = await db.execute_fetchall(
-        f"""SELECT p.id, p.slug, p.title, p.content_md, p.updated_at, {POST_DATE} AS post_date
-            FROM pages p WHERE p.parent_id = ? AND p.deleted_at IS NULL
-            ORDER BY post_date DESC, p.id DESC""",
-        (blog["id"],),
-    )
-    posts = [dict(r) for r in rows if r["id"] in public][:FEED_ENTRIES]
+    posts = (await _posts(db, st.posts_under(blog["id"]), public))[:FEED_ENTRIES]
     tags = await names_by_page(db, [p["id"] for p in posts])
+    updated_rows = await db.execute_fetchall("SELECT updated_at FROM pages WHERE id = ?", (blog["id"],))
     blog_url = f"{site_root}page/{blog['slug']}"
-    updated = max([p["updated_at"] for p in posts] + [blog["updated_at"]])
+    updated = max([p["updated_at"] for p in posts] + [updated_rows[0]["updated_at"]])
     entries = []
     for p in posts:
         url = f"{site_root}page/{p['slug']}"

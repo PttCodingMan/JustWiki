@@ -307,11 +307,6 @@ function MenuItem({ onClick, danger = false, children }) {
   )
 }
 
-// 部落格的文章在部落格頁面上依日期列出；樹裡只留部落格本身，幾百篇文章才不會塞滿側欄
-function withoutPosts(nodes) {
-  return nodes.map((n) => ({ ...n, children: n.is_blog ? [] : withoutPosts(n.children || []) }))
-}
-
 // Ids on the path from a root to the page at `pathname`, or null when the
 // current route isn't a page in the tree.
 function findActive(tree, pathname) {
@@ -365,8 +360,7 @@ function SectionLabel({ children }) {
 
 export default function Sidebar() {
   const { t, i18n } = useTranslation()
-  const fullTree = usePages((s) => s.tree)
-  const tree = useMemo(() => withoutPosts(fullTree), [fullTree])
+  const tree = usePages((s) => s.tree)
   // 各語言的根頁：安裝好的 wiki 是那封信，demo 是導覽頁
   const languageRoots = useSettings((s) => s.welcome_page_slugs)
   const bookmarks = useBookmarks((s) => s.bookmarks)

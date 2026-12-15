@@ -38,7 +38,8 @@ one, or leave it empty.
 |---|---|
 | `title` | page title |
 | `date` | `published_at`, with the site's offset added, such as `2020-01-02T10:00:00+08:00` |
-| `tags`, `categories` | tags. Categories become tags only if the user asks; otherwise leave them out and say so in your report |
+| `tags` | tags |
+| `categories` | ask the user: a path page per category with its posts under it (nested categories become nested paths), tags, or nothing. Without an answer, leave them out and say so in your report |
 | `permalink`, `slug`, `abbrlink`, file name | the old path, recorded as an alias in step 6 |
 | `description`, `updated`, `layout`, `comments` | not carried over |
 
@@ -78,8 +79,12 @@ returns uses the file name instead. Images on other sites can stay as links.
 
 ## 5. Create the posts
 
-For a few dozen posts, call `create_page(title, content_md, parent_slug=<blog>,
-published_at=…)` and then `set_page_tags`.
+Below a blog, a page without subpages is a post and a page with subpages is
+a path, so put each post under the blog or under its category's path page.
+Don't give a post subpages: it would become a path.
+
+For a few dozen posts, call `create_page(title, content_md, parent_slug=<blog
+or path>, published_at=…)` and then `set_page_tags`.
 
 For more, use `jw`: `jw clone --subtree <blog slug> <folder>`, write one file
 per post into the folder,
@@ -121,8 +126,8 @@ a relative path (`../other-post/`), a full URL on the old domain
 
 ## 8. Check
 
-- The blog's post count, from `list_child_pages(<blog>)`, matches the number
-  of posts you moved.
+- The blog's post count matches the number of posts you moved: REST
+  `GET /api/pages/<blog>/posts` returns it as `total`.
 - `find_broken_links(under=<blog>)` returns nothing.
 - Every alias opens its post: `curl -sI -H "Authorization: Bearer $JW_TOKEN" <wiki>/<old path>`
   answers 301 with `Location: /page/<slug>`. Without the token only public

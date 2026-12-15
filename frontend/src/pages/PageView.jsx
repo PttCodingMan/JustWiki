@@ -303,7 +303,8 @@ export default function PageView() {
   const toggleBlog = async () => {
     try {
       const res = await api.put(`/pages/${slug}`, { is_blog: !page.is_blog })
-      setPage((p) => ({ ...p, is_blog: res.data.is_blog }))
+      // 取消部落格後，若它本身在別的部落格裡又有子頁面，就還是那個部落格的路徑頁
+      setPage((p) => ({ ...p, is_blog: res.data.is_blog, post_list: res.data.is_blog || (p.post_list && !p.is_blog) }))
       setToast(t(res.data.is_blog ? 'blog.nowBlog' : 'blog.noLongerBlog'))
     } catch {
       setToast(t('blog.toggleFailed'))
@@ -510,7 +511,7 @@ export default function PageView() {
             onQuoteSelect={writable && !isGuest ? setQuoteSelection : undefined}
           />
         </div>
-        {page.is_blog && <BlogPosts slug={slug} />}
+        {page.post_list && <BlogPosts slug={slug} />}
         {page.blog && <PostNav blog={page.blog} />}
         {writable && !isGuest && (
           <InlineCommentComposer selection={quoteSelection} pageSlug={slug} onPost={postInlineComment} />

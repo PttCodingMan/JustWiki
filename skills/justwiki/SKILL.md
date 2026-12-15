@@ -57,7 +57,7 @@ Use the URL exactly as `/mcp`; `/mcp/` answers with a redirect.
 | `resolve_comment(slug, comment_id, resolved=true)` | Resolve a thread, or reopen it with `resolved: false` |
 | `list_due_reviews(mine=false)` | Pages whose periodic review is `overdue` or `due_soon`, most urgent first |
 | `verify_page(slug)` | Confirm a page under review is still accurate; starts its next cycle |
-| `set_blog(slug, is_blog)` | Make a page a blog (its direct subpages become posts, listed newest first) or an ordinary page again; needs manage permission |
+| `set_blog(slug, is_blog)` | Make a page a blog (the pages below it without subpages become posts, listed newest first) or an ordinary page again; needs manage permission |
 | `set_publish_date(slug, published_at)` | A post's publish date, ISO 8601, UTC unless it has an offset; `null` falls back to when the page was created |
 | `list_page_aliases(slug)` | The page's other addresses, such as `/how-to-fold` |
 | `add_page_alias(slug, path)` / `remove_page_alias(slug, path)` | Give a page another address that redirects to it, or take one away; paths are case-insensitive, belong to one page, and need manage permission |
@@ -188,11 +188,13 @@ create placeholder pages just to satisfy it.
 
 ## Blogs
 
-A page marked as a blog lists its direct subpages as posts, newest first by
+Below a page marked as a blog, every page without subpages is a post and
+every page with subpages is a path that groups posts, like a category. The
+blog and each path list the posts below them, newest first by
 publish date, with an archive by year and tag and an Atom feed of the public
 posts at `/api/pages/<blog slug>/feed.xml`. A post without `published_at`
 is dated by when it was created, so set the date when the page is a copy of
-something older. Subpages of a post are ordinary pages, not posts.
+something older. Adding a subpage to a post turns the post into a path.
 
 To move an existing blog (Hexo, Hugo, Jekyll, Astro and the like) into
 JustWiki, follow [migrate-blog.md](migrate-blog.md).

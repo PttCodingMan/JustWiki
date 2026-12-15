@@ -2,7 +2,7 @@ import { expect } from '@playwright/test'
 import { uniqueName } from './api.js'
 import { postJson, saveEditor, test } from './ui/lib.js'
 
-// 部落格：標成部落格的頁面列出底下的文章，文章頁有發布日期和前後篇
+// 部落格：標成部落格的頁面底下，葉子是文章、中間的頁面是路徑；文章頁有發布日期和前後篇
 
 const origin = () => ({ Origin: test.info().project.use.baseURL })
 
@@ -24,20 +24,29 @@ async function makeBlog(page) {
     for (const name of tags) await api(page, 'POST', `/api/pages/${post.slug}/tags`, { name })
     posts.push(post)
   }
-  return { blog, posts }
+  const topics = await postJson(page, '/api/pages', { title: 'Lighting', content_md: 'Lamps and wicks.\n', parent_id: blog.id })
+  const deep = await postJson(page, '/api/pages', { title: 'Wick sizes', content_md: 'Wick sizes body.\n', parent_id: topics.id, published_at: '2025-01-15T09:00:00' })
+  return { blog, posts, topics, deep }
 }
 
 test.describe('blog', () => {
   test('lists its posts by year, filters by tag and leads to each post', async ({ page }) => {
-    const { blog, posts } = await makeBlog(page)
+    const { blog, posts, topics } = await makeBlog(page)
     await page.goto(`/page/${blog.slug}`)
 
     const list = page.getByRole('region', { name: 'Posts' })
     await expect(list.getByRole('heading', { level: 2 })).toHaveText(['2025', '2024'])
-    await expect(list.getByRole('article')).toHaveCount(3)
+    await expect(list.getByRole('article')).toHaveCount(4)
     await expect(list.getByRole('article').first()).toContainText('Lantern repairs')
-    // 側欄只有部落格，文章不在頁面樹裡
-    await expect(page.getByRole('complementary').getByText('Lantern repairs')).toHaveCount(0)
+    // 路徑頁不是文章，但頁面樹照常顯示整棵樹
+    await expect(list.getByRole('link', { name: 'Lighting' })).toHaveCount(0)
+    await expect(page.getByRole('complementary').getByRole('link', { name: 'Lantern repairs' })).toBeVisible()
+
+    await page.goto(`/page/${topics.slug}`)
+    await expect(list.getByRole('article')).toHaveCount(1)
+    await expect(list.getByRole('article')).toContainText('Wick sizes')
+
+    await page.goto(`/page/${blog.slug}`)
 
     await page.getByRole('navigation', { name: 'Archive' }).getByRole('link', { name: /notes/ }).click()
     await expect(page).toHaveURL(/\?tag=notes$/)
@@ -47,7 +56,7 @@ test.describe('blog', () => {
     await expect(page).toHaveURL(`/page/${posts[2].slug}`)
     await expect(page.getByText('Published Dec 30, 2024')).toBeVisible()
     const nav = page.getByRole('navigation', { name: 'More posts' })
-    await expect(nav.getByRole('link', { name: /Spring inventory/ })).toBeVisible()
+    await expect(nav.getByRole('link', { name: /Wick sizes/ })).toBeVisible()
     await expect(nav.getByText('Previous post')).toHaveCount(0)
   })
 

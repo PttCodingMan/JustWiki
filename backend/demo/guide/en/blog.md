@@ -1,18 +1,18 @@
 # Blogs
 
-A blog is a page whose direct subpages are its posts. The blog page shows its own text as an introduction, then the posts newest first, twenty to a page, with an archive by year and by tag.
+A blog is a page whose subpages are its posts. Below it, a page without subpages is a post, and a page with subpages is a path that groups posts, like a category or a series. The blog page shows its own text as an introduction, then every post below it newest first, twenty to a page, with an archive by year and by tag. A path page does the same for the posts below it.
 
 ## Making a blog
 
-Open the page's menu and choose **Make it a blog**; this needs manage permission on the page. The page's title is the blog's name. Pages already under it become posts, dated by when they were created. **Make it a page again** in the same menu turns it back, and the posts become ordinary subpages.
+Open the page's menu and choose **Make it a blog**; this needs manage permission on the page. The page's title is the blog's name. Pages already under it become posts or paths, and posts are dated by when they were created. **Make it a page again** in the same menu turns it back, and the posts become ordinary subpages.
 
-The page tree shows the blog but not its posts, so a blog with hundreds of posts keeps the sidebar short. Subpages of a post are ordinary pages.
+The page tree shows the blog like any other page, with its paths and posts. Adding a subpage to a post turns that post into a path, and the new subpage becomes a post.
 
 ## Writing a post
 
-Add a page under the blog. The editor shows a **Publish date** under the title of every post: the blog lists posts by it, and an empty field means the time the page was created. Set it when a post is older than its page, for example one moved from another blog. Tags work as on any page, and readers can pick a tag or a year from the archive.
+Add a page under the blog, or under one of its paths. The editor shows a **Publish date** under the title of every post: the blog lists posts by it, and an empty field means the time the page was created. Set it when a post is older than its page, for example one moved from another blog. Tags work as on any page, and readers can pick a tag or a year from the archive.
 
-A post shows its publish date at the top, and links to the posts before and after it at the end. The list, the archive and these links only include posts the reader can open.
+A post shows its publish date at the top, and links to the posts before and after it in the whole blog at the end. The list, the archive and these links only include posts the reader can open.
 
 ## Feed
 

@@ -90,7 +90,7 @@ class PageContent(PageRef):
     updated_at: str | None
     author_name: str | None
     tags: list[str]
-    # 部落格頁面的直接子頁面是文章；文章沒有 published_at 時以 created_at 為發布日期
+    # 部落格底下的葉子是文章，中間的頁面是路徑；文章沒有 published_at 時以 created_at 為發布日期
     is_blog: bool
     published_at: str | None
     created_at: str | None
@@ -310,7 +310,8 @@ async def create_page(
     published_at: datetime | None = None,
 ) -> SavedPage:
     """Create a Markdown page, under the page `parent_slug` or at the top level.
-    `is_blog` makes it a blog, whose direct subpages are its posts;
+    `is_blog` makes it a blog: the pages below it without subpages are its
+    posts, the ones with subpages group them;
     `published_at` (ISO 8601, UTC unless it has an offset) is a post's publish
     date, which otherwise is when the page was created. Returns the new page's
     slug and version."""
@@ -353,8 +354,10 @@ async def update_page(
 
 @mcp.tool()
 async def set_blog(slug: str, is_blog: bool, ctx: Context) -> SavedPage:
-    """Make a page a blog, whose direct subpages are its posts listed newest
-    first, or an ordinary page again. Needs manage permission on the page."""
+    """Make a page a blog, or an ordinary page again. Below a blog, a page
+    without subpages is a post and a page with subpages is a path grouping
+    posts; the blog and its paths list their posts newest first. Needs manage
+    permission on the page."""
     async with _tool_scope(ctx) as (db, user):
         _require_write_scope(user)
         access = await load_page_access(db, user, slug, "write")
