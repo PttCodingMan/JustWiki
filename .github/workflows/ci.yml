@@ -208,6 +208,15 @@ jobs:
           for r in "$BACKEND" "$FRONTEND" "$E2E"; do
             case "$r" in success|skipped) ;; *) exit 1 ;; esac
           done
+      # A PR into main must be a version of beta, or a hotfix: gh pr create without --base aims at main, and main asks for no approval
+      - if: github.event_name == 'pull_request' && github.base_ref == 'main' && !startsWith(github.head_ref, 'hotfix/')
+        run: |
+          extra=$(gh api "repos/$GITHUB_REPOSITORY/compare/beta...$HEAD" --jq .ahead_by)
+          echo "Commits in this PR that are not on beta: $extra"
+          test "$extra" = 0
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
 
   build-and-push:
     # One image (backend + built frontend), rebuilt on every push so the
