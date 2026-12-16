@@ -1,17 +1,26 @@
-"""Shared by the Moirai scripts: running gh and git, settings, and judging CI runs."""
+"""Shared by the Plyline scripts: running gh and git, settings, and judging CI runs."""
+import functools
 import json
 import os
+import re
 import subprocess
 import sys
 from datetime import datetime, timezone
 from typing import NamedTuple
 
-VERSION = "0.1.0"
+VERSION = "0.4.0"
 
 REPO = "repos/{owner}/{repo}/"  # gh fills in the placeholders from the current repo
 
-RED = ("failure", "timed_out", "startup_failure")
-RUNNING = ("queued", "in_progress", "requested", "waiting", "pending")
+# GitHub's workflow run results, and after them GitLab's pipeline statuses
+RED = ("failure", "timed_out", "startup_failure", "failed")
+RUNNING = ("queued", "in_progress", "requested", "waiting", "pending",
+           "created", "preparing", "waiting_for_resource", "running", "scheduled")
+
+# GitHub's answer to every ruleset call in a private repo on GitHub Free
+PLAN_ERROR = "Upgrade to GitHub Pro or make this repository public"
+PLAN_HINT = ("Plyline needs GitHub rulesets, and private repos get them only on GitHub Pro or higher. "
+             "Make the repo public or upgrade the plan; running this again won't help.")
 
 
 class CommandFailed(Exception):
@@ -55,8 +64,13 @@ def run(*args, stdin=None):
 
 def api(path, *args, stdin=None):
     """Calls the GitHub REST API for the current repo and returns the parsed JSON, or None for an empty reply"""
-    out = run("gh", "api", REPO + path, *args, stdin=stdin)
-    return json.loads(out) if out.strip() else None
+    result = execute("gh", "api", REPO + path, *args, stdin=stdin, quiet=True)
+    if not result.ok:
+        sys.stderr.write(result.err)
+        if PLAN_ERROR in result.err:
+            print(PLAN_HINT, file=sys.stderr)
+        raise CommandFailed(f"gh api {path} exited with {result.code}")
+    return json.loads(result.out) if result.out.strip() else None
 
 
 def repo():
@@ -69,8 +83,34 @@ def setting(name, default):
 
 
 def parse_time(text):
-    """Seconds since the epoch for a GitHub timestamp such as 2026-12-15T06:00:00Z"""
-    return datetime.strptime(text, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp()
+    """Seconds since the epoch for a timestamp such as GitHub's 2026-12-15T06:00:00Z or GitLab's 2026-12-15T06:00:00.000Z"""
+    # Python 3.9's fromisoformat doesn't take Z
+    return datetime.fromisoformat(re.sub(r"Z$", "+00:00", text)).astimezone(timezone.utc).timestamp()
+
+
+def forge_of(url):
+    """github or gitlab for a git remote URL; GitLab when the host's name says so"""
+    host = re.match(r"(?:[a-z+]+://)?(?:[^@/]+@)?([^/:]+)", url)
+    return "gitlab" if host and "gitlab" in host[1].lower() else "github"
+
+
+@functools.lru_cache(maxsize=None)
+def forge():
+    """github or gitlab: $FORGE, or else what origin's URL tells"""
+    name = setting("FORGE", "")
+    if not name:
+        return forge_of(run("git", "remote", "get-url", "origin").strip())
+    if name not in ("github", "gitlab"):
+        print("FORGE must be github or gitlab", file=sys.stderr)
+        raise CommandFailed("FORGE")
+    return name
+
+
+def github_only(script):
+    """Stops a script that doesn't work on GitLab yet before it calls gh"""
+    if forge() == "gitlab":
+        print(f"{script} doesn't support GitLab yet", file=sys.stderr)
+        raise CommandFailed(f"{script} on GitLab")
 
 
 def run_kind(workflow_run):
@@ -96,6 +136,13 @@ def body_line(body, key):
         if line.startswith(f"{key}: "):
             return line[len(key) + 2:].removesuffix("\r")
     return None
+
+
+def is_fix(pull, base):
+    """Whether an open PR claims the fix for a red integration branch"""
+    # rules.md has a fix for a red $BASE scoped "$BASE red at ..."; a stalled fix still counts, as someone claimed it.
+    # Only the Scope line counts: titles and statuses may mention the same words.
+    return any(line.startswith(f"Scope: {base} red at ") for line in (pull["body"] or "").split("\n"))
 
 
 def setup_output():

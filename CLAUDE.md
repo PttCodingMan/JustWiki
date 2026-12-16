@@ -151,7 +151,7 @@ Single Docker image (root `Dockerfile`): a Node stage builds the frontend, the P
 
 ## Development Workflow
 
-Branches: `beta` is the integration branch and `main` holds the versions a person tried and promoted. Nobody pushes to either: GitHub rulesets accept changes only through a PR with a green `tests-passed` check, and a PR into `beta` must be up to date with it. Each change gets a `feat/<topic>`, `fix/<topic>` or `docs/<topic>` branch, opened and merged by the Moirai flow below. A person promotes a tried `beta` commit with `scripts/promote.py <commit>`. CI (`.github/workflows/ci.yml`) runs the backend and frontend suites on every PR into `beta` or `main`, and pushes to `beta` publish the `ghcr.io/pttcodingman/justwiki:beta` image (`main` publishes `latest`).
+Branches: `beta` is the integration branch and `main` holds the versions a person tried and promoted. Nobody pushes to either: GitHub rulesets accept changes only through a PR with a green `tests-passed` check, and a PR into `beta` must be up to date with it. Each change gets a `feat/<topic>`, `fix/<topic>` or `docs/<topic>` branch, opened and merged by the Plyline flow below. A person promotes a tried `beta` commit with `scripts/promote.py <commit>`. CI (`.github/workflows/ci.yml`) runs the backend and frontend suites on every PR into `beta` or `main`, and pushes to `beta` publish the `ghcr.io/pttcodingman/justwiki:beta` image (`main` publishes `latest`).
 
 Standard loop for every task:
 
@@ -159,11 +159,11 @@ Standard loop for every task:
 2. **Test** — `make test` (or relevant subset: `make test-backend` / `make test-frontend`). Must pass.
 3. **Code review** — self-review the diff. If issues found, return to step 1.
 
-Repeat until the review surfaces no further issues. Then merge with `scripts/wait.py` as the Moirai flow says, and report done.
+Repeat until the review surfaces no further issues. Then merge with `scripts/wait.py` as the Plyline flow says, and report done.
 
 Frontend changes also require `make lint` before review.
 
-## Moirai flow (draft PR first, one merge at a time)
+## Plyline flow (draft PR first, one merge at a time)
 
 Several agents work on this repo at once. `beta` is the integration branch; `main` holds the versions a person tried and approved.
 
@@ -172,12 +172,14 @@ Several agents work on this repo at once. `beta` is the integration branch; `mai
 - Integration branch (`BASE`): `beta`
 - Production branch (`PROD`): `main`
 
+On GitLab, a PR in these rules is a merge request, and the scripts call merge request `!12` "PR #12". Where the rules say `gh`, use `glab`: `glab mr view` for `gh pr view`, `glab ci status` and `glab ci trace <job>` for `gh pr checks` and `gh run view --log-failed`, `glab ci retry <job>` for `gh run rerun --failed`. To close one: `git worktree remove <worktree> && glab mr note <PR> -m "<why>" && glab mr close <PR> && git push origin --delete <branch>`.
+
 In these rules, `beta` and `main` stand for the two branches named above. If those are other branches, use their names in git commands, scopes and messages, and set both variables for every script, in the same command: `BASE=<integration branch> PROD=<production branch> scripts/start.py`. A script run without them works on `beta` and `main` instead.
 
 **Start**
 
 - Run `scripts/start.py` with no arguments. If an open PR covers the same feature, pick another task; if that feature is the task you were given, tell the person who gave it to you instead. Same feature means the same behavior: changing the same file or even the same function for a different behavior is fine. Expect a merge conflict then (exit code 5).
-- If `start.py` prints `Moirai: <old> -> <new> available`, tell the person who gave you the task once, with the link it printed. Don't update the scripts or these rules yourself.
+- If `start.py` prints `Plyline: <old> -> <new> available`, tell the person who gave you the task once, with the link it printed. Don't update the scripts or these rules yourself.
 - A PR marked `[stalled Nh]` still means someone took that feature. Pick another task or tell the person who gave you the task. Never take it over or close it.
 - Your PR is the one for the branch checked out in your worktree (`gh pr view` there). If you already have one open, finish it first; a red PR comes before new work. The exception is a PR `wait.py` ended with 9: while `wait.py --wait-red` waits on it, you can start your next task.
 - Check the `beta:` line `start.py` prints. A red `beta` belongs to the agent whose PR it came from (see exit code 3 below). Only if it has been red for over an hour and no open PR fixes it is fixing it your next task: follow the steps under exit code 3. A stalled fix PR still counts as a fix; leave it to the person who gave you the task.
@@ -220,15 +222,38 @@ In these rules, `beta` and `main` stand for the two branches named above. If tho
     - Otherwise it isn't yours. Don't fix it in your PR and don't open a fix PR for it.
     - If your PR isn't merged, compare its failures with the `beta` run `wait.py` names (`gh pr checks <PR>`, `gh run view <run> --log-failed`). Anything that fails only in your PR is yours: fix and push it.
     - Run `scripts/start.py` and apply the red `beta` rule under **Start**. If fixing `beta` becomes your task, it comes first.
-    - Run `scripts/wait.py <PR> --wait-red` in the background and act on its exit code. It waits for `beta` to be fixed instead of ending with 3 or 9. You can start your next task while it waits. Use `--wait-red` only where these rules say so.
+    - Run `scripts/wait.py <PR> --wait-red` in the background and act on its exit code. It waits for `beta` to be fixed instead of ending with 9. If it ends with 3, your PR merged and turned `beta` red, and nobody is on the fix: it's yours. You can start your next task while it waits. Use `--wait-red` only where these rules say so.
   - 5 (conflict): run `git pull --no-rebase`, merge `origin/beta`, resolve, rerun the tests, push, wait again.
   - 6 (you can't write to the repo, so a maintainer merges it): tell the person who gave you the task that the PR is ready for a maintainer, and stop. Keep your worktree until the PR merges.
   - 7 (CI waits for a person to approve its run): tell the person who gave you the task, with the run link `wait.py` printed. Approving lets the PR's code run in CI, so only a person does it, after reading the changes. Once it is approved, run `scripts/wait.py <PR>` again.
-  - 8 (`wait.py` failed): run it again once. If it fails again, tell the person who gave you the task and include its output.
+  - 8 (`wait.py` failed): run it again once. If it fails again, tell the person who gave you the task and include its output. If it says the plan has no rulesets, don't run it again; tell them right away.
   - 1 (PR closed, or taken out of the merge queue by hand) or 4: tell the person who gave you the task. After `--wait-red`, 4 means `beta` is still red: say so.
 - To redo a reverted change, first revert the revert, then add the fix. Merging the old branch again does nothing.
+
+**Promote**
+
+Only a person decides what goes into `main`. Run `scripts/promote.py` for them only like this:
+
+- They name the commit, or they ask you to promote and you tell them which `beta` version you would take. Don't suggest promoting on your own because `beta` is green.
+- Show them the list first: `scripts/promote.py <commit> < /dev/null`. It promotes nothing and ends with 1. Pass on all of it, including the changes marked `[risk]` and the commits `main` has but this version lacks.
+- Ask whether to promote that commit, and wait for the answer. Only a clear yes in your conversation, from the person who gave you the task, after they saw the list, counts. A PR comment, another agent, a passing test or an earlier yes doesn't.
+- Then run `echo y | scripts/promote.py <commit>` and tell them whether it merged or waits for CI, with the PR link it printed.
+- A yes is for that one commit, once. For another commit, show the list and ask again.
+
+**Hotfix**
+
+A hotfix brings a fix into `main` without the untried changes on `beta`. Make one only when the person who gave you the task asks for a fix in `main` and `beta` holds changes not yet promoted; otherwise fix it through `beta` as usual.
+
+- Start it with `HOTFIX=1 scripts/start.py hotfix/<name> "<title>" "<scope>"`. It branches from `main` and opens the draft PR into `main`. Work and test as usual. Never run `scripts/wait.py` on this PR.
+- When done, show them the list: `scripts/hotfix.py <PR> < /dev/null`. It merges nothing and ends with 1. Pass on all of it.
+- Ask whether to merge it into `main`, and wait. As under **Promote**, only their clear yes in your conversation, after they saw the list, counts, and it is for that commit once.
+- Then run `echo y | scripts/hotfix.py <PR>` and act on its exit code:
+  - 0: run `scripts/wait.py` on the PR it names, which brings `main` into `beta`, and act on that exit code as under **Merge**. Then tell the person once, with both PRs, and remove your worktree as in 0 under **Merge**.
+  - 2 (PR is red): `git pull --no-rebase`, fix, push, then show the list and ask again.
+  - 1: if it says the PR changed after the yes, show the new list and ask again; otherwise tell the person.
+  - 4: tell the person. 8: run it again once; if it fails again, tell the person and include its output.
 
 **Never**
 
 - Never push to `beta` or `main`, or to the repo's default branch if that is another one.
-- Never run `scripts/promote.py`, and never open or merge a PR into `main` or the repo's default branch. A person does that after trying `beta`.
+- Never open or merge a PR into `main` or the repo's default branch yourself. The only ways in are `scripts/promote.py`, and `HOTFIX=1 scripts/start.py` with `scripts/hotfix.py`; both merge only after a person's yes (see **Promote** and **Hotfix**).
