@@ -2,6 +2,15 @@
 
 Everything JustWiki stores is in the `data` folder: the SQLite database and the media files (see "Data and backups" in [[install|Installation]]). Admins find the options below under **Admin → Backup & Restore**.
 
+## Reading your data without JustWiki
+
+You can read everything JustWiki stores without running JustWiki, and take all of it with you if you switch tools:
+
+- **The database**: `just-wiki.db` is an ordinary SQLite file. Open it with the `sqlite3` command or DB Browser for SQLite; each page's Markdown is in the `content_md` column of the `pages` table. While the server is running, open the copy inside a **Download Backup** `.zip` instead of the live file.
+- **One Markdown file per page**: the `pages/` folder of a Git backup (below) holds every page, with its title, parent, tags and last update at the top of the file. For only some pages, `jw clone` pulls them into a folder (see "Command-line sync (jw)" in [[developer|Developer Guide]]), and **Download .md** on a page saves that page (see "Exporting a page" in [[browse|Search & Browse]]).
+- **Who changed what**: every save keeps a version, and you can compare any two (see "Version history" in [[collaboration|Collaboration]]). **Recent Changes** in the sidebar lists who created, updated or deleted which page and when. In a Git backup repository, comparing two commits shows which lines of each page changed between those backups.
+- **Moving elsewhere**: `just-wiki.sql` in a Git backup is the whole database as SQL text, old versions, comments and permissions included. The `restore.py` next to it uses only the Python standard library and turns it back into a `.zip` with the SQLite database and media files, without installing JustWiki.
+
 ## From the web UI
 
 **Download Backup** gives you a `.zip` with the database and every media file.
