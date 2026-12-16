@@ -5,6 +5,7 @@ start.py <branch> "<title>" "<scope>"        start: a new worktree and branch, a
                                              a fix for a red $BASE starts from the tip with FROM_TIP=1
 """
 import math
+import re
 import sys
 import time
 from pathlib import Path
@@ -76,6 +77,21 @@ def open_pr(pr, now, stale_hours):
     return OpenPr(pr["number"], label, text)
 
 
+def repo_of(url):
+    """owner/repo from a git remote URL, in lower case as GitHub matches names"""
+    found = re.search(r"([^/:]+/[^/:]+?)(?:\.git)?/?$", url)
+    return found[1].lower() if found else ""
+
+
+def remote_repo(name):
+    return repo_of(moirai.run("git", "remote", "get-url", name).strip())
+
+
+def upstream_remote(repo):
+    """The git remote of the repo the PRs go to; another one than origin means origin is a fork"""
+    return next((name for name in moirai.run("git", "remote").split() if remote_repo(name) == repo.lower()), "origin")
+
+
 def survey(base, workflow, stale_hours):
     """The integration branch's CI and the open PRs into it"""
     status = base_status(moirai.base_runs(base, workflow, 100), time.time())
@@ -101,7 +117,9 @@ def main(args):
     # Placed next to the main repo, so running this from another worktree puts it in the same place
     main_repo = Path(moirai.run("git", "rev-parse", "--path-format=absolute", "--git-common-dir").strip()).parent
     worktree = main_repo.with_name(f"{main_repo.name}-worktrees") / branch.replace("/", "-")
-    start_point = f"origin/{base}"
+    # gh works on the upstream repo of a fork; branching from the fork's own $BASE would start from an old copy
+    upstream = upstream_remote(moirai.repo()["full_name"])
+    start_point = f"{upstream}/{base}"
     # The red commit stays on $BASE, and wait.py brings the branch up to date before merging, so avoid it while working
     if found.base.kind == "red" and not moirai.setting("FROM_TIP", ""):
         if found.base.green:
@@ -109,11 +127,13 @@ def main(args):
             print(f"branching from last green {start_point[:7]}")
         else:
             print("no green run found; branching from tip")
-    moirai.run("git", "fetch", "-q", "origin", base)
+    moirai.run("git", "fetch", "-q", upstream, base)
     moirai.run("git", "worktree", "add", "-q", "--no-track", "-b", branch, str(worktree), start_point)
     moirai.run("git", "-C", str(worktree), "commit", "-q", "--allow-empty", "-m", f"Start: {title}")
     moirai.run("git", "-C", str(worktree), "push", "-q", "-u", "origin", branch)
-    print(moirai.run("gh", "pr", "create", "--draft", "--base", base, "--head", branch, "--title", title,
+    # A PR from a fork names its head with the fork's owner, or GitHub looks for the branch upstream
+    head = branch if upstream == "origin" else f"{remote_repo('origin').split('/')[0]}:{branch}"
+    print(moirai.run("gh", "pr", "create", "--draft", "--base", base, "--head", head, "--title", title,
                      "--body", f"Scope: {scope}\nStatus: started"), end="")
     print(f"Worktree: {worktree}")
     return 0

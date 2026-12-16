@@ -52,6 +52,11 @@ def api(path, *args, stdin=None):
     return json.loads(out) if out.strip() else None
 
 
+def repo():
+    """The current repo as the REST API describes it, with the caller's permissions"""
+    return json.loads(run("gh", "api", REPO.rstrip("/")))
+
+
 def setting(name, default):
     return os.environ.get(name) or default
 
