@@ -2,6 +2,27 @@
 
 JustWiki follows [Semantic Versioning](https://semver.org/). See "Versioning" in the README for what 1.x promises not to break.
 
+## Unreleased
+
+### Upgrading
+
+- Two database migrations run on startup: sync targets get an output format and a website address, and pages get a blog flag and a publish date. Existing targets keep pushing page files, and no page becomes a blog.
+- `jw` workspaces and sync target repositories move to format 2, which adds `published` and `tags` to page files. `jw` upgrades a format 1 workspace on its next command and brings in the server's dates and tags with the next pull; an older `jw` refuses a format 2 workspace.
+- `backend/scripts/build_static_demo.py` now takes the frontend build, an output folder and the site's address, and the frontend no longer reads `VITE_DEMO` or `VITE_BASE`. This only matters if you build the demo yourself.
+
+### Added
+
+- A sync target can publish the public pages as a static website instead of page files: choose **A static website of the public pages** and enter the address the site will be served at (`format` and `site_url` in `/api/sync-targets`). The site has every public page outside pages with their own permissions, the media those pages use, and the wiki's reading view with its page tree, themes and search. It has no sign-in, comments, history, authors or view counts, and a link to a page that is not on the site becomes plain text. Each page has its own address that opens directly, with its title, a description, a canonical address and link previews, and the site includes `sitemap.xml` and `robots.txt`. It can be served at the root of a domain or under a path such as a GitHub Pages project's `/<repo>/`. The guide's new page, Publishing a Static Site, walks through it.
+- Blogs: **Make it a blog** in a page's menu turns the pages below it into a blog. A page without subpages is a post; a page with subpages is a path that groups posts, like a category. The blog and each path show their text as an introduction, then the posts below them newest first, twenty to a page, with an archive by year and tag. A post has a publish date, set in the editor and defaulting to when the page was created, and links to the posts before and after it across the whole blog. The orphan check no longer lists posts. A public blog has an Atom feed of its public posts at `/api/pages/<slug>/feed.xml`. A static site keeps the list, the archive and the feed, and gives each post `article:published_time` and `article:tag`.
+- Other addresses: **Other addresses** in a page's menu gives it more addresses such as `/how-to-fold` that redirect to it, for short links or the addresses posts had on an old blog. A signed-out visitor follows the address of a public page. On a static site each address becomes a redirect page.
+- MCP and REST for blogs: `create_page` takes `is_blog` and `published_at`, `read_page` returns them, and `set_blog`, `set_publish_date`, `list_page_aliases`, `add_page_alias` and `remove_page_alias` are new MCP tools. REST has `is_blog` and `published_at` on pages, `GET /api/pages/{slug}/posts`, `GET /api/pages/{slug}/feed.xml` and `/api/pages/{slug}/aliases`, and the page list now includes each page's tags.
+- `jw` page files carry `published` and `tags`, so posts can be written in a local folder and pushed with their dates and tags.
+- The JustWiki skill has a guide for AI agents moving a blog from Hexo, Hugo, Jekyll or a similar generator: front matter, images, old addresses and links between posts. The guide has a new Blogs page.
+
+### Changed
+
+- The demo is built the same way, so each guide page now has its own address that search engines can index, and the demo no longer shows a History entry or a comment box it had nothing behind.
+
 ## 1.4.0
 
 Upgrading from 1.3 needs only the new image. Five database migrations run on startup, after the usual pre-upgrade backup. This release removes `/api/diagrams`, the `id` of tags and `guide_home_slugs`; check the notes below if a script uses them.

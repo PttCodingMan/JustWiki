@@ -43,8 +43,8 @@ def test_parse_rejects_text_without_front_matter():
 
 
 def test_parse_rejects_unknown_keys():
-    with pytest.raises(FormatError, match="tags"):
-        parse('---\ntitle: "A"\ntags: ["x"]\n---\n\n')
+    with pytest.raises(FormatError, match="author"):
+        parse('---\ntitle: "A"\nauthor: someone\n---\n\n')
 
 
 def test_parse_rejects_a_missing_title():
@@ -61,3 +61,35 @@ def test_parse_reads_windows_line_endings_as_the_same_page():
 def test_parse_rejects_a_parent_that_is_not_a_slug(parent):
     with pytest.raises(FormatError, match="parent"):
         parse(f"---\ntitle: A\nparent: {parent}\n---\n\n")
+
+
+def test_publish_date_and_tags_are_written_after_the_other_keys():
+    page = PageFile(
+        title="Moved post", parent="Xy12AbCd", content="body\n",
+        published="2019-05-04 10:00:00", tags=("rust", "雜記"),
+    )
+
+    assert render(page) == (
+        "---\n"
+        'title: "Moved post"\n'
+        "parent: Xy12AbCd\n"
+        "published: 2019-05-04 10:00:00\n"
+        'tags: ["rust", "雜記"]\n'
+        "---\n"
+        "\n"
+        "body\n"
+    )
+    assert parse(render(page)) == page
+
+
+def test_a_page_without_tags_or_publish_date_leaves_both_keys_out():
+    text = render(PageFile(title="Plain", parent=None, content="x\n"))
+
+    assert "published" not in text and "tags" not in text
+    assert parse(text).tags == ()
+
+
+@pytest.mark.parametrize("line", ['tags: rust', 'tags: [1, 2]', 'tags: ["ok", ""]', "published: "])
+def test_tags_must_be_a_list_of_names_and_a_publish_date_must_have_a_value(line):
+    with pytest.raises(FormatError):
+        parse(f'---\ntitle: "T"\n{line}\n---\n\nbody\n')

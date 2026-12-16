@@ -1,5 +1,6 @@
 """同步目標：定時把指定範圍的頁面推到 git repo，給唯讀鏡像站讀。
 
+輸出格式有兩種：jw 頁面檔（sync_export.py），或公開頁面建成的靜態網站（static_publish.py）。
 推送沿用 Git 備份的 services/git_remote.py；物件放在 DATA_DIR/git-sync 這個本地 bare
 repo，每個目標用自己的 ref 追蹤遠端。執行狀態（最近錯誤、最後成功時間）放在記憶體，
 重啟後最後成功時間從 ref 上最後一個 commit 推回來，和 Git 備份相同。
@@ -11,11 +12,11 @@ import tempfile
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Optional
+from typing import Callable, Optional
 
 from app.config import settings
 from app.database import get_db, request_db_context, write_transaction
-from app.services import auto_backup, sync_export
+from app.services import auto_backup, static_publish, sync_export
 from app.services.git_remote import (
     LocalRepo,
     RemoteConfigError,
@@ -54,6 +55,8 @@ class Target:
     scope_slug: Optional[str]
     interval_hours: int
     enabled: bool
+    format: str
+    site_url: Optional[str]
 
     @property
     def ref(self) -> str:
@@ -97,6 +100,8 @@ def _target(row) -> Target:
         scope_slug=row["scope_slug"],
         interval_hours=row["interval_hours"],
         enabled=bool(row["enabled"]),
+        format=row["format"],
+        site_url=row["site_url"],
     )
 
 
@@ -145,6 +150,23 @@ async def _validated(changes: dict, current: Optional[Target]) -> dict:
             if not found:
                 raise RemoteConfigError("scope_page_missing")
             values["scope_slug"] = slug
+
+    if "site_url" in changes:
+        values["site_url"] = (changes["site_url"] or "").strip() or None
+    if "format" in changes:
+        values["format"] = changes["format"]
+    fmt = values.get("format", current.format if current else "jw")
+    if fmt == "static":
+        # 靜態網站是公開在網路上的，只能放公開頁面
+        if kind != "public":
+            raise RemoteConfigError("static_site_needs_public_scope")
+        site_url = values.get("site_url", current.site_url if current else None)
+        if not site_url:
+            raise RemoteConfigError("site_url_required")
+        try:
+            static_publish.validate_site_url(site_url)
+        except static_publish.PublishError as exc:
+            raise RemoteConfigError("site_url_invalid") from exc
     return values
 
 
@@ -192,11 +214,12 @@ async def delete_target(target_id: int) -> None:
 # ── 執行 ──────────────────────────────────────────────────────────────────
 
 
-def _publish(target: Target, data: sync_export.ExportData, replace_history: bool) -> str:
+def _publish(target: Target, stage: Callable[[Path], list[tuple[str, Path]]], replace_history: bool) -> str:
+    """`stage(folder)` writes the files into an empty `folder` and returns (path in the repo, file) pairs."""
     repo = _repo()
     repo.ensure()
     with tempfile.TemporaryDirectory(dir=settings.DATA_DIR, prefix=".git-sync-staging-") as staging:
-        entries = sync_export.stage(data, Path(staging) / "files")
+        entries = stage(Path(staging) / "files")
         tree = repo.write_tree(entries, Path(staging))
     return repo.publish(
         tree,
@@ -209,6 +232,17 @@ def _publish(target: Target, data: sync_export.ExportData, replace_history: bool
     )
 
 
+async def _publish_static_site(target: Target, replace_history: bool) -> None:
+    with tempfile.TemporaryDirectory(dir=settings.DATA_DIR, prefix=".static-site-") as tmp:
+        site = Path(tmp) / "site"
+        await static_publish.build_site(site, target.site_url)
+
+        def files(_folder: Path) -> list[tuple[str, Path]]:
+            return [(p.relative_to(site).as_posix(), p) for p in sorted(site.rglob("*")) if p.is_file()]
+
+        await asyncio.to_thread(_publish, target, files, replace_history)
+
+
 async def run_target(target_id: int, replace_history: bool = False) -> None:
     """立即推送一次；`replace_history` 改成 force push 一個新的根 commit，
     讓 repo 只留下目前的內容。正在執行時丟出 TargetBusy。"""
@@ -218,8 +252,13 @@ async def run_target(target_id: int, replace_history: bool = False) -> None:
     async with lock:
         target = await get_target(target_id)
         try:
-            data = await sync_export.collect(await get_db(), target.scope_kind, target.scope_slug)
-            await asyncio.to_thread(_publish, target, data, replace_history)
+            if target.format == "static":
+                await _publish_static_site(target, replace_history)
+            else:
+                data = await sync_export.collect(await get_db(), target.scope_kind, target.scope_slug)
+                await asyncio.to_thread(
+                    _publish, target, lambda folder: sync_export.stage(data, folder), replace_history
+                )
         except Exception as exc:
             now = _now()
             _failed_at[target_id] = now
@@ -288,6 +327,8 @@ async def status(target: Target) -> dict:
         "scope_title": scope_title,
         "interval_hours": target.interval_hours,
         "enabled": target.enabled,
+        "format": target.format,
+        "site_url": target.site_url,
         "token_set": bool(target.token),
         "warnings": warnings,
         "running": bool(lock and lock.locked()),

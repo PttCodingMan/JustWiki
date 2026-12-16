@@ -1,14 +1,15 @@
 import axios from 'axios'
 import { isGuestMode, notifyMfaEnrollmentRequired } from '../lib/authState'
-import { IS_DEMO, demoAdapter } from '../lib/demoApi'
+import { IS_STATIC } from '../lib/staticSite'
+import { staticAdapter } from '../lib/staticApi'
 
 const MFA_ENROLLMENT_REQUIRED = 'MFA enrollment required'
 
 const api = axios.create({
   baseURL: '/api',
   withCredentials: true,
-  // The static demo build answers from pre-rendered JSON instead of a server.
-  ...(IS_DEMO ? { adapter: demoAdapter } : {}),
+  // A static site answers from pre-rendered JSON instead of a server.
+  ...(IS_STATIC ? { adapter: staticAdapter } : {}),
 })
 
 // Redirect to login on 401 (auth is handled via httpOnly cookies).

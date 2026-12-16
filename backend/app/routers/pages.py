@@ -1,8 +1,9 @@
 import hashlib
 import random
 import time
-from fastapi import APIRouter, Depends, Query
-from fastapi.responses import JSONResponse
+from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import JSONResponse, Response
+from pydantic import BaseModel, Field
 from app.config import settings
 from app.schemas import PageCreate, PageUpdate, PageResponse, PageListResponse, PageMoveRequest
 from app.auth import get_current_user
@@ -16,7 +17,8 @@ from app.services.acl import (
 from app.services.page_review import get_page_review
 from app.services.page_thanks import get_page_thanks
 from app.services.page_queries import fetch_page_detail, list_backlinks, list_child_pages
-from app.services import page_writes
+from app.services.page_tags import names_by_page
+from app.services import blog, page_redirect, page_writes
 
 router = APIRouter(prefix="/api/pages", tags=["pages"])
 
@@ -109,6 +111,9 @@ async def list_pages(
         params + [per_page, offset],
     )
     pages = [dict(r) for r in rows]
+    tags = await names_by_page(db, [p["id"] for p in pages])
+    for p in pages:
+        p["tags"] = tags.get(p["id"], [])
     return {"pages": pages, "total": total, "page": page, "per_page": per_page}
 
 
@@ -117,11 +122,11 @@ async def page_tree(user=Depends(get_current_user)):
     db = await get_db()
     readable = await list_readable_page_ids(db, user)
     rows = await db.execute_fetchall(
-        "SELECT id, slug, title, parent_id, sort_order FROM pages "
+        "SELECT id, slug, title, parent_id, sort_order, is_blog FROM pages "
         "WHERE deleted_at IS NULL ORDER BY sort_order, title"
     )
     # 在 Python 用集合過濾：把幾千個 id 經 json_each 交給 SQLite 比對，比整張表掃一遍還慢
-    all_pages = [dict(r) for r in rows if r["id"] in readable]
+    all_pages = [{**dict(r), "is_blog": bool(r["is_blog"])} for r in rows if r["id"] in readable]
 
     # Reparent: if a page's parent is filtered out (not readable), promote
     # the page to a tree root so the user can still find it. Otherwise the
@@ -231,6 +236,7 @@ async def get_page(slug: str, ctx: PageAccess = Depends(page_dep("read"))):
     page["effective_permission"] = permission
     page["review"] = await get_page_review(db, page["id"])
     page["thanks"] = await get_page_thanks(db, page, user)
+    page.update(await blog.page_details(db, user, page))
     return page
 
 
@@ -239,6 +245,68 @@ async def update_page(
     slug: str, body: PageUpdate, ctx: PageAccess = Depends(page_dep("write")),
 ):
     return await page_writes.update_page(await get_db(), ctx, body)
+
+
+@router.get("/{slug}/posts")
+async def list_posts(
+    slug: str,
+    page: int = Query(1, ge=1),
+    per_page: int = Query(blog.POSTS_PER_PAGE, ge=1, le=100),
+    tag: str | None = None,
+    year: int | None = Query(None, ge=1, le=9999),
+    ctx: PageAccess = Depends(page_dep("read")),
+):
+    db = await get_db()
+    st, listing = await blog.require_listing(db, slug)
+    return await blog.list_posts(db, ctx.user, st, listing, page, per_page, tag, year)
+
+
+# 不需登入：feed 閱讀器不會帶 cookie，內容只有公開頁面
+@router.get("/{slug}/feed.xml")
+async def blog_feed(slug: str):
+    db = await get_db()
+    st, blog_page = await blog.require_blog(db, slug)
+    body = await blog.feed(db, st, blog_page, settings.PUBLIC_BASE_URL.rstrip("/") + "/")
+    if body is None:
+        raise HTTPException(status_code=404, detail="Blog not found")
+    return Response(body, media_type="application/atom+xml; charset=utf-8")
+
+
+class AliasBody(BaseModel):
+    path: str = Field(max_length=1000)
+
+
+def _alias_error(exc: page_redirect.AliasError) -> HTTPException:
+    return HTTPException(
+        status_code=409 if exc.code == "alias_taken" else 400, detail={"code": exc.code, "message": ""}
+    )
+
+
+@router.get("/{slug}/aliases")
+async def list_page_aliases(slug: str, ctx: PageAccess = Depends(page_dep("read"))):
+    return [{"path": path} for path in await page_redirect.list_aliases(await get_db(), ctx.page["id"])]
+
+
+# 別名讓頁面多一個網址，和公開分享一樣是管理層級的決定
+@router.post("/{slug}/aliases", status_code=201)
+async def add_page_alias(slug: str, body: AliasBody, ctx: PageAccess = Depends(page_dep("manage"))):
+    db = await get_db()
+    try:
+        async with write_transaction(db):
+            path = await page_redirect.add_alias(db, ctx.page["id"], body.path)
+    except page_redirect.AliasError as exc:
+        raise _alias_error(exc)
+    return {"path": path}
+
+
+@router.delete("/{slug}/aliases", status_code=204)
+async def remove_page_alias(slug: str, path: str, ctx: PageAccess = Depends(page_dep("manage"))):
+    db = await get_db()
+    async with write_transaction(db):
+        removed = await page_redirect.remove_alias(db, ctx.page["id"], path)
+    if not removed:
+        raise HTTPException(status_code=404, detail="Alias not found")
+    return Response(status_code=204)
 
 
 @router.get("/{slug}/children")

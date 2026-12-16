@@ -2,6 +2,15 @@
 
 Everything JustWiki stores is in the `data` folder: the SQLite database and the media files (see "Data and backups" in [[install|Installation]]). Admins find the options below under **Admin → Backup & Restore**.
 
+## Reading your data without JustWiki
+
+You can read everything JustWiki stores without running JustWiki, and take all of it with you if you switch tools:
+
+- **The database**: `just-wiki.db` is an ordinary SQLite file. Open it with the `sqlite3` command or DB Browser for SQLite; each page's Markdown is in the `content_md` column of the `pages` table. While the server is running, open the copy inside a **Download Backup** `.zip` instead of the live file.
+- **One Markdown file per page**: the `pages/` folder of a Git backup (below) holds every page, with its title, parent, tags and last update at the top of the file. For only some pages, `jw clone` pulls them into a folder (see "Command-line sync (jw)" in [[developer|Developer Guide]]), and **Download .md** on a page saves that page (see "Exporting a page" in [[browse|Search & Browse]]).
+- **Who changed what**: every save keeps a version, and you can compare any two (see "Version history" in [[collaboration|Collaboration]]). **Recent Changes** in the sidebar lists who created, updated or deleted which page and when. In a Git backup repository, comparing two commits shows which lines of each page changed between those backups.
+- **Moving elsewhere**: `just-wiki.sql` in a Git backup is the whole database as SQL text, old versions, comments and permissions included. The `restore.py` next to it uses only the Python standard library and turns it back into a `.zip` with the SQLite database and media files, without installing JustWiki.
+
 ## From the web UI
 
 **Download Backup** gives you a `.zip` with the database and every media file.
@@ -87,6 +96,8 @@ To restore from git: clone the repository and run `python3 restore.py` in it, wh
 Push part of the wiki to git repositories on a schedule, for read-only mirror sites to read from. Under **Sync targets**, add a target and choose which pages it pushes: one page and the pages under it, or all public pages. Then enter the repository's HTTPS address, a branch and an access token. Each target pushes to its own repository and branch, and adds a commit only when something changed.
 
 The repository holds one Markdown file per page, in the same format as the `jw` command-line client, plus the media files those pages use; the format is described in [docs/sync-format.md](https://github.com/PttCodingMan/JustWiki/blob/main/docs/sync-format.md). Pages with their own permissions are never pushed, and neither are the pages under them; the target lists them so you can see what was left out. Accounts, permissions, comments and history stay on this site.
+
+A target can also build a static website from the public pages instead of page files; see [[static-site|Publishing a Static Site]].
 
 :::warning
 Anything pushed stays in the repository's history. If a page should not have gone out, for example one that was public and is now restricted, use **Rebuild history** on the target: the branch is replaced by a single commit with what is pushed now. Clones and forks made earlier keep the old content.

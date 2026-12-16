@@ -27,6 +27,7 @@ import footnote from 'markdown-it-footnote'
 import { CALLOUT_ICONS, CALLOUT_TITLES } from './calloutTitles'
 import { MINDMAP_FENCE_LANG, mindmapLayoutFromMeta } from './mindmapBlock'
 import { splitLayoutSuffix, isEmptyLayout, imageLayoutClass, imageLayoutStyle } from './imageLayout'
+import { withBase } from './staticSite'
 
 // KaTeX 體積大，等頁面真的含有數學式才載入；renderMarkdown 是同步的，
 // 所以呼叫端要先 await loadKatexFor()，載入前只會顯示原始 TeX 文字。
@@ -559,7 +560,7 @@ export function createMarkdown() {
     // User mentions deep-link to the user's profile page. The name regex
     // restricts characters to [A-Za-z0-9_.-] (never `.` alone or `..` at
     // the start), so it's URL-safe as-is.
-    return `<a href="/u/${safe}" class="mention mention-user" data-user="${safe}">@${safe}</a>`
+    return `<a href="${withBase(`/u/${safe}`)}" class="mention mention-user" data-user="${safe}">@${safe}</a>`
   }
 
   // Wikilinks (must run before `link` so `[[` isn't consumed as `[`)
@@ -571,12 +572,12 @@ export function createMarkdown() {
     if (transclusion) {
       return (
         `<div class="transclusion">` +
-        `<div class="transclusion-header"><a href="/page/${safeSlug}" class="wikilink transclusion-link">📄 ${safeDisplay}</a></div>` +
+        `<div class="transclusion-header"><a href="${withBase(`/page/${safeSlug}`)}" class="wikilink transclusion-link">📄 ${safeDisplay}</a></div>` +
         `<div class="transclusion-content" data-transclude="${safeSlug}">Loading...</div>` +
         `</div>`
       )
     }
-    return `<a href="/page/${safeSlug}" class="wikilink">${safeDisplay}</a>`
+    return `<a href="${withBase(`/page/${safeSlug}`)}" class="wikilink">${safeDisplay}</a>`
   }
 
   // Standalone <br> whitelist (must run before markdown-it's default tokenizer
@@ -635,6 +636,8 @@ export function createMarkdown() {
     if (/^https?:\/\//i.test(href)) {
       tokens[idx].attrSet('target', '_blank')
       tokens[idx].attrSet('rel', 'noopener noreferrer')
+    } else {
+      tokens[idx].attrSet('href', withBase(href))
     }
     return defaultLinkOpen(tokens, idx, options, env, self)
   }

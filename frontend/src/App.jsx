@@ -33,7 +33,7 @@ import PageOrPublicView from './pages/PageOrPublicView'
 import Unsubscribe from './pages/Unsubscribe'
 import SetupPassword from './pages/SetupPassword'
 import MfaEnrollment from './pages/MfaEnrollment'
-import { IS_DEMO } from './lib/demoApi'
+import { IS_STATIC } from './lib/staticSite'
 
 // Routes a guest (ANONYMOUS_READ visitor without a real session) is not
 // allowed on. The matchers cover the path prefixes in the route table that
@@ -173,7 +173,7 @@ export default function App() {
     <>
       <Routes>
         {/* The static demo has no sign-in, so login redirects land on the home page. */}
-        <Route path="/login" element={IS_DEMO ? <Navigate to="/" replace /> : <Login />} />
+        <Route path="/login" element={IS_STATIC ? <Navigate to="/" replace /> : <Login />} />
         {/* Legacy alias — existing copied links still work. */}
         <Route element={<PageSlugRoute />}>
           <Route path="/public/page/:slug" element={<PublicPageView />} />

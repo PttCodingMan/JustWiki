@@ -17,15 +17,19 @@ class RemotePage:
     version: int
     order: int
     public: bool
+    published: str | None
+    tags: tuple[str, ...]
 
     def to_file(self) -> PageFile:
-        return PageFile(self.title, self.parent, self.content, self.order, self.public)
+        return PageFile(self.title, self.parent, self.content, self.order, self.public, self.published, self.tags)
 
     def to_base(self) -> Base:
-        return Base(self.version, self.title, self.parent, content_hash(self.content))
+        return Base(self.version, self.title, self.parent, content_hash(self.content), self.published, self.tags)
 
     def changed_since(self, base: Base) -> bool:
-        return (self.version, self.parent) != (base.version, base.parent)
+        return (self.version, self.parent, self.published, sorted(self.tags)) != (
+            base.version, base.parent, base.published, sorted(base.tags)
+        )
 
 
 @dataclass(frozen=True)
@@ -49,6 +53,8 @@ async def fetch_snapshot(api: Api, subtree: str | None) -> Snapshot:
             version=row["version"],
             order=row["sort_order"],
             public=bool(row["is_public"]),
+            published=row["published_at"],
+            tags=tuple(sorted(row["tags"])),
         )
         for row in rows
     }

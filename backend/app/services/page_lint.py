@@ -7,6 +7,7 @@ the results reveal nothing about pages hidden from them.
 import asyncio
 
 from app.services.acl import build_id_clause, list_readable_page_ids
+from app.services.blog import load_structure
 from app.services.markdown_text import wikilink_targets
 from app.services.page_trash import list_live_descendants
 from app.services.wikilink import extract_page_link_slugs
@@ -21,7 +22,9 @@ async def _pages_in_scope(db, readable: set[int], under_id: int | None) -> set[i
 
 
 async def find_orphan_pages(db, user: dict, under_id: int | None) -> list[dict]:
-    """Pages in scope that no readable live page links to."""
+    """Pages in scope that no readable live page links to.
+
+    A blog's posts are not orphans: the blog page lists them."""
     readable = await list_readable_page_ids(db, user)
     scope = await _pages_in_scope(db, readable, under_id)
     scope_clause, scope_params = build_id_clause(scope, column="p.id")
@@ -36,7 +39,8 @@ async def find_orphan_pages(db, user: dict, under_id: int | None) -> list[dict]:
            ORDER BY p.title""",
         scope_params + source_params,
     )
-    return [dict(r) for r in rows]
+    posts = (await load_structure(db)).all_posts()
+    return [dict(r) for r in rows if r["id"] not in posts]
 
 
 def _broken_links(pages: list[dict], existing_slugs: set[str]) -> list[dict]:

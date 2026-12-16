@@ -41,7 +41,11 @@ class OldPathRedirects:
         user = await get_optional_user(Request(scope))
         if user is None and settings.ANONYMOUS_READ:
             user = anonymous_user()
-        if user is None or await resolve_page_permission(db, user, target[0]) == "none":
+        if user is None:
+            # 公開頁面誰都能看，它的別名網址拿來分享時不必先登入
+            public = await db.execute_fetchall("SELECT 1 FROM pages WHERE id = ? AND is_public = 1", (target[0],))
+            return target[1] if public else None
+        if await resolve_page_permission(db, user, target[0]) == "none":
             return None
         return target[1]
 

@@ -33,14 +33,17 @@ GUIDE_PAGES = [
     ("mermaid", "rich-content"),
     ("mindmap", "rich-content"),
     ("organize", "tour"),
+    ("blog", "tour"),
     ("browse", "tour"),
     ("profile", "tour"),
     ("collaboration", "tour"),
     ("permissions", "tour"),
     ("admin", "tour"),
     ("backup", "admin"),
+    ("static-site", "admin"),
     ("mcp", "tour"),
     ("developer", "tour"),
+    ("faq", "tour"),
 ]
 
 
