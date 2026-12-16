@@ -43,6 +43,7 @@ GUIDE_PAGES = [
     ("static-site", "admin"),
     ("mcp", "tour"),
     ("developer", "tour"),
+    ("faq", "tour"),
 ]
 
 
