@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""start.py                                  see $BASE's CI and who is working on what
+"""start.py                                  see $BASE's CI, who is working on what, and whether Moirai has a newer release
 start.py <branch> "<title>" "<scope>"        start: a new worktree and branch, and a draft PR
                                              while $BASE is red it branches from the last green run;
                                              a fix for a red $BASE starts from the tip with FROM_TIP=1
 """
+import json
 import math
 import re
 import sys
@@ -77,6 +78,29 @@ def open_pr(pr, now, stale_hours):
     return OpenPr(pr["number"], label, text)
 
 
+LATEST_RELEASE = "repos/moirai-flow/Moirai/releases/latest"
+# A status line for agents, so a slow GitHub must not hold it up
+RELEASE_TIMEOUT_S = 5
+
+
+def is_newer(tag, version):
+    """Whether a release tag such as v1.2.3 names a later version than version; False for a tag that isn't one"""
+    found = re.fullmatch(r"v?(\d+)\.(\d+)\.(\d+)", tag)
+    return bool(found) and tuple(map(int, found.groups())) > tuple(map(int, version.split(".")))
+
+
+def newer_release():
+    """The line telling that Moirai has a newer release than these scripts, or None"""
+    # Optional news: no network, a rate limit or no release yet must not stop the status from showing
+    result = moirai.execute("gh", "api", LATEST_RELEASE, quiet=True, timeout=RELEASE_TIMEOUT_S)
+    if not result.ok:
+        return None
+    release = json.loads(result.out)
+    if not is_newer(release["tag_name"], moirai.VERSION):
+        return None
+    return f"Moirai: {moirai.VERSION} -> {release['tag_name'].lstrip('v')} available, see {release['html_url']}"
+
+
 def repo_of(url):
     """owner/repo from a git remote URL, in lower case as GitHub matches names"""
     found = re.search(r"([^/:]+/[^/:]+?)(?:\.git)?/?$", url)
@@ -108,6 +132,8 @@ def main(args):
     for pr in found.prs:
         print(pr.text)
     if not args:
+        if notice := newer_release():
+            print(notice)
         return 0
 
     for i, what in enumerate(("branch", "title", "scope")):
