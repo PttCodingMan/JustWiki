@@ -6,6 +6,8 @@ import sys
 from datetime import datetime, timezone
 from typing import NamedTuple
 
+VERSION = "0.1.0"
+
 REPO = "repos/{owner}/{repo}/"  # gh fills in the placeholders from the current repo
 
 RED = ("failure", "timed_out", "startup_failure")
@@ -26,15 +28,20 @@ class Result(NamedTuple):
         return self.code == 0
 
 
-def _spawn(args, stdin, capture_stderr):
-    r = subprocess.run(args, input=stdin, stdout=subprocess.PIPE, stderr=subprocess.PIPE if capture_stderr else None)
+def _spawn(args, stdin, capture_stderr, timeout=None):
+    r = subprocess.run(args, input=stdin, stdout=subprocess.PIPE, stderr=subprocess.PIPE if capture_stderr else None,
+                       timeout=timeout)
     return r.returncode, r.stdout, r.stderr or b""
 
 
-def execute(*args, stdin=None, quiet=False):
-    """Runs a command without stopping on failure. quiet keeps its stderr in the result instead of showing it."""
-    # Decoded by hand: text mode would use the Windows code page and turn \r\n into \n
-    code, out, err = _spawn(list(args), None if stdin is None else stdin.encode("utf-8"), quiet)
+def execute(*args, stdin=None, quiet=False, timeout=None):
+    """Runs a command without stopping on failure. quiet keeps its stderr in the result instead of showing it.
+    A command still running after timeout seconds is stopped and counts as failed."""
+    try:
+        # Decoded by hand: text mode would use the Windows code page and turn \r\n into \n
+        code, out, err = _spawn(list(args), None if stdin is None else stdin.encode("utf-8"), quiet, timeout)
+    except subprocess.TimeoutExpired:
+        return Result(-1, "", f"timed out after {timeout}s")
     return Result(code, out.decode("utf-8"), err.decode("utf-8", "replace"))
 
 

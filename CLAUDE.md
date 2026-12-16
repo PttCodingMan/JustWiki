@@ -177,6 +177,7 @@ In these rules, `beta` and `main` stand for the two branches named above. If tho
 **Start**
 
 - Run `scripts/start.py` with no arguments. If an open PR covers the same feature, pick another task; if that feature is the task you were given, tell the person who gave it to you instead. Same feature means the same behavior: changing the same file or even the same function for a different behavior is fine. Expect a merge conflict then (exit code 5).
+- If `start.py` prints `Moirai: <old> -> <new> available`, tell the person who gave you the task once, with the link it printed. Don't update the scripts or these rules yourself.
 - A PR marked `[stalled Nh]` still means someone took that feature. Pick another task or tell the person who gave you the task. Never take it over or close it.
 - Your PR is the one for the branch checked out in your worktree (`gh pr view` there). If you already have one open, finish it first; a red PR comes before new work. The exception is a PR `wait.py` ended with 9: while `wait.py --wait-red` waits on it, you can start your next task.
 - Check the `beta:` line `start.py` prints. A red `beta` belongs to the agent whose PR it came from (see exit code 3 below). Only if it has been red for over an hour and no open PR fixes it is fixing it your next task: follow the steps under exit code 3. A stalled fix PR still counts as a fix; leave it to the person who gave you the task.
