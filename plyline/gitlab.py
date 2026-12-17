@@ -6,10 +6,14 @@ so the flow logic in the scripts is the same on both forges.
 import json
 import re
 import sys
+import time
+from urllib.parse import quote
 
 import plyline
 
 PROJECT = "projects/:id"  # glab fills in :id from the current repo's remote
+# GitLab checks a new merge request in seconds; past this it is stuck, and running again is the way out
+CHECKING_S = 300
 
 # GitLab keeps a draft's marker in its title; GitHub's titles have none
 DRAFT_PREFIX = re.compile(r"^\s*(?:\[draft\]|\(draft\)|draft:)\s*", re.IGNORECASE)
@@ -58,19 +62,40 @@ def set_body(number, body):
     api(f"merge_requests/{number}", "-X", "PUT", "-f", f"description={body}")
 
 
+def titled(number):
+    """A merge request's title and description as a pull request's title and body, or None when GitLab can't show it"""
+    result = plyline.execute("glab", "api", f"{PROJECT}/merge_requests/{number}", quiet=True)
+    if not result.ok:
+        return None
+    mr = json.loads(result.out)
+    return {"title": DRAFT_PREFIX.sub("", mr["title"]), "body": mr.get("description")}
+
+
+def create(source, target, title, body):
+    """Opens a merge request and returns it as GitLab does"""
+    return api("merge_requests", "-X", "POST", "-f", f"source_branch={source}", "-f", f"target_branch={target}",
+               "-f", f"title={title}", "-f", f"description={body}",
+               # The project's own setting only ticks the box in GitLab's web form; an MR made through the API keeps its
+               # branch after the merge unless it asks for this
+               "-F", "remove_source_branch=true")
+
+
+def open_pull_from(branch, target):
+    """The open merge request from this branch into target, as GitLab lists it, or None"""
+    found = api(f"merge_requests?state=opened&source_branch={quote(branch, safe='')}&target_branch={target}")
+    return found[0] if found else None
+
+
 def create_draft(source, target, title, body):
     """Opens a draft merge request and returns its URL"""
     # GitLab ignores the draft parameter: only the title's prefix makes a merge request a draft
-    mr = api("merge_requests", "-X", "POST", "-f", f"source_branch={source}", "-f", f"target_branch={target}",
-             "-f", f"title=Draft: {title}", "-f", f"description={body}",
-             # The project's own setting only ticks the box in GitLab's web form; an MR made through the API keeps its
-             # branch after the merge unless it asks for this
-             "-F", "remove_source_branch=true")
-    return mr["web_url"]
+    return create(source, target, f"Draft: {title}", body)["web_url"]
 
 
 READY_NOTE = "marked this merge request as **ready**"
 CONFLICT = "conflict"
+# The lowest role setup.py lets merge into the protected branches
+DEVELOPER = 30
 
 
 
@@ -80,6 +105,7 @@ def pull_state(iid):
     pipeline = mr["head_pipeline"]
     found = as_pull(mr)
     found["head"].update(sha=mr["sha"], ref=mr["source_branch"])
+    found["base"].update(ref=mr["target_branch"])
     # locked: GitLab is merging it right now
     return {**found, "merged": mr["state"] == "merged", "state": "open" if mr["state"] in ("opened", "locked") else "closed",
             "auto_merge": {"merge_method": "merge"} if mr["merge_when_pipeline_succeeds"] else None,
@@ -90,9 +116,9 @@ def pull_state(iid):
             "created_at": mr["created_at"], "merged_at": mr["merged_at"], "merge_commit_sha": mr["merge_commit_sha"]}
 
 
-def tip(base):
-    """The integration branch's latest commit: its sha and when it was made"""
-    commit = api(f"repository/branches/{base}")["commit"]
+def tip(branch):
+    """A branch's latest commit: its sha and when it was made"""
+    commit = api(f"repository/branches/{quote(branch, safe='')}")["commit"]
     return commit["id"], commit["committed_date"]
 
 
@@ -107,6 +133,23 @@ def marked_ready(iid, *, latest):
     return next((n["created_at"] for n in notes if n["system"] and n["body"] == READY_NOTE), None)
 
 
+def notes(iid):
+    """All the merge request's notes"""
+    page, found = 1, []
+    while batch := api(f"merge_requests/{iid}/notes?per_page=100&page={page}"):
+        found += batch
+        if len(batch) < 100:
+            break
+        page += 1
+    return found
+
+
+def access_level(user_id):
+    """The user's access level in the project, inherited ones included; 0 for someone outside it"""
+    result = plyline.execute("glab", "api", f"{PROJECT}/members/all/{user_id}", quiet=True)
+    return json.loads(result.out)["access_level"] if result.ok else 0
+
+
 def merge_when_green(iid, sha):
     """Turns on auto-merge for that head; returns "merged" when GitLab merged at once, "on", or why GitLab refused"""
     result = plyline.execute("glab", "api", "-X", "PUT", f"{PROJECT}/merge_requests/{iid}/merge",
@@ -118,6 +161,16 @@ def merge_when_green(iid, sha):
         sys.stderr.write(result.err)
         raise plyline.CommandFailed(f"glab api merge_requests/{iid}/merge exited with {result.code}")
     return "merged" if json.loads(result.out)["state"] == "merged" else "on"
+
+
+def merge_when_checked(iid, sha):
+    """merge_when_green, once GitLab has checked whether the merge request can merge"""
+    every = int(plyline.setting("EVERY", "30"))
+    end = time.time() + CHECKING_S
+    # GitLab answers 405 while it checks a merge request it just opened or that just got a push
+    while "(HTTP 405)" in (merge := merge_when_green(iid, sha)) and time.time() < end:
+        time.sleep(every)
+    return merge
 
 
 def cancel_auto_merge(iid):
