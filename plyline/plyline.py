@@ -6,9 +6,10 @@ import re
 import subprocess
 import sys
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import NamedTuple
 
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 
 REPO = "repos/{owner}/{repo}/"  # gh fills in the placeholders from the current repo
 
@@ -85,7 +86,10 @@ def setting(name, default):
 def parse_time(text):
     """Seconds since the epoch for a timestamp such as GitHub's 2026-12-15T06:00:00Z or GitLab's 2026-12-15T06:00:00.000Z"""
     # Python 3.9's fromisoformat doesn't take Z
-    return datetime.fromisoformat(re.sub(r"Z$", "+00:00", text)).astimezone(timezone.utc).timestamp()
+    text = re.sub(r"Z$", "+00:00", text)
+    # and before 3.11 it takes a fraction of 3 or 6 digits only
+    text = re.sub(r"\.([0-9]+)", lambda m: "." + m[1][:6].ljust(6, "0"), text)
+    return datetime.fromisoformat(text).astimezone(timezone.utc).timestamp()
 
 
 def forge_of(url):
@@ -104,13 +108,6 @@ def forge():
         print("FORGE must be github or gitlab", file=sys.stderr)
         raise CommandFailed("FORGE")
     return name
-
-
-def github_only(script):
-    """Stops a script that doesn't work on GitLab yet before it calls gh"""
-    if forge() == "gitlab":
-        print(f"{script} doesn't support GitLab yet", file=sys.stderr)
-        raise CommandFailed(f"{script} on GitLab")
 
 
 def run_kind(workflow_run):
@@ -138,11 +135,36 @@ def body_line(body, key):
     return None
 
 
+# Someone who never heard of Plyline learns from this last line of a body what it is and what happens next
+OPENED_WITH = "Opened with [Plyline](https://github.com/plyline-flow/Plyline): "
+
+
+def with_note(body, note):
+    """A PR or issue body ending with Plyline's line, which says what happens to that PR or issue"""
+    return f"{body}\n\n{OPENED_WITH}{note}"
+
+
+def merges_by_itself(base, prod):
+    """The note for a PR into $BASE"""
+    return (f"this PR merges into {base} by itself once its CI passes on top of the latest {base}. "
+            f"A person tries {base} as a whole before it goes into {prod}.")
+
+
 def is_fix(pull, base):
     """Whether an open PR claims the fix for a red integration branch"""
     # rules.md has a fix for a red $BASE scoped "$BASE red at ..."; a stalled fix still counts, as someone claimed it.
     # Only the Scope line counts: titles and statuses may mention the same words.
     return any(line.startswith(f"Scope: {base} red at ") for line in (pull["body"] or "").split("\n"))
+
+
+def script(name):
+    """How to run the script with this name, next to this file, from the current directory"""
+    folder = os.path.dirname(os.path.abspath(__file__))
+    try:
+        relative = os.path.relpath(folder)
+    except ValueError:  # on another drive, on Windows
+        relative = os.pardir
+    return Path(folder if relative.startswith(os.pardir) else relative, name).as_posix()
 
 
 def setup_output():
