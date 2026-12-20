@@ -1,0 +1,12 @@
+[
+  {"markdown": "# 燒燙傷\n\n沖脫泡蓋送\n\n## 沖：沖水 15 分鐘\n\n## 脫\n", "ids": ["燒燙傷", "沖沖水-15-分鐘", "脫"]},
+  {"markdown": "## Setup Guide\n\n## Setup Guide\n\n## Setup Guide\n", "ids": ["setup-guide", "setup-guide-1", "setup-guide-2"]},
+  {"markdown": "## **Bold** and `code`!\n", "ids": ["bold-and-code"]},
+  {"markdown": "## 止血[^1]\n\n[^1]: 出處\n", "ids": ["止血"]},
+  {"markdown": "## ？！\n\n## ---\n", "ids": ["section", "section-1"]},
+  {"markdown": "Setext 標題\n=========\n\n次標題\n------\n", "ids": ["setext-標題", "次標題"]},
+  {"markdown": "## 第一段\n\n> ## 引用裡的標題\n\n## 引用裡的標題\n", "ids": ["第一段", "引用裡的標題", "引用裡的標題-1"]},
+  {"markdown": "```\n## not a heading\n```\n\n## real_one - two\n", "ids": ["real_one-two"]},
+  {"markdown": ":::warning\n## 警告裡的標題\n:::\n\n## 外面\n", "ids": ["警告裡的標題", "外面"]},
+  {"markdown": "## [連結文字](https://example.com/a)\n\n## 2. 第二步　全形空白\n", "ids": ["連結文字httpsexamplecoma", "2-第二步-全形空白"]}
+]

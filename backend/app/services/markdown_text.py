@@ -1,8 +1,10 @@
 """Markdown parsing shared by the backend: the wikilink inline rule and a
 plain-text flattener for places that show page content outside the viewer."""
 import re
+import unicodedata
 from bisect import bisect_right
 from collections.abc import Callable
+from dataclasses import dataclass
 
 from markdown_it import MarkdownIt
 from markdown_it.rules_inline import StateInline
@@ -153,3 +155,75 @@ def markdown_to_plain(text: str, *, code: bool = True, headings: bool = True) ->
         out.append(words)
         previous_was_item = is_item
     return "".join(out)
+
+
+_FOOTNOTE_MARK_RE = re.compile(r"\[\^[^\]\s]+\]")
+
+
+def _heading_anchor(source: str) -> str:
+    """Mirrors ``slugifyHeading`` in frontend/src/lib/markdown.js."""
+    dashed = re.sub(r"\s+", "-", source.strip())
+    kept = "".join(
+        c for c in dashed if c in "-_" or unicodedata.category(c)[0] in "LN"
+    )
+    return re.sub(r"-+", "-", kept).strip("-").lower()
+
+
+def _headings(tokens) -> list[tuple]:
+    """``(heading_open token, inline token, id)`` of every heading, with the
+    ids the viewer assigns (``headingIdsRule`` in frontend/src/lib/markdown.js).
+    tests/fixtures/ask/heading_anchors.json holds both sides to the same ids."""
+    used: set[str] = set()
+    out = []
+    for i, token in enumerate(tokens):
+        if token.type != "heading_open":
+            continue
+        inline = tokens[i + 1] if i + 1 < len(tokens) else None
+        if inline is None or inline.type != "inline":
+            continue
+        base = _heading_anchor(_FOOTNOTE_MARK_RE.sub("", inline.content)) or "section"
+        anchor, n = base, 1
+        while anchor in used:
+            anchor = f"{base}-{n}"
+            n += 1
+        used.add(anchor)
+        out.append((token, inline, anchor))
+    return out
+
+
+def heading_ids(text: str) -> list[str]:
+    """The id the viewer gives each heading of ``text``, in order."""
+    return [anchor for _, _, anchor in _headings(_parser.parse(text or ""))]
+
+
+@dataclass(frozen=True)
+class HeadingSection:
+    # Plain text of the enclosing headings, outermost first; empty before the
+    # first heading.
+    headings: tuple[str, ...]
+    # The viewer's id for the section's own heading; '' before the first one.
+    anchor: str
+    # Markdown below the heading, up to the next heading of any level.
+    text: str
+
+
+def heading_sections(text: str) -> list[HeadingSection]:
+    """``text`` cut at its top-level headings; sections without text are
+    left out. Headings nested in a quote or callout stay inside their section."""
+    text = text or ""
+    lines = text.splitlines()
+    marks = [
+        (token.map[0], token.map[1], int(token.tag[1]), " ".join(_inline_text(inline).split()), anchor)
+        for token, inline, anchor in _headings(_parser.parse(text))
+        if token.level == 0 and token.map
+    ]
+    sections = []
+    path: list[tuple[int, str]] = []
+    start, anchor = 0, ""
+    for begin, end, level, title, next_anchor in [*marks, (len(lines), len(lines), 0, "", "")]:
+        body = "\n".join(lines[start:begin]).strip()
+        if body:
+            sections.append(HeadingSection(tuple(t for _, t in path), anchor, body))
+        path = [(lv, t) for lv, t in path if lv < level] + [(level, title)]
+        start, anchor = end, next_anchor
+    return sections

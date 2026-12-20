@@ -41,7 +41,7 @@ from app.services.sync_targets import sync_targets_loop
 from app.services.email_digest import digest_loop
 from app.services.page_review import review_reminder_loop
 from app.services import comment_events
-from app.routers import auth_router, oauth_router, mfa as mfa_router, drafts, pages, media, templates, search, tags, activity, bookmarks, versions, users, comments, backup, export, imports, trash, notifications, watch, public, dashboard, acl, groups, tokens, reviews, thanks, digest, sync_targets, settings as settings_router
+from app.routers import ask, auth_router, oauth_router, mfa as mfa_router, drafts, pages, media, templates, search, tags, activity, bookmarks, versions, users, comments, backup, export, imports, trash, notifications, watch, public, dashboard, acl, groups, tokens, reviews, thanks, digest, sync_targets, settings as settings_router
 
 logger = logging.getLogger("justwiki")
 
@@ -614,6 +614,7 @@ app.include_router(drafts.router)
 app.include_router(digest.router)
 app.include_router(settings_router.router)
 app.include_router(sync_targets.router)
+app.include_router(ask.router)
 
 
 @app.api_route("/api/health", methods=["GET", "HEAD"])
