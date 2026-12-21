@@ -11,7 +11,7 @@ frontend can index by key without null-checks.
 from typing import Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.auth import require_admin
 from app.config import settings as app_settings
@@ -19,6 +19,7 @@ from app.database import get_db, write_transaction
 from app.services import mailer
 from app.services.site_settings import (
     BOOL_SETTINGS,
+    CHOICE_SETTINGS,
     INT_SETTINGS,
     read_all,
 )
@@ -44,6 +45,8 @@ class SettingsResponse(BaseModel):
     password_min_length: int
     digest_hour: int
     mfa_enforcement: str
+    ask_allow_guests: bool
+    default_language: str
     # Server-side toggle, surfaced read-only so the frontend can decide
     # whether an unauthenticated visitor should be rendered as a guest
     # (Layout + read-only UI) or bounced to /login. Driven by the
@@ -69,6 +72,15 @@ class SettingsUpdate(BaseModel):
     password_min_length: Optional[int] = _int_field("password_min_length")
     digest_hour: Optional[int] = _int_field("digest_hour")
     mfa_enforcement: Optional[Literal["off", "admins", "all"]] = None
+    ask_allow_guests: Optional[bool] = None
+    default_language: Optional[str] = None
+
+    @field_validator("default_language")
+    @classmethod
+    def _shipped_language(cls, value: Optional[str]) -> Optional[str]:
+        if value is not None and value not in CHOICE_SETTINGS["default_language"][1]:
+            raise ValueError("not a language the interface ships")
+        return value
 
 
 async def _response() -> dict:

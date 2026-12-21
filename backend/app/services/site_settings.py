@@ -34,12 +34,22 @@ BOOL_SETTINGS: dict[str, bool] = {
     # Re-issue the session cookie on each app load (/api/auth/me), so a
     # session only expires after `session_days` of inactivity.
     "session_auto_renew": False,
+    # Let signed-out visitors use the built-in Q&A (needs ANONYMOUS_READ and
+    # ASK_BASE_URL). Off by default: every question occupies the model server.
+    "ask_allow_guests": False,
 }
+
+# Languages the interface ships (frontend/src/locales/<code>.json; a test
+# keeps the two in step).
+UI_LANGUAGES = ("en", "zh-TW", "ja", "ko")
 
 # Choice knobs: key -> (default, allowed values).
 CHOICE_SETTINGS: dict[str, tuple[str, tuple[str, ...]]] = {
     # 哪些角色用密碼登入時一定要綁定 TOTP：不強制、只有管理員、所有人。
     "mfa_enforcement": ("off", ("off", "admins", "all")),
+    # Interface language for visitors who have not picked one themselves;
+    # '' follows each visitor's browser.
+    "default_language": ("", ("", *UI_LANGUAGES)),
 }
 
 

@@ -7,6 +7,7 @@ import usePages from '../../store/usePages'
 import useBookmarks from '../../store/useBookmarks'
 import useAuth from '../../store/useAuth'
 import useSettings from '../../store/useSettings'
+import useAsk from '../../store/useAsk'
 import i18n from '../../i18n'
 
 // Mock the stores
@@ -27,6 +28,7 @@ const mockStore = (hook, state) => hook.mockImplementation((sel) => (sel ? sel(s
 describe('Sidebar Component', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    useAsk.setState(useAsk.getInitialState(), true)
     
     // Default mock implementation
     mockStore(usePages, {
@@ -62,6 +64,25 @@ describe('Sidebar Component', () => {
     expect(screen.getByText('Recent Changes')).toBeDefined()
     expect(screen.getByText('Graph View')).toBeDefined()
     expect(screen.getByText('Admin')).toBeDefined()
+  })
+
+  it('shows no Ask entry on a wiki without the built-in Q&A', () => {
+    render(
+      <MemoryRouter>
+        <Sidebar />
+      </MemoryRouter>
+    )
+    expect(screen.queryByRole('link', { name: 'Ask' })).toBeNull()
+  })
+
+  it('links to the Ask page once the server offers it', () => {
+    useAsk.setState({ status: { loaded: true, enabled: true, available: false, start_hint: '' } })
+    render(
+      <MemoryRouter>
+        <Sidebar />
+      </MemoryRouter>
+    )
+    expect(screen.getByRole('link', { name: 'Ask' })).toHaveAttribute('href', '/ask')
   })
 
   it('does not render admin link for non-admin user', () => {

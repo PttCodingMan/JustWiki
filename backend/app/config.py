@@ -1,3 +1,4 @@
+import json
 import re
 
 from pydantic import SecretStr, field_validator
@@ -142,6 +143,41 @@ class Settings(BaseSettings):
     # Repo on ghcr.io for the image-tag lookup. Matches docker-compose.yml.
     UPDATE_CHECK_IMAGE: str = "pttcodingman/justwiki"
 
+    # ── Built-in question answering (optional) ──
+    # Answers questions from the wiki's own pages with a model served over
+    # an OpenAI-compatible API, meant for offline use with a local model
+    # (llama.cpp's llama-server, Ollama). Off until ASK_BASE_URL is set, e.g.
+    # "http://127.0.0.1:8080/v1". Cloud AI tools read the wiki through /mcp.
+    ASK_BASE_URL: str = ""
+    # llama-server ignores the name; Ollama and hosted APIs need the real one.
+    ASK_MODEL: str = "local"
+    ASK_API_KEY: SecretStr = SecretStr("")
+    # Characters of page text put in one prompt. A small model silently drops
+    # what exceeds its context, so keep this, the history and the answer
+    # under the context length the model server was started with (a CJK
+    # character is roughly one token).
+    ASK_CONTEXT_CHARS: int = 3000
+    # Longest single passage; longer sections are cut at paragraphs.
+    ASK_PASSAGE_CHARS: int = 800
+    ASK_MAX_PASSAGES: int = 8
+    # Characters of earlier questions and answers sent along; 0 sends none.
+    ASK_HISTORY_CHARS: int = 600
+    # Upper bound on the answer's length, in tokens.
+    ASK_MAX_TOKENS: int = 700
+    ASK_TEMPERATURE: float = 0.2
+    # Seconds to wait for the model's next piece of text. A CPU-only machine
+    # can take a while before the first one.
+    ASK_TIMEOUT_SECONDS: int = 120
+    # Questions one user (or one guest IP) may ask per minute; 0 = no limit.
+    # Each caller also gets only one answer at a time.
+    ASK_RATE_LIMIT_PER_MINUTE: int = 10
+    # JSON object merged into the request to the model server, for options
+    # outside the OpenAI API, e.g. '{"chat_template_kwargs": {"enable_thinking": false}}'.
+    ASK_EXTRA_BODY: str = ""
+    # Shown on the Ask page while the model server doesn't answer: how to
+    # start it on this installation.
+    ASK_START_HINT: str = ""
+
     # Built frontend (Vite `dist/`) to serve alongside the API. The Docker
     # image copies it to backend/static; in `make dev` the directory doesn't
     # exist and Vite serves the frontend instead. Point this at
@@ -169,6 +205,17 @@ class Settings(BaseSettings):
                     f"CSP_EXTRA_SCRIPT_SRC: {source!r} is not an https:// host source"
                 )
         return value
+
+    @field_validator("ASK_EXTRA_BODY")
+    @classmethod
+    def _json_object(cls, value: str) -> str:
+        if value.strip() and not isinstance(json.loads(value), dict):
+            raise ValueError("ASK_EXTRA_BODY must be a JSON object")
+        return value
+
+    @property
+    def ask_enabled(self) -> bool:
+        return bool(self.ASK_BASE_URL.strip())
 
     @property
     def cookie_secure(self) -> bool:

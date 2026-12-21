@@ -40,6 +40,7 @@
     "changeLanguage": "언어 변경"
   },
   "sidebar": {
+    "ask": "질문",
     "recentChanges": "최근 변경",
     "graphView": "그래프 뷰",
     "trash": "휴지통",
@@ -211,6 +212,9 @@
       "footer": "공개 페이지 푸터 텍스트",
       "footerPlaceholder": "Powered by JustWiki",
       "footerHint": "익명 공개 페이지 뷰어에 표시되는 푸터입니다.",
+      "defaultLanguage": "기본 언어",
+      "defaultLanguageBrowser": "브라우저 언어 따르기",
+      "defaultLanguageHint": "언어 메뉴에서 언어를 고르지 않은 사람에게 표시됩니다. 직접 고른 언어가 항상 우선합니다.",
       "sessionDays": "로그인 세션 유지 기간(일)",
       "sessionDaysHint": "로그인 상태가 유지되는 일수(1–365). 이후 새 로그인부터 적용되며, 기존 세션은 원래 만료 시간을 유지합니다.",
       "accessHeading": "로그인 및 업로드",
@@ -230,7 +234,9 @@
         "admins": "관리자",
         "all": "모든 사용자"
       },
-      "mfaEnforcementHint": "비밀번호와 LDAP 로그인에 적용됩니다. 대상자 중 아직 설정하지 않은 사람은 로그인 직후 설정하라는 안내를 받습니다. SSO는 ID 공급자의 자체 확인을 따릅니다."
+      "mfaEnforcementHint": "비밀번호와 LDAP 로그인에 적용됩니다. 대상자 중 아직 설정하지 않은 사람은 로그인 직후 설정하라는 안내를 받습니다. SSO는 ID 공급자의 자체 확인을 따릅니다.",
+      "askAllowGuests": "방문자의 질문 허용",
+      "askAllowGuestsHint": "로그인하지 않은 방문자도 질문 페이지를 사용할 수 있습니다. 방문자에게 공개된 위키(ANONYMOUS_READ)에서만 적용됩니다. 질문마다 모델을 사용하므로 인터넷에 공개된 위키에서는 신중하게 결정하세요."
     },
     "import": {
       "title": "Markdown에서 가져오기",
@@ -1084,6 +1090,38 @@
     "all": "전체",
     "searching": "검색 중…",
     "noResults": "\"{{q}}\"에 대한 결과가 없습니다"
+  },
+  "ask": {
+    "title": "이 노트에 묻기",
+    "intro": "질문을 적어 주세요. 답은 이 위키의 페이지에서만 찾고, 사용한 부분마다 출처를 답니다.",
+    "inputLabel": "질문",
+    "placeholder": "질문을 적으세요",
+    "placeholderNext": "이어서 질문하기",
+    "submit": "질문하기",
+    "stop": "중지",
+    "clear": "이 페이지 비우기",
+    "keys": "Enter로 보내기, Shift+Enter로 줄바꿈",
+    "waiting": "관련 페이지를 찾는 중",
+    "sources": "출처",
+    "uncited": "이 답변은 어느 부분을 사용했는지 밝히지 않았습니다. 전달된 부분은 다음과 같습니다.",
+    "caveat": "언어 모델이 표시된 부분을 바탕으로 쓴 답변입니다. 따라 하기 전에 원문 페이지를 확인하세요.",
+    "searchInstead": "검색으로 찾아보기",
+    "stopped": "중지했습니다.",
+    "askAgain": "다시 질문하기",
+    "error": {
+      "model_unavailable": "모델 서비스가 응답하지 않습니다.",
+      "model_timeout": "모델의 답변이 너무 오래 걸렸습니다.",
+      "model_error": "모델 서비스가 답변을 작성하지 못했습니다.",
+      "rate_limited": "짧은 시간에 질문이 너무 많습니다. 잠시 후 다시 질문해 주세요.",
+      "not_allowed": "질문하려면 다시 로그인하세요.",
+      "failed": "답변을 불러오지 못했습니다."
+    },
+    "unavailable": {
+      "title": "모델 서비스가 실행되고 있지 않습니다",
+      "hint": "이 컴퓨터에서 모델 서비스를 시작하세요. 응답이 오면 이 페이지는 자동으로 다시 사용할 수 있습니다.",
+      "stillWorks": "읽기와 검색은 그대로 사용할 수 있습니다.",
+      "recheck": "다시 확인"
+    }
   },
   "dashboard": {
     "title": "대시보드",

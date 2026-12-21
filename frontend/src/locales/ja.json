@@ -40,6 +40,7 @@
     "changeLanguage": "言語を変更"
   },
   "sidebar": {
+    "ask": "質問",
     "recentChanges": "最近の変更",
     "graphView": "グラフビュー",
     "trash": "ゴミ箱",
@@ -211,6 +212,9 @@
       "footer": "公開フッターテキスト",
       "footerPlaceholder": "Powered by JustWiki",
       "footerHint": "匿名公開ページ閲覧時のフッター。",
+      "defaultLanguage": "既定の言語",
+      "defaultLanguageBrowser": "ブラウザーの言語に従う",
+      "defaultLanguageHint": "言語メニューで言語を選んでいない人に表示されます。自分で選んだ言語が常に優先されます。",
       "sessionDays": "ログインセッションの有効期間（日）",
       "sessionDaysHint": "ログイン状態を保持する日数（1〜365）。新しいログインから適用され、既存のセッションは元の有効期限のままです。",
       "accessHeading": "ログインとアップロード",
@@ -230,7 +234,9 @@
         "admins": "管理者",
         "all": "全員"
       },
-      "mfaEnforcementHint": "パスワードと LDAP のログインに適用されます。対象者でまだ設定していない人は、ログイン直後に設定を求められます。シングルサインオンは ID プロバイダー側の確認に任せます。"
+      "mfaEnforcementHint": "パスワードと LDAP のログインに適用されます。対象者でまだ設定していない人は、ログイン直後に設定を求められます。シングルサインオンは ID プロバイダー側の確認に任せます。",
+      "askAllowGuests": "訪問者の質問を許可する",
+      "askAllowGuestsHint": "サインインしていない訪問者も質問ページを使えます。訪問者に公開している wiki（ANONYMOUS_READ）でのみ有効です。質問のたびにモデルが占有されるため、インターネットに公開している wiki では慎重に判断してください。"
     },
     "import": {
       "title": "Markdown からインポート",
@@ -1084,6 +1090,38 @@
     "all": "すべて",
     "searching": "検索中…",
     "noResults": "「{{q}}」の結果は見つかりませんでした"
+  },
+  "ask": {
+    "title": "このノートに聞く",
+    "intro": "質問を書いてください。答えはこの wiki のページだけをもとに作られ、使った箇所には出典が付きます。",
+    "inputLabel": "質問",
+    "placeholder": "質問を書く",
+    "placeholderNext": "続けて質問する",
+    "submit": "質問する",
+    "stop": "停止",
+    "clear": "このページを消す",
+    "keys": "Enter で送信、Shift+Enter で改行",
+    "waiting": "関連するページを探しています",
+    "sources": "出典",
+    "uncited": "この回答はどの箇所を使ったか示していません。渡された箇所は次のとおりです。",
+    "caveat": "言語モデルが出典の箇所をもとに書いた回答です。実際に行動する前に、元のページを確認してください。",
+    "searchInstead": "検索で探してみる",
+    "stopped": "停止しました。",
+    "askAgain": "もう一度質問する",
+    "error": {
+      "model_unavailable": "モデルサービスから応答がありません。",
+      "model_timeout": "モデルの回答に時間がかかりすぎました。",
+      "model_error": "モデルサービスが回答を作成できませんでした。",
+      "rate_limited": "短時間に質問が多すぎます。少し待ってからもう一度質問してください。",
+      "not_allowed": "質問するにはもう一度サインインしてください。",
+      "failed": "回答を読み込めませんでした。"
+    },
+    "unavailable": {
+      "title": "モデルサービスが起動していません",
+      "hint": "このコンピューターでモデルサービスを起動してください。応答があれば、このページは自動的に使えるようになります。",
+      "stillWorks": "閲覧と検索はそのまま使えます。",
+      "recheck": "再確認"
+    }
   },
   "dashboard": {
     "title": "ダッシュボード",

@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import api from '../api/client'
+import { applySiteLanguage } from '../i18n'
 
 // Built-in fallbacks. Mirror DEFAULT_SETTINGS in backend/app/routers/settings.py
 // so the UI renders sensible labels before the GET /api/settings response
@@ -18,6 +19,8 @@ const DEFAULTS = {
   max_upload_mb: 20,
   password_min_length: 8,
   mfa_enforcement: 'off',
+  ask_allow_guests: false,
+  default_language: '',
   digest_hour: 8,
   anonymous_read: false,
   email_enabled: false,
@@ -39,6 +42,8 @@ const useSettings = create((set) => ({
     _inflight = (async () => {
       try {
         const res = await api.get('/settings')
+        // Before `loaded` lets the app render, so it first appears in the site's language.
+        await applySiteLanguage(res.data.default_language)
         set({ ...DEFAULTS, ...res.data, loaded: true })
       } catch {
         // Backend offline or first-time setup — keep defaults so the UI
@@ -53,6 +58,7 @@ const useSettings = create((set) => ({
 
   update: async (patch) => {
     const res = await api.put('/settings', patch)
+    await applySiteLanguage(res.data.default_language)
     set({ ...DEFAULTS, ...res.data, loaded: true })
     return res.data
   },

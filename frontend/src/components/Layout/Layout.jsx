@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { confirmLeave, useGuardedNavigate } from '../../hooks/useUnsavedWarning'
 import { useTranslation } from 'react-i18next'
 import useAuth from '../../store/useAuth'
+import useAsk from '../../store/useAsk'
 import usePages from '../../store/usePages'
 import useBookmarks from '../../store/useBookmarks'
 import useNotifications from '../../store/useNotifications'
@@ -13,7 +14,7 @@ import SearchModal from '../Search/SearchModal'
 import NotificationBell from './NotificationBell'
 import ThemeSwitcher from '../ThemeSwitcher'
 import LanguageSwitcher from '../LanguageSwitcher'
-import { SUPPORTED_LANGUAGES } from '../../i18n'
+import { SUPPORTED_LANGUAGES, chooseLanguage } from '../../i18n'
 import BrandMark from '../BrandMark'
 import { IS_STATIC } from '../../lib/staticSite'
 import useDismiss from '../../hooks/useDismiss'
@@ -91,6 +92,7 @@ export default function Layout({ children }) {
   const fetchTree = usePages((s) => s.fetchTree)
   const { fetchBookmarks } = useBookmarks()
   const { fetchNotifications } = useNotifications()
+  const fetchAskStatus = useAsk((s) => s.fetchStatus)
   const siteName = useSettings((s) => s.site_name)
   const navigate = useNavigate()
   const guardedNavigate = useGuardedNavigate()
@@ -104,6 +106,8 @@ export default function Layout({ children }) {
 
   useEffect(() => {
     fetchTree()
+    // A static site has no server to ask.
+    if (!IS_STATIC) fetchAskStatus()
     if (isGuest) {
       // Bookmarks / notifications are personal endpoints that 401 for the
       // synthetic guest. Skip them entirely so we don't paint a transient
@@ -121,7 +125,7 @@ export default function Layout({ children }) {
   const langParam = IS_STATIC ? new URLSearchParams(location.search).get('lang') : null
   useEffect(() => {
     if (langParam === null) return
-    if (SUPPORTED_LANGUAGES.some((l) => l.code === langParam)) i18n.changeLanguage(langParam)
+    if (SUPPORTED_LANGUAGES.some((l) => l.code === langParam)) chooseLanguage(langParam)
     const params = new URLSearchParams(location.search)
     params.delete('lang')
     const search = params.toString()

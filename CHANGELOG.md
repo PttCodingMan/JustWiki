@@ -8,6 +8,7 @@ JustWiki follows [Semantic Versioning](https://semver.org/). See "Versioning" in
 
 - Two database migrations run on startup: sync targets get an output format and a website address, and pages get a blog flag and a publish date. Existing targets keep pushing page files, and no page becomes a blog.
 - `jw` workspaces and sync target repositories move to format 2, which adds `published` and `tags` to page files. `jw` upgrades a format 1 workspace on its next command and brings in the server's dates and tags with the next pull; an older `jw` refuses a format 2 workspace.
+- `/ask` is now the Ask page's address. An old address `/ask` kept from an imported wiki no longer redirects, and a page can't take `ask` as another address.
 - `backend/scripts/build_static_demo.py` now takes the frontend build, an output folder and the site's address, and the frontend no longer reads `VITE_DEMO` or `VITE_BASE`. This only matters if you build the demo yourself.
 
 ### Added
@@ -19,8 +20,13 @@ JustWiki follows [Semantic Versioning](https://semver.org/). See "Versioning" in
 - `jw` page files carry `published` and `tags`, so posts can be written in a local folder and pushed with their dates and tags.
 - The JustWiki skill has a guide for AI agents moving a blog from Hexo, Hugo, Jekyll or a similar generator: front matter, images, old addresses and links between posts. The guide has a new Blogs page.
 
+- Built-in Q&A for wikis that run offline with a local model: set `ASK_BASE_URL` to an OpenAI-compatible model server such as llama.cpp's `llama-server`, and an **Ask** page appears. Each question is answered in one pass from the passages that match it among the pages the asker can read, with a numbered note for every passage the answer cites that opens the page at that section. When the pages hold no answer the reply says so. Page text reaches the model as data it is told not to obey. While the model server is down the page says how to start it (`ASK_START_HINT`), and reading and search carry on. Signed-out visitors can ask only with `ANONYMOUS_READ` and the new **Let visitors ask questions** site setting, which is off by default. It is off unless configured, and cloud AI tools keep using MCP. API: `GET /api/ask/status`, `POST /api/ask` (Server-Sent Events). The settings are listed in the Admin Guide.
+
+- **Default language** in Site Settings (`default_language` in `/api/settings`: empty, `en`, `zh-TW`, `ja` or `ko`) sets the interface language for everyone who has not picked one in the language menu. Left empty, each visitor gets their browser's language as before.
+
 ### Changed
 
+- The interface language is remembered only once someone picks it in the language menu. Until then it follows the site's default language, or the browser's. A browser that visited before this version keeps the language it was shown then.
 - The demo is built the same way, so each guide page now has its own address that search engines can index, and the demo no longer shows a History entry or a comment box it had nothing behind.
 
 ## 1.4.0

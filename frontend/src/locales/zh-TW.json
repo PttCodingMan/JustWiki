@@ -40,6 +40,7 @@
     "changeLanguage": "切換語言"
   },
   "sidebar": {
+    "ask": "問答",
     "recentChanges": "最近變更",
     "graphView": "關係圖",
     "trash": "回收桶",
@@ -211,6 +212,9 @@
       "footer": "公開頁面頁尾文字",
       "footerPlaceholder": "Powered by JustWiki",
       "footerHint": "顯示於匿名公開頁面瀏覽器的頁尾。",
+      "defaultLanguage": "預設語言",
+      "defaultLanguageBrowser": "依瀏覽器語言",
+      "defaultLanguageHint": "沒有用語言選單選過語言的人會看到這個語言；自己選過的人維持自己的選擇。",
       "sessionDays": "登入有效期（天）",
       "sessionDaysHint": "登入後保持有效的天數（1–365）。只套用於之後的新登入，已登入的 session 維持原本的到期時間。",
       "accessHeading": "登入與上傳",
@@ -230,7 +234,9 @@
         "admins": "管理員",
         "all": "所有人"
       },
-      "mfaEnforcementHint": "適用於密碼和 LDAP 登入。被要求但還沒設定的人，登入後會先被帶去設定。單一登入（SSO）交給身分提供者自己的驗證。"
+      "mfaEnforcementHint": "適用於密碼和 LDAP 登入。被要求但還沒設定的人，登入後會先被帶去設定。單一登入（SSO）交給身分提供者自己的驗證。",
+      "askAllowGuests": "允許訪客問答",
+      "askAllowGuestsHint": "未登入的訪客也能使用問答頁。只有開放訪客瀏覽（ANONYMOUS_READ）的 wiki 才會生效。每一題都會占用模型，架在網路上的 wiki 請斟酌開啟。"
     },
     "import": {
       "title": "從 Markdown 匯入",
@@ -1084,6 +1090,38 @@
     "all": "全部",
     "searching": "搜尋中…",
     "noResults": "找不到「{{q}}」的結果"
+  },
+  "ask": {
+    "title": "問這本筆記",
+    "intro": "寫下問題。答案只從這個 wiki 的頁面裡找，用到的段落都會註明出處。",
+    "inputLabel": "你的問題",
+    "placeholder": "寫下問題",
+    "placeholderNext": "接著問",
+    "submit": "提問",
+    "stop": "停止",
+    "clear": "清空這一頁",
+    "keys": "Enter 送出，Shift+Enter 換行",
+    "waiting": "正在翻找相關的頁面",
+    "sources": "出處",
+    "uncited": "這則回答沒有標明用了哪些段落，以下是它讀到的段落：",
+    "caveat": "由語言模型依註明的段落寫成，請以條目原文和出處為準。",
+    "searchInstead": "改用搜尋找找看",
+    "stopped": "已停止。",
+    "askAgain": "再問一次",
+    "error": {
+      "model_unavailable": "模型服務沒有回應。",
+      "model_timeout": "模型太久沒有回答。",
+      "model_error": "模型服務寫不出回答。",
+      "rate_limited": "短時間內問了太多題，請稍等一下再問。",
+      "not_allowed": "請重新登入後再提問。",
+      "failed": "回答載入失敗。"
+    },
+    "unavailable": {
+      "title": "模型服務沒有啟動",
+      "hint": "請在這台電腦上啟動模型服務，連上之後這一頁會自動恢復。",
+      "stillWorks": "閱讀和搜尋不受影響。",
+      "recheck": "重新檢查"
+    }
   },
   "dashboard": {
     "title": "儀表板",
