@@ -28,6 +28,7 @@ JustWiki follows [Semantic Versioning](https://semver.org/). See "Versioning" in
 
 - The interface language is remembered only once someone picks it in the language menu. Until then it follows the site's default language, or the browser's. A browser that visited before this version keeps the language it was shown then.
 - The demo is built the same way, so each guide page now has its own address that search engines can index, and the demo no longer shows a History entry or a comment box it had nothing behind.
+- The Ask page's model is told to look for the passages about the question first and answer from them, and to give the "no answer" reply only when none of them are about it. Small local models used to give that reply to questions the passages did answer.
 
 ## 1.4.0
 
