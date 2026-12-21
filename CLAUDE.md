@@ -69,6 +69,7 @@ cd frontend && npm test -- src/path/to/file.test.jsx
 - **API client**: `api/client.js` — Axios instance with interceptors, 401 redirect to login
 - **Routing**: React Router v7 in `App.jsx`, PrivateRoute wrapper for auth
 - **Ask page**: `pages/Ask.jsx` + `pages/Ask.css` (lazy route `/ask`, offered only when `GET /api/ask/status` says `enabled`; the sidebar entry and the admin's visitor setting follow the same flag). `store/useAsk.js` keeps the questions and answers so they survive a visit to a cited page; `lib/askStream.js` reads the POST's Server-Sent Events from `fetch`; `lib/askAnswer.js` renders the answer through `lib/markdown.js`, removes anything that would load by itself (images, embeds) and turns `[n]` into footnote marks renumbered in reading order. Browser tests run against `backend/tests/fake_model_server.py`, started by `playwright.config.js`
+- **Language**: `i18n.js` picks the visitor's own choice (`localStorage.lang`, written only by `chooseLanguage` from the language menu), else the site's `default_language` setting (applied by `useSettings` through `applySiteLanguage` before `loaded` releases the app, and kept in `localStorage['site-lang']` so the next visit starts in it), else the browser's language. The setting accepts `site_settings.UI_LANGUAGES`, which a backend test holds to `frontend/src/locales/*.json`
 - **Keyboard shortcuts**: `hooks/useKeyboard.jsx` (Ctrl+E edit, Ctrl+K search, etc.)
 
 ### CLI (`cli/justwiki_cli/`)

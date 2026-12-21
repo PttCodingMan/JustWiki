@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 
 // Every test renders the full admin page and scopes its queries to one
@@ -32,6 +32,7 @@ import useGroups from '../store/useGroups'
 import usePages from '../store/usePages'
 import useSettings from '../store/useSettings'
 import useAsk from '../store/useAsk'
+import i18n from '../i18n'
 import Admin from './Admin'
 
 const GET_DEFAULTS = {
@@ -213,8 +214,14 @@ describe('Site settings', () => {
       max_upload_mb: 20,
       password_min_length: 10,
       mfa_enforcement: 'off',
+      default_language: '',
     })
     useAsk.setState(useAsk.getInitialState(), true)
+  })
+
+  afterEach(async () => {
+    localStorage.clear()
+    await act(() => i18n.changeLanguage('en'))
   })
 
   it('prefills the form from the settings store', async () => {
@@ -259,8 +266,27 @@ describe('Site settings', () => {
       max_upload_mb: 50,
       password_min_length: 12,
       mfa_enforcement: 'admins',
+      default_language: '',
     })
     expect(useSettings.getState().site_name).toBe('Ops Wiki')
+  })
+
+  it('sets the default language, with following the browser as the first option', async () => {
+    api.put.mockImplementation((url, body) => Promise.resolve({ data: body }))
+    await renderAdmin()
+    const card = within(section('Site Settings'))
+    const select = card.getByRole('combobox', { name: 'Default language' })
+    expect(select).toHaveValue('')
+    expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual([
+      "Each visitor's browser language", 'English', '正體中文', '日本語', '한국어',
+    ])
+
+    fireEvent.change(select, { target: { value: 'ja' } })
+    fireEvent.click(card.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(api.put.mock.calls[0][1]).toMatchObject({ default_language: 'ja' }))
+    // The admin has no language of their own picked in this test, so the page follows the new default.
+    await waitFor(() => expect(i18n.language).toBe('ja'))
   })
 
   it('offers the visitor Q&A setting only on a wiki with the built-in Q&A', async () => {

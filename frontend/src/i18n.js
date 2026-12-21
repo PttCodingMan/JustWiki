@@ -29,8 +29,53 @@ function normalizeLang(code) {
   return 'en'
 }
 
+// 'lang' holds a language only once the visitor picks one in the language
+// menu. Everyone else follows the site's default_language setting, or their
+// browser when the site has none, and is never written to 'lang', so a
+// default the admin changes later still reaches them.
+const CHOICE_KEY = 'lang'
+// The site default seen on the last visit. Read at startup, before the
+// settings request answers, so a returning visitor doesn't see the browser's
+// language first.
+const SITE_DEFAULT_KEY = 'site-lang'
+
+function stored(key) {
+  try {
+    return localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
+const detector = new LanguageDetector()
+detector.addDetector({ name: 'siteDefault', lookup: () => stored(SITE_DEFAULT_KEY) || undefined })
+
+/** Switch to a language the visitor picked, and remember it as their choice. */
+export function chooseLanguage(code) {
+  try {
+    localStorage.setItem(CHOICE_KEY, code)
+  } catch {
+    // Storage is blocked: the choice lasts for this visit.
+  }
+  return i18n.changeLanguage(code)
+}
+
+/** Apply the site's default_language setting ('' = follow the browser). */
+export async function applySiteLanguage(code) {
+  const known = SUPPORTED_LANGUAGES.some((l) => l.code === code)
+  try {
+    if (known) localStorage.setItem(SITE_DEFAULT_KEY, code)
+    else localStorage.removeItem(SITE_DEFAULT_KEY)
+  } catch {
+    // Storage is blocked: only the next visit's first moments are affected.
+  }
+  if (stored(CHOICE_KEY)) return
+  const target = (known ? code : [detector.detect(['navigator'])].flat()[0]) || 'en'
+  if (target !== i18n.language) await i18n.changeLanguage(target)
+}
+
 i18n
-  .use(LanguageDetector)
+  .use(detector)
   .use(initReactI18next)
   .init({
     resources: {
@@ -43,9 +88,9 @@ i18n
     supportedLngs: SUPPORTED_LANGUAGES.map((l) => l.code),
     interpolation: { escapeValue: false },
     detection: {
-      order: ['localStorage', 'navigator'],
-      lookupLocalStorage: 'lang',
-      caches: ['localStorage'],
+      order: ['localStorage', 'siteDefault', 'navigator'],
+      lookupLocalStorage: CHOICE_KEY,
+      caches: [],
       convertDetectedLanguage: normalizeLang,
     },
   })

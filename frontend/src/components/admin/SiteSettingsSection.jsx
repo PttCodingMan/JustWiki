@@ -5,11 +5,12 @@ import useSettings from '../../store/useSettings'
 import useAsk from '../../store/useAsk'
 import { Card, Field } from '../ui'
 import { INPUT, BTN, errDetail } from '../../lib/ui'
+import { SUPPORTED_LANGUAGES } from '../../i18n'
 
 const SITE_KEYS = [
   'site_name', 'login_title', 'login_subtitle', 'home_page_slug', 'footer_text',
   'session_days', 'session_auto_renew', 'max_upload_mb', 'password_min_length', 'mfa_enforcement',
-  'ask_allow_guests',
+  'ask_allow_guests', 'default_language',
 ]
 const MFA_ENFORCEMENT_LEVELS = ['off', 'admins', 'all']
 
@@ -81,6 +82,21 @@ export default function SiteSettingsSection() {
         <Field label={t('admin.site.footer')} hint={t('admin.site.footerHint')}>
           {input('footer_text', { placeholder: t('admin.site.footerPlaceholder'), maxLength: 200 })}
         </Field>
+        <div>
+          <label htmlFor="site-default-language" className="block text-sm font-medium text-text mb-1">
+            {t('admin.site.defaultLanguage')}
+          </label>
+          <select
+            id="site-default-language"
+            value={form.default_language}
+            onChange={(e) => setForm((prev) => ({ ...prev, default_language: e.target.value }))}
+            className={INPUT}
+          >
+            <option value="">{t('admin.site.defaultLanguageBrowser')}</option>
+            {SUPPORTED_LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.label}</option>)}
+          </select>
+          <p className="text-xs text-text-secondary mt-1">{t('admin.site.defaultLanguageHint')}</p>
+        </div>
         <div className="pt-4 border-t border-hairline space-y-4">
           <h3 className="text-sm font-semibold text-text">{t('admin.site.accessHeading')}</h3>
           <Field label={t('admin.site.sessionDays')} hint={t('admin.site.sessionDaysHint')}>

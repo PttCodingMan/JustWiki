@@ -12,6 +12,7 @@ Admins reach the following from **Admin** in the sidebar.
 | Home page | The page `/` opens, entered as the code in its address (`/page/<code>`). Left empty, `/` opens the welcome letter in the visitor's language, or the page list once that letter is deleted |
 | Login title / subtitle | Text on the sign-in screen |
 | Public footer text | Footer on anonymous public pages |
+| Default language | The interface language for anyone who has not picked one in the language menu. Left on **Each visitor's browser language**, everyone gets their browser's language |
 | Login session length | Days a sign-in stays valid (1–365); applies to new logins |
 | Keep active users signed in | Extends the session on each visit |
 | Max upload size | Per-file media limit (1–100 MB, default 20) |
