@@ -14,7 +14,7 @@ import aiosqlite
 # App.jsx (a test keeps them in step), the built assets, and the API, MCP
 # and OpenAPI endpoints. "" is the home page.
 RESERVED_SEGMENTS = frozenset({
-    "", "login", "public", "unsubscribe", "setup-password", "new", "search", "activity", "graph",
+    "", "login", "public", "unsubscribe", "setup-password", "new", "search", "ask", "activity", "graph",
     "admin", "dashboard", "profile", "u", "trash", "reviews", "page",
     "assets", "api", "mcp", "docs", "redoc", "openapi.json",
     # 靜態網站自己的檔案（app/static_site/snapshot.py 和前端 public/）：別名網址寫成檔案時不能蓋掉它們

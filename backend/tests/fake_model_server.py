@@ -35,6 +35,8 @@ class FakeModelServer:
         self.chunk_delay = chunk_delay
         self.status = status
         self.chunk_chars = chunk_chars
+        # While set, every request gets 503, as from a server still loading.
+        self.down = False
         self.requests: list[dict] = []
         self.auth_headers: list[str | None] = []
         # Set once a client went away before the answer ended.
@@ -65,6 +67,9 @@ class FakeModelServer:
                 pass
 
             def do_GET(self):
+                if server.down:
+                    self.send_error(503)
+                    return
                 if self.path != "/v1/models":
                     self.send_error(404)
                     return
@@ -76,6 +81,16 @@ class FakeModelServer:
                 self.wfile.write(payload)
 
             def do_POST(self):
+                if self.path == "/_fake":
+                    # Browser tests switch the stand-in between up and down.
+                    length = int(self.headers.get("Content-Length") or 0)
+                    server.down = bool(json.loads(self.rfile.read(length))["down"])
+                    self.send_response(204)
+                    self.end_headers()
+                    return
+                if server.down:
+                    self.send_error(503)
+                    return
                 if self.path != "/v1/chat/completions":
                     self.send_error(404)
                     return

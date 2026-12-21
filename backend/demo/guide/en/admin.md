@@ -76,6 +76,21 @@ After you set up SMTP in `.env` (see the server settings reference below) and re
 
 Digests are off by default; each person turns theirs on in **Profile**.
 
+## Built-in Q&A
+
+JustWiki can answer questions from its own pages with a language model you run yourself. It is meant for wikis that must work offline with a small local model; cloud AI tools such as Claude Code or Cursor read the wiki through [[mcp|MCP]] instead. It is off until you set it up, and a wiki without it shows no trace of it.
+
+To turn it on, start a model server with an OpenAI-compatible API, for example llama.cpp's `llama-server -m model.gguf -c 8192 --port 8080`, set `ASK_BASE_URL=http://127.0.0.1:8080/v1` in `.env` and restart. An **Ask** entry then appears at the top of the sidebar.
+
+- Each question is answered in one pass: JustWiki finds the passages that match the question among the pages the asker can read, and the model writes one answer from them. Nothing else on the wiki, and nothing outside it, reaches the model
+- The answer carries numbered notes. Each note names the page and section a sentence rests on and opens that section
+- When the pages hold no answer, the reply says so instead of guessing, and offers a search
+- An answer is written by a model and can be wrong. Check the pages it cites before acting on it
+- While the model server is not running, the Ask page says so and shows `ASK_START_HINT`; reading and search are unaffected
+- Signed-out visitors can ask only when the wiki is open to visitors (`ANONYMOUS_READ=true`) and **Let visitors ask questions** is on in Site Settings. It is off by default, because every question keeps the model busy
+
+Keep `ASK_CONTEXT_CHARS`, `ASK_HISTORY_CHARS` and the answer within the context length the model server was started with (`-c` above); a small model silently drops what does not fit.
+
 ## Backup & Restore
 
 Downloading and restoring backups, scheduled backups, the backup taken before an upgrade, backing up to S3 or a git repository, and sync targets that push pages to mirror sites are all in [[backup|Backup & Restore]].
@@ -172,5 +187,19 @@ With OIDC or LDAP enabled the site must be served over HTTPS (`COOKIE_SECURE=tru
 | `SMTP_FROM` | Sender address, defaults to `SMTP_USER` |
 | `SMTP_TLS` | `starttls` (default, usually port 587), `ssl` (465) or `none` |
 | `TZ` | Server time zone, e.g. `Europe/Berlin`; sets when digests go out |
+
+**Built-in Q&A**
+
+| Variable | Description |
+|------|------|
+| `ASK_BASE_URL` | Address of an OpenAI-compatible model server, e.g. `http://127.0.0.1:8080/v1`; empty (the default) keeps the feature off |
+| `ASK_MODEL` / `ASK_API_KEY` | Model name and key, for servers that need them; `llama-server` ignores the name |
+| `ASK_CONTEXT_CHARS` / `ASK_PASSAGE_CHARS` / `ASK_MAX_PASSAGES` | Page text per question: total characters (3000), longest passage (800) and number of passages (8) |
+| `ASK_HISTORY_CHARS` | Characters of earlier questions and answers sent along (600); `0` sends none |
+| `ASK_MAX_TOKENS` / `ASK_TEMPERATURE` | Longest answer in tokens (700) and sampling temperature (0.2) |
+| `ASK_TIMEOUT_SECONDS` | How long to wait for the model's next piece of text (120) |
+| `ASK_RATE_LIMIT_PER_MINUTE` | Questions per user, or per visitor address, each minute (10); `0` = no limit. Each also gets one answer at a time |
+| `ASK_EXTRA_BODY` | JSON merged into the request to the model server, e.g. `{"chat_template_kwargs": {"enable_thinking": false}}` |
+| `ASK_START_HINT` | Text the Ask page shows while the model server is not running: how to start it |
 
 Anonymous reading is in [[permissions|Permissions & Accounts]]; connecting AI tools over MCP is in the [[mcp|AI Tools (MCP)]].
