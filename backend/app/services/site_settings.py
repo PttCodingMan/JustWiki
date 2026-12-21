@@ -34,6 +34,9 @@ BOOL_SETTINGS: dict[str, bool] = {
     # Re-issue the session cookie on each app load (/api/auth/me), so a
     # session only expires after `session_days` of inactivity.
     "session_auto_renew": False,
+    # Let signed-out visitors use the built-in Q&A (needs ANONYMOUS_READ and
+    # ASK_BASE_URL). Off by default: every question occupies the model server.
+    "ask_allow_guests": False,
 }
 
 # Choice knobs: key -> (default, allowed values).

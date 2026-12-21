@@ -44,6 +44,7 @@ class SettingsResponse(BaseModel):
     password_min_length: int
     digest_hour: int
     mfa_enforcement: str
+    ask_allow_guests: bool
     # Server-side toggle, surfaced read-only so the frontend can decide
     # whether an unauthenticated visitor should be rendered as a guest
     # (Layout + read-only UI) or bounced to /login. Driven by the
@@ -69,6 +70,7 @@ class SettingsUpdate(BaseModel):
     password_min_length: Optional[int] = _int_field("password_min_length")
     digest_hour: Optional[int] = _int_field("digest_hour")
     mfa_enforcement: Optional[Literal["off", "admins", "all"]] = None
+    ask_allow_guests: Optional[bool] = None
 
 
 async def _response() -> dict:
