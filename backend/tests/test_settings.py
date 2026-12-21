@@ -274,3 +274,51 @@ async def test_welcome_slugs_are_empty_without_letters(client):
 async def test_welcome_slugs_cannot_be_set_through_the_api(admin_client):
     res = await admin_client.put("/api/settings", json={"welcome_page_slugs": {"en": "x"}})
     assert res.json()["welcome_page_slugs"] == {}
+
+
+# ── default_language ─────────────────────────────────────────────────
+
+
+async def test_default_language_is_unset_until_an_admin_picks_one(client, admin_client):
+    assert (await client.get("/api/settings")).json()["default_language"] == ""
+
+    res = await admin_client.put("/api/settings", json={"default_language": "zh-TW"})
+    try:
+        assert res.status_code == 200
+        assert res.json()["default_language"] == "zh-TW"
+        assert (await client.get("/api/settings")).json()["default_language"] == "zh-TW"
+    finally:
+        res = await admin_client.put("/api/settings", json={"default_language": ""})
+    assert res.json()["default_language"] == ""
+
+
+@pytest.mark.parametrize("value", ["zh-CN", "fr", "EN", "zh-tw", "en "])
+async def test_default_language_must_be_a_language_the_ui_ships(admin_client, value):
+    res = await admin_client.put("/api/settings", json={"default_language": value})
+    assert res.status_code == 422
+    assert (await admin_client.get("/api/settings")).json()["default_language"] == ""
+
+
+async def test_only_admins_set_the_default_language(auth_client, client):
+    assert (await auth_client.put("/api/settings", json={"default_language": "ja"})).status_code == 403
+    assert (await client.put("/api/settings", json={"default_language": "ja"})).status_code == 401
+
+
+async def test_stored_language_the_ui_no_longer_ships_reads_as_unset(db, client):
+    await db.execute("INSERT OR REPLACE INTO site_settings (key, value) VALUES ('default_language', 'xx')")
+    await db.commit()
+    try:
+        assert (await client.get("/api/settings")).json()["default_language"] == ""
+    finally:
+        await db.execute("DELETE FROM site_settings WHERE key = 'default_language'")
+        await db.commit()
+
+
+def test_ui_languages_match_the_frontend_locale_files():
+    """default_language accepts exactly the languages the frontend can show."""
+    from pathlib import Path
+
+    from app.services.site_settings import UI_LANGUAGES
+
+    locales = Path(__file__).resolve().parents[2] / "frontend" / "src" / "locales"
+    assert sorted(UI_LANGUAGES) == sorted(p.stem for p in locales.glob("*.json"))

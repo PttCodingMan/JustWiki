@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { SUPPORTED_LANGUAGES } from '../i18n'
+import { SUPPORTED_LANGUAGES, chooseLanguage } from '../i18n'
 import useDismiss from '../hooks/useDismiss'
 
 export default function LanguageSwitcher() {
@@ -13,7 +13,7 @@ export default function LanguageSwitcher() {
   const current = i18n.resolvedLanguage || i18n.language || 'en'
 
   const handleSelect = (code) => {
-    i18n.changeLanguage(code)
+    chooseLanguage(code)
     setOpen(false)
   }
 
