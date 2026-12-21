@@ -16,12 +16,12 @@
   <img src="docs/images/hero.png" alt="JustWiki 主介面：左側頁面樹、右側目錄、中央 Markdown 檢視" width="100%">
 </p>
 
-**想知道 JustWiki 能做什麼，先看[線上 demo](https://justwiki.cc/)。** 使用說明、權限、SSO、MCP、搭配本機模型的內建問答與管理功能也都寫在那裡，它本身就是一個唯讀的 JustWiki。
-
 <p align="center">
   <a href="https://www.youtube.com/watch?v=lAs0nZg-b9g"><img src="https://img.youtube.com/vi/lAs0nZg-b9g/maxresdefault.jpg" alt="JustWiki 介紹影片（YouTube）" width="80%"></a><br>
   <a href="https://www.youtube.com/watch?v=lAs0nZg-b9g">介紹影片（YouTube）</a>
 </p>
+
+**想知道 JustWiki 能做什麼，先看[線上 demo](https://justwiki.cc/)。** 使用說明、權限、SSO、MCP、搭配本機模型的內建問答與管理功能也都寫在那裡，它本身就是一個唯讀的 JustWiki。
 
 這份 README 講 JustWiki 跟其他工具的差別、怎麼裝起來，以及怎麼參與開發。
 
