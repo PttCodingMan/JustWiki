@@ -18,6 +18,11 @@
 
 **JustWiki で何ができるのかは、まず[オンラインデモ](https://justwiki.cc/)をご覧ください。** 使い方、権限、SSO、MCP、ローカルモデル向けの内蔵質問応答、管理機能の説明もそこにあり、デモ自体が読み取り専用の JustWiki です。
 
+<p align="center">
+  <a href="https://www.youtube.com/watch?v=lAs0nZg-b9g"><img src="https://img.youtube.com/vi/lAs0nZg-b9g/maxresdefault.jpg" alt="JustWiki の紹介動画（YouTube）" width="80%"></a><br>
+  <a href="https://www.youtube.com/watch?v=lAs0nZg-b9g">紹介動画（YouTube）</a>
+</p>
+
 この README では、ほかのツールとの違い、インストールの方法、開発への参加方法を説明します。
 
 ## ほかのツールとの比較
