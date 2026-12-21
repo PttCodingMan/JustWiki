@@ -16,7 +16,7 @@
   <img src="docs/images/hero-ko.png" alt="JustWiki 메인 화면: 왼쪽에 페이지 트리, 오른쪽에 목차, 가운데에 Markdown 뷰어" width="100%">
 </p>
 
-**JustWiki로 무엇을 할 수 있는지는 먼저 [온라인 데모](https://justwiki.cc/)에서 확인하세요.** 사용법, 권한, SSO, MCP, 관리 기능도 모두 그곳에 정리되어 있으며, 데모 자체가 읽기 전용 JustWiki입니다.
+**JustWiki로 무엇을 할 수 있는지는 먼저 [온라인 데모](https://justwiki.cc/)에서 확인하세요.** 사용법, 권한, SSO, MCP, 로컬 모델용 내장 질문 답변, 관리 기능도 모두 그곳에 정리되어 있으며, 데모 자체가 읽기 전용 JustWiki입니다.
 
 이 README는 다른 도구와의 차이, 설치 방법, 개발 참여 방법을 다룹니다.
 

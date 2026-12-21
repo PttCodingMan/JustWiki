@@ -20,6 +20,10 @@ export const PYTHON = process.env.E2E_PYTHON || resolve(here, '../backend/.venv/
 // 寫在 project 上而不是命令列的 --grep-invert：global 依賴 chromium，Playwright 不會對被依賴的 project 套用命令列篩選
 const SKIP_FULL = process.env.E2E_FULL === '1' ? undefined : /@full/
 
+// 問答用的假模型服務（backend/tests/fake_model_server.py），和測試實例一樣依 E2E_PORT 錯開
+export const MODEL_PORT = PORT + 1000
+export const MODEL_URL = `http://127.0.0.1:${MODEL_PORT}`
+
 export const ADMIN = { username: 'admin', password: 'e2e-admin-password' }
 export const STORAGE_STATE = resolve(here, `e2e/.auth/admin-${PORT}.json`)
 
@@ -35,6 +39,10 @@ export const SERVER_ENV = {
   SECRET_KEY: 'e2e-secret-key-not-for-production-0123456789',
   // 登入每個 IP 每分鐘只能試 5 次；測試登入時各自帶不同的 X-Forwarded-For（helpers.js 的 clientIp）
   TRUST_PROXY: 'true',
+  ASK_BASE_URL: `${MODEL_URL}/v1`,
+  ASK_START_HINT: 'Run start-model.sh again.',
+  // 瀏覽器測試連續提問，不測限流（後端測試有測）
+  ASK_RATE_LIMIT_PER_MINUTE: '0',
 }
 
 export default defineConfig({
@@ -62,12 +70,20 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
     },
   ],
-  webServer: {
-    // 每次從空的資料目錄起：上一輪留下的頁面不會影響這一輪
-    command: `rm -rf "${DATA_DIR}" && "${PYTHON}" -m uvicorn app.main:app --app-dir ../backend --host 127.0.0.1 --port ${PORT}`,
-    url: `http://127.0.0.1:${PORT}/api/health`,
-    reuseExistingServer: false,
-    timeout: 120_000,
-    env: SERVER_ENV,
-  },
+  webServer: [
+    {
+      // 每次從空的資料目錄起：上一輪留下的頁面不會影響這一輪
+      command: `rm -rf "${DATA_DIR}" && "${PYTHON}" -m uvicorn app.main:app --app-dir ../backend --host 127.0.0.1 --port ${PORT}`,
+      url: `http://127.0.0.1:${PORT}/api/health`,
+      reuseExistingServer: false,
+      timeout: 120_000,
+      env: SERVER_ENV,
+    },
+    {
+      command: `"${PYTHON}" ../backend/tests/fake_model_server.py --port ${MODEL_PORT}`,
+      url: `${MODEL_URL}/v1/models`,
+      reuseExistingServer: false,
+      timeout: 30_000,
+    },
+  ],
 })

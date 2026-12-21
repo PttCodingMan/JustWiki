@@ -16,7 +16,7 @@ A lightweight, self-hosted wiki for you and the people you write with. Markdown-
   <img src="docs/images/hero-en.png" alt="JustWiki main UI: page tree on the left, table of contents on the right, Markdown viewer in the middle" width="100%">
 </p>
 
-**To see what JustWiki can do, start with the [live demo](https://justwiki.cc/).** How-tos, permissions, SSO, MCP and administration are covered there too, and the demo is itself a read-only JustWiki.
+**To see what JustWiki can do, start with the [live demo](https://justwiki.cc/).** How-tos, permissions, SSO, MCP, the built-in Q&A for local models and administration are covered there too, and the demo is itself a read-only JustWiki.
 
 This README covers how JustWiki differs from other tools, getting it running, and contributing.
 

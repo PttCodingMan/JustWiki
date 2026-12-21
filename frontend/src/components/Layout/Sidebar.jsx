@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import usePages from '../../store/usePages'
 import useBookmarks from '../../store/useBookmarks'
 import useAuth from '../../store/useAuth'
+import useAsk from '../../store/useAsk'
 import useSettings from '../../store/useSettings'
 import { welcomeSlugFor } from '../../hooks/useHomeSlug'
 import { withBase } from '../../lib/staticSite'
@@ -365,6 +366,7 @@ export default function Sidebar() {
   const languageRoots = useSettings((s) => s.welcome_page_slugs)
   const bookmarks = useBookmarks((s) => s.bookmarks)
   const user = useAuth((s) => s.user)
+  const askEnabled = useAsk((s) => s.status.enabled)
   const { pathname } = useLocation()
   const navigate = useNavigate()
   // viewer covers both real viewers and the synthetic guest, since both
@@ -387,6 +389,14 @@ export default function Sidebar() {
       <div className="flex-1 overflow-y-auto px-3 pt-4 pb-3">
         {/* Quick links */}
         <nav className="mb-6 space-y-px">
+          {askEnabled && (
+            <NavItem
+              to="/ask"
+              icon={<><path d="M6 3h9l4 4v14H6z" /><path d="M10.2 10.4a2.1 2.1 0 1 1 3 1.9c-.7.4-1.1.8-1.1 1.6M12.1 16.6h0" /></>}
+            >
+              {t('sidebar.ask')}
+            </NavItem>
+          )}
           <NavItem to="/activity" icon={<path d="M3 12h4l3-8 4 16 3-8h4" />}>
             {t('sidebar.recentChanges')}
           </NavItem>

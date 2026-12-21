@@ -41,6 +41,7 @@
     "changeLanguage": "Change language"
   },
   "sidebar": {
+    "ask": "Ask",
     "recentChanges": "Recent Changes",
     "graphView": "Graph View",
     "trash": "Trash",
@@ -233,7 +234,9 @@
         "admins": "Admins",
         "all": "Everyone"
       },
-      "mfaEnforcementHint": "Applies to password and LDAP sign-in. Anyone required who hasn't set it up is asked to right after signing in. Single sign-on relies on your identity provider's own checks."
+      "mfaEnforcementHint": "Applies to password and LDAP sign-in. Anyone required who hasn't set it up is asked to right after signing in. Single sign-on relies on your identity provider's own checks.",
+      "askAllowGuests": "Let visitors ask questions",
+      "askAllowGuestsHint": "Signed-out visitors can use the Ask page. Only takes effect on a wiki that is open to visitors (ANONYMOUS_READ). Every question keeps the model busy, so think twice on a wiki reachable from the internet."
     },
     "import": {
       "title": "Import from Markdown",
@@ -1094,6 +1097,38 @@
     "all": "All",
     "searching": "Searching...",
     "noResults": "No results found for \"{{q}}\""
+  },
+  "ask": {
+    "title": "Ask this wiki",
+    "intro": "Write a question. The answer comes only from this wiki's pages, with a note for each passage it used.",
+    "inputLabel": "Your question",
+    "placeholder": "Write a question",
+    "placeholderNext": "Write the next question",
+    "submit": "Ask",
+    "stop": "Stop",
+    "clear": "Clear the page",
+    "keys": "Enter to ask, Shift+Enter for a new line",
+    "waiting": "Looking through the pages",
+    "sources": "Sources",
+    "uncited": "The answer did not say which passages it used. It was given these:",
+    "caveat": "Written by a language model from the passages noted. Check the pages themselves before acting on it.",
+    "searchInstead": "Search the wiki for this instead",
+    "stopped": "Stopped.",
+    "askAgain": "Ask again",
+    "error": {
+      "model_unavailable": "The model service did not respond.",
+      "model_timeout": "The model took too long to answer.",
+      "model_error": "The model service could not write an answer.",
+      "rate_limited": "Too many questions in a short time. Wait a moment and ask again.",
+      "not_allowed": "Sign in again to ask questions.",
+      "failed": "The answer could not be loaded."
+    },
+    "unavailable": {
+      "title": "The model service is not running",
+      "hint": "Start the model service on this computer. This page comes back on its own once it answers.",
+      "stillWorks": "Reading and search work as usual.",
+      "recheck": "Check again"
+    }
   },
   "dashboard": {
     "title": "Dashboard",

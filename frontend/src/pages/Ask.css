@@ -1,0 +1,308 @@
+/* The Ask page: a notebook page where each question is a line written by
+   hand and the answer under it carries footnotes, numbered in seal ink, to
+   the passages it rests on. No bubbles and no cards; the exchange reads as
+   one piece of writing. On the notebook themes the notes move into the
+   margin once the column is wide enough, like the viewer's own sidenotes. */
+
+.ask-column {
+  max-width: calc(var(--reading-measure, 44rem) + var(--sidenote-gap, 0rem) + var(--sidenote-width, 0rem));
+}
+
+.ask-entries {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.ask-entries > li {
+  /* Room for the top bar when a new question is scrolled to the top */
+  scroll-margin-top: 1.5rem;
+}
+.ask-entries > li + li { margin-top: 4.5rem; }
+/* The notes go to the margin when the entry, not the window, is wide enough */
+.ask-entry { container: ask-entry / inline-size; }
+
+/* ── The question: handwritten, underlined with the highlighter the wiki
+   uses for links between pages ── */
+.ask-question {
+  max-width: var(--reading-measure, 44rem);
+  margin: 0 0 1.25rem;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(1.375rem, 1.2rem + 0.7vw, 1.75rem);
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+  color: var(--color-text);
+  text-wrap: pretty;
+  overflow-wrap: break-word;
+}
+.ask-question > span {
+  background: linear-gradient(
+    transparent 64%,
+    color-mix(in oklab, var(--marker) 62%, transparent) 64%,
+    color-mix(in oklab, var(--marker) 62%, transparent) 94%,
+    transparent 94%
+  );
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  padding-inline: 0.12em;
+  margin-inline: -0.12em;
+}
+:is([data-theme="plain"], [data-theme="plain-dark"]) .ask-question { font-weight: 600; }
+
+/* ── The answer ── */
+.ask-answer { max-width: var(--reading-measure, 44rem); }
+.ask-answer.is-refusal { color: var(--color-text-secondary); }
+/* A step that runs one character over reads better rebalanced */
+.ask-answer :is(p, li) { text-wrap: pretty; }
+/* Marks are seal ink while the answer is still being written, before they become links */
+.ask-answer sup.footnote-ref {
+  color: var(--stamp);
+  font-weight: 700;
+  font-feature-settings: "tnum";
+}
+
+.ask-waiting {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0;
+  font-size: var(--reading-text-size);
+  line-height: 1.75;
+  color: var(--color-text-secondary);
+}
+.ask-waiting::before,
+.ask-answer.is-writing > :is(p, h1, h2, h3, h4, blockquote):last-child::after,
+.ask-answer.is-writing > :is(ol, ul):last-child > li:last-child::after {
+  content: "";
+  flex: none;
+  display: inline-block;
+  width: 0.5em;
+  height: 0.5em;
+  border-radius: 50%;
+  background: var(--color-primary);
+  animation: ask-ink 1.4s ease-in-out infinite;
+}
+/* The pen's wet point at the end of the line being written */
+.ask-answer.is-writing > :is(p, h1, h2, h3, h4, blockquote):last-child::after,
+.ask-answer.is-writing > :is(ol, ul):last-child > li:last-child::after {
+  margin-left: 0.3em;
+  vertical-align: 0.05em;
+}
+@keyframes ask-ink {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.25; transform: scale(0.7); }
+}
+
+/* A mark is a link the size of one small digit; give a finger more to hit */
+.ask-answer sup.footnote-ref a {
+  padding: 0.5em 0.45em;
+  margin: -0.5em -0.45em;
+}
+@media (pointer: coarse) {
+  .ask-notes a { display: inline-block; padding-block: 0.4rem; }
+  .ask-notes li::before { top: 0.4rem; }
+  .ask-notes li + li { margin-top: 0; }
+  .ask-text-button, .ask-after a { display: inline-block; padding-block: 0.5rem; }
+}
+
+/* ── The notes: where each numbered mark in the answer comes from ── */
+.ask-notes {
+  max-width: var(--reading-measure, 44rem);
+  margin-top: 1.75rem;
+  padding-top: 1rem;
+  border-top: 1.5px dashed var(--color-border);
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: var(--color-text-secondary);
+}
+.ask-notes ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  counter-reset: ask-note;
+}
+.ask-notes li {
+  counter-increment: ask-note;
+  position: relative;
+  padding-left: 1.75em;
+}
+.ask-notes li + li { margin-top: 0.5em; }
+.ask-notes li::before {
+  content: counter(ask-note);
+  position: absolute;
+  left: 0;
+  width: 1.2em;
+  text-align: right;
+  color: var(--stamp);
+  font-weight: 700;
+  font-feature-settings: "tnum";
+}
+.ask-notes ol.is-uncited li::before { content: "·"; }
+.ask-notes-uncited { margin: 0 0 0.6em; }
+.ask-notes a {
+  color: inherit;
+  text-decoration: none;
+  border-radius: 3px;
+}
+.ask-note-page { color: var(--color-text); }
+.ask-note-section::before {
+  content: "›";
+  margin-inline: 0.45em;
+  color: var(--color-text-tertiary);
+}
+.ask-notes a:hover .ask-note-page,
+.ask-notes a:hover .ask-note-section { color: var(--color-primary); }
+.ask-notes a:hover .ask-note-page {
+  text-decoration: underline;
+  text-decoration-color: var(--marker-ink);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.2em;
+}
+.ask-notes a:focus-visible,
+.ask-text-button:focus-visible,
+.ask-after a:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 2px;
+}
+
+@container ask-entry (min-width: 48rem) {
+  :is([data-theme="journal"], [data-theme="lamplight"]) .ask-body {
+    display: grid;
+    grid-template-columns: minmax(0, var(--reading-measure)) var(--sidenote-width);
+    column-gap: var(--sidenote-gap);
+    align-items: start;
+  }
+  :is([data-theme="journal"], [data-theme="lamplight"]) .ask-notes {
+    margin-top: 0.35em;
+    padding: 0 0 0 0.75em;
+    border-top: 0;
+    border-left: 1.5px solid color-mix(in oklab, var(--stamp) 45%, transparent);
+    font-family: var(--font-display);
+    font-size: var(--sidenote-text-size, 0.8125rem);
+    line-height: 1.65;
+    letter-spacing: 0.01em;
+    color: color-mix(in oklab, var(--color-text) 78%, var(--color-bg));
+  }
+  :is([data-theme="journal"], [data-theme="lamplight"]) .ask-notes li { padding-left: 1.4em; }
+  :is([data-theme="journal"], [data-theme="lamplight"]) .ask-notes li::before { width: 1em; text-align: left; }
+  /* In the narrow margin the section leads and its page sits under it, smaller */
+  :is([data-theme="journal"], [data-theme="lamplight"]) .ask-notes a { display: flex; flex-direction: column-reverse; }
+  :is([data-theme="journal"], [data-theme="lamplight"]) .ask-note-section { color: var(--color-text); }
+  :is([data-theme="journal"], [data-theme="lamplight"]) .ask-note-section::before { content: none; }
+  :is([data-theme="journal"], [data-theme="lamplight"]) .ask-note-section + .ask-note-page,
+  :is([data-theme="journal"], [data-theme="lamplight"]) .ask-note-page:has(+ .ask-note-section) {
+    font-size: 0.9em;
+    color: var(--color-text-secondary);
+  }
+}
+
+/* ── Lines under an answer ── */
+.ask-caveat,
+.ask-after {
+  max-width: var(--reading-measure, 44rem);
+  margin: 1.25rem 0 0;
+  font-size: 0.8125rem;
+  line-height: 1.7;
+  color: var(--color-text-secondary);
+  text-wrap: pretty;
+}
+.ask-after.is-error { color: var(--stamp); }
+.ask-after a,
+.ask-text-button {
+  color: var(--color-primary);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--marker-ink);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.2em;
+  border-radius: 3px;
+}
+.ask-text-button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* ── Model server not answering ── */
+.ask-unavailable {
+  max-width: var(--reading-measure, 44rem);
+  margin-bottom: 2.5rem;
+  padding: 1rem 1.125rem;
+  border-left: 2px solid var(--stamp);
+  border-radius: 0 8px 8px 0;
+  background: color-mix(in oklab, var(--stamp) 7%, transparent);
+  font-size: 0.875rem;
+  line-height: 1.7;
+  color: var(--color-text-secondary);
+  text-wrap: pretty;
+}
+.ask-unavailable p { margin: 0; white-space: pre-line; }
+.ask-unavailable-title { font-weight: 600; color: var(--color-text); }
+.ask-unavailable button { margin-top: 0.85rem; }
+
+/* ── The next blank line: where a question is written ── */
+.ask-composer { max-width: var(--reading-measure, 44rem); }
+.ask-composer.is-following {
+  position: sticky;
+  bottom: -1.5rem;
+  z-index: 1;
+  margin-top: 2.5rem;
+  padding: 2.25rem 0 1.5rem;
+  background: linear-gradient(to bottom, transparent, var(--color-bg) 1.75rem);
+}
+@media (min-width: 640px) {
+  .ask-composer.is-following { bottom: -2.5rem; padding-bottom: 2.5rem; }
+}
+.ask-line {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.75rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 2px solid var(--color-border);
+  transition: border-color 0.2s;
+}
+.ask-line:focus-within { border-bottom-color: var(--color-primary); }
+.ask-input {
+  flex: 1;
+  min-width: 0;
+  max-height: 9em;
+  field-sizing: content;
+  resize: none;
+  background: transparent;
+  border: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2.125rem);
+  line-height: 1.4;
+  color: var(--color-text);
+}
+.ask-composer.is-following .ask-input { font-size: 1.25rem; line-height: 1.5; }
+.ask-input:focus-visible { outline: none; }
+.ask-input::placeholder { color: var(--color-text-tertiary); }
+.ask-input:disabled { cursor: not-allowed; opacity: 0.6; }
+.ask-line > button { flex: none; margin-bottom: 0.15rem; }
+.ask-keys {
+  margin: 0.5rem 0 0;
+  font-size: 0.75rem;
+  color: var(--color-text-secondary);
+}
+@media (hover: none) {
+  /* No hardware keyboard to hint at */
+  .ask-keys { display: none; }
+}
+
+/* An unwritten page: faint ruled lines under the first question, fading out */
+.ask-blank {
+  --ask-rule: 2.75rem;
+  max-width: var(--reading-measure, 44rem);
+  height: calc(var(--ask-rule) * 5);
+  margin-top: var(--ask-rule);
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0 calc(var(--ask-rule) - 1.5px),
+    var(--color-border) calc(var(--ask-rule) - 1.5px) var(--ask-rule)
+  );
+  -webkit-mask-image: linear-gradient(to bottom, #000, transparent);
+  mask-image: linear-gradient(to bottom, #000, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ask-waiting::before,
+  .ask-answer.is-writing > :last-child::after,
+  .ask-answer.is-writing > :is(ol, ul):last-child > li:last-child::after { animation: none; }
+}

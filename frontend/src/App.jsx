@@ -20,6 +20,8 @@ const GraphView = lazy(() => import('./pages/GraphView'))
 // and only usable by admins; lazy-load so viewers and editors never pull
 // them down.
 const Admin = lazy(() => import('./pages/Admin'))
+// Only wikis with the built-in Q&A configured ever show the Ask page.
+const Ask = lazy(() => import('./pages/Ask'))
 import { loadNewPage, loadPageEdit } from './lib/editorEntry'
 const PageEdit = lazy(loadPageEdit)
 const NewPage = lazy(loadNewPage)
@@ -189,6 +191,7 @@ export default function App() {
               </Suspense>
             } />
           <Route path="/search" element={<SearchResults />} />
+          <Route path="/ask" element={<Ask />} />
           <Route path="/activity" element={<Activity />} />
           <Route
             path="/graph"

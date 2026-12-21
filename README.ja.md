@@ -16,7 +16,7 @@
   <img src="docs/images/hero-ja.png" alt="JustWiki のメイン画面：左にページツリー、右に目次、中央に Markdown ビューア" width="100%">
 </p>
 
-**JustWiki で何ができるのかは、まず[オンラインデモ](https://justwiki.cc/)をご覧ください。** 使い方、権限、SSO、MCP、管理機能の説明もそこにあり、デモ自体が読み取り専用の JustWiki です。
+**JustWiki で何ができるのかは、まず[オンラインデモ](https://justwiki.cc/)をご覧ください。** 使い方、権限、SSO、MCP、ローカルモデル向けの内蔵質問応答、管理機能の説明もそこにあり、デモ自体が読み取り専用の JustWiki です。
 
 この README では、ほかのツールとの違い、インストールの方法、開発への参加方法を説明します。
 

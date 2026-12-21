@@ -31,6 +31,7 @@ import api from '../api/client'
 import useGroups from '../store/useGroups'
 import usePages from '../store/usePages'
 import useSettings from '../store/useSettings'
+import useAsk from '../store/useAsk'
 import Admin from './Admin'
 
 const GET_DEFAULTS = {
@@ -213,6 +214,7 @@ describe('Site settings', () => {
       password_min_length: 10,
       mfa_enforcement: 'off',
     })
+    useAsk.setState(useAsk.getInitialState(), true)
   })
 
   it('prefills the form from the settings store', async () => {
@@ -259,6 +261,24 @@ describe('Site settings', () => {
       mfa_enforcement: 'admins',
     })
     expect(useSettings.getState().site_name).toBe('Ops Wiki')
+  })
+
+  it('offers the visitor Q&A setting only on a wiki with the built-in Q&A', async () => {
+    await renderAdmin()
+    expect(within(section('Site Settings')).queryByRole('checkbox', { name: 'Let visitors ask questions' })).toBeNull()
+  })
+
+  it('saves the visitor Q&A setting when the built-in Q&A is on', async () => {
+    useAsk.setState({ status: { loaded: true, enabled: true, available: true, start_hint: '' } })
+    api.put.mockImplementation((url, body) => Promise.resolve({ data: body }))
+    await renderAdmin()
+    const card = within(section('Site Settings'))
+
+    fireEvent.click(card.getByRole('checkbox', { name: 'Let visitors ask questions' }))
+    fireEvent.click(card.getByRole('button', { name: 'Save' }))
+
+    expect(await card.findByText('Settings saved.')).toBeInTheDocument()
+    expect(api.put.mock.calls[0][1]).toMatchObject({ ask_allow_guests: true })
   })
 
   it('disables the button while saving', async () => {
