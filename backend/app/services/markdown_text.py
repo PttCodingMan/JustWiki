@@ -174,6 +174,9 @@ def _headings(tokens) -> list[tuple]:
     ids the viewer assigns (``headingIdsRule`` in frontend/src/lib/markdown.js).
     tests/fixtures/ask/heading_anchors.json holds both sides to the same ids."""
     used: set[str] = set()
+    # Ids are never freed, so a base's search can go on from where it stopped;
+    # starting over each time was quadratic for a page repeating one heading.
+    next_suffix: dict[str, int] = {}
     out = []
     for i, token in enumerate(tokens):
         if token.type != "heading_open":
@@ -182,10 +185,11 @@ def _headings(tokens) -> list[tuple]:
         if inline is None or inline.type != "inline":
             continue
         base = _heading_anchor(_FOOTNOTE_MARK_RE.sub("", inline.content)) or "section"
-        anchor, n = base, 1
+        anchor, n = base, next_suffix.get(base, 1)
         while anchor in used:
             anchor = f"{base}-{n}"
             n += 1
+        next_suffix[base] = n
         used.add(anchor)
         out.append((token, inline, anchor))
     return out

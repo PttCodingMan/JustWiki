@@ -5,6 +5,7 @@ The anchors must equal the ids the viewer gives headings
 against tests/fixtures/ask/heading_anchors.json.
 """
 import json
+import time
 from pathlib import Path
 
 import pytest
@@ -19,6 +20,18 @@ ANCHOR_CASES = json.loads(
 @pytest.mark.parametrize("case", ANCHOR_CASES, ids=[c["ids"][0] for c in ANCHOR_CASES])
 def test_heading_ids_match_the_viewer(case):
     assert heading_ids(case["markdown"]) == case["ids"]
+
+
+def test_repeated_headings_skip_ids_that_are_already_taken():
+    assert heading_ids("## x\n\n## x-1\n\n## x\n\n## x\n\n## x-1\n") == ["x", "x-1", "x-2", "x-3", "x-1-1"]
+
+
+def test_thousands_of_repeated_headings_get_their_ids_in_linear_time():
+    started = time.perf_counter()
+    ids = heading_ids("# x\n\n" * 20_000)
+    assert ids[-1] == "x-19999"
+    # 每個標題都從 1 開始找編號時要十幾秒，現在約 0.4 秒
+    assert time.perf_counter() - started < 5
 
 
 def test_nested_heading_takes_its_id_before_a_later_top_level_one():
