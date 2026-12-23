@@ -75,6 +75,12 @@ def test_headings_inside_code_fences_do_not_split():
     assert "# 這是註解" in sections[0].text
 
 
+@pytest.mark.parametrize("char", ["\u2028", "\x0b", "\x85"], ids=ascii)
+def test_heading_sections_do_not_count_other_separators_as_line_ends(char):
+    sections = heading_sections(f"前言{char}同一行\n\n## A\n\n甲\n\n## B\n\n乙\n")
+    assert [(s.anchor, s.text) for s in sections] == [("", f"前言{char}同一行"), ("a", "甲"), ("b", "乙")]
+
+
 def _sections(text):
     sections = page_sections(text)
     assert all(s.text in text for s in sections)

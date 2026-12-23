@@ -211,11 +211,16 @@ class HeadingSection:
     text: str
 
 
+# markdown-it's line ends. str.splitlines() also breaks at \x0b, \x0c, \u2028
+# and others, which would shift every line number after one.
+_LINE_END_RE = re.compile(r"\r\n?|\n")
+
+
 def heading_sections(text: str) -> list[HeadingSection]:
     """``text`` cut at its top-level headings; sections without text are
     left out. Headings nested in a quote or callout stay inside their section."""
     text = text or ""
-    lines = text.splitlines()
+    lines = _LINE_END_RE.split(text)
     marks = [
         (token.map[0], token.map[1], int(token.tag[1]), " ".join(_inline_text(inline).split()), anchor)
         for token, inline, anchor in _headings(_parser.parse(text))
@@ -243,11 +248,6 @@ class PageSection:
     # Exact slice of the page: the heading line, its body and every deeper
     # heading below it.
     text: str
-
-
-# markdown-it's line ends. str.splitlines() also breaks at \x0b, \x0c, \u2028
-# and others, which would shift every line number after one.
-_LINE_END_RE = re.compile(r"\r\n?|\n")
 
 
 def page_sections(text: str) -> list[PageSection]:
