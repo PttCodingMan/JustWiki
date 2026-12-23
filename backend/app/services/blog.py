@@ -11,7 +11,7 @@ from xml.sax.saxutils import escape
 from fastapi import HTTPException
 
 from app.services import sync_export
-from app.services.acl import build_id_clause, list_readable_page_ids
+from app.services.acl import MAX_PAGE_ANCESTORS, build_id_clause, list_readable_page_ids
 from app.services.markdown_text import markdown_to_plain
 from app.services.page_tags import names_by_page
 
@@ -94,12 +94,47 @@ async def load_structure(db) -> Structure:
     ))
 
 
-async def _posts(db, ids: list[int], readable: set[int] | None) -> list[dict]:
+# 每次讀頁面都會用到下面兩個，所以只讀需要的那幾頁，不像 load_structure 讀整個 wiki。
+# deleted_at 前面的 + 讓 SQLite 不用 idx_pages_deleted，否則它會掃過所有沒刪除的頁面
+async def _structure_around(db, page_id: int) -> Structure:
+    """The page, its ancestors and one of its subpages: enough for the
+    `Structure` questions about that page itself."""
+    return Structure(await db.execute_fetchall(
+        f"""WITH RECURSIVE chain(id, parent_id, depth) AS (
+               SELECT id, parent_id, 0 FROM pages WHERE id = ? AND deleted_at IS NULL
+               UNION ALL
+               SELECT p.id, p.parent_id, c.depth + 1
+               FROM chain c JOIN pages p ON p.id = c.parent_id
+               WHERE p.deleted_at IS NULL AND c.depth < {MAX_PAGE_ANCESTORS}
+             )
+             SELECT id, slug, title, parent_id, is_blog FROM pages
+             WHERE id IN (SELECT id FROM chain)
+                OR id = (SELECT id FROM pages WHERE parent_id = ? AND +deleted_at IS NULL LIMIT 1)""",
+        (page_id, page_id),
+    ))
+
+
+async def _structure_below(db, root_id: int) -> Structure:
+    """The live pages from `root_id` down."""
+    return Structure(await db.execute_fetchall(
+        f"""WITH RECURSIVE sub(id, depth) AS (
+               SELECT id, 0 FROM pages WHERE id = ? AND deleted_at IS NULL
+               UNION ALL
+               SELECT p.id, s.depth + 1
+               FROM sub s JOIN pages p ON p.parent_id = s.id
+               WHERE +p.deleted_at IS NULL AND s.depth < {MAX_PAGE_ANCESTORS}
+             )
+             SELECT id, slug, title, parent_id, is_blog FROM pages WHERE id IN (SELECT id FROM sub)""",
+        (root_id,),
+    ))
+
+
+async def _posts(db, ids: list[int], readable: set[int] | None, *, content: bool = True) -> list[dict]:
     """The posts among `ids` (readable ones only, unless `readable` is None), newest first."""
     chosen = [i for i in ids if readable is None or i in readable]
     clause, params = build_id_clause(chosen, column="p.id")
     rows = await db.execute_fetchall(
-        f"""SELECT p.id, p.slug, p.title, p.content_md, p.updated_at, {POST_DATE} AS post_date
+        f"""SELECT p.id, p.slug, p.title, {"p.content_md, " if content else ""}p.updated_at, {POST_DATE} AS post_date
             FROM pages p WHERE {clause}
             ORDER BY post_date DESC, p.id DESC""",
         params,
@@ -164,14 +199,15 @@ async def list_posts(
 
 async def page_details(db, user: dict, page: dict) -> dict:
     """`post_list` (the page lists posts) and `blog` (for a post: its blog, date and neighbours)."""
-    st = await load_structure(db)
+    st = await _structure_around(db, page["id"])
     if page["id"] not in st.pages:
         return {"post_list": False, "blog": None}
     details = {"post_list": st.lists_posts(page["id"]), "blog": None}
     if not st.is_post(page["id"]):
         return details
     blog = st.blog_above(page["id"])
-    posts = await _posts(db, st.posts_under(blog["id"]), await list_readable_page_ids(db, user))
+    in_blog = (await _structure_below(db, blog["id"])).posts_under(blog["id"])
+    posts = await _posts(db, in_blog, await list_readable_page_ids(db, user), content=False)
     index = next((i for i, p in enumerate(posts) if p["id"] == page["id"]), None)
     if index is None:
         return details
