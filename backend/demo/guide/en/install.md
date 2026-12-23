@@ -11,6 +11,20 @@ JustWiki is a single Docker image: one container serves both the web app and the
   - 32-bit ARM systems are not supported
 - **Hardware**: 1 vCPU and 512 MB of memory are enough
 
+### Measured on that hardware
+
+Before releasing 1.5.0 we ran it for 2 hours in a container limited to 1 CPU and 512 MB of memory. The wiki had 300 pages, and 6 simulated users did something every 1 to 4 seconds: browsing, searching, editing, commenting or uploading an image. Automatic backups ran every hour.
+
+| Measure | Result |
+| --- | --- |
+| Requests | 30,564 |
+| Server errors (5xx) | 0 |
+| Restarts or out-of-memory kills | 0 |
+| Page read time (p95) | 5.8 ms |
+| Memory used | 91 to 105 MiB |
+
+One draft autosave got no response because its connection was closed. When that happens, the editor tries again after 5 seconds. The test machine has an Intel Core i5-12400, so expect longer read times on a slower one. The method and raw data are on [GitHub](https://github.com/PttCodingMan/JustWiki/blob/main/docs/bench/README.md) (in Chinese).
+
 ## Prepare the settings
 
 Create a folder; the files below and all the wiki's data live in it:
