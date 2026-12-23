@@ -246,8 +246,8 @@ async def _steps(conn, user, page):
 
 
 @pytest.mark.parametrize("key", ["outside", "notes", "topics", "mid"])
-async def test_viewing_a_page_costs_the_same_however_many_other_pages_there_are(admin_client, admin_user, blog, key):
-    user, page = admin_user["user"], blog[key]
+async def test_viewing_a_page_costs_the_same_however_many_other_pages_there_are(auth_user, blog, key):
+    user, page = auth_user["user"], blog[key]
     async with boot_db_context() as conn:
         await blog_service.page_details(conn, user, page)
         few, expected = await _steps(conn, user, page)
@@ -258,7 +258,7 @@ async def test_viewing_a_page_costs_the_same_however_many_other_pages_there_are(
         await conn.commit()
         try:
             invalidate_readable_cache()
-            # 先讀一次，可讀頁面的快取才是熱的，量到的只有部落格資訊本身
+            # 先讀一次，可讀頁面的快取才是熱的，量到的只有部落格資訊本身（admin 沒有這個快取，所以用一般使用者）
             await blog_service.page_details(conn, user, page)
             many, details = await _steps(conn, user, page)
         finally:
