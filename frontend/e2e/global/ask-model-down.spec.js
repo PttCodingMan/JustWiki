@@ -42,7 +42,14 @@ test.describe('ask page while the model service is down', () => {
   test('a model that goes away mid-visit is noticed on the next question', async ({ page }) => {
     const word = uniqueName('well').replace('-', '')
     await createPage(page, uniqueName('Well'), `## Water\n\nThe ${word} water must be boiled.\n`)
-    await page.goto('/ask')
+    await page.goto('/')
+    const link = page.getByRole('link', { name: 'Ask', exact: true })
+    await expect(link).toBeVisible()
+    // The Ask page checks the model again as it opens. A check still on its way
+    // when the model goes down would disable the box before the question is sent.
+    const checked = page.waitForResponse('**/api/ask/status')
+    await link.click()
+    await checked
     await expect(page.getByRole('textbox', { name: 'Your question' })).toBeEnabled()
 
     await setModelDown(true)
