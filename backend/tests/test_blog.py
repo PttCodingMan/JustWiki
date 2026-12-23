@@ -4,6 +4,8 @@ import xml.etree.ElementTree as ET
 import pytest
 
 from app.database import boot_db_context
+from app.services import blog as blog_service
+from app.services.acl import invalidate_readable_cache
 
 ATOM = "{http://www.w3.org/2005/Atom}"
 
@@ -204,6 +206,67 @@ async def test_the_blog_its_paths_and_other_pages_have_no_post_details(admin_cli
     for key in ("notes", "topics", "outside"):
         page = (await admin_client.get(f"/api/pages/{blog[key]['slug']}")).json()
         assert page["blog"] is None, key
+
+
+async def _nested(client, blog):
+    """在 notes 底下再放一個部落格 inner，裡面一篇 leaf。"""
+    inner = await _page(client, "Inner blog", "", blog["topics"], is_blog=True)
+    leaf = await _page(client, "Inner post", "", inner)
+    return inner, leaf
+
+
+async def test_a_nested_blog_keeps_its_posts_to_itself(admin_client, blog):
+    inner, leaf = await _nested(admin_client, blog)
+
+    leaf_page = (await admin_client.get(f"/api/pages/{leaf['slug']}")).json()
+    assert leaf_page["blog"]["slug"] == inner["slug"]
+    assert (leaf_page["blog"]["previous"], leaf_page["blog"]["next"]) == (None, None)
+
+    inner_page = (await admin_client.get(f"/api/pages/{inner['slug']}")).json()
+    assert (inner_page["post_list"], inner_page["blog"]) == (True, None)
+
+    mid = (await admin_client.get(f"/api/pages/{blog['mid']['slug']}")).json()
+    assert mid["blog"]["previous"]["slug"] == blog["deep"]["slug"]
+
+
+async def _steps(conn, user, page):
+    """讀一頁的部落格資訊，SQLite 執行了幾步。用步數而不是時間，結果才不受機器快慢影響。"""
+    count = 0
+
+    def tick():
+        nonlocal count
+        count += 1
+
+    await conn.set_progress_handler(tick, 10)
+    try:
+        details = await blog_service.page_details(conn, user, page)
+    finally:
+        await conn.set_progress_handler(None, 0)
+    return count, details
+
+
+@pytest.mark.parametrize("key", ["outside", "notes", "topics", "mid"])
+async def test_viewing_a_page_costs_the_same_however_many_other_pages_there_are(auth_user, blog, key):
+    user, page = auth_user["user"], blog[key]
+    async with boot_db_context() as conn:
+        await blog_service.page_details(conn, user, page)
+        few, expected = await _steps(conn, user, page)
+        await conn.executemany(
+            "INSERT INTO pages (slug, title, content_md, created_by) VALUES (?, 'Filler', '', ?)",
+            [(f"filler{i:04d}", user["id"]) for i in range(2000)],
+        )
+        await conn.commit()
+        try:
+            invalidate_readable_cache()
+            # 先讀一次，可讀頁面的快取才是熱的，量到的只有部落格資訊本身（admin 沒有這個快取，所以用一般使用者）
+            await blog_service.page_details(conn, user, page)
+            many, details = await _steps(conn, user, page)
+        finally:
+            await conn.execute("DELETE FROM pages WHERE slug LIKE 'filler%'")
+            await conn.commit()
+            invalidate_readable_cache()
+    assert details == expected
+    assert many <= few + 20
 
 
 # ── Feed ──
