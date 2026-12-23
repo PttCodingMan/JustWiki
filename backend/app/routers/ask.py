@@ -26,12 +26,11 @@ from app.services.ask_prompt import (
     is_refusal,
     refusal_for,
 )
-from app.services.ask_retrieval import Passage, retrieve_passages
+from app.services.ask_retrieval import MAX_QUESTION_LENGTH, Passage, retrieve_passages
 from app.services.client_ip import client_ip
 
 router = APIRouter(prefix="/api/ask", tags=["ask"])
 
-MAX_QUESTION_LENGTH = 500
 MAX_HISTORY_TURNS = 20
 
 # In-memory, like the login and public-page limiters: per process, reset on

@@ -35,13 +35,15 @@ Use the URL exactly as `/mcp`; `/mcp/` answers with a redirect.
 
 | Tool | Use |
 |---|---|
-| `search_pages(query, limit=10)` | Full-text search over titles and content; returns `slug`, `title`, plain-text `snippet`, and `total` (all matches, not just the returned page) |
-| `read_page(slug)` | Markdown content plus `version` (needed for edits), `tags`, `is_blog`, `published_at` and `created_at` |
+| `search_pages(query, limit=10)` | Full-text search over titles and content; returns `slug`, `title`, plain-text `snippet`, `path` (titles of the pages above it, outermost first), and `total` (all matches, not just the returned page) |
+| `find_passages(question)` | The passages a question (1–500 characters) is about, each with `slug`, `title`, `headings`, `anchor` and `text`; empty when nothing matches |
+| `read_page(slug, section?)` | Markdown content plus `version` (needed for edits), `tags`, `is_blog`, `published_at` and `created_at`. `section` is a heading's `anchor` and limits `content_md` to that heading, its text and its subheadings |
+| `get_page_outline(slug)` | The page's headings in order, each with `level`, `heading`, `anchor` and `chars` (the length of that section), plus `version` |
 | `list_child_pages(slug?)` | Direct children; no slug = top level |
 | `get_backlinks(slug)` | Pages linking to or transcluding this page |
 | `create_page(title, content_md?, parent_slug?, is_blog?, published_at?)` | New page; returns its `slug` and `version`. `is_blog` makes it a blog; `published_at` dates a post |
 | `edit_page(slug, base_version, old_text, new_text)` | Replace one exact snippet; preferred for changes |
-| `update_page(slug, base_version, title?, content_md?)` | Rename, or replace the whole content |
+| `update_page(slug, base_version, title?, content_md?)` | Rename, or replace the whole content; never pass it a section |
 | `list_tags()` | Every tag in use with its `page_count`; check it before tagging so you reuse an existing name |
 | `set_page_tags(slug, tags)` | Replace all of the page's tags; `[]` removes them all. Returns the resulting tags |
 | `move_page(slug, parent_slug, sort_order?)` | Move the page with its subpages under `parent_slug`; `null` = top level. `parent_slug` is required, so pass the current parent to only re-order |
@@ -66,18 +68,31 @@ Use the URL exactly as `/mcp`; `/mcp/` answers with a redirect.
 
 ## Finding pages
 
+- To answer a question, call `find_passages` with the question as it was
+  asked. It returns up to 8 passages, 3,000 characters in total by default, so
+  you often don't need to read a page at all. To find a page by its name or by
+  keywords, or to see every match, use `search_pages`.
+- `find_passages` matches wording, not meaning. If it returns nothing or
+  misses the point, ask again in the words the wiki would use, or try
+  `search_pages`.
+- For more context around a passage, call `read_page` with its `anchor` as
+  `section`. A null `anchor` means the text comes before the page's first
+  heading and has no section to read, so read the whole page.
+- For a long page, call `get_page_outline` first, then `read_page` with the
+  `section` you need. `chars` shows how much each one returns. Headings inside
+  quotes and callouts are not listed; their text is in the section around them.
 - Slugs are opaque, case-sensitive 8-character IDs (`aZ3kQ9xB`). A title is
   never accepted where a slug is expected, and a wrong-case slug is "not found".
   Get slugs from `search_pages`, `list_child_pages` or the `create_page` result.
 - Titles are not unique, and the title the user says may differ slightly
   from the real one (e.g. "部署流程" vs "部署流程 v2"). When several results
-  share a title, tell them apart by content or by parent
-  (`list_child_pages`), or ask the user. Do not pick silently.
+  share a title, tell them apart by content or by `path`, or ask the user.
+  Do not pick silently. `path` leaves out pages the token owner cannot read.
 - Search handles CJK and is case-insensitive. Separate keywords with spaces:
   only pages containing every keyword are returned, so an extra keyword
   narrows the results, and 2-character CJK words count too
   (`部署 伺服器`). A keyword matches as one exact substring, so split a
-  question or a long phrase into short keywords yourself.
+  long phrase into short keywords yourself.
 - When no page has every keyword, search falls back to loose matches: pages
   sharing any 3-character run of CJK text or any word of 3 or more characters
   with the query, or, if there are none, any 2-character CJK run or shorter
@@ -94,10 +109,13 @@ Use the URL exactly as `/mcp`; `/mcp/` answers with a redirect.
 
 ## Editing safely
 
-1. `read_page` first and keep its `version`.
+1. `read_page` first and keep its `version`. Reading only the `section` you
+   will change is enough for `edit_page`.
 2. Prefer `edit_page` for any change smaller than a full rewrite:
    - `old_text` is matched byte-for-byte, including spaces and `\n`. Copy it
-     from `content_md`, not from memory or a rendered view.
+     from `content_md`, not from memory or a rendered view. The `text` of a
+     passage from `find_passages` may be reflowed or cut, so read its section
+     first.
    - It must occur exactly once. "appears N times" means you need to include
      more surrounding text; "was not found" means the text differs.
    - To insert, anchor on the neighbouring line and repeat it in `new_text`
@@ -111,7 +129,9 @@ Use the URL exactly as `/mcp`; `/mcp/` answers with a redirect.
    retry. Never retry with just the new number on top of stale content.
 5. `update_page` with `content_md` replaces the whole page; `content_md: ""`
    empties it. Use it only for intentional rewrites, built from content you
-   just read.
+   just read. Never send it what `read_page` returned with `section` set: the
+   rest of the page would be lost, and `base_version` does not catch that.
+   Change a section with `edit_page`.
 6. An edit that changes nothing does not create a new version.
 
 Every write is versioned and notifies watchers, so mistakes are recoverable
@@ -175,6 +195,8 @@ create placeholder pages just to satisfy it.
 | `You do not have permission to create pages under this parent` | Parent is read-only for you, or outside the token's page subtree |
 | `This API token is limited to a page subtree…` | The token can't create top-level pages or move pages to the top level |
 | `This API token is read-only…` | Need a `write`-scope token |
+| `The page has no such section. Its sections are: …` | `section` is not one of the page's anchors; pick one from the list |
+| `This page has no headings to read a section by…` | Call `read_page` without `section` |
 | `Version not found` | No such earlier version; the current one is not in the list (only `diff_page_versions` accepts it) |
 | `Only the page creator or an admin can delete this page` | `delete_page` on someone else's page; ask them or an admin |
 | `This page has subpages you cannot delete` | A subpage was created by someone else or is not writable for you; nothing was deleted |
@@ -190,7 +212,7 @@ create placeholder pages just to satisfy it.
 | `File contents do not match declared type …` | The bytes are not what the extension says |
 | `File too large for MCP…` | Over 1 MB; upload it through REST (below) or the web UI |
 | `File not found` | `read_media`: no such file, **or** you cannot read any page that uses it |
-| Pydantic `validation error` | Argument out of range (`limit` 1–50, empty `title`, …) |
+| Pydantic `validation error` | Argument out of range (`limit` 1–50, `question` 1–500 characters, empty `title`, …) |
 
 ## Blogs
 

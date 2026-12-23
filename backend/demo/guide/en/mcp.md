@@ -48,8 +48,10 @@ export JW_TOKEN="jwk_xxxxxxxx"
 
 | Tool | What it does |
 |------|--------------|
-| `search_pages` | Full-text search; returns pages with a matching snippet |
-| `read_page` | A page's Markdown content, version number and tags |
+| `search_pages` | Full-text search; returns pages with a matching snippet and the titles of the pages above them |
+| `find_passages` | The passages a question is about, with their page and headings |
+| `read_page` | A page's Markdown content, version number and tags; `section` limits it to one heading and everything under it |
+| `get_page_outline` | A page's headings and how long each section is |
 | `list_child_pages` | A page's children; without a slug, the top-level pages |
 | `get_backlinks` | Pages that link to a page |
 | `find_orphan_pages` | Pages no other page links to; `under` limits it to one page's subpages |
@@ -79,6 +81,7 @@ The last eleven need a read & write token.
 
 - Tools run as the token's owner and only see pages that user can read. A page with [[permissions|page permissions]] that doesn't list you doesn't show up in any tool, and `find_orphan_pages` and `find_broken_links` only judge by the pages you can see.
 - `update_page` and `edit_page` take the `base_version` that was read, and are rejected if someone changed the page since. The AI then has to read the page again and redo its change, so it never overwrites someone else's edit.
+- A page read with `section` is only part of it, while `update_page` replaces the whole page. The AI should change a section with `edit_page`, which leaves the rest of the page alone.
 - Every change is kept in the page history and notifies watchers as usual, so an AI edit can be reverted like any other. To go back to an earlier version itself, the AI uses `revert_page`, which works like the revert button in the history; `diff_page_versions` shows what changed between versions.
 - `delete_page` moves a page and its subpages to the trash, like the delete button: only the page's creator or an admin can do it, and the pages can be restored from the trash in the web UI.
 - A file uploaded with `upload_media` is visible only to the uploader until a page links to it; after that, everyone who can read that page can see it, as with files uploaded in the editor.
@@ -99,7 +102,7 @@ In the LLM Wiki pattern an AI keeps a wiki up to date: it updates the relevant p
 
 - **Layout**: one top-level page as the entry point and index. Under it go Sources (raw material, added but never edited), the topic pages the AI writes, and a Log page noting what each pass changed.
 - **Adding material**: save the original with `create_page` under Sources, find the related topic pages with `search_pages` and `read_page`, update them with `edit_page`, then add a line to the Log.
-- **Answering questions**: find pages with `search_pages` and `get_backlinks`; save answers worth keeping as new pages.
+- **Answering questions**: find the relevant passages with `find_passages`, and more pages with `search_pages` and `get_backlinks`; save answers worth keeping as new pages.
 - **Checking**: run `find_orphan_pages` and `find_broken_links` with `under` set to the entry page's slug and add the missing links; regroup with `set_page_tags` and `move_page`.
 
 Put these rules in the AI's instruction file (such as a project's `CLAUDE.md` or `AGENTS.md`) so it keeps the same structure every time.

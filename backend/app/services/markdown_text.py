@@ -174,6 +174,9 @@ def _headings(tokens) -> list[tuple]:
     ids the viewer assigns (``headingIdsRule`` in frontend/src/lib/markdown.js).
     tests/fixtures/ask/heading_anchors.json holds both sides to the same ids."""
     used: set[str] = set()
+    # Ids are never freed, so a base's search can go on from where it stopped;
+    # starting over each time was quadratic for a page repeating one heading.
+    next_suffix: dict[str, int] = {}
     out = []
     for i, token in enumerate(tokens):
         if token.type != "heading_open":
@@ -182,10 +185,11 @@ def _headings(tokens) -> list[tuple]:
         if inline is None or inline.type != "inline":
             continue
         base = _heading_anchor(_FOOTNOTE_MARK_RE.sub("", inline.content)) or "section"
-        anchor, n = base, 1
+        anchor, n = base, next_suffix.get(base, 1)
         while anchor in used:
             anchor = f"{base}-{n}"
             n += 1
+        next_suffix[base] = n
         used.add(anchor)
         out.append((token, inline, anchor))
     return out
@@ -207,11 +211,16 @@ class HeadingSection:
     text: str
 
 
+# markdown-it's line ends. str.splitlines() also breaks at \x0b, \x0c, \u2028
+# and others, which would shift every line number after one.
+_LINE_END_RE = re.compile(r"\r\n?|\n")
+
+
 def heading_sections(text: str) -> list[HeadingSection]:
     """``text`` cut at its top-level headings; sections without text are
     left out. Headings nested in a quote or callout stay inside their section."""
     text = text or ""
-    lines = text.splitlines()
+    lines = _LINE_END_RE.split(text)
     marks = [
         (token.map[0], token.map[1], int(token.tag[1]), " ".join(_inline_text(inline).split()), anchor)
         for token, inline, anchor in _headings(_parser.parse(text))
@@ -226,4 +235,35 @@ def heading_sections(text: str) -> list[HeadingSection]:
             sections.append(HeadingSection(tuple(t for _, t in path), anchor, body))
         path = [(lv, t) for lv, t in path if lv < level] + [(level, title)]
         start, anchor = end, next_anchor
+    return sections
+
+
+@dataclass(frozen=True)
+class PageSection:
+    level: int
+    # Plain text of the heading.
+    heading: str
+    # The viewer's id for the heading.
+    anchor: str
+    # Exact slice of the page: the heading line, its body and every deeper
+    # heading below it.
+    text: str
+
+
+def page_sections(text: str) -> list[PageSection]:
+    """Every top-level heading of ``text`` with its section, up to the next
+    top-level heading of the same or a higher level. Unlike `heading_sections`,
+    the text is left as stored, so it can be found in the page again. Headings
+    nested in a quote or callout stay inside their section."""
+    text = text or ""
+    line_starts = [0, *(m.end() for m in _LINE_END_RE.finditer(text))]
+    marks = [
+        (line_starts[token.map[0]], int(token.tag[1]), " ".join(_inline_text(inline).split()), anchor)
+        for token, inline, anchor in _headings(_parser.parse(text))
+        if token.level == 0 and token.map
+    ]
+    sections = []
+    for i, (start, level, heading, anchor) in enumerate(marks):
+        end = next((marks[j][0] for j in range(i + 1, len(marks)) if marks[j][1] <= level), len(text))
+        sections.append(PageSection(level, heading, anchor, text[start:end]))
     return sections
