@@ -38,6 +38,8 @@ from app.services.acl import load_page_access
 from app.services import (
     media_files, page_comments, page_lint, page_queries, page_redirect, page_review, page_tags, page_writes,
 )
+from app.services.ask_retrieval import MAX_QUESTION_LENGTH, retrieve_passages
+from app.services.markdown_text import page_sections
 from app.services.search import search_readable_pages, snippet_text
 
 MCP_PATH = "/mcp"
@@ -50,10 +52,14 @@ mcp = MCPServer(
         "JustWiki is a team wiki of Markdown pages arranged in a tree. Pages are "
         "addressed by slug; in page content, link to another page with "
         "[[slug|display text]] (or bare [[slug]]) using its slug, not its title. Use "
-        "search_pages to find pages, read_page for full content, and "
+        "search_pages to find pages by keyword and find_passages to find the parts of "
+        "pages a question is about; read_page for full content, or get_page_outline "
+        "and read_page's section for one part of a long page; and "
         "list_child_pages / get_backlinks to navigate. To change a page, read it "
         "first and pass its version as base_version to update_page or edit_page; "
         "if someone else saved in between, read it again and reapply the change. "
+        "update_page's content_md replaces the entire page, so change a part you read "
+        "as a section with edit_page. "
         "find_orphan_pages and find_broken_links check link health; list_tags and "
         "set_page_tags cover tags, move_page and delete_page the page tree, and the "
         "version tools history, including revert_page to restore an earlier version. "
@@ -77,6 +83,7 @@ class PageList(BaseModel):
 class SearchHit(PageRef):
     snippet: str
     updated_at: str | None
+    path: list[str]
 
 
 class SearchResults(BaseModel):
@@ -84,8 +91,32 @@ class SearchResults(BaseModel):
     total: int
 
 
+class FoundPassage(PageRef):
+    headings: list[str]
+    anchor: str | None
+    text: str
+
+
+class FoundPassages(BaseModel):
+    passages: list[FoundPassage]
+
+
+class OutlineSection(BaseModel):
+    level: int
+    heading: str
+    anchor: str
+    chars: int
+
+
+class PageOutline(PageRef):
+    version: int
+    sections: list[OutlineSection]
+
+
 class PageContent(PageRef):
     content_md: str
+    # The section content_md is limited to; null when it is the whole page.
+    section: str | None
     version: int
     updated_at: str | None
     author_name: str | None
@@ -241,9 +272,12 @@ async def search_pages(
     limit: Annotated[int, Field(ge=1, le=50)] = 10,
 ) -> SearchResults:
     """Full-text search over page titles and content (CJK supported). Returns
-    matching pages with a short plain-text snippet around the first match."""
+    matching pages with a short plain-text snippet around the first match and
+    `path`, the titles of the readable pages above it, outermost first. Give
+    keywords; for a question, use find_passages."""
     async with _tool_scope(ctx) as (db, user):
         rows, total = await search_readable_pages(db, user, query, None, 1, limit)
+        paths = await page_queries.list_ancestor_titles(db, user, [r["id"] for r in rows])
     return SearchResults(
         results=[
             SearchHit(
@@ -251,6 +285,7 @@ async def search_pages(
                 title=r["title"],
                 snippet=snippet_text(r["content_md"], query),
                 updated_at=r["updated_at"],
+                path=paths[r["id"]],
             )
             for r in rows
         ],
@@ -259,16 +294,80 @@ async def search_pages(
 
 
 @mcp.tool(annotations=_READ_ONLY)
-async def read_page(slug: str, ctx: Context) -> PageContent:
-    """Full Markdown content of a page, with its current version number."""
+async def find_passages(
+    question: Annotated[str, Field(min_length=1, max_length=MAX_QUESTION_LENGTH)],
+    ctx: Context,
+) -> FoundPassages:
+    """The parts of the wiki a question is about, matched by its wording
+    (CJK supported): up to a few short passages from the pages you can read,
+    empty when nothing matches. `headings` are the headings above a passage,
+    outermost first. Pass its `anchor` to read_page as `section` for the whole
+    section; null means the text comes before the page's first heading. `text`
+    may be reflowed or cut, so read the section before using edit_page."""
+    async with _tool_scope(ctx) as (db, user):
+        passages = await retrieve_passages(db, user, question)
+    return FoundPassages(
+        passages=[
+            FoundPassage(
+                slug=p.slug,
+                title=p.title,
+                headings=list(p.headings),
+                anchor=p.anchor or None,
+                text=p.text,
+            )
+            for p in passages
+        ]
+    )
+
+
+@mcp.tool(annotations=_READ_ONLY)
+async def get_page_outline(slug: str, ctx: Context) -> PageOutline:
+    """A page's headings in order, without its text. Pass a heading's `anchor`
+    to read_page as `section` to read that part; `chars` is how long it is,
+    subheadings included. Headings inside quotes and callouts are not listed."""
+    async with _tool_scope(ctx) as (db, user):
+        page = (await load_page_access(db, user, slug, "read")).page
+    return PageOutline(
+        slug=page["slug"],
+        title=page["title"],
+        version=page["version"],
+        sections=[
+            OutlineSection(level=s.level, heading=s.heading, anchor=s.anchor, chars=len(s.text))
+            for s in page_sections(page["content_md"])
+        ],
+    )
+
+
+def _section_text(content_md: str, anchor: str) -> str:
+    sections = page_sections(content_md)
+    for section in sections:
+        if section.anchor == anchor:
+            return section.text
+    if not sections:
+        raise ToolError("This page has no headings to read a section by; read it without section")
+    anchors = ", ".join(s.anchor for s in sections)
+    raise ToolError(f"The page has no such section. Its sections are: {anchors}")
+
+
+@mcp.tool(annotations=_READ_ONLY)
+async def read_page(slug: str, ctx: Context, section: str | None = None) -> PageContent:
+    """Markdown content of a page, with its current version number. The whole
+    page, or with `section` (an anchor from get_page_outline or find_passages)
+    only that heading, its text and its subheadings. A section read is
+    partial, and `section` is set in the result: change it with edit_page,
+    never by sending it to update_page, which replaces the entire page."""
     async with _tool_scope(ctx) as (db, user):
         access = await load_page_access(db, user, slug, "read")
         page = await page_queries.fetch_page_detail(db, access.page["id"])
         tags = await page_tags.list_page_tags(db, access.page["id"])
+    content_md = page["content_md"]
+    if section is not None:
+        content_md = _section_text(content_md, section)
     return PageContent(
         slug=page["slug"],
         title=page["title"],
-        content_md=page["content_md"],
+        content_md=content_md,
+        section=section,
         version=page["version"],
         updated_at=page["updated_at"],
         author_name=page["author_name"],
@@ -339,7 +438,10 @@ async def update_page(
 ) -> SavedPage:
     """Replace a page's title and/or entire Markdown content. `base_version` is
     the version you read; the update is rejected if the page changed since.
-    For a small change to a long page, prefer edit_page."""
+    `content_md` replaces the entire page, so never send a section there:
+    everything outside it would be lost, and `base_version` does not catch
+    that. For a small change to a long page, or to a section you read, use
+    edit_page."""
     changes = {k: v for k, v in (("title", title), ("content_md", content_md)) if v is not None}
     if not changes:
         raise ToolError("Give title, content_md or both")

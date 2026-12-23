@@ -17,6 +17,8 @@ from app.services.acl import list_readable_page_ids
 from app.services.markdown_text import heading_sections
 from app.services.search import LIKE_ESCAPE, escape_like
 
+# Longest question the Ask API and the MCP tool accept.
+MAX_QUESTION_LENGTH = 500
 # Each term costs a LIKE over the title and text of every page.
 MAX_TERMS = 40
 # Pages whose text is loaded and cut into passages.

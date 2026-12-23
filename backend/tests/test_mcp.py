@@ -131,7 +131,8 @@ async def test_tools_list_offers_read_tools(auth_client):
     assert r.status_code == 200, r.text
     names = {t["name"] for t in r.json()["result"]["tools"]}
     assert {
-        "search_pages", "read_page", "list_child_pages", "get_backlinks",
+        "search_pages", "find_passages", "read_page", "get_page_outline",
+        "list_child_pages", "get_backlinks",
         "create_page", "update_page", "edit_page",
         "find_orphan_pages", "find_broken_links", "set_page_tags", "move_page",
         "list_page_versions", "read_page_version",
