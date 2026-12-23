@@ -216,16 +216,23 @@ class HeadingSection:
 _LINE_END_RE = re.compile(r"\r\n?|\n")
 
 
+def _section_marks(text: str) -> list[tuple[int, int, int, str, str]]:
+    """``(first line, line after it, level, plain text, id)`` of every heading
+    that starts a section. Headings nested in a quote or callout do not, but
+    still take their ids."""
+    return [
+        (token.map[0], token.map[1], int(token.tag[1]), " ".join(_inline_text(inline).split()), anchor)
+        for token, inline, anchor in _headings(_parser.parse(text))
+        if token.level == 0 and token.map
+    ]
+
+
 def heading_sections(text: str) -> list[HeadingSection]:
     """``text`` cut at its top-level headings; sections without text are
     left out. Headings nested in a quote or callout stay inside their section."""
     text = text or ""
     lines = _LINE_END_RE.split(text)
-    marks = [
-        (token.map[0], token.map[1], int(token.tag[1]), " ".join(_inline_text(inline).split()), anchor)
-        for token, inline, anchor in _headings(_parser.parse(text))
-        if token.level == 0 and token.map
-    ]
+    marks = _section_marks(text)
     sections = []
     path: list[tuple[int, str]] = []
     start, anchor = 0, ""
@@ -258,9 +265,8 @@ def page_sections(text: str) -> list[PageSection]:
     text = text or ""
     line_starts = [0, *(m.end() for m in _LINE_END_RE.finditer(text))]
     marks = [
-        (line_starts[token.map[0]], int(token.tag[1]), " ".join(_inline_text(inline).split()), anchor)
-        for token, inline, anchor in _headings(_parser.parse(text))
-        if token.level == 0 and token.map
+        (line_starts[line], level, heading, anchor)
+        for line, _, level, heading, anchor in _section_marks(text)
     ]
     sections = []
     for i, (start, level, heading, anchor) in enumerate(marks):
