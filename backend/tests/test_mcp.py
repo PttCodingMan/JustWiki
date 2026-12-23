@@ -1414,9 +1414,9 @@ async def test_read_media_follows_media_permissions(auth_client, db):
 
 @pytest.mark.asyncio
 async def test_read_media_refuses_files_over_the_read_limit(auth_client, monkeypatch):
-    from app import mcp_server
+    from app import mcp_media
 
-    monkeypatch.setattr(mcp_server, "MAX_READ_MEDIA_BYTES", 10)
+    monkeypatch.setattr(mcp_media, "MAX_READ_MEDIA_BYTES", 10)
     token = await _api_token(auth_client)
     async with _mcp_client(token) as mc:
         uploaded = (await _upload(mc, "long.txt", b"a" * 11))["structuredContent"]
