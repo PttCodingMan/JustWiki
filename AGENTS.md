@@ -10,7 +10,8 @@ code and update the doc.
 JustWiki also serves [MCP](https://modelcontextprotocol.io/) (Streamable
 HTTP) at `/mcp`. It accepts only personal API tokens (`jwk_…`, not session
 JWTs), and the write tools need a token with `write` scope. The tools are
-`search_pages`, `read_page`, `list_child_pages`, `get_backlinks`,
+`search_pages`, `find_passages`, `read_page`, `get_page_outline`,
+`list_child_pages`, `get_backlinks`,
 `find_orphan_pages`, `find_broken_links`, `list_page_versions`,
 `read_page_version`, `diff_page_versions`, `list_tags`, `create_page`,
 `update_page`, `edit_page`, `set_page_tags`, `move_page`, `revert_page`,
