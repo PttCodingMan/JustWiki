@@ -580,6 +580,22 @@ describe('PageView — opening the editor before it has downloaded', () => {
     expect(editButtons()[0]).toHaveAttribute('aria-busy', 'true')
   })
 
+  it('shows the same when Ctrl+E is pressed the moment the page appears', async () => {
+    const pressed = new Promise((resolve) => {
+      const observer = new MutationObserver(() => {
+        if (!screen.queryByTestId('md-viewer')) return
+        observer.disconnect()
+        fireEvent.keyDown(window, { key: 'e', ctrlKey: true })
+        resolve()
+      })
+      observer.observe(document.body, { childList: true, subtree: true })
+    })
+    renderWithDownloadingEditor()
+    await waitFor(() => pressed)
+    await waitFor(() => expect(editButtons()[0]).toHaveAttribute('aria-busy', 'true'))
+    expect(screen.getByTestId('md-viewer')).toBeInTheDocument()
+  })
+
   it('starts downloading the editor as soon as the pointer or focus reaches Edit', async () => {
     renderWithDownloadingEditor()
     await screen.findByTestId('md-viewer')

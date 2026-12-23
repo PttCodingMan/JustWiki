@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useState, useRef, useCallback, useMemo, useTransition } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useState, useRef, useCallback, useMemo, useTransition } from 'react'
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import usePages from '../store/usePages'
@@ -160,7 +160,8 @@ export default function PageView() {
     })
   })
   const canOpenEditor = !waiting && !!page && canEdit(page.effective_permission, user?.role)
-  useEffect(() => (canOpenEditor ? provideEditorOpener(openEditorPage) : undefined))
+  // 要和畫面同時生效：晚一步的話，頁面剛出現就按 Ctrl+E 會看不到「正在開啟」
+  useLayoutEffect(() => (canOpenEditor ? provideEditorOpener(openEditorPage) : undefined))
 
   useEffect(() => {
     let cancelled = false
