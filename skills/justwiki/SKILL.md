@@ -73,16 +73,22 @@ Use the URL exactly as `/mcp`; `/mcp/` answers with a redirect.
   from the real one (e.g. "部署流程" vs "部署流程 v2"). When several results
   share a title, tell them apart by content or by parent
   (`list_child_pages`), or ask the user. Do not pick silently.
-- Search handles CJK and is case-insensitive. Terms match with OR: every
-  extra word widens the results instead of narrowing them, and a long CJK
-  phrase matches any page sharing one 3-character run with it. To narrow,
-  search for the single most specific term. Terms shorter than 3 characters
-  (e.g. a 2-character CJK word) are ignored when the query has a longer term;
-  they are only used, as a substring match, when nothing else matches. Query
-  syntax such as `-term`, `OR` or `*` has no special meaning; use plain words.
-- Results are ordered by relevance (or by most recently updated, in the
-  short-query fallback), not title-first; a page whose body mentions the
-  title can outrank the page itself. Check `title` before using a hit.
+- Search handles CJK and is case-insensitive. Separate keywords with spaces:
+  only pages containing every keyword are returned, so an extra keyword
+  narrows the results, and 2-character CJK words count too
+  (`部署 伺服器`). A keyword matches as one exact substring, so split a
+  question or a long phrase into short keywords yourself.
+- When no page has every keyword, search falls back to loose matches: pages
+  sharing any 3-character run of CJK text or any word of 3 or more characters
+  with the query, or, if there are none, any 2-character CJK run or shorter
+  term. The response does not say that this happened, so check that a hit is
+  about your keywords; if none is, drop a keyword or try a synonym.
+- Query syntax such as `-term`, `OR` or `*` has no special meaning; use plain
+  words.
+- Results are ordered by relevance (or by most recently updated, when every
+  keyword is shorter than 3 characters or only the last fallback matched), not
+  title-first; a page whose body mentions the title can outrank the page
+  itself. Check `title` before using a hit.
 - Search before creating, to avoid duplicating an existing page;
   `create_page` does not reject duplicate titles.
 
