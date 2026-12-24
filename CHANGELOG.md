@@ -30,6 +30,7 @@ Upgrading from 1.4 needs only the new image. Two database migrations run on star
 
 - The interface language is remembered only once someone picks it in the language menu. Until then it follows the site's default language, or the browser's. A browser that visited before this version keeps the language it was shown then.
 - The online demo is built as such a static website, so each guide page now has its own address that search engines can index, and the demo no longer shows a History entry or a comment box it had nothing behind.
+- The page tree, the graph and search answer faster on large wikis when several people use them at once. With 10,000 pages and ten connections on a 12-thread machine, the server returned about 4 times as many page trees per second as before this change, 6 times as many graphs, and 2 to 7 times as many searches. Opening a page also waits less while many trees or graphs load. Wikis with a few hundred pages, and servers with a single CPU core, gain less.
 - The JustWiki skill for AI agents describes search as it works since 1.0 (every keyword must match) and covers the new MCP tools. If you installed it, run the install command in the guide's AI Tools page again.
 
 ## 1.4.0
