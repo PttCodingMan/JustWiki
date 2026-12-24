@@ -1,3 +1,4 @@
+import asyncio
 import hashlib
 import random
 import time
@@ -7,7 +8,7 @@ from pydantic import BaseModel, Field
 from app.config import settings
 from app.schemas import PageCreate, PageUpdate, PageResponse, PageListResponse, PageMoveRequest
 from app.auth import get_current_user
-from app.database import get_db, write_transaction
+from app.database import fetch_large, get_db, write_transaction
 from app.services.acl import (
     PageAccess,
     build_id_clause,
@@ -21,6 +22,10 @@ from app.services.page_tags import names_by_page
 from app.services import blog, page_redirect, page_writes
 
 router = APIRouter(prefix="/api/pages", tags=["pages"])
+
+# 目錄樹和關係圖要在 event loop 上處理整個 wiki 的頁面，幾千頁時一次就佔掉幾十毫秒；
+# 一次只做一個，同時進行的讀頁才不必排在好幾個後面
+_whole_wiki_lock = asyncio.Lock()
 
 
 def _view_dedup_key(user_id: int, page_id: int) -> str:
@@ -117,16 +122,20 @@ async def list_pages(
     return {"pages": pages, "total": total, "page": page, "per_page": per_page}
 
 
-@router.get("/tree")
-async def page_tree(user=Depends(get_current_user)):
-    db = await get_db()
-    readable = await list_readable_page_ids(db, user)
-    rows = await db.execute_fetchall(
-        "SELECT id, slug, title, parent_id, sort_order, is_blog FROM pages "
-        "WHERE deleted_at IS NULL ORDER BY sort_order, title"
-    )
+def _build_tree(rows: list[list], readable) -> list[dict]:
     # 在 Python 用集合過濾：把幾千個 id 經 json_each 交給 SQLite 比對，比整張表掃一遍還慢
-    all_pages = [{**dict(r), "is_blog": bool(r["is_blog"])} for r in rows if r["id"] in readable]
+    all_pages = [
+        {
+            "id": page_id,
+            "slug": slug,
+            "title": title,
+            "parent_id": parent_id,
+            "sort_order": sort_order,
+            "is_blog": bool(is_blog),
+        }
+        for page_id, slug, title, parent_id, sort_order, is_blog in rows
+        if page_id in readable
+    ]
 
     # Reparent: if a page's parent is filtered out (not readable), promote
     # the page to a tree root so the user can still find it. Otherwise the
@@ -155,19 +164,29 @@ async def page_tree(user=Depends(get_current_user)):
             result.append(child)
         return result
 
-    # 樹裡只有 JSON 原生型別；跳過 FastAPI 逐個節點的 jsonable_encoder，幾千頁時它佔掉大半時間
-    return JSONResponse(build_tree(None))
+    return build_tree(None)
 
 
-@router.get("/graph")
-async def page_graph(user=Depends(get_current_user)):
+@router.get("/tree")
+async def page_tree(user=Depends(get_current_user)):
     db = await get_db()
     readable = await list_readable_page_ids(db, user)
-    id_clause, id_params = build_id_clause(readable)
-    pages = await db.execute_fetchall(
-        f"SELECT id, slug, title, parent_id FROM pages WHERE deleted_at IS NULL AND {id_clause}",
-        id_params,
-    )
+    async with _whole_wiki_lock:
+        rows = await fetch_large(
+            db, "id, slug, title, parent_id, sort_order, is_blog",
+            "SELECT id, slug, title, parent_id, sort_order, is_blog FROM pages "
+            "WHERE deleted_at IS NULL ORDER BY sort_order, title",
+        )
+        # 樹裡只有 JSON 原生型別；跳過 FastAPI 逐個節點的 jsonable_encoder，幾千頁時它佔掉大半時間
+        return JSONResponse(_build_tree(rows, readable))
+
+
+def _build_graph(rows: list[list], backlinks: list[list], readable) -> dict:
+    pages = [
+        {"id": page_id, "slug": slug, "title": title, "parent_id": parent_id}
+        for page_id, slug, title, parent_id in rows
+        if page_id in readable
+    ]
     visible_ids = {p["id"] for p in pages}
 
     # A page is a "star" if any visible page lists it as parent. Stars get
@@ -186,11 +205,10 @@ async def page_graph(user=Depends(get_current_user)):
         for p in pages
     ]
 
-    backlinks = await db.execute_fetchall("SELECT source_page_id, target_page_id FROM backlinks")
     links = [
-        {"source": b["source_page_id"], "target": b["target_page_id"], "type": "wikilink"}
-        for b in backlinks
-        if b["source_page_id"] in visible_ids and b["target_page_id"] in visible_ids
+        {"source": source, "target": target, "type": "wikilink"}
+        for source, target in backlinks
+        if source in visible_ids and target in visible_ids
     ]
     # Hierarchy edges (parent → child) so the graph reflects nesting, not just
     # explicit wikilinks. Frontend renders these differently from wikilinks.
@@ -201,6 +219,22 @@ async def page_graph(user=Depends(get_current_user)):
             )
 
     return {"nodes": nodes, "links": links}
+
+
+@router.get("/graph")
+async def page_graph(user=Depends(get_current_user)):
+    db = await get_db()
+    readable = await list_readable_page_ids(db, user)
+    async with _whole_wiki_lock:
+        rows = await fetch_large(
+            db, "id, slug, title, parent_id",
+            "SELECT id, slug, title, parent_id FROM pages WHERE deleted_at IS NULL",
+        )
+        backlinks = await fetch_large(
+            db, "source_page_id, target_page_id", "SELECT source_page_id, target_page_id FROM backlinks"
+        )
+        # 只有 JSON 原生型別，和 page_tree 一樣跳過 jsonable_encoder
+        return JSONResponse(_build_graph(rows, backlinks, readable))
 
 
 @router.post("", response_model=PageResponse, status_code=201)

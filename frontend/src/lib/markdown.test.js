@@ -531,9 +531,10 @@ describe('renderMarkdown wikilink limits', () => {
       renderMarkdown('[['.repeat(n) + ' tail')
       return performance.now() - started
     }
-    timeFor(10000)
+    // 第一次跑大輸入時暖機會讓時間多一倍；干擾只會讓時間變長，取最快的一次比較
+    const fastestFor = (n) => Math.min(timeFor(n), timeFor(n), timeFor(n))
     // 4 倍輸入：線性約 4 倍時間，平方級約 16 倍
-    expect(timeFor(400000) / timeFor(100000)).toBeLessThan(7)
+    expect(fastestFor(400000) / fastestFor(100000)).toBeLessThan(7)
     // 斷言看的是時間比例；覆蓋率插樁（make coverage-frontend）讓整體慢約三倍，預設 5 秒會逾時
   }, 60_000)
 

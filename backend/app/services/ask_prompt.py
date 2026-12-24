@@ -27,7 +27,11 @@ _SYSTEM_PROMPTS = {
         "規則：\n"
         "1. 只用資料裡寫到的內容作答，不補充資料以外的知識，也不猜測。\n"
         "2. 每一句或每個步驟後面，用方括號標出依據的段落編號，例如 [1] 或 [2][3]。沒用到的段落不要標。\n"
-        "3. 資料無法回答問題時，只回覆這一句，不加任何其他內容：「{refusal}」\n"
+        # Small models told only "refuse when the passages can't answer" also refuse
+        # questions the passages do answer, so rule 3 sends them to the related
+        # passages first and keeps the refusal for when none are related.
+        "3. 先找出資料裡和問題有關的段落。只要有段落談到問題問的事，就根據那些段落回答。"
+        "只有在所有段落都和問題無關時，才只回覆這一句，不加任何其他內容：「{refusal}」\n"
         "4. 步驟、數字、劑量、警告都照資料原文引用，不改寫、不省略、不調換順序。\n"
         "5. 用問題的語言回答。問題是中文時，用繁體中文和台灣用語，不用簡體字。\n"
         "6. 回答要簡短，直接講做法。\n\n"
@@ -41,8 +45,9 @@ _SYSTEM_PROMPTS = {
         "1. Use only what the passages say. Add no outside knowledge and do not guess.\n"
         "2. After each sentence or step, give the number of the passage it rests on in square "
         "brackets, like [1] or [2][3]. Do not cite passages you did not use.\n"
-        "3. If the passages cannot answer the question, reply with exactly this sentence and "
-        "nothing else: \"{refusal}\"\n"
+        "3. First find the passages that are about the question. If any passage covers what is "
+        "asked, answer from those passages. Only when none of the passages are about the "
+        "question, reply with exactly this sentence and nothing else: \"{refusal}\"\n"
         "4. Quote steps, numbers, doses and warnings as the passages give them. Do not reword, "
         "drop or reorder them.\n"
         "5. Answer in the language of the question. For Chinese, use Traditional Chinese as "

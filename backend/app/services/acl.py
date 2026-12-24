@@ -40,7 +40,7 @@ from typing import Literal
 
 from fastapi import Depends, HTTPException
 
-from app.database import fetch_one_or_404, get_db
+from app.database import fetch_large, fetch_one_or_404, get_db
 
 # SQLite recursive-CTE safety cap: the parent chain should never be this
 # deep in real wikis, but the cap prevents a corrupted cyclic chain from
@@ -323,10 +323,8 @@ async def list_readable_page_ids(db, user: dict) -> set[int]:
     role = user.get("role") or "editor"
 
     if role == "admin":
-        all_rows = await db.execute_fetchall(
-            "SELECT id FROM pages WHERE deleted_at IS NULL"
-        )
-        return {r["id"] for r in all_rows}
+        all_rows = await fetch_large(db, "id", "SELECT id FROM pages WHERE deleted_at IS NULL")
+        return {page_id for [page_id] in all_rows}
 
     user_id = user["id"]
     now = time.monotonic()
@@ -390,8 +388,8 @@ async def list_readable_page_ids(db, user: dict) -> set[int]:
       )
     """
     params = [user["id"]] + group_params
-    rows = await db.execute_fetchall(sql, params)
-    result = frozenset(r["id"] for r in rows)
+    rows = await fetch_large(db, "id", sql, params)
+    result = frozenset(page_id for [page_id] in rows)
     _readable_cache[user_id] = (now, result)
     return result
 

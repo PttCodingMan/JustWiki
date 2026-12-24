@@ -131,7 +131,8 @@ async def test_tools_list_offers_read_tools(auth_client):
     assert r.status_code == 200, r.text
     names = {t["name"] for t in r.json()["result"]["tools"]}
     assert {
-        "search_pages", "read_page", "list_child_pages", "get_backlinks",
+        "search_pages", "find_passages", "read_page", "get_page_outline",
+        "list_child_pages", "get_backlinks",
         "create_page", "update_page", "edit_page",
         "find_orphan_pages", "find_broken_links", "set_page_tags", "move_page",
         "list_page_versions", "read_page_version",
@@ -1413,9 +1414,9 @@ async def test_read_media_follows_media_permissions(auth_client, db):
 
 @pytest.mark.asyncio
 async def test_read_media_refuses_files_over_the_read_limit(auth_client, monkeypatch):
-    from app import mcp_server
+    from app import mcp_media
 
-    monkeypatch.setattr(mcp_server, "MAX_READ_MEDIA_BYTES", 10)
+    monkeypatch.setattr(mcp_media, "MAX_READ_MEDIA_BYTES", 10)
     token = await _api_token(auth_client)
     async with _mcp_client(token) as mc:
         uploaded = (await _upload(mc, "long.txt", b"a" * 11))["structuredContent"]

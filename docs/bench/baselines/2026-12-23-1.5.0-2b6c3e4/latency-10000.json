@@ -1,0 +1,177 @@
+{
+ "kind": "latency",
+ "env": {
+  "captured_at": "2026-12-23T11:30:12+00:00",
+  "version": "1.5.0",
+  "git": {
+   "commit": "2b6c3e4ecd5b9e0d2f5d053287b9750fbabd4f32",
+   "branch": "release/1.5.0",
+   "dirty": false
+  },
+  "host": {
+   "model": "System Product Name",
+   "cpu": "12th Gen Intel(R) Core(TM) i5-12400",
+   "logical_cpus": 12,
+   "memory_gib": 31.1,
+   "os": "Linux 6.8.0-151-generic",
+   "arch": "x86_64"
+  },
+  "python": "3.12.13",
+  "server": {
+   "pid": 2157634,
+   "cpu_affinity": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11
+   ],
+   "cpu_count": 12
+  },
+  "pages": 10000,
+  "requests": 400,
+  "concurrency": 10
+ },
+ "seed_s": 60.0,
+ "db_mib": 150.1,
+ "rss_mib": {
+  "max": 299.5,
+  "last": 296.6
+ },
+ "restart_s": {
+  "median": 1.05,
+  "runs": [
+   1.05,
+   1.05,
+   1.06
+  ]
+ },
+ "scenarios": {
+  "health (floor)": {
+   "p50_ms": 4.28,
+   "p95_ms": 4.86,
+   "rps": 1737.1,
+   "requests": 400,
+   "concurrency": 10
+  },
+  "page view (editor)": {
+   "p50_ms": 11.79,
+   "p95_ms": 15.82,
+   "rps": 810.6,
+   "requests": 400,
+   "concurrency": 10
+  },
+  "page view (admin)": {
+   "p50_ms": 10.36,
+   "p95_ms": 16.31,
+   "rps": 856.9,
+   "requests": 400,
+   "concurrency": 10
+  },
+  "page view (api token)": {
+   "p50_ms": 10.58,
+   "p95_ms": 26.48,
+   "rps": 746.0,
+   "requests": 400,
+   "concurrency": 10
+  },
+  "tree (editor, cache warm)": {
+   "p50_ms": 1691.77,
+   "p95_ms": 2663.25,
+   "rps": 5.3,
+   "requests": 100,
+   "concurrency": 10
+  },
+  "tree (editor, cache cold)": {
+   "p50_ms": 84.89,
+   "p95_ms": 171.35,
+   "rps": 9.6,
+   "requests": 30,
+   "concurrency": 1
+  },
+  "tree (admin)": {
+   "p50_ms": 2161.38,
+   "p95_ms": 3803.37,
+   "rps": 4.0,
+   "requests": 100,
+   "concurrency": 10
+  },
+  "graph (editor)": {
+   "p50_ms": 4656.49,
+   "p95_ms": 7293.23,
+   "rps": 1.9,
+   "requests": 40,
+   "concurrency": 10
+  },
+  "graph (admin)": {
+   "p50_ms": 5447.98,
+   "p95_ms": 8914.96,
+   "rps": 1.6,
+   "requests": 40,
+   "concurrency": 10
+  },
+  "search (editor)": {
+   "p50_ms": 238.12,
+   "p95_ms": 300.15,
+   "rps": 41.8,
+   "requests": 200,
+   "concurrency": 10
+  },
+  "search (admin)": {
+   "p50_ms": 835.32,
+   "p95_ms": 1235.92,
+   "rps": 11.3,
+   "requests": 200,
+   "concurrency": 10
+  },
+  "search (api token)": {
+   "p50_ms": 215.67,
+   "p95_ms": 287.97,
+   "rps": 45.3,
+   "requests": 200,
+   "concurrency": 10
+  },
+  "search common word (editor)": {
+   "p50_ms": 632.05,
+   "p95_ms": 864.22,
+   "rps": 15.1,
+   "requests": 100,
+   "concurrency": 10
+  },
+  "search rare word (editor)": {
+   "p50_ms": 11.48,
+   "p95_ms": 15.01,
+   "rps": 819.0,
+   "requests": 200,
+   "concurrency": 10
+  },
+  "versions list (editor)": {
+   "p50_ms": 20.31,
+   "p95_ms": 25.1,
+   "rps": 470.1,
+   "requests": 200,
+   "concurrency": 10
+  },
+  "diff v1..v300 (editor)": {
+   "p50_ms": 33.76,
+   "p95_ms": 56.01,
+   "rps": 257.0,
+   "requests": 100,
+   "concurrency": 10
+  },
+  "save long page (editor)": {
+   "p50_ms": 36.78,
+   "p95_ms": 48.11,
+   "rps": 25.3,
+   "requests": 50,
+   "concurrency": 1
+  }
+ }
+}

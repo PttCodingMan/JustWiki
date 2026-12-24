@@ -48,8 +48,10 @@ export JW_TOKEN="jwk_xxxxxxxx"
 
 | 工具 | 說明 |
 |------|------|
-| `search_pages` | 全文搜尋，回傳頁面與命中片段 |
-| `read_page` | 讀取頁面的 Markdown 內容、版本號與標籤 |
+| `search_pages` | 全文搜尋，回傳頁面、命中片段和上層頁面的標題 |
+| `find_passages` | 找出和問題相關的段落，附上所在頁面與標題 |
+| `read_page` | 讀取頁面的 Markdown 內容、版本號與標籤；用 `section` 可以只讀某個標題和它底下的內容 |
+| `get_page_outline` | 列出頁面的標題和每一節的長度 |
 | `list_child_pages` | 列出某頁的子頁面；不給 slug 則列出最上層頁面 |
 | `get_backlinks` | 列出連到某頁的頁面 |
 | `find_orphan_pages` | 列出沒有其他頁面連到的頁面，可用 `under` 只查某頁底下 |
@@ -79,6 +81,7 @@ export JW_TOKEN="jwk_xxxxxxxx"
 
 - 工具以金鑰擁有者的身分執行，只看得到他有權閱讀的頁面。設了[[permissions|頁面權限]]而清單上沒有你的頁面，在任何工具裡都不會出現，`find_orphan_pages` 和 `find_broken_links` 也只依你看得到的頁面判斷。
 - `update_page` 與 `edit_page` 要帶讀取時的版本號 `base_version`，期間頁面被別人改過就會拒絕。AI 必須重新讀取再改一次，所以不會蓋掉別人的修改。
+- 用 `section` 讀到的只是頁面的一部分，`update_page` 取代的卻是整頁內容。AI 要改某一節時應該用 `edit_page`，頁面的其他部分不會動到。
 - 每次修改都會留下版本歷史，也會照常通知訂閱者，AI 改錯了可以像平常一樣還原。AI 自己要回到舊版時用 `revert_page`，效果和版本歷史的還原按鈕相同；`diff_page_versions` 可以比較兩個版本改了什麼。
 - `delete_page` 和刪除按鈕一樣，把頁面連同子頁面移到垃圾桶：只有頁面建立者或管理員可以刪除，刪掉的頁面可以在網頁介面的垃圾桶還原。
 - 用 `upload_media` 上傳的檔案，在有頁面連結到它之前只有上傳者看得到；之後和在編輯器上傳的檔案一樣，看得到該頁面的人就看得到。
@@ -99,7 +102,7 @@ LLM Wiki 是讓 AI 持續整理一份 wiki 的做法：AI 讀新資料時更新�
 
 - **結構**：開一個最上層頁面當入口和目錄，底下放「來源」（原始資料，只新增不修改）、整理出來的主題頁，以及一頁「紀錄」，記下每次整理了什麼。
 - **加入資料**：用 `create_page` 把原文存到「來源」底下，用 `search_pages`、`read_page` 找出相關的主題頁並用 `edit_page` 更新，最後在紀錄頁補一行。
-- **回答問題**：用 `search_pages`、`get_backlinks` 找頁面；值得留下的答案存成新頁面。
+- **回答問題**：用 `find_passages` 找相關段落，再用 `search_pages`、`get_backlinks` 找其他頁面；值得留下的答案存成新頁面。
 - **定期檢查**：在入口頁上執行 `find_orphan_pages` 和 `find_broken_links`（`under` 填入口頁的 slug），補上缺的連結；需要重新分類時用 `set_page_tags`、`move_page`。
 
 這套規則寫進 AI 的指示檔（例如專案裡的 `CLAUDE.md` 或 `AGENTS.md`），AI 每次都會照同樣的結構整理。

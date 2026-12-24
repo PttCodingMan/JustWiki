@@ -9,7 +9,7 @@ import difflib
 from fastapi import HTTPException
 
 from app.database import fetch_one_or_404
-from app.services.acl import build_id_clause, list_readable_page_ids
+from app.services.acl import MAX_PAGE_ANCESTORS, build_id_clause, list_readable_page_ids
 
 
 async def fetch_page_detail(db, page_id: int) -> dict:
@@ -46,6 +46,32 @@ async def list_child_pages(db, user: dict, parent_id: int | None) -> list[dict]:
         params + id_params,
     )
     return [dict(r) for r in rows]
+
+
+async def list_ancestor_titles(db, user: dict, page_ids: list[int]) -> dict[int, list[str]]:
+    """Titles of each page's ancestors, outermost first. Ancestors the user
+    cannot read are left out, since a page can be readable under a restricted
+    parent."""
+    readable = await list_readable_page_ids(db, user)
+    id_clause, id_params = build_id_clause(page_ids)
+    rows = await db.execute_fetchall(
+        f"""WITH RECURSIVE chain(page_id, ancestor_id, depth) AS (
+               SELECT id, parent_id, 1 FROM pages WHERE {id_clause}
+               UNION ALL
+               SELECT c.page_id, p.parent_id, c.depth + 1
+               FROM chain c JOIN pages p ON p.id = c.ancestor_id
+               WHERE c.depth < {MAX_PAGE_ANCESTORS}
+             )
+             SELECT c.page_id, p.id, p.title
+             FROM chain c JOIN pages p ON p.id = c.ancestor_id
+             ORDER BY c.depth DESC""",
+        id_params,
+    )
+    titles: dict[int, list[str]] = {page_id: [] for page_id in page_ids}
+    for row in rows:
+        if row["id"] in readable:
+            titles[row["page_id"]].append(row["title"])
+    return titles
 
 
 async def list_backlinks(db, user: dict, page_id: int) -> list[dict]:
