@@ -1,6 +1,7 @@
 import json
 import re
 
+from app.database import fetch_large
 from app.services.acl import list_readable_page_ids
 
 # Index-side: FTS5 trigram tokenizer slides a 3-char window over the raw text,
@@ -224,10 +225,10 @@ async def _ranked_page(db, from_sql, where, params, order, readable, per_page, o
     fetched; content is loaded for the requested page alone.
     """
     where_sql = " AND ".join([*where, "p.deleted_at IS NULL"])
-    rows = await db.execute_fetchall(
-        f"SELECT p.id {from_sql} WHERE {where_sql} ORDER BY {order}", params
+    rows = await fetch_large(
+        db, "id", f"SELECT p.id AS id {from_sql} WHERE {where_sql} ORDER BY {order}", params
     )
-    ids = list(dict.fromkeys(r["id"] for r in rows if r["id"] in readable))
+    ids = list(dict.fromkeys(page_id for [page_id] in rows if page_id in readable))
     page_ids = ids[offset:offset + per_page]
     if not page_ids:
         return [], len(ids)
