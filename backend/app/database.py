@@ -1,5 +1,6 @@
 import asyncio
 import contextvars
+import json
 import logging
 import re
 import sqlite3
@@ -721,6 +722,21 @@ _in_write_tx: contextvars.ContextVar[bool] = contextvars.ContextVar(
 # statements on it would mix into one transaction. The lock keeps each
 # write_transaction's statements contiguous on the writer.
 _writer_lock = asyncio.Lock()
+
+
+async def fetch_large(db, columns: str, query: str, params=()) -> list[list]:
+    """Rows of ``query`` as lists of its ``columns``, for results of thousands of rows.
+
+    sqlite3 releases and retakes the GIL for every row it steps to, so a few
+    readers fetching thousands of rows each spend most of their time fighting
+    over it. Here SQLite builds the whole result as one JSON value without
+    the GIL. ``columns`` names output columns of ``query``.
+    """
+    # 子查詢的 ORDER BY 會保留：外層有 json_group_array 這類聚合時，SQLite 不會把它省略
+    rows = await db.execute_fetchall(
+        f"SELECT json_group_array(json_array({columns})) FROM ({query})", params
+    )
+    return json.loads(rows[0][0])
 
 
 async def fetch_one_or_404(db, sql: str, params=(), detail: str = "Not found"):
